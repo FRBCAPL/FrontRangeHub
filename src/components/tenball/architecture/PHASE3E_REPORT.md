@@ -1,8 +1,9 @@
 # Phase 3E Completion Report — Cross-Discipline Validation & Legacy Cleanup
 
 **Date:** 2026-11-29  
-**Status:** Complete — **stopped. Phase 4 not started.**  
-**Prerequisite:** Phase 3D accepted (`play-pool-arch-phase3d-accepted`) + operator One Pocket validation.
+**Status:** Complete — **provisionally accepted** (see `PHASE3E_ACCEPTANCE.md`). Phase 4 **not** authorized.  
+**Prerequisite:** Phase 3D accepted (`play-pool-arch-phase3d-accepted`) + operator One Pocket validation.  
+**Host size:** `SimplePoolGame.jsx` = **4505 lines** after legacy settle removal.
 
 ---
 
@@ -12,7 +13,7 @@
 | --- | --- |
 | Golden `PhysicalShotResult` → outcomes fixtures (all four disciplines) | Done |
 | Dedicated One Pocket production regressions | Done |
-| Remove obsolete legacy host settle | Done (~25KB / ~990 lines from `SimplePoolGame.jsx`) |
+| Remove obsolete legacy host settle | Done (~990 lines; host now **4505** lines) |
 | Eliminate duplicated rules responsibilities | Done (no second foul/OP/money settle path) |
 | Preserve 8 / 9 / 10 / One Pocket + prior gameplay fixes | Done (rules path unchanged; tests green) |
 | Authoritative state ownership inventory | Done — `STATE_OWNERSHIP.md` |
@@ -55,6 +56,15 @@ Fourteen fixtures covering:
 
 Each fixture is re-run through `getDisciplineRules(id).evaluateShot` + `planApplyOutcomes` (must `ok`).
 
+### Provenance and limitations
+
+| Topic | Fact |
+| --- | --- |
+| **How fixtures were built** | Hand-authored `PhysicalShotResult` + RulesState inputs expected to exercise **current** `rules/*` shipping behavior (same outcomes Phase 3B–3D unit tests already covered). |
+| **Not a legacy oracle** | They were **not** produced by running a frozen pre-extraction host settle side-by-side. By 3E, shipping disciplines were already rules-driven; legacy host settle was dead code. |
+| **Direct legacy-vs-new** | **Limited** — cannot claim exhaustive parity against deleted host branches. Behavioral baseline is the rules modules + existing Phase 1–3D suites + these goldens. |
+| **CSI vs shipping** | Fixtures encode **shipping** behavior; intentional CSI gaps remain in `RULES_COMPLIANCE.md`. |
+
 ---
 
 ## 4. One Pocket production regressions (extra)
@@ -89,7 +99,7 @@ Left intentionally:
 
 ---
 
-## 6. Behavior deltas
+## 6. Behavior deltas and preserved gameplay fixes
 
 | Item | Notes |
 | --- | --- |
@@ -97,7 +107,24 @@ Left intentionally:
 | Push-out enable | Host no longer re-enables via `shouldEnablePushOut` (closes dual-path drift; rules already clear/offer) |
 | Documented CSI quirks | Still in `RULES_COMPLIANCE.md`; not “fixed” here |
 
-Operator smoke of all four disciplines was completed prior to 3E authorization (3C + 3D gates). 3E does not require a new manual gate beyond automated coverage, but a quick post-deploy smoke remains recommended.
+**Previously accepted gameplay fixes remain in the behavioral baseline** (rules and/or host UX):
+
+- CSI 8-ball illegal break → rerack decision (**not** BIH)  
+- Push-out only on first shot after break (`clearPushOutOffer`)  
+- Tip / decision-card presentation order  
+- Hit-meter placement  
+- One Pocket scoring-pocket highlight; launcher scroll  
+
+Operator smoke of all four disciplines was completed prior to 3E authorization (3C + 3D gates). A **post-cleanup** gameplay check is recommended before formal Phase 3 acceptance tagging.
+
+### Performance measurement limitations
+
+Phase 3E **did not** add settle-path or full-frame gameplay performance measurements. Existing coverage remains:
+
+- Phase 1 helper micro-benchmarks (`BASELINE_PERFORMANCE.md`)  
+- Phase 2B headless physics parity / break budget  
+
+Carry these gaps into architecture docs / Phase 4 proposal (§21). They do not block Phase 4 design.
 
 ---
 
@@ -119,17 +146,17 @@ Operator smoke of all four disciplines was completed prior to 3E authorization (
 | 3B 9/10 | Accepted |
 | 3C 8-Ball | Accepted |
 | 3D One Pocket | Accepted |
-| **3E Cross-discipline + cleanup** | **Complete — awaiting acceptance** |
+| **3E Cross-discipline + cleanup** | **Provisionally accepted** (`PHASE3E_ACCEPTANCE.md`) |
 
-Phase 3 acceptance criteria from `PHASE3_PROPOSAL.md` §13 are met for engineering delivery. Formal operator acceptance of 3E (and Phase 3 as a whole) is a separate checkpoint tag if desired (`play-pool-arch-phase3e-accepted` / `play-pool-arch-phase3-accepted`).
+Engineering delivery meets `PHASE3_PROPOSAL.md` §13. Formal Phase 3 acceptance tag after post-cleanup smoke if desired.
 
 ---
 
 ## 9. Phase 4 readiness
 
-Ready to design/implement **4A session skeleton** after explicit approval. Proposal: `PHASE4_SESSION_PROPOSAL.md`.  
-**Do not begin Phase 4 without approval.**
+Expanded proposal ready for **architecture review**: `PHASE4_SESSION_PROPOSAL.md`.  
+**Do not begin Phase 4 implementation without explicit subphase authorization.**
 
 ---
 
-**Stop — Phase 3E complete. Do not start Phase 4.**
+**Stop — Phase 3E provisionally accepted. Phase 4 = review only until authorized.**

@@ -1,8 +1,9 @@
 # Play Pool — Authoritative State Ownership Inventory
 
-**Phase:** 3E  
+**Phase:** 3E (provisionally accepted)  
 **Date:** 2026-11-29  
-**Purpose:** Single inventory of who owns each class of state after rules extraction. Phase 4 session work must respect this map.
+**Purpose:** Single inventory of who owns each class of state after rules extraction. Phase 4 session work must respect this map.  
+**Host note:** `SimplePoolGame.jsx` is **4505** lines and still holds dual mirrors (tier B) until Phase 4 collapses them.
 
 ---
 

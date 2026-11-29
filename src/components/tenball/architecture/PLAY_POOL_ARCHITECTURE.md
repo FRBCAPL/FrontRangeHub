@@ -1,13 +1,14 @@
 # Play Pool — Architecture Source of Truth
 
-**Status:** Phase 3E **complete** (cross-discipline golden fixtures + legacy settle removed). Phase 3D accepted. Phase 4+ requires explicit approval.  
+**Status:** Phase 3E **provisionally accepted**. Phase 4 = **architecture review** (not authorized).  
 **Last updated:** 2026-11-29  
-**Checkpoints:** `…` → `phase3c-accepted` → `phase3d-accepted` → `phase3e`  
-**Run tests:** `npm run test:play-pool` from `FrontEnd/`  
-**Engine:** `tenball/engine/poolPhysics.js` (frozen in Phase 3)  
-**Rules:** `tenball/rules/` — nineBall / tenBall / eightBall / onePocket (+ shared contracts)  
-**Reports:** `PHASE3A–E_REPORT.md`, `STATE_OWNERSHIP.md`, `PHASE4_SESSION_PROPOSAL.md`  
-**Next:** Phase 4 (unified session controller) — awaiting approval
+**Checkpoints:** `…` → `phase3d-accepted` → `phase3e`  
+**Host:** `SimplePoolGame.jsx` **4505** lines post-legacy cleanup  
+**Run tests:** `npm run test:play-pool` from `FrontEnd/` (163 pass at 3E)  
+**Engine / rules:** frozen SoTs — session will orchestrate, not replace  
+**Reports:** `PHASE3E_REPORT.md`, `PHASE3E_ACCEPTANCE.md`, `STATE_OWNERSHIP.md`, `PHASE4_SESSION_PROPOSAL.md`  
+**Known 3E gaps (carry forward):** no new settle/frame perf numbers; golden fixtures are rules-shipping goldens, not legacy-oracle diffs  
+**Next:** Review `PHASE4_SESSION_PROPOSAL.md`; authorize **4A only** when ready
 
 This document is the permanent reference for Play Pool architecture. Future agents must follow it and must not invent a competing stack or skip phase gates.
 
@@ -108,8 +109,8 @@ GameSession controller (commands in → events + snapshots out)
 | **3B** | 9-Ball / 10-Ball extraction + conflict hardening | **ACCEPTED** |
 | **3C** | 8-Ball extraction + invalid-plan recovery | **ACCEPTED** |
 | **3D** | One Pocket extraction | **ACCEPTED** |
-| **3E** | Cross-discipline parity; retire legacy settle | **COMPLETE — await acceptance** |
-| **4** | Session controller + command interface | Approval required |
+| **3E** | Cross-discipline parity; retire legacy settle | **PROVISIONAL ACCEPT** |
+| **4A–4F** | Session controller (see PHASE4 proposal) | Architecture review; implement only when authorized |
 | **5** | Reproducible sim + versioning + authority RNG | Approval required |
 | **6** | Serialization, restore, replay | Approval required |
 | **7** | Straight Pool | Expansion |

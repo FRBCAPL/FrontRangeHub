@@ -1,7 +1,7 @@
 {
   "version": "3e.1",
   "physicsEngineVersion": "2a.0.0",
-  "description": "Golden PhysicalShotResult → RulesOutcome type sequences for all four shipping disciplines. Re-evaluated by rules.phase3e.test.js.",
+  "description": "Golden PhysicalShotResult → RulesOutcome sequences for all four shipping disciplines. Re-evaluated by rules.phase3e.test.js. Provenance: hand-authored against current rules/* shipping behavior — not a side-by-side legacy-host oracle (legacy settle was already dead for shipping games). See PHASE3E_REPORT.md §3.",
   "fixtures": [
     {
       "id": "nine-legal-money-win",
