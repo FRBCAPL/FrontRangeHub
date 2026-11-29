@@ -1,14 +1,15 @@
 # Play Pool — Architecture Source of Truth
 
-**Status:** Phase 3E **provisionally accepted**. Phase 4 = **architecture review** (not authorized).  
+**Status:** Phase 3 **accepted**. Phase **4A complete** (session skeleton). 4B+ require approval.  
 **Last updated:** 2026-11-29  
-**Checkpoints:** `…` → `phase3d-accepted` → `phase3e`  
-**Host:** `SimplePoolGame.jsx` **4505** lines post-legacy cleanup  
-**Run tests:** `npm run test:play-pool` from `FrontEnd/` (163 pass at 3E)  
-**Engine / rules:** frozen SoTs — session will orchestrate, not replace  
-**Reports:** `PHASE3E_REPORT.md`, `PHASE3E_ACCEPTANCE.md`, `STATE_OWNERSHIP.md`, `PHASE4_SESSION_PROPOSAL.md`  
-**Known 3E gaps (carry forward):** no new settle/frame perf numbers; golden fixtures are rules-shipping goldens, not legacy-oracle diffs  
-**Next:** Review `PHASE4_SESSION_PROPOSAL.md`; authorize **4A only** when ready
+**Checkpoints:** `…` → `phase3-accepted` → `phase4a`  
+**Host:** `SimplePoolGame.jsx` **4505** lines (production settle still here until 4C/4F)  
+**Session:** `tenball/session/` — browser-independent authority skeleton  
+**Run tests:** `npm run test:play-pool` from `FrontEnd/` (**191** pass at 4A)  
+**Engine / rules:** frozen SoTs — session orchestrates, does not replace  
+**Reports:** `PHASE3E_ACCEPTANCE.md`, `PHASE4A_REPORT.md`, `PHASE4_SESSION_PROPOSAL.md`, `STATE_OWNERSHIP.md`  
+**Known gaps:** 3E perf / legacy-oracle limits; live physics+settle still host-side until 4B/4C  
+**Next:** Phase **4B** (physics coordination) — awaiting approval
 
 This document is the permanent reference for Play Pool architecture. Future agents must follow it and must not invent a competing stack or skip phase gates.
 
@@ -44,27 +45,25 @@ Play Pool is evolving from instructional browser games into a **commercial multi
 
 ---
 
-## 3. Current architecture (as of Phase 3E)
+## 3. Current architecture (as of Phase 4A)
 
 ```
 TenBallTutorial / GameModeSelector / admin / visits
         │
         ▼
-SimplePoolGame.jsx  ← UI + AI + tips + rAF + prediction@20
-        │              ALL settle → rules.evaluateShot only (legacy host settle removed)
+SimplePoolGame.jsx  ← production UI + rAF + settle (unchanged in 4A)
+        │
         ├── Canvas 2D render
         ├── engine/poolPhysics.js     ← frozen
-        ├── rules/
-        │     ├── contracts / ordering / invariants / decisions
-        │     ├── common/… + rotation
-        │     ├── nineBall / tenBall / eightBall / onePocket
-        │     └── host/… + settlementGuard + foulPresentation
-        ├── eightBallLogic.js (helpers; not a second settle engine)
-        ├── onePocketLogic.js (helpers; used by rules/onePocket.js)
+        ├── rules/                    ← frozen SoT for discipline outcomes
+        ├── session/                  ← NEW (4A): Node-ready authority skeleton
+        │     createGameSession / dispatch / getSnapshot / events
+        │     (not wired into React production path yet)
+        ├── eightBallLogic.js / onePocketLogic.js (helpers)
         └── policy / AI / constants
 ```
 
-**Progress:** All four shipping disciplines on extracted rules; golden Physical→outcomes fixtures; obsolete dual-path settle deleted. See `STATE_OWNERSHIP.md`. Phase 4 owns full atomic rules+table session (`PHASE4_SESSION_PROPOSAL.md`).
+**Progress:** Phase 3 rules extraction complete. Phase 4A session contracts + validation + events land without cutting over live gameplay. See `STATE_OWNERSHIP.md`, `PHASE4A_REPORT.md`.
 
 ---
 
@@ -109,8 +108,9 @@ GameSession controller (commands in → events + snapshots out)
 | **3B** | 9-Ball / 10-Ball extraction + conflict hardening | **ACCEPTED** |
 | **3C** | 8-Ball extraction + invalid-plan recovery | **ACCEPTED** |
 | **3D** | One Pocket extraction | **ACCEPTED** |
-| **3E** | Cross-discipline parity; retire legacy settle | **PROVISIONAL ACCEPT** |
-| **4A–4F** | Session controller (see PHASE4 proposal) | Architecture review; implement only when authorized |
+| **3E** | Cross-discipline parity; retire legacy settle | **ACCEPTED** |
+| **4A** | Session skeleton, commands, events, Node tests | **COMPLETE** |
+| **4B–4F** | Physics coord → atomic settle → match → AI → React | Approval required per subphase |
 | **5** | Reproducible sim + versioning + authority RNG | Approval required |
 | **6** | Serialization, restore, replay | Approval required |
 | **7** | Straight Pool | Expansion |
@@ -136,9 +136,10 @@ GameSession controller (commands in → events + snapshots out)
 | `PHASE3B_REPORT.md` | 9/10 extraction + conflict rejection |
 | `PHASE3C_REPORT.md` | 8-ball extraction + settlement fault recovery |
 | `PHASE3D_REPORT.md` / `PHASE3D_ACCEPTANCE.md` | One Pocket extraction + acceptance |
-| `PHASE3E_REPORT.md` | Cross-discipline golden fixtures + legacy cleanup |
-| `STATE_OWNERSHIP.md` | Authoritative ownership inventory (post-3E) |
-| `PHASE4_SESSION_PROPOSAL.md` | Unified session controller (proposal only) |
+| `PHASE3E_REPORT.md` / `PHASE3E_ACCEPTANCE.md` | Cross-discipline cleanup + Phase 3 accept |
+| `STATE_OWNERSHIP.md` | Authoritative ownership inventory |
+| `PHASE4_SESSION_PROPOSAL.md` | Session controller (approved + refinements) |
+| `PHASE4A_REPORT.md` | Session skeleton completion |
 | `tests/` | Node regression / compliance harness |
 | `fixtures/` | Physics + Phase 3E golden outcome fixtures |
 

@@ -1,9 +1,10 @@
 # Play Pool — Authoritative State Ownership Inventory
 
-**Phase:** 3E (provisionally accepted)  
+**Phase:** 4A (session skeleton landed; production host still mirrors)  
 **Date:** 2026-11-29  
-**Purpose:** Single inventory of who owns each class of state after rules extraction. Phase 4 session work must respect this map.  
-**Host note:** `SimplePoolGame.jsx` is **4505** lines and still holds dual mirrors (tier B) until Phase 4 collapses them.
+**Purpose:** Who owns each class of state. Phase 4 session collapses dual mirrors over 4A–4F.  
+**Host note:** `SimplePoolGame.jsx` is **4505** lines and still holds dual mirrors (tier B) until 4C/4F.  
+**Session note:** `tenball/session/` is the **target** authority; 4A exposes contracts without replacing live React settle.
 
 ---
 
@@ -11,11 +12,14 @@
 
 | Tier | Owner | May mutate |
 | --- | --- | --- |
-| **A — Rules authority** | `rules/*` via `evaluateShot` / `applyDecision` + `planApplyOutcomes` | RulesState only (pure outcomes) |
-| **B — Host projection** | `SimplePoolGame` / `commitRotationPlan` | React/UI mirrors of rules + table presentation |
-| **C — Physics facts** | `engine/poolPhysics.js` → host builds `PhysicalShotResult` | Ball kinematics only; never rules |
-| **D — Presentation** | Tips, splash, decision cards, canvas | Display only; must not invent rules outcomes |
-| **E — Match/session shell** | Match format, play-again, visits, admin | Outside rack rules |
+| **S — Session authority (target)** | `session/createGameSession` via `dispatch` | Authoritative snapshot (table + rules + match) |
+| **A — Rules engine** | `rules/*` called by session (or host until 4C) | Pure outcomes only |
+| **B — Host projection (temporary)** | `SimplePoolGame` / `commitRotationPlan` | React mirrors until 4F |
+| **C — Physics engine** | `engine/poolPhysics.js` | Kinematics only; never rules |
+| **D — Presentation** | Tips, splash, cards, canvas, aim drag | Must not invent outcomes; not every pointer move is a command |
+| **E — Match shell UI** | Play-again votes, visits, admin | Outside or via session commands (4D+) |
+
+**AI:** may read snapshots and simulate on copies; must not mutate authority except by `dispatch`.
 
 ---
 
