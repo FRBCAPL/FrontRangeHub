@@ -1,6 +1,6 @@
 # Play Pool — Baseline Performance (Phase 1)
 
-Captured: 2026-11-29T01:36:00.834Z
+Captured: 2026-11-29T01:46:22.772Z
 Node: v20.14.0
 Platform: win32 x64
 
@@ -8,13 +8,13 @@ Micro-benchmarks of **pure helpers only**. Full-frame physics FPS awaits Phase 2
 
 | Helper | Iterations | Time (ms) | Ops/sec |
 | --- | ---: | ---: | ---: |
-| feltDrag | 200000 | 4.69 | 42658476 |
-| englishFromControl | 200000 | 16.02 | 12485719 |
-| eightPocketOutcome | 50000 | 33.56 | 1489967 |
-| timingMeter+error | 100000 | 21.67 | 4613844 |
+| feltDrag | 200000 | 4.1 | 48795960 |
+| englishFromControl | 200000 | 21.39 | 9350207 |
+| eightPocketOutcome | 50000 | 29.91 | 1671615 |
+| timingMeter+error | 100000 | 14.25 | 7017445 |
 
 ## Limitations
 
-- No Canvas / rAF frame timing / mobile break stutter (needs approved browser diagnostic)
-- Headless full-shot timings covered by `poolPhysics.behavior.test.js` PF fixtures, not this table
-- Use helper ops/sec as relative baseline only
+- No Canvas / rAF frame timing
+- `create*Rack` benches omitted: `gameRules.js` cannot load under Node ESM until `import './constants.js'` is approved
+- Use as relative baseline after Phase 2 extract

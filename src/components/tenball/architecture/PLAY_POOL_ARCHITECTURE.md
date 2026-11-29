@@ -1,11 +1,11 @@
 # Play Pool — Architecture Source of Truth
 
-**Status:** Phase 2A complete (headless physics extract). Phase 2B+ requires explicit approval.  
+**Status:** Phase 2B complete (physics parity validated vs Phase 1 baseline). Phase 3+ requires explicit approval.  
 **Last updated:** 2026-11-29  
-**Checkpoints:** `play-pool-arch-phase0-checkpoint` → `play-pool-arch-phase1-accepted` → `play-pool-arch-phase2a`  
-**Run tests:** `npm run test:play-pool` from `FrontEnd/`  
-**Engine:** `tenball/engine/poolPhysics.js` (`PHYSICS_ENGINE_VERSION`, `simulateFrame` @ `LIVE_SUBSTEPS=16`)  
-**Reports:** `PHASE1_REPORT.md`, `PHASE2A_REPORT.md`
+**Checkpoints:** `phase0` → `phase1-accepted` → `phase2a` → `phase2b`  
+**Run tests:** `npm run test:play-pool` from `FrontEnd/` (includes Phase 2B parity)  
+**Engine:** `tenball/engine/poolPhysics.js` — parity vs `architecture/validation/phase1EmbeddedPhysics.generated.js`  
+**Reports:** `PHASE1_REPORT.md`, `PHASE2A_REPORT.md`, `PHASE2B_REPORT.md`
 
 This document is the permanent reference for Play Pool architecture. Future agents must follow it and must not invent a competing stack or skip phase gates.
 

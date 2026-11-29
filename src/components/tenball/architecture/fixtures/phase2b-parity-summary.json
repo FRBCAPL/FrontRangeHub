@@ -1,0 +1,175 @@
+{
+  "requireExactHash": true,
+  "posEpsilon": 0.0001,
+  "extractedVersion": "2a.0.0",
+  "phase1Source": "play-pool-arch-phase1-accepted",
+  "recordedAt": "2026-11-29T01:46:22.369Z",
+  "scenarios": [
+    {
+      "id": "straight-in-free",
+      "hashMatch": true,
+      "frames": 278,
+      "maxPosDelta": 0,
+      "msPhase1": 55.264,
+      "msExtracted": 26.006,
+      "pocketed": [],
+      "firstBallHit": null,
+      "scratch": false
+    },
+    {
+      "id": "straight-stun-object",
+      "hashMatch": true,
+      "frames": 9,
+      "maxPosDelta": 0,
+      "msPhase1": 6.322,
+      "msExtracted": 2.542,
+      "pocketed": [
+        1
+      ],
+      "firstBallHit": 1,
+      "scratch": false
+    },
+    {
+      "id": "thin-cut",
+      "hashMatch": true,
+      "frames": 145,
+      "maxPosDelta": 0,
+      "msPhase1": 15.774,
+      "msExtracted": 52.181,
+      "pocketed": [
+        3
+      ],
+      "firstBallHit": 3,
+      "scratch": false
+    },
+    {
+      "id": "bank-long-rail",
+      "hashMatch": true,
+      "frames": 255,
+      "maxPosDelta": 0,
+      "msPhase1": 31.559,
+      "msExtracted": 41.034,
+      "pocketed": [],
+      "firstBallHit": 2,
+      "scratch": false
+    },
+    {
+      "id": "draw",
+      "hashMatch": true,
+      "frames": 247,
+      "maxPosDelta": 0,
+      "msPhase1": 42.677,
+      "msExtracted": 50.426,
+      "pocketed": [],
+      "firstBallHit": 4,
+      "scratch": false
+    },
+    {
+      "id": "follow",
+      "hashMatch": true,
+      "frames": 247,
+      "maxPosDelta": 0,
+      "msPhase1": 47.582,
+      "msExtracted": 54.297,
+      "pocketed": [],
+      "firstBallHit": 5,
+      "scratch": false
+    },
+    {
+      "id": "english-side",
+      "hashMatch": true,
+      "frames": 252,
+      "maxPosDelta": 0,
+      "msPhase1": 51.373,
+      "msExtracted": 27.695,
+      "pocketed": [],
+      "firstBallHit": 6,
+      "scratch": false
+    },
+    {
+      "id": "combination",
+      "hashMatch": true,
+      "frames": 255,
+      "maxPosDelta": 0,
+      "msPhase1": 56.3,
+      "msExtracted": 36.019,
+      "pocketed": [],
+      "firstBallHit": 7,
+      "scratch": false
+    },
+    {
+      "id": "scratch-path",
+      "hashMatch": true,
+      "frames": 215,
+      "maxPosDelta": 0,
+      "msPhase1": 16.87,
+      "msExtracted": 14.534,
+      "pocketed": [
+        9
+      ],
+      "firstBallHit": 9,
+      "scratch": false
+    },
+    {
+      "id": "slow-creep",
+      "hashMatch": true,
+      "frames": 63,
+      "maxPosDelta": 0,
+      "msPhase1": 9.201,
+      "msExtracted": 8.801,
+      "pocketed": [],
+      "firstBallHit": null,
+      "scratch": false
+    },
+    {
+      "id": "cluster",
+      "hashMatch": true,
+      "frames": 227,
+      "maxPosDelta": 0,
+      "msPhase1": 74.704,
+      "msExtracted": 74.822,
+      "pocketed": [
+        2
+      ],
+      "firstBallHit": 1,
+      "scratch": false
+    },
+    {
+      "id": "near-jaw",
+      "hashMatch": true,
+      "frames": 222,
+      "maxPosDelta": 0,
+      "msPhase1": 32.697,
+      "msExtracted": 23.09,
+      "pocketed": [],
+      "firstBallHit": 11,
+      "scratch": false
+    },
+    {
+      "id": "extended-soft",
+      "hashMatch": true,
+      "frames": 222,
+      "maxPosDelta": 0,
+      "msPhase1": 26.597,
+      "msExtracted": 21.995,
+      "pocketed": [],
+      "firstBallHit": null,
+      "scratch": false
+    },
+    {
+      "id": "full-rack-breakish",
+      "hashMatch": true,
+      "frames": 206,
+      "maxPosDelta": 0,
+      "msPhase1": 236.1,
+      "msExtracted": 203.916,
+      "pocketed": [
+        11,
+        12
+      ],
+      "firstBallHit": 1,
+      "scratch": false
+    }
+  ],
+  "allExact": true
+}
