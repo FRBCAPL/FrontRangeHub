@@ -1,11 +1,12 @@
 # Play Pool — Architecture Source of Truth
 
-**Status:** Phase 2B complete (physics parity validated vs Phase 1 baseline). Phase 3+ requires explicit approval.  
-**Last updated:** 2026-11-29  
-**Checkpoints:** `phase0` → `phase1-accepted` → `phase2a` → `phase2b`  
+**Status:** Phase 2 **accepted** (operator smoke + parity). Phase 3 proposal ready — **no Phase 3 code until approved.**  
+**Last updated:** 2026-11-28  
+**Checkpoints:** `phase0` → `phase1-accepted` → `phase2a` → `phase2b` → `phase2-accepted`  
 **Run tests:** `npm run test:play-pool` from `FrontEnd/` (includes Phase 2B parity)  
 **Engine:** `tenball/engine/poolPhysics.js` — parity vs `architecture/validation/phase1EmbeddedPhysics.generated.js`  
-**Reports:** `PHASE1_REPORT.md`, `PHASE2A_REPORT.md`, `PHASE2B_REPORT.md`
+**Reports:** `PHASE1_REPORT.md`, `PHASE2A_REPORT.md`, `PHASE2B_REPORT.md`  
+**Next:** `PHASE3_PROPOSAL.md` (awaiting approval)
 
 This document is the permanent reference for Play Pool architecture. Future agents must follow it and must not invent a competing stack or skip phase gates.
 
@@ -95,10 +96,10 @@ GameSession controller (commands in → events + snapshots out)
 
 | Phase | Deliverable | Gate |
 | --- | --- | --- |
-| **1** | Behavior inventory, harness, docs, baselines | **DONE — await review** |
-| **2A** | Extract existing physics headless — no retune | Approval required |
-| **2B** | Parity validation vs pre-extract fixtures | Approval required |
-| **3** | Modular discipline rules | Approval required |
+| **1** | Behavior inventory, harness, docs, baselines | **ACCEPTED** |
+| **2A** | Extract existing physics headless — no retune | **ACCEPTED** |
+| **2B** | Parity validation vs pre-extract fixtures | **ACCEPTED** |
+| **3A–3E** | Modular discipline rules (see `PHASE3_PROPOSAL.md`) | Approval required (per subphase) |
 | **4** | Session controller + command interface | Approval required |
 | **5** | Reproducible sim + versioning + authority RNG | Approval required |
 | **6** | Serialization, restore, replay | Approval required |
@@ -119,6 +120,8 @@ GameSession controller (commands in → events + snapshots out)
 | `BASELINE_PERFORMANCE.md` | Phase 1 micro-benchmarks |
 | `PHASE1_REPORT.md` | Completion report |
 | `PHASE2_PROPOSAL.md` | Extraction plan + acceptance criteria |
+| `PHASE2A_REPORT.md` / `PHASE2B_REPORT.md` | Physics extract + parity |
+| `PHASE3_PROPOSAL.md` | Rules modularization plan (awaiting approval) |
 | `tests/` | Node regression / compliance harness |
 | `fixtures/` | Representative scenarios (documented) |
 
@@ -149,4 +152,4 @@ Legacy: `node src/components/tenball/eightBallLogic.test.js`
 - Bug fixes discovered during inventory (document only)
 - Multiplayer, Straight Pool, new player-facing features
 - New rendering or game frameworks
-- Proceeding to Phase 2 automatically
+- Proceeding to the next phase automatically

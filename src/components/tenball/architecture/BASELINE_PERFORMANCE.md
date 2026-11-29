@@ -15,6 +15,6 @@ Micro-benchmarks of **pure helpers only**. Full-frame physics FPS awaits Phase 2
 
 ## Limitations
 
-- No Canvas / rAF frame timing
-- `create*Rack` benches omitted: `gameRules.js` cannot load under Node ESM until `import './constants.js'` is approved
-- Use as relative baseline after Phase 2 extract
+- No Canvas / rAF frame timing / mobile break stutter (needs approved browser diagnostic)
+- Headless full-shot / break timings: see `fixtures/phase2b-perf-break.json` and parity suite
+- Use helper ops/sec as relative baseline only
