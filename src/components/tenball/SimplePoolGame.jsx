@@ -11,6 +11,7 @@ import { DEFAULT_MATCH, leadingWinner, matchLabel, matchWinLine, matchWonLabel, 
 import { nextGameAfterVotes } from './playAgain';
 import { planComputerShot, computerTakesTheTable } from './computerOpponent';
 import { PHASES, isBreak, isPlay, nextPhaseAfterShot, shouldEnablePushOut, canShowPushOut } from './turnStateMachine';
+import { classifyFoul } from './rules/common/fouls.js';
 import { createRack, getGameRules, spotMoneyBall, GAME_TEN, GAME_EIGHT, GAME_ONE_POCKET } from './gameRules';
 import { getPlayPoolAdminSettings } from './admin/playPoolAdminStore';
 import usePlayPoolPageVisitTracker from './visits/usePlayPoolPageVisitTracker';
@@ -874,98 +875,32 @@ const SimplePoolGame = ({
     confirmEightCallFromAim
   ]);
 
-  // Foul detection functions
+  // Foul detection — Phase 3A pure classifier (behavior-preserving).
   const detectFouls = useCallback(() => {
     debugLog('=== DETECT FOULS CALLED ===');
     debugLog('isPushOut in detectFouls:', isPushOut);
-    
-    if (isPushOut) {
-      // Only scratch is a foul during push out
-      debugLog('Push out detected in detectFouls - returning null (no foul)');
-      return null;
-    }
 
-    // Use the lowest ball that was on the table at the start of the shot
     const currentLowestBall = lowestNumberedBall || getLowestNumberedBall();
-    // 8-ball: use IDs captured at shoot time (pocketed object balls stay legal to have hit first)
     const legalIds = isEight ? legalIdsAtShotStartRef.current : null;
-    let foulDetected = null;
+    const disciplineFamily = isOnePocket ? 'onepocket' : (isEight ? 'eightball' : 'rotation');
+    const myPocket = targetPocketsRef.current?.[shotPlayer || gameState.currentPlayer] || null;
 
-    // Check for scratch (cue ball pocketed)
-    if (!gameState.cueBall.visible) {
-      debugLog('Foul detected - scratch (cue ball pocketed)');
-      foulDetected = 'scratch';
-    }
+    const foulDetected = classifyFoul({
+      isPushOut,
+      cueVisible: gameState.cueBall.visible,
+      phase: gameState.gamePhase,
+      firstBallHitId: firstBallHit,
+      contactMade,
+      railAfterContact: railContact,
+      objectCushionCount: breakCushionBallsRef.current.size,
+      cueCushionBeforeContact: cueRailBeforeContactRef.current,
+      balls: gameState.balls,
+      lowestBallId: currentLowestBall ? currentLowestBall.id : null,
+      legalObjectIds: legalIds,
+      disciplineFamily,
+      shooterTargetPocket: myPocket
+    });
 
-    // Break shot foul detection. A scratch is already recorded above.
-    if (gameState.gamePhase === 'break' && !foulDetected) {
-      const ballsPocketedThisShot = gameState.balls.filter(ball => 
-        ball.pocketed && !ball.wasPocketedBeforeShot
-      );
-      const cushionsHit = breakCushionBallsRef.current.size;
-      const myPocket = targetPocketsRef.current?.[shotPlayer || gameState.currentPlayer];
-      const scoredOwnOnBreak = isOnePocket && myPocket && ballsPocketedThisShot.some(
-        (ball) => ball.pocketedPocket === myPocket
-      );
-
-      if (isOnePocket) {
-        // CSI 5-4: pocket in your target OR cue contacts a ball then a cushion (cue or object).
-        if (!firstBallHit && !contactMade) {
-          foulDetected = 'no_contact';
-        } else if (!scoredOwnOnBreak && !railContact && cushionsHit < 1) {
-          // After contact, need cue or object to a cushion (railContact covers that) unless own pocket scored.
-          foulDetected = 'break_insufficient_cushions';
-        }
-      } else if (cueRailBeforeContactRef.current) {
-        debugLog('Break foul detected - cue ball hit a cushion before contacting the rack');
-        foulDetected = 'break_cushion_first';
-      } else if (!isEight && firstBallHit && firstBallHit !== 1) {
-        debugLog('Break foul detected - did not hit 1-ball first. Hit:', firstBallHit);
-        foulDetected = 'break_wrong_ball_first';
-      } else if (isEight && !firstBallHit && !contactMade) {
-        foulDetected = 'no_contact';
-      } else if (ballsPocketedThisShot.length === 0 && cushionsHit < 4) {
-        debugLog('Break foul detected - no ball pocketed and only', cushionsHit, 'object balls hit cushions');
-        foulDetected = 'break_insufficient_cushions';
-      }
-    }
-
-    // Wrong ball first: rotation games hit lowest; 8-ball hits legal group / open-table ball.
-    // One Pocket: all object balls are legal — no wrong-ball-first.
-    if (!foulDetected && firstBallHit && gameState.gamePhase !== 'break' && !isOnePocket) {
-      if (isEight) {
-        if (!Array.isArray(legalIds) || !legalIds.includes(firstBallHit)) {
-          debugLog('Wrong ball first foul (8-ball) - Hit:', firstBallHit, 'Legal:', legalIds);
-          foulDetected = 'wrong_ball_first';
-        }
-      } else if (currentLowestBall && firstBallHit !== currentLowestBall.id) {
-        debugLog('Wrong ball first foul - Hit:', firstBallHit, 'Lowest:', currentLowestBall.id);
-        foulDetected = 'wrong_ball_first';
-      }
-    }
-    
-    // Check if no contact was made at all (player missed all balls)
-    if (!foulDetected && !contactMade && !isPushOut && gameState.gamePhase !== 'break') {
-      debugLog('Foul detected - no contact made with any ball');
-      debugLog('isPushOut in no_contact check:', isPushOut);
-      foulDetected = 'no_contact';
-    }
-
-    // Check if no rail contact AND no ball was pocketed after contact
-    if (!foulDetected && contactMade && !railContact) {
-      // Check if ANY ball was pocketed during this shot
-      const ballsPocketedThisShot = gameState.balls.filter(ball => 
-        ball.pocketed && !ball.wasPocketedBeforeShot
-      );
-      
-      // If no ball was pocketed AND no rail contact occurred, it's a foul
-      if (ballsPocketedThisShot.length === 0) {
-        debugLog('Foul detected - no rail contact and no ball pocketed. Contact made:', contactMade, 'Rail contact:', railContact, 'First ball hit:', firstBallHit);
-        debugLog('isPushOut in no_rail_contact check:', isPushOut);
-        foulDetected = 'no_rail_contact';
-      }
-    }
-    
     debugLog('Foul detection check - Contact made:', contactMade, 'Rail contact:', railContact, 'First ball hit:', firstBallHit, 'Foul detected:', foulDetected);
     debugLog('Current lowest ball:', currentLowestBall ? currentLowestBall.id : 'none');
 

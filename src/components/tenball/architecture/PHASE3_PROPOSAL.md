@@ -1,8 +1,8 @@
 # Phase 3 Proposal — Modular Discipline Rules
 
-**Status:** Proposal only — **no production implementation authorized.**  
-**Prerequisite:** Phase 2A + 2B accepted; operator manual smoke complete.  
-**Related:** `PLAY_POOL_ARCHITECTURE.md`, `RULES_COMPLIANCE.md`, `BEHAVIOR_INVENTORY.md`, `PHASE2B_REPORT.md`
+**Status:** Overall direction **approved**. **Phase 3A implemented** (see `PHASE3A_REPORT.md`). Phases 3B–3E await separate approval.  
+**Prerequisite:** Phase 2 accepted; operator manual smoke complete.  
+**Related:** `PLAY_POOL_ARCHITECTURE.md`, `RULES_COMPLIANCE.md`, `BEHAVIOR_INVENTORY.md`, `PHASE2B_REPORT.md`, `PHASE3A_REPORT.md`
 
 ---
 
@@ -328,7 +328,7 @@ No Straight/Bank modules in Phase 3.
 
 ## 10. Migration sequence (detailed)
 
-### 3A — Contracts only (+ thin adapter skeleton)
+### 3A — Contracts only (+ thin adapter skeleton) — **DONE** (`PHASE3A_REPORT.md`)
 
 **Deliverables**
 - Documented/ typed contracts: `PhysicalShotResult`, `RulesState`, `RulesOutcome`, `DecisionRequest`
