@@ -1,6 +1,6 @@
 # Play Pool — Baseline Performance (Phase 1)
 
-Captured: 2026-11-29T02:14:24.769Z
+Captured: 2026-11-29T02:27:48.502Z
 Node: v20.14.0
 Platform: win32 x64
 
@@ -8,10 +8,10 @@ Micro-benchmarks of **pure helpers only**. Full-frame physics FPS awaits Phase 2
 
 | Helper | Iterations | Time (ms) | Ops/sec |
 | --- | ---: | ---: | ---: |
-| feltDrag | 200000 | 4.84 | 41290749 |
-| englishFromControl | 200000 | 23.01 | 8692213 |
-| eightPocketOutcome | 50000 | 30.91 | 1617636 |
-| timingMeter+error | 100000 | 17.1 | 5847201 |
+| feltDrag | 200000 | 4.64 | 43126685 |
+| englishFromControl | 200000 | 20.3 | 9852896 |
+| eightPocketOutcome | 50000 | 29.77 | 1679769 |
+| timingMeter+error | 100000 | 8.71 | 11482638 |
 
 ## Limitations
 

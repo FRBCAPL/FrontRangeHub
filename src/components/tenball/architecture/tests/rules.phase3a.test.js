@@ -324,11 +324,12 @@ describe('Phase 3A three-foul & push-out primitives', () => {
 
 describe('Phase 3A outcome ordering & pending decisions', () => {
   it('sorts by precedence', () => {
+    const state = createInitialRulesState('tenball');
     const mixed = [
       rulesEvent({ type: 'note' }),
       switchShooter(2),
       foulOutcome('scratch', 1),
-      requestPushOutDecision(2),
+      requestPushOutDecision(2, state),
       scoreDelta(1, 1, 'pocket')
     ];
     const sorted = sortOutcomes(mixed);
@@ -337,49 +338,67 @@ describe('Phase 3A outcome ordering & pending decisions', () => {
     assert.equal(sorted[2].type, OUTCOME_TYPES.SCORE_DELTA);
   });
 
-  it('keeps multiple score/owe deltas; drops extra terminals', () => {
-    const { ordered, notes } = resolveOutcomeConflicts([
+  it('keeps multiple score/owe deltas; rejects contradictory terminals', () => {
+    const ok = resolveOutcomeConflicts([
       scoreDelta(1, 2, 'a'),
       scoreDelta(1, -1, 'b'),
       oweDelta(2, 1, 'owe'),
+      rackWin(1, 'race')
+    ]);
+    assert.equal(ok.ok, true);
+    assert.equal(ok.ordered.filter((o) => o.type === OUTCOME_TYPES.SCORE_DELTA).length, 2);
+
+    const bad = resolveOutcomeConflicts([
       rackWin(1, 'race'),
       gameLoss(2, 'three-foul')
     ]);
-    assert.equal(ordered.filter((o) => o.type === OUTCOME_TYPES.SCORE_DELTA).length, 2);
-    assert.equal(ordered.filter((o) => o.type === OUTCOME_TYPES.OWE_DELTA).length, 1);
-    assert.equal(
-      ordered.filter(
-        (o) => o.type === OUTCOME_TYPES.RACK_WIN || o.type === OUTCOME_TYPES.GAME_LOSS
-      ).length,
-      1
-    );
-    assert.ok(notes.includes('dropped-extra-terminal'));
+    assert.equal(bad.ok, false);
+    assert.ok(bad.errors.includes('contradictory-terminals'));
+  });
+
+  it('rejects contradictory turn control (no silent last-wins)', () => {
+    const bad = resolveOutcomeConflicts([
+      switchShooter(2),
+      ballInHand(2, 'anywhere'),
+      switchShooter(1)
+    ]);
+    assert.equal(bad.ok, false);
+    assert.ok(bad.errors.includes('contradictory-switch-shooter'));
   });
 
   it('pending decision is explicit state after apply', () => {
     const state = createInitialRulesState('tenball', { shooter: 1, phase: 'play' });
     const plan = planApplyOutcomes(state, [
-      continueShooter(),
-      requestPushOutDecision(2),
-      spotBalls([10], 'illegal-call')
+      requestPushOutDecision(2, state)
     ]);
+    assert.equal(plan.ok, true);
     assert.equal(plan.awaitingDecision, true);
     assert.equal(plan.pendingDecision.kind, DECISION_KINDS.PUSH_OUT_ACCEPT_RETURN);
     assert.equal(plan.pendingDecision.toPlayer, 2);
+    assert.ok(plan.pendingDecision.id);
     assert.ok(batchRequiresDecision(plan.appliedOutcomes));
     assertSerializable(plan.nextRulesState);
     assert.deepEqual(snapshotRulesState(plan.nextRulesState), plan.nextRulesState);
 
     const after = planApplyDecision(plan.nextRulesState, [switchShooter(1)]);
+    assert.equal(after.ok, true);
     assert.equal(after.pendingDecision, null);
     assert.equal(after.nextRulesState.shooter, 1);
   });
 
   it('illegal-pocket decision contract', () => {
     const state = createInitialRulesState('tenball');
-    const plan = planApplyOutcomes(state, [requestIllegalPocketDecision(2, [5, 7])]);
+    const plan = planApplyOutcomes(state, [requestIllegalPocketDecision(2, [5, 7], state)]);
+    assert.equal(plan.ok, true);
     assert.equal(plan.pendingDecision.kind, DECISION_KINDS.ILLEGAL_POCKET_ACCEPT);
     assert.deepEqual(plan.pendingDecision.payload.balls, [5, 7]);
+  });
+
+  it('rejects patchState shooter bypass', () => {
+    const state = createInitialRulesState('tenball');
+    const plan = planApplyOutcomes(state, [patchState({ shooter: 2 })]);
+    assert.equal(plan.ok, false);
+    assert.ok(plan.errors.some((e) => e.includes('patch-state-forbidden:shooter')));
   });
 
   it('One Pocket-like multi-outcome batch applies atomically', () => {
@@ -397,11 +416,12 @@ describe('Phase 3A outcome ordering & pending decisions', () => {
       switchShooter(2),
       ballInHand(2, 'kitchen')
     ]);
+    assert.equal(plan.ok, true);
     assert.equal(JSON.stringify(state), before);
     assert.equal(plan.nextRulesState.onePocket.owed[1], 1);
     assert.equal(plan.nextRulesState.scores[1], -1);
     assert.equal(plan.nextRulesState.shooter, 2);
     assert.equal(plan.nextRulesState.consecutiveFouls[1], 1);
-    assert.ok(plan.presentationHints.some((h) => h.kind === 'spot-balls'));
+    assert.ok(plan.tableHints.some((h) => h.kind === 'spot-balls'));
   });
 });

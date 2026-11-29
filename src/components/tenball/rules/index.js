@@ -1,8 +1,6 @@
 /**
- * Play Pool rules package — Phase 3A public surface.
- * Independent of React, Canvas, DOM, Supabase, audio, coaching.
+ * Play Pool rules package — Phase 3A/3B public surface.
  */
-
 export {
   RULES_CONTRACT_VERSION,
   DISCIPLINE_IDS,
@@ -31,17 +29,24 @@ export {
   rackWin,
   gameLoss,
   rerack,
-  rulesEvent
+  rulesEvent,
+  setConsecutiveFouls,
+  setThreeFoulWarned
 } from './outcome.js';
 
 export {
   OUTCOME_PRECEDENCE,
   sortOutcomes,
   resolveOutcomeConflicts,
-  batchRequiresDecision
+  batchRequiresDecision,
+  OutcomeBatchError
 } from './ordering.js';
 
-export { applyOutcomes, clearPendingDecision } from './applyOutcomes.js';
+export {
+  applyOutcomes,
+  tryApplyOutcomes,
+  clearPendingDecision
+} from './applyOutcomes.js';
 
 export {
   assertSerializable,
@@ -68,7 +73,41 @@ export {
 } from './common/pushOut.js';
 
 export {
+  detectIllegalCallPocketIds,
+  calledShotMade
+} from './common/callShot.js';
+
+export {
+  evaluateRotationShot,
+  applyRotationDecision,
+  isLegalMoneyWin
+} from './common/rotation.js';
+
+export {
+  PATCH_STATE_ALLOWED_KEYS,
+  PATCH_STATE_FORBIDDEN_KEYS,
+  validateOutcomeBatch,
+  checkRulesStateInvariants
+} from './invariants.js';
+
+export {
+  createDecisionId,
+  authorizePlayerDecision,
+  resetDecisionSeqForTests
+} from './decisions.js';
+
+export {
   planApplyOutcomes,
   planApplyDecision,
+  planAuthorizedDecision,
   snapshotRulesState
 } from './host/applyOutcomesAdapter.js';
+
+export {
+  commitRotationPlan,
+  buildRotationEvalInput
+} from './host/rotationCommit.js';
+
+export { getDisciplineRules, listDisciplineRules } from './registry.js';
+export { nineBallRules } from './nineBall.js';
+export { tenBallRules } from './tenBall.js';

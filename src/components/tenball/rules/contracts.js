@@ -115,6 +115,7 @@ export const DECISION_KINDS = Object.freeze({
  * @property {{1:number,2:number}} consecutiveFouls
  * @property {{1:boolean,2:boolean}} threeFoulWarned
  * @property {PendingDecision|null} pendingDecision
+ * @property {number} stateVersion  monotonic; for stale decision rejection
  * @property {object} [call]
  * @property {object} [pushOut]
  * @property {object} [rotation]
@@ -166,6 +167,7 @@ export function createInitialRulesState(disciplineId, partial = {}) {
     consecutiveFouls: { 1: 0, 2: 0, ...(partial.consecutiveFouls || {}) },
     threeFoulWarned: { 1: false, 2: false, ...(partial.threeFoulWarned || {}) },
     pendingDecision: partial.pendingDecision ?? null,
+    stateVersion: partial.stateVersion ?? 0,
     call: partial.call ?? { ballId: null, pocketId: null },
     pushOut: {
       available: false,

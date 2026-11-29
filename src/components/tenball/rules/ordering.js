@@ -1,24 +1,11 @@
 /**
- * Outcome ordering, precedence, and conflict resolution for Phase 3A.
+ * Outcome ordering + conflict validation (Phase 3B).
  *
- * Guarantees:
- * - Explicit ordering so fouls, scoring, spotting, and wins do not race.
- * - Related authoritative transitions are applied atomically by applyOutcomes.
- *
- * Precedence (lower rank applied first within a sorted batch):
- * 1. request-decision — shot may not fully resolve; halt further play outcomes
- * 2. game-loss / rack-win — terminal
- * 3. foul
- * 4. warning
- * 5. score-delta / owe-delta
- * 6. spot-balls / rerack
- * 7. ball-in-hand
- * 8. switch-shooter / continue-shooter / push-out-offer
- * 9. patch-state
- * 10. event (informational; never authoritative alone)
+ * Contradictory authoritative outcomes are **rejected**, not silently repaired.
+ * Multiple scoring / spotting / events remain allowed when valid.
  */
-
 import { OUTCOME_TYPES } from './contracts.js';
+import { validateOutcomeBatch } from './invariants.js';
 
 export const OUTCOME_PRECEDENCE = Object.freeze({
   [OUTCOME_TYPES.REQUEST_DECISION]: 1,
@@ -56,66 +43,78 @@ export function sortOutcomes(outcomes) {
 }
 
 /**
- * Conflict resolution policy for a single shot batch.
- * - At most one terminal outcome (game-loss or rack-win); first by precedence/order wins.
- * - At most one pending request-decision; first wins; remaining decisions dropped.
- * - switch-shooter and continue-shooter: last turn-control outcome wins.
- * - Multiple score/owe deltas are all kept (Straight / One Pocket).
- * - Events are all kept.
- *
+ * Validate then order a batch.
  * @param {object[]} outcomes
- * @returns {{ ordered: object[], notes: string[] }}
+ * @param {{ state?: object }} [opts]
+ * @returns {{ ok: true, ordered: object[], notes: string[] } | { ok: false, errors: string[], notes: string[] }}
  */
-export function resolveOutcomeConflicts(outcomes) {
-  const notes = [];
-  const sorted = sortOutcomes(outcomes);
+export function resolveOutcomeConflicts(outcomes, opts = {}) {
+  const validation = validateOutcomeBatch(outcomes || [], opts);
+  if (!validation.ok) {
+    return { ok: false, errors: validation.errors, notes: validation.notes || [] };
+  }
+
+  const sorted = sortOutcomes(outcomes || []);
+  const notes = [...(validation.notes || [])];
+
+  // Deduplicate identical switch-shooter / continue (same semantics) — only after
+  // validation proved they are not contradictory.
   const ordered = [];
-  let sawTerminal = false;
-  let sawDecision = false;
-  let lastTurnControl = null;
+  let sawSwitch = false;
+  let sawContinue = false;
+  let sawPushOffer = false;
 
   for (const o of sorted) {
     const t = o?.type;
-    if (t === OUTCOME_TYPES.REQUEST_DECISION) {
-      if (sawDecision) {
-        notes.push('dropped-extra-request-decision');
+    if (t === OUTCOME_TYPES.SWITCH_SHOOTER) {
+      if (sawSwitch) {
+        notes.push('collapsed-duplicate-switch-shooter');
         continue;
       }
-      sawDecision = true;
+      sawSwitch = true;
       ordered.push(o);
       continue;
     }
-    if (t === OUTCOME_TYPES.GAME_LOSS || t === OUTCOME_TYPES.RACK_WIN) {
-      if (sawTerminal) {
-        notes.push('dropped-extra-terminal');
+    if (t === OUTCOME_TYPES.CONTINUE_SHOOTER) {
+      if (sawContinue) {
+        notes.push('collapsed-duplicate-continue-shooter');
         continue;
       }
-      sawTerminal = true;
+      sawContinue = true;
       ordered.push(o);
       continue;
     }
-    if (
-      t === OUTCOME_TYPES.SWITCH_SHOOTER
-      || t === OUTCOME_TYPES.CONTINUE_SHOOTER
-      || t === OUTCOME_TYPES.PUSH_OUT_OFFER
-    ) {
-      lastTurnControl = o;
+    if (t === OUTCOME_TYPES.PUSH_OUT_OFFER) {
+      if (sawPushOffer) {
+        notes.push('collapsed-duplicate-push-out-offer');
+        continue;
+      }
+      sawPushOffer = true;
+      ordered.push(o);
       continue;
     }
     ordered.push(o);
   }
 
-  if (lastTurnControl) ordered.push(lastTurnControl);
-
-  // If a pending decision is required, turn-control may still be recorded but
-  // play must not continue until the decision is resolved (session/host duty).
-  return { ordered, notes };
+  return { ok: true, ordered, notes };
 }
 
 /**
- * True when the batch leaves the game awaiting an authorized player response.
  * @param {object[]} outcomes
  */
 export function batchRequiresDecision(outcomes) {
   return outcomes.some((o) => o?.type === OUTCOME_TYPES.REQUEST_DECISION);
+}
+
+export class OutcomeBatchError extends Error {
+  /**
+   * @param {string[]} errors
+   * @param {string[]} [notes]
+   */
+  constructor(errors, notes = []) {
+    super(`Invalid rules outcome batch: ${errors.join(', ')}`);
+    this.name = 'OutcomeBatchError';
+    this.errors = errors;
+    this.notes = notes;
+  }
 }

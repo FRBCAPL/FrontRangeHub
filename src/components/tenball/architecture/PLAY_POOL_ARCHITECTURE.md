@@ -1,13 +1,13 @@
 # Play Pool — Architecture Source of Truth
 
-**Status:** Phase 3A **complete** (rules contracts + shared foul primitives). Phase 3B+ requires explicit approval.  
+**Status:** Phase 3B **complete** (9/10 rules path + hardened outcome validation). Phase 3C+ requires explicit approval.  
 **Last updated:** 2026-11-28  
-**Checkpoints:** `phase0` → `phase1-accepted` → `phase2a` → `phase2b` → `phase2-accepted` → `phase3a`  
-**Run tests:** `npm run test:play-pool` from `FrontEnd/` (physics parity + Phase 3A rules)  
-**Engine:** `tenball/engine/poolPhysics.js` — parity vs `architecture/validation/phase1EmbeddedPhysics.generated.js`  
-**Rules:** `tenball/rules/` — contracts, outcomes, foul/three-foul/push-out primitives  
-**Reports:** `PHASE1_REPORT.md`, `PHASE2A_REPORT.md`, `PHASE2B_REPORT.md`, `PHASE3A_REPORT.md`  
-**Next:** Phase 3B (9/10 extraction) — awaiting approval (`PHASE3_PROPOSAL.md`)
+**Checkpoints:** `…` → `phase3a-accepted` → `phase3b`  
+**Run tests:** `npm run test:play-pool` from `FrontEnd/`  
+**Engine:** `tenball/engine/poolPhysics.js` (frozen in Phase 3)  
+**Rules:** `tenball/rules/` — contracts, validation, nineBall/tenBall modules  
+**Reports:** `PHASE3A_REPORT.md`, `PHASE3B_REPORT.md`  
+**Next:** Phase 3C (8-ball) — awaiting approval
 
 This document is the permanent reference for Play Pool architecture. Future agents must follow it and must not invent a competing stack or skip phase gates.
 
@@ -43,25 +43,26 @@ Play Pool is evolving from instructional browser games into a **commercial multi
 
 ---
 
-## 3. Current architecture (as of Phase 3A)
+## 3. Current architecture (as of Phase 3B)
 
 ```
 TenBallTutorial / GameModeSelector / admin / visits
         │
         ▼
-SimplePoolGame.jsx  ← UI + AI + tips + settle application + rAF + prediction@20
-        │
+SimplePoolGame.jsx  ← UI + AI + tips + rAF + prediction@20
+        │              9/10 settle → rules once; 8 / One Pocket → legacy settle
         ├── Canvas 2D render
-        ├── engine/poolPhysics.js     ← headless live physics @16 (frozen in Phase 3)
-        ├── rules/                    ← Phase 3A contracts + classifyFoul + applyOutcomes
-        │     ├── common/fouls|threeFoul|pushOut
-        │     └── host/applyOutcomesAdapter  (boundary for Phase 4 session)
-        ├── constants.js / gameRules / eightBallLogic / onePocketLogic / turnStateMachine
-        ├── computerOpponent.js
-        └── shotTimingDifficulty.js (policy)
+        ├── engine/poolPhysics.js     ← frozen
+        ├── rules/
+        │     ├── contracts / ordering / invariants / decisions
+        │     ├── common/fouls|threeFoul|pushOut|callShot|rotation
+        │     ├── nineBall.js / tenBall.js
+        │     └── host/applyOutcomesAdapter + rotationCommit
+        ├── eightBallLogic / onePocketLogic (still host-driven for 8 / OP)
+        └── policy / AI / constants
 ```
 
-**Progress:** Physics headless. Foul *classification* is pure and Node-tested. Full discipline settle still mostly in the host (3B–3D). `RulesState.pendingDecision` is the contract for mid-shot decisions. Phase 4 session will own authoritative apply.
+**Progress:** 9-Ball and 10-Ball physical + rules evaluation run outside React. Outcome batches are validated (reject, don’t silently last-wins). Phase 4 will atomically commit rules + table.
 
 ---
 
@@ -102,8 +103,8 @@ GameSession controller (commands in → events + snapshots out)
 | **1** | Behavior inventory, harness, docs, baselines | **ACCEPTED** |
 | **2A** | Extract existing physics headless — no retune | **ACCEPTED** |
 | **2B** | Parity validation vs pre-extract fixtures | **ACCEPTED** |
-| **3A** | Rules contracts, outcomes, pending decisions, shared foul primitives | **COMPLETE — await review** |
-| **3B** | 9-Ball / 10-Ball extraction | Approval required |
+| **3A** | Rules contracts, outcomes, pending decisions, shared foul primitives | **ACCEPTED** |
+| **3B** | 9-Ball / 10-Ball extraction + conflict hardening | **COMPLETE — await review** |
 | **3C** | 8-Ball extraction | Approval required |
 | **3D** | One Pocket extraction | Approval required |
 | **3E** | Cross-discipline parity; retire legacy settle | Approval required |
@@ -130,6 +131,7 @@ GameSession controller (commands in → events + snapshots out)
 | `PHASE2A_REPORT.md` / `PHASE2B_REPORT.md` | Physics extract + parity |
 | `PHASE3_PROPOSAL.md` | Rules modularization plan (direction approved) |
 | `PHASE3A_REPORT.md` | Contracts + shared foul primitives completion |
+| `PHASE3B_REPORT.md` | 9/10 extraction + conflict rejection |
 | `tests/` | Node regression / compliance harness |
 | `fixtures/` | Representative scenarios (documented) |
 

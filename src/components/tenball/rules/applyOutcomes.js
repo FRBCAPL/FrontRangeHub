@@ -1,17 +1,24 @@
 /**
  * Pure atomic applicator: RulesState + RulesOutcome[] → next RulesState.
- * Does not mutate inputs. Does not run UI / audio / coaching.
+ * Rejects invalid batches (OutcomeBatchError). Does not mutate inputs.
  */
 import { OUTCOME_TYPES, structuredCloneSafe } from './contracts.js';
-import { resolveOutcomeConflicts, batchRequiresDecision } from './ordering.js';
+import {
+  resolveOutcomeConflicts,
+  batchRequiresDecision,
+  OutcomeBatchError
+} from './ordering.js';
+import { checkRulesStateInvariants, PATCH_STATE_ALLOWED_KEYS } from './invariants.js';
 
 /**
  * @typedef {object} ApplyResult
+ * @property {true} ok
  * @property {import('./contracts.js').RulesState} state
  * @property {object[]} applied
  * @property {string[]} notes
  * @property {boolean} awaitingDecision
- * @property {object[]} presentationHints  // non-authoritative; host maps to tips/splash/audio
+ * @property {object[]} presentationHints
+ * @property {object[]} tableHints  physical-table intents for future atomic session commit
  */
 
 /**
@@ -21,14 +28,25 @@ import { resolveOutcomeConflicts, batchRequiresDecision } from './ordering.js';
  * @returns {ApplyResult}
  */
 export function applyOutcomes(state, outcomes) {
-  const { ordered, notes } = resolveOutcomeConflicts(outcomes || []);
+  const resolved = resolveOutcomeConflicts(outcomes || [], { state });
+  if (!resolved.ok) {
+    throw new OutcomeBatchError(resolved.errors, resolved.notes);
+  }
+  const { ordered, notes } = resolved;
   const next = structuredCloneSafe(state);
+  if (typeof next.stateVersion !== 'number') next.stateVersion = 0;
   const presentationHints = [];
+  /** @type {object[]} */
+  const tableHints = [];
 
   for (const o of ordered) {
     switch (o.type) {
       case OUTCOME_TYPES.PATCH_STATE: {
-        Object.assign(next, o.patch || {});
+        const patch = o.patch || {};
+        for (const key of Object.keys(patch)) {
+          if (!PATCH_STATE_ALLOWED_KEYS.includes(key)) continue;
+          next[key] = structuredCloneSafe(patch[key]);
+        }
         break;
       }
       case OUTCOME_TYPES.SCORE_DELTA: {
@@ -50,8 +68,6 @@ export function applyOutcomes(state, outcomes) {
         break;
       }
       case OUTCOME_TYPES.FOUL: {
-        // Consecutive-foul counters are patched explicitly by discipline/common
-        // primitives (three-foul enabled only). FOUL itself is interpretive + hint.
         presentationHints.push({
           kind: 'foul',
           code: o.code,
@@ -64,7 +80,12 @@ export function applyOutcomes(state, outcomes) {
         if (o.code === 'three-foul-warning' && o.player) {
           next.threeFoulWarned = { ...next.threeFoulWarned, [o.player]: true };
         }
-        presentationHints.push({ kind: 'warning', code: o.code, player: o.player, detail: o.detail });
+        presentationHints.push({
+          kind: 'warning',
+          code: o.code,
+          player: o.player,
+          detail: o.detail
+        });
         break;
       }
       case OUTCOME_TYPES.SWITCH_SHOOTER: {
@@ -72,13 +93,17 @@ export function applyOutcomes(state, outcomes) {
         break;
       }
       case OUTCOME_TYPES.CONTINUE_SHOOTER: {
-        // no shooter change
         break;
       }
       case OUTCOME_TYPES.BALL_IN_HAND: {
         next.pushOut = { ...(next.pushOut || {}), available: next.pushOut?.available ?? false };
         presentationHints.push({
           kind: 'ball-in-hand',
+          player: o.player,
+          region: o.region || 'anywhere'
+        });
+        tableHints.push({
+          kind: 'ball-in-hand-placement',
           player: o.player,
           region: o.region || 'anywhere'
         });
@@ -109,13 +134,22 @@ export function applyOutcomes(state, outcomes) {
         next.pendingDecision = null;
         break;
       }
-      case OUTCOME_TYPES.SPOT_BALLS:
-      case OUTCOME_TYPES.RERACK: {
+      case OUTCOME_TYPES.SPOT_BALLS: {
         presentationHints.push({
           kind: o.type,
           ids: o.ids ? [...o.ids] : undefined,
           reason: o.reason
         });
+        tableHints.push({
+          kind: 'spot-balls',
+          ids: o.ids ? [...o.ids] : [],
+          reason: o.reason
+        });
+        break;
+      }
+      case OUTCOME_TYPES.RERACK: {
+        presentationHints.push({ kind: o.type, reason: o.reason });
+        tableHints.push({ kind: 'rerack', reason: o.reason });
         break;
       }
       case OUTCOME_TYPES.EVENT: {
@@ -127,22 +161,45 @@ export function applyOutcomes(state, outcomes) {
     }
   }
 
+  next.stateVersion = (next.stateVersion || 0) + 1;
+  const inv = checkRulesStateInvariants(next);
+  if (inv.length) {
+    throw new OutcomeBatchError(inv, notes);
+  }
+
   return {
+    ok: true,
     state: next,
     applied: ordered,
     notes,
     awaitingDecision: Boolean(next.pendingDecision) || batchRequiresDecision(ordered),
-    presentationHints
+    presentationHints,
+    tableHints
   };
 }
 
 /**
- * Clear pending decision after an authorized PlayerDecision is accepted by rules.
- * (Full applyDecision lives in discipline modules in 3B+; this is the state hook.)
+ * Safe apply that returns `{ ok:false }` instead of throwing.
+ * @param {import('./contracts.js').RulesState} state
+ * @param {object[]} outcomes
+ */
+export function tryApplyOutcomes(state, outcomes) {
+  try {
+    return applyOutcomes(state, outcomes);
+  } catch (err) {
+    if (err instanceof OutcomeBatchError) {
+      return { ok: false, errors: err.errors, notes: err.notes || [] };
+    }
+    throw err;
+  }
+}
+
+/**
  * @param {import('./contracts.js').RulesState} state
  */
 export function clearPendingDecision(state) {
   const next = structuredCloneSafe(state);
   next.pendingDecision = null;
+  next.stateVersion = (next.stateVersion || 0) + 1;
   return next;
 }

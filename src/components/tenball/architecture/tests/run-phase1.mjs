@@ -16,7 +16,8 @@ const tests = [
   'rules.compliance.test.js',
   'poolPhysics.behavior.test.js',
   'physicsParity.phase2b.test.js',
-  'rules.phase3a.test.js'
+  'rules.phase3a.test.js',
+  'rules.phase3b.test.js'
 ].map((f) => join(dir, f));
 
 const unit = spawnSync(process.execPath, ['--test', ...tests], { stdio: 'inherit' });

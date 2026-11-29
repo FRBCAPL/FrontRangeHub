@@ -2,6 +2,7 @@
  * Builders for RulesOutcome objects. Pure factories — no side effects.
  */
 import { OUTCOME_TYPES, DECISION_KINDS } from './contracts.js';
+import { createDecisionId } from './decisions.js';
 
 /** @typedef {import('./contracts.js').PlayerId} PlayerId */
 
@@ -35,9 +36,14 @@ export function pushOutOffer(player) {
  * @param {PlayerId} decision.toPlayer
  * @param {string[]} decision.options
  * @param {object} [decision.payload]
- * @param {string} [decision.id]
+ * @param {string} [decision.id] required for production; auto-filled if state passed
+ * @param {import('./contracts.js').RulesState} [decision.state] used to mint id when missing
  */
 export function requestDecision(decision) {
+  const id = decision.id || (decision.state ? createDecisionId(decision.state) : null);
+  if (!id) {
+    throw new Error('requestDecision requires decision.id or decision.state for id minting');
+  }
   return {
     type: OUTCOME_TYPES.REQUEST_DECISION,
     decision: {
@@ -45,7 +51,7 @@ export function requestDecision(decision) {
       toPlayer: decision.toPlayer,
       options: [...decision.options],
       payload: decision.payload ? { ...decision.payload } : undefined,
-      id: decision.id
+      id
     }
   };
 }
@@ -83,20 +89,31 @@ export function rulesEvent(event) {
 }
 
 /** Convenience: push-out accept/return card for incoming player. */
-export function requestPushOutDecision(toPlayer) {
+export function requestPushOutDecision(toPlayer, state) {
   return requestDecision({
     kind: DECISION_KINDS.PUSH_OUT_ACCEPT_RETURN,
     toPlayer,
-    options: ['accept-table', 'return-shot']
+    options: ['accept-table', 'return-shot'],
+    state
   });
 }
 
 /** Convenience: illegal call-shot accept / shooter-again. */
-export function requestIllegalPocketDecision(toPlayer, balls = []) {
+export function requestIllegalPocketDecision(toPlayer, balls = [], state) {
   return requestDecision({
     kind: DECISION_KINDS.ILLEGAL_POCKET_ACCEPT,
     toPlayer,
     options: ['accept-table', 'shooter-again'],
-    payload: { balls: [...balls] }
+    payload: { balls: [...balls] },
+    state
   });
+}
+
+/** Dedicated foul-count helpers (prefer over open-ended patch for counters). */
+export function setConsecutiveFouls(consecutiveFouls) {
+  return patchState({ consecutiveFouls: { ...consecutiveFouls } });
+}
+
+export function setThreeFoulWarned(threeFoulWarned) {
+  return patchState({ threeFoulWarned: { ...threeFoulWarned } });
 }

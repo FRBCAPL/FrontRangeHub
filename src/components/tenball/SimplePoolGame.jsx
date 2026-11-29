@@ -12,7 +12,15 @@ import { nextGameAfterVotes } from './playAgain';
 import { planComputerShot, computerTakesTheTable } from './computerOpponent';
 import { PHASES, isBreak, isPlay, nextPhaseAfterShot, shouldEnablePushOut, canShowPushOut } from './turnStateMachine';
 import { classifyFoul } from './rules/common/fouls.js';
-import { createRack, getGameRules, spotMoneyBall, GAME_TEN, GAME_EIGHT, GAME_ONE_POCKET } from './gameRules';
+import {
+  getDisciplineRules,
+  planApplyOutcomes,
+  planAuthorizedDecision,
+  buildRotationEvalInput,
+  commitRotationPlan,
+  DECISION_KINDS
+} from './rules/index.js';
+import { createRack, getGameRules, spotMoneyBall, GAME_TEN, GAME_NINE, GAME_EIGHT, GAME_ONE_POCKET } from './gameRules';
 import { getPlayPoolAdminSettings } from './admin/playPoolAdminStore';
 import usePlayPoolPageVisitTracker from './visits/usePlayPoolPageVisitTracker';
 import {
@@ -282,6 +290,15 @@ const SimplePoolGame = ({
   const threeFoulRule = rules.threeFoulRule !== false;
   const isEight = gameType === GAME_EIGHT || rules.groups;
   const isOnePocket = gameType === GAME_ONE_POCKET || !!rules.onePocket;
+  const isRotation = !isEight && !isOnePocket;
+  const rotationDisciplineId = gameType === GAME_NINE ? 'nineball' : 'tenball';
+  const rulesStateRef = useRef(null);
+  if (isRotation && !rulesStateRef.current) {
+    rulesStateRef.current = getDisciplineRules(rotationDisciplineId).createInitialState({
+      shooter: 1,
+      phase: 'break'
+    });
+  }
   const ballIds = rules.ballIds;
   // Remove the console.log that's causing spam
   const canvasRef = useRef(null);
@@ -1707,10 +1724,273 @@ const SimplePoolGame = ({
       // Check if all balls stopped
       const allStopped = frame.allStopped;
 
+      // Phase 3B: 9/10 settlement via rules modules (single path). 8-ball / One Pocket stay legacy.
+      let rotationSettledThisFrame = false;
+      if (
+        allStopped
+        && isRotation
+        && !shotProcessed
+        && !foulHandled
+        && shotPlayer != null
+        && shotPlayer === gameState.currentPlayer
+      ) {
+        const settlePush = isPushOut || pushOutPendingRef.current;
+        const settleBreak = Boolean(isBreakShot);
+        const settlePlay = !settlePush && !settleBreak && !isBreak(gameState.gamePhase);
+        if (settlePush || settleBreak || settlePlay) {
+          rotationSettledThisFrame = true;
+          setShotProcessed(true);
+          setIsPushOut(false);
+          pushOutPendingRef.current = false;
+          if (settleBreak) setIsBreakShot(false);
+          setCalledBall(null);
+          setCalledPocket(null);
+          setCallCleared(false);
+
+          const mod = getDisciplineRules(rotationDisciplineId);
+          const prior = rulesStateRef.current || mod.createInitialState({
+            shooter: shotPlayer,
+            phase: settleBreak ? 'break' : 'play'
+          });
+          prior.shooter = shotPlayer;
+          if (settleBreak) prior.phase = 'break';
+
+          const lowest = lowestNumberedBall || getLowestNumberedBall();
+          const { physical, ctx } = buildRotationEvalInput({
+            rulesState: prior,
+            cueVisible: gameState.cueBall.visible,
+            balls: gameState.balls,
+            firstBallHitId: firstBallHit,
+            contactMade,
+            railAfterContact: railContact,
+            objectCushionIds: [...breakCushionBallsRef.current],
+            cueCushionBeforeContact: cueRailBeforeContactRef.current,
+            isBreakShot: settleBreak,
+            isPushOutStroke: settlePush,
+            lowestIdAtStrokeStart: lowest ? lowest.id : null,
+            call: {
+              ballId: shotCallRef.current?.ball ?? calledBall,
+              pocketId: shotCallRef.current?.pocket ?? calledPocket
+            },
+            moneyBall,
+            callShot,
+            winOnBreak,
+            allowPushOut,
+            threeFoulRule
+          });
+
+          const outcomes = mod.evaluateShot(prior, physical, ctx);
+          const plan = planApplyOutcomes(prior, outcomes);
+          if (!plan.ok) {
+            debugLog('Rotation rules plan rejected', plan.errors);
+            offerTableTip(
+              'rules-error',
+              `Rules settlement rejected (${(plan.errors || []).join(', ')}). Shot was not applied.`
+            );
+            setGameState((prev) => ({ ...prev, isAnimating: false }));
+          } else {
+
+          let gameWonThisRotation = false;
+          commitRotationPlan(plan, {
+            onRulesState: (next) => { rulesStateRef.current = next; },
+            spotObjectBalls: (ids) => {
+              if (!ids?.length) return;
+              setGameState((prev) => ({
+                ...prev,
+                balls: ids.reduce(
+                  (balls, id) => spotMoneyBall(balls, id, FOOT_SPOT_X, FOOT_SPOT_Y),
+                  prev.balls
+                )
+              }));
+            },
+            applyBallInHand: (player, region) => {
+              setGameState((prev) => ({
+                ...prev,
+                ballInHand: true,
+                scratchOccurred: region === 'kitchen',
+                currentPlayer: player,
+                cueBall: {
+                  ...prev.cueBall,
+                  visible: true,
+                  x: 100,
+                  y: 150,
+                  vx: 0,
+                  vy: 0
+                }
+              }));
+            },
+            syncShooter: (player) => {
+              setGameState((prev) => ({ ...prev, currentPlayer: player, isAnimating: false }));
+            },
+            syncPhase: (phase) => {
+              setGameState((prev) => ({ ...prev, gamePhase: phase }));
+            },
+            syncConsecutiveFouls: (cf) => setConsecutiveFouls({ ...cf }),
+            syncThreeFoulWarned: (w) => { threeFoulWarnedRef.current = { ...w }; },
+            syncPushOutAvailable: (avail) => {
+              setPushOutAvailable(Boolean(avail));
+              if (!avail) setIsPushOut(false);
+            },
+            openPendingDecision: (pending) => {
+              if (pending.kind === DECISION_KINDS.PUSH_OUT_ACCEPT_RETURN) {
+                setShowPushOutDecision(true);
+              } else if (pending.kind === DECISION_KINDS.ILLEGAL_POCKET_ACCEPT) {
+                const ids = pending.payload?.balls || [];
+                setIllegallyPocketedBalls(
+                  gameState.balls.filter((b) => ids.includes(b.id) && b.pocketed && !b.wasPocketedBeforeShot)
+                );
+                setShowIllegalPocketOption(true);
+                setGameState((prev) => ({ ...prev, isAnimating: false }));
+                const missed = ids.join(' and ');
+                offerTableTip(
+                  'illegal-call',
+                  `The ${missed}-ball went in, but that was not the called shot. ${otherName(shotPlayer)} can accept the table or make ${nameFor(shotPlayer)} shoot again.`
+                );
+              }
+            },
+            clearPendingDecisionUi: () => {
+              setShowPushOutDecision(false);
+              setShowIllegalPocketOption(false);
+            },
+            presentFoul: (hint) => {
+              shotEndedInFoul = true;
+              setFoulHandled(true);
+              setFoulType(hint.code);
+              const short = foulShortLabel(hint.code, { isEight: false, isOnePocket: false });
+              offerTableTip(`foul-${hint.code}`, `Foul (${short}). ${otherName(shotPlayer)} has ball in hand.`, { repeat: true });
+              showSplash(short, 'foul', {
+                text: short,
+                tone: 'foulReason',
+                next: { text: `${otherName(shotPlayer)} has ball in hand`, tone: 'turn' }
+              });
+              setLastFoulNotice({
+                player: shotPlayer,
+                short,
+                detail: hint.code,
+                headline: String(hint.code || '').startsWith('break_') ? 'Break foul' : 'Foul'
+              });
+            },
+            presentWarning: () => {
+              offerTableTip(
+                'three-foul-warning',
+                `Warning: two consecutive fouls — a third loses the game.`,
+                { repeat: true }
+              );
+            },
+            endRackWin: (winner, reason) => {
+              gameWonThisRotation = true;
+              const tip = reason === 'three-foul' || reason === 'money-ball'
+                ? (reason === 'three-foul'
+                  ? `That is three fouls in a row. ${nameFor(winner === 1 ? 2 : 1)} loses. ${nameFor(winner)} wins the game.`
+                  : `The ${moneyBall}-ball is down. ${nameFor(winner)} wins the game.`)
+                : `${nameFor(winner)} wins the game.`;
+              // Inline end-game (mirrors endGameForWinner; defined later in this frame for 8/OP).
+              if (rackWinRecordedRef.current) return;
+              rackWinRecordedRef.current = true;
+              suppressTurnSplash.current = true;
+              const { clinched, format } = recordWinRef.current(winner);
+              gameOverRef.current = true;
+              setLastRackWinner(winner);
+              setLastWinReason(tip);
+              setSessionOver(false);
+              setComputerArmed(false);
+              computerBusy.current = false;
+              setPushOutAvailable(false);
+              setShowPushOutOffer(false);
+              setIsPushOut(false);
+              offerTableTip('game-won', tip);
+              showSplash(
+                `${nameFor(winner)} wins`,
+                'win',
+                clinched && format.type !== 'single'
+                  ? { text: matchWinLine(nameFor(winner), format), tone: 'win' }
+                  : undefined
+              );
+              if (clinched || (format.type || 'single') === 'single') {
+                queuePlayAgain(splashChainMs('win', ...(format.type !== 'single' && clinched ? ['win'] : [])));
+              }
+              if (!clinched) {
+                setTimeout(() => {
+                  const breaker = nextBreaker({
+                    breakRule: matchRef.current?.breakRule || 'alternate',
+                    lastBreaker: lastBreakerRef.current,
+                    winner
+                  });
+                  lastBreakerRef.current = breaker;
+                  rackWinRecordedRef.current = false;
+                  rulesStateRef.current = getDisciplineRules(rotationDisciplineId).createInitialState({
+                    shooter: breaker,
+                    phase: 'break'
+                  });
+                  setGameState((prev) => ({
+                    ...prev,
+                    balls: initializeBalls(),
+                    cueBall: { x: 100, y: 150, originalX: 100, originalY: 150, vx: 0, vy: 0, visible: true, isMoving: false },
+                    isAnimating: false,
+                    currentPlayer: breaker,
+                    gamePhase: 'break',
+                    ballInHand: false,
+                    scratchOccurred: false
+                  }));
+                  setShowAimLine(true);
+                  setConsecutiveFouls({ 1: 0, 2: 0 });
+                  threeFoulWarnedRef.current = { 1: false, 2: false };
+                  setPushOutAvailable(false);
+                  setIsPushOut(false);
+                  setFirstShotAfterBreak(false);
+                  setCalledBall(null);
+                  setCalledPocket(null);
+                  setCallCleared(false);
+                  gameOverRef.current = false;
+                  setTurnCue((cue) => cue + 1);
+                }, splashChainMs('win'));
+              }
+            },
+            presentEvent: (event) => {
+              if (event?.type === 'break-legal' && allowPushOut) {
+                const nextBall = lowestBallOnTable(gameState.balls);
+                const pushOutPlayer = (event.pocketedIds || []).length === 0
+                  ? otherName(shotPlayer)
+                  : nameFor(shotPlayer);
+                offerTableTip(
+                  'break-done',
+                  nextBall
+                    ? (callShot
+                      ? `The break is legal. ${pushOutPlayer} can push out. The ${nextBall}-ball is the ball to hit. A straight-in fills the pocket; call a bank, kick, or combination.`
+                      : `The break is legal. ${pushOutPlayer} can push out. The ${nextBall}-ball is the ball to hit first.`)
+                    : (callShot
+                      ? `The break is legal. ${pushOutPlayer} can push out. A straight-in fills the pocket; call a bank, kick, or combination.`
+                      : `The break is legal. ${pushOutPlayer} can push out. Hit the lowest numbered ball first.`)
+                );
+              } else if (event?.type === 'miss') {
+                const nextBall = lowestBallOnTable(gameState.balls);
+                offerTableTip(
+                  'miss',
+                  nextBall
+                    ? (callShot
+                      ? `Nothing fell. The ${nextBall}-ball is still first. ${otherName(shotPlayer)} aims next. A straight-in fills the pocket; a bank, kick, or combination has to be called.`
+                      : `Nothing fell. The ${nextBall}-ball is still first. ${otherName(shotPlayer)} aims next.`)
+                    : `Nothing fell. ${otherName(shotPlayer)} shoots next.`
+                );
+              } else if (event?.type === 'push-out-complete') {
+                setShowPushOutDecision(true);
+              }
+            },
+            presentPushOutOffer: () => setPushOutAvailable(true),
+            markShotSettled: () => {
+              setGameState((prev) => ({ ...prev, isAnimating: false }));
+            }
+          });
+          void gameWonThisRotation;
+          }
+        }
+      }
+
       // Check for push out fouls FIRST (only scratches are fouls during push out).
       // Use pushOutPendingRef so a recreated animation callback cannot drop the handoff.
       if (
-        allStopped
+        !rotationSettledThisFrame
+        && allStopped
         && (isPushOut || pushOutPendingRef.current)
         && !foulHandled
         && !shotProcessed
@@ -1745,7 +2025,7 @@ const SimplePoolGame = ({
       // Check for fouls when animation ends (regular shots only, not break shots or push outs)
       // Only check for fouls if the current player is the one who took the shot
       // Also skip if this is a break shot (to prevent break shot from being treated as regular shot)
-      if (allStopped && !isPushOut && gameState.gamePhase !== 'break' && !foulHandled && !shotProcessed && shotPlayer === gameState.currentPlayer && shotPlayer !== null && !isBreakShot) {
+      if (!rotationSettledThisFrame && allStopped && !isPushOut && gameState.gamePhase !== 'break' && !foulHandled && !shotProcessed && shotPlayer === gameState.currentPlayer && shotPlayer !== null && !isBreakShot) {
         // Regular foul detection (not push out)
         debugLog('=== REGULAR FOUL DETECTION ===');
         debugLog('isPushOut:', isPushOut);
@@ -1959,7 +2239,7 @@ const SimplePoolGame = ({
       }
 
       // Check for break shot fouls (CSI 10-Ball rules)
-      if (allStopped && isBreakShot && !foulHandled && !shotProcessed) {
+      if (!rotationSettledThisFrame && allStopped && isBreakShot && !foulHandled && !shotProcessed) {
         // Mark shot as processed immediately to prevent multiple executions
         setShotProcessed(true);
         setIsBreakShot(false); // Reset break shot flag
@@ -2134,7 +2414,8 @@ const SimplePoolGame = ({
       }
 
       if (
-        allStopped
+        !rotationSettledThisFrame
+        && allStopped
         && moneyPocketed
         && !showIllegalPocketOption
         && !rackWinRecordedRef.current
@@ -2264,7 +2545,7 @@ const SimplePoolGame = ({
     }
 
     animationFrame.current = requestAnimationFrame(step);
-  }, [gameState, isInPocket, resolveBallCollision, firstBallHit, isPushOut, detectFouls, handleFoul, pushOutResult, foulHandled, shotPlayer, shotProcessed, detectIllegallyPocketedBalls, isBreakShot, offerTableTip, showIllegalPocketOption, moneyBall, callShot, winOnBreak, initializeBalls, isEight, isOnePocket, allowPushOut, calledBall, calledPocket, applyOnePocketPocketed, resetOnePocketRackStats]);
+  }, [gameState, isInPocket, resolveBallCollision, firstBallHit, isPushOut, detectFouls, handleFoul, pushOutResult, foulHandled, shotPlayer, shotProcessed, detectIllegallyPocketedBalls, isBreakShot, offerTableTip, showIllegalPocketOption, moneyBall, callShot, winOnBreak, initializeBalls, isEight, isOnePocket, isRotation, rotationDisciplineId, allowPushOut, threeFoulRule, calledBall, calledPocket, applyOnePocketPocketed, resetOnePocketRackStats, lowestNumberedBall, getLowestNumberedBall, contactMade, railContact, showSplash, nameFor, otherName, queuePlayAgain]);
   
   const handleShoot = useCallback((timingOffset = null) => {
     if (gameOverRef.current || gameState.isAnimating || !aimLocked || showPushOutOffer) return;
@@ -2435,51 +2716,152 @@ const SimplePoolGame = ({
   }, [showPushOutDecision, showIllegalPocketOption]);
 
   const acceptPushOut = useCallback(() => {
-    // Incoming player takes the table.
     pushOutPendingRef.current = false;
     setPushOutResult(null);
     setShowPushOutDecision(false);
     setAimLocked(false);
     setShowAimLine(true);
     setTurnCue((cue) => cue + 1);
+    if (isRotation && rulesStateRef.current?.pendingDecision) {
+      const pending = rulesStateRef.current.pendingDecision;
+      const mod = getDisciplineRules(rotationDisciplineId);
+      const plan = planAuthorizedDecision(
+        rulesStateRef.current,
+        {
+          type: 'resolveDecision',
+          decisionId: pending.id,
+          actorId: pending.toPlayer,
+          option: 'accept-table',
+          expectedStateVersion: rulesStateRef.current.stateVersion
+        },
+        (decision) => mod.applyDecision(rulesStateRef.current, decision)
+      );
+      if (plan.ok) {
+        rulesStateRef.current = plan.nextRulesState;
+        setGameState((prev) => ({
+          ...prev,
+          currentPlayer: plan.nextRulesState.shooter,
+          isAnimating: false
+        }));
+        return;
+      }
+      debugLog('Push-out accept rejected', plan.errors);
+    }
     setGameState((prev) => ({
       ...prev,
       currentPlayer: prev.currentPlayer === 1 ? 2 : 1,
       isAnimating: false
     }));
-  }, []);
+  }, [isRotation, rotationDisciplineId]);
 
   const declinePushOut = useCallback(() => {
-    // Give the shot back to the original shooter.
     pushOutPendingRef.current = false;
     setPushOutResult(null);
     setShowPushOutDecision(false);
     setAimLocked(false);
     setShowAimLine(true);
     setTurnCue((cue) => cue + 1);
-  }, []);
+    if (isRotation && rulesStateRef.current?.pendingDecision) {
+      const pending = rulesStateRef.current.pendingDecision;
+      const mod = getDisciplineRules(rotationDisciplineId);
+      const plan = planAuthorizedDecision(
+        rulesStateRef.current,
+        {
+          type: 'resolveDecision',
+          decisionId: pending.id,
+          actorId: pending.toPlayer,
+          option: 'return-shot',
+          expectedStateVersion: rulesStateRef.current.stateVersion
+        },
+        (decision) => mod.applyDecision(rulesStateRef.current, decision)
+      );
+      if (plan.ok) {
+        rulesStateRef.current = plan.nextRulesState;
+        setGameState((prev) => ({
+          ...prev,
+          currentPlayer: plan.nextRulesState.shooter,
+          isAnimating: false
+        }));
+      }
+    }
+  }, [isRotation, rotationDisciplineId]);
 
   const acceptIllegalTable = useCallback(() => {
     const spotMoney = illegallyPocketedBalls.some((ball) => ball.id === moneyBall);
     setShowIllegalPocketOption(false);
     setIllegallyPocketedBalls([]);
+    if (isRotation && rulesStateRef.current?.pendingDecision) {
+      const pending = rulesStateRef.current.pendingDecision;
+      const mod = getDisciplineRules(rotationDisciplineId);
+      const plan = planAuthorizedDecision(
+        rulesStateRef.current,
+        {
+          type: 'resolveDecision',
+          decisionId: pending.id,
+          actorId: pending.toPlayer,
+          option: 'accept-table',
+          expectedStateVersion: rulesStateRef.current.stateVersion
+        },
+        (decision) => mod.applyDecision(rulesStateRef.current, {
+          ...decision,
+          payload: { balls: pending.payload?.balls || [] }
+        })
+      );
+      if (plan.ok) {
+        rulesStateRef.current = plan.nextRulesState;
+        setGameState((prev) => ({
+          ...prev,
+          currentPlayer: plan.nextRulesState.shooter,
+          balls: spotMoney ? spotMoneyBall(prev.balls, moneyBall, FOOT_SPOT_X, FOOT_SPOT_Y) : prev.balls
+        }));
+        return;
+      }
+    }
     setGameState((prev) => ({
       ...prev,
       currentPlayer: prev.currentPlayer === 1 ? 2 : 1,
       balls: spotMoney ? spotMoneyBall(prev.balls, moneyBall, FOOT_SPOT_X, FOOT_SPOT_Y) : prev.balls
     }));
-  }, [illegallyPocketedBalls, moneyBall]);
+  }, [illegallyPocketedBalls, moneyBall, isRotation, rotationDisciplineId]);
 
   const requireReshot = useCallback(() => {
     const spotMoney = illegallyPocketedBalls.some((ball) => ball.id === moneyBall);
     setShowIllegalPocketOption(false);
     setIllegallyPocketedBalls([]);
+    if (isRotation && rulesStateRef.current?.pendingDecision) {
+      const pending = rulesStateRef.current.pendingDecision;
+      const mod = getDisciplineRules(rotationDisciplineId);
+      const plan = planAuthorizedDecision(
+        rulesStateRef.current,
+        {
+          type: 'resolveDecision',
+          decisionId: pending.id,
+          actorId: pending.toPlayer,
+          option: 'shooter-again',
+          expectedStateVersion: rulesStateRef.current.stateVersion
+        },
+        (decision) => mod.applyDecision(rulesStateRef.current, {
+          ...decision,
+          payload: { balls: pending.payload?.balls || [] }
+        })
+      );
+      if (plan.ok) {
+        rulesStateRef.current = plan.nextRulesState;
+        if (spotMoney) {
+          setGameState((prev) => ({
+            ...prev,
+            balls: spotMoneyBall(prev.balls, moneyBall, FOOT_SPOT_X, FOOT_SPOT_Y)
+          }));
+        }
+        return;
+      }
+    }
     if (!spotMoney) return;
     setGameState((prev) => ({
       ...prev,
       balls: spotMoneyBall(prev.balls, moneyBall, FOOT_SPOT_X, FOOT_SPOT_Y)
     }));
-  }, [illegallyPocketedBalls, moneyBall]);
+  }, [illegallyPocketedBalls, moneyBall, isRotation, rotationDisciplineId]);
 
   useEffect(() => {
     if (gameState.isAnimating) computerBusy.current = false;

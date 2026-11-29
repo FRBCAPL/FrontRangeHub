@@ -1,6 +1,6 @@
 # Phase 3 Proposal — Modular Discipline Rules
 
-**Status:** Overall direction **approved**. **Phase 3A implemented** (see `PHASE3A_REPORT.md`). Phases 3B–3E await separate approval.  
+**Status:** Overall direction **approved**. **Phase 3A accepted. Phase 3B implemented** (see `PHASE3B_REPORT.md`). Phases 3C–3E await separate approval.  
 **Prerequisite:** Phase 2 accepted; operator manual smoke complete.  
 **Related:** `PLAY_POOL_ARCHITECTURE.md`, `RULES_COMPLIANCE.md`, `BEHAVIOR_INVENTORY.md`, `PHASE2B_REPORT.md`, `PHASE3A_REPORT.md`
 
