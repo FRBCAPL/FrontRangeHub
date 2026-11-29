@@ -42,9 +42,6 @@ export const COMMAND_TYPES = Object.freeze({
   END_SESSION: 'END_SESSION'
 });
 
-/** Test-only — never a player command. See testHarness.js. */
-export const TEST_ONLY_INJECT_PHYSICAL = 'TEST_ONLY_INJECT_PHYSICAL';
-
 export const SESSION_EVENT_TYPES = Object.freeze({
   SESSION_CREATED: 'session-created',
   LIFECYCLE_CHANGED: 'lifecycle-changed',

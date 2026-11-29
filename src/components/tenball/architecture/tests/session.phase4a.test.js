@@ -6,7 +6,6 @@ import assert from 'node:assert/strict';
 import {
   createGameSession,
   createCommandEnvelope,
-  attachTestHarness,
   COMMAND_TYPES,
   SESSION_LIFECYCLE,
   SESSION_EVENT_TYPES,
@@ -14,10 +13,14 @@ import {
   describeShotPolicyBoundary,
   describeSettleBoundary,
   validateShotIntent,
-  immutableClone,
-  TEST_ONLY_INJECT_PHYSICAL
+  immutableClone
 } from '../../session/index.js';
+import {
+  attachTestHarness,
+  TEST_ONLY_INJECT_PHYSICAL
+} from '../../session/testHarness.js';
 import { assertSerializable, FOUL_CODES } from '../../rules/index.js';
+import * as sessionPublic from '../../session/index.js';
 
 const DISCIPLINES = ['nineball', 'tenball', 'eightball', 'onepocket'];
 
@@ -464,6 +467,11 @@ describe('Phase 4A pending-decision authorization', () => {
 });
 
 describe('Phase 4A test-only physical injection + rules', () => {
+  it('attachTestHarness is not on the production session index', () => {
+    assert.equal('attachTestHarness' in sessionPublic, false);
+    assert.equal('TEST_ONLY_INJECT_PHYSICAL' in sessionPublic, false);
+  });
+
   it('is not a dispatchable player command', () => {
     const session = startSession();
     const r = session.dispatch(

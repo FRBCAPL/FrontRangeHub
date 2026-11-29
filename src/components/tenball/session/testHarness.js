@@ -1,11 +1,14 @@
 /**
- * Phase 4A — test-only harness for injecting PhysicalShotResult.
+ * Test-only harness for injecting PhysicalShotResult.
  * NOT a player command. NOT for multiplayer clients.
+ * Import from this module only — not from session/index.js.
  */
 import { createPhysicalShotResult } from '../rules/index.js';
 import { getDisciplineRules } from '../rules/index.js';
 import { prepareSettlementProposal } from './settleBoundary.js';
-import { TEST_ONLY_INJECT_PHYSICAL } from './contracts.js';
+
+/** @deprecated import path marker — not registered in COMMAND_TYPES */
+export const TEST_ONLY_INJECT_PHYSICAL = 'TEST_ONLY_INJECT_PHYSICAL';
 
 /**
  * Bind test-only helpers onto a session created by createGameSession.
