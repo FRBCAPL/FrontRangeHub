@@ -46,10 +46,10 @@
 
 ## 2. Git checkpoint
 
-| Repo | Commit | Tag |
+| Repo | Recoverable tag | Notes |
 | --- | --- | --- |
-| FrontEnd | `09de41f3b` (feat `5d8c47032`) | `play-pool-arch-phase3a` |
-| Root | `e640ead8` | `play-pool-arch-phase3a` |
+| FrontEnd | `play-pool-arch-phase3a` | Tip includes feat `5d8c47032` + report docs |
+| Root | `play-pool-arch-phase3a` | FrontEnd submodule at Phase 3A tip |
 
 Recoverable prior gate: `play-pool-arch-phase2-accepted`.
 
