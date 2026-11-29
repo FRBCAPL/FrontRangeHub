@@ -266,7 +266,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   };
 
   return (
-    <div className={styles.container}>
+    <div className={`${styles.container}${playing ? '' : ` ${styles.menuMode}`}`}>
       {renderContent()}
 
       {tipsReady && (

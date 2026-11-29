@@ -4112,7 +4112,7 @@ const SimplePoolGame = ({
       }
     }
          
-    // Draw highlighted pocket
+    // Draw highlighted pocket (aim / call)
     if (highlightedPocket && !gameState.isAnimating) {
           ctx.save();
       ctx.strokeStyle = 'rgba(255, 255, 0, 0.8)';
@@ -4126,7 +4126,32 @@ const SimplePoolGame = ({
       
           ctx.restore();
         }
-        
+
+    // One Pocket: highlight the current shooter's scoring pocket
+    if (isOnePocket && !gameState.isAnimating) {
+      const ownId = targetPockets[gameState.currentPlayer];
+      const ownPocket = ownId
+        ? pocketPositions.find((pocket) => pocket.id === ownId)
+        : null;
+      if (ownPocket) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(ownPocket.x, ownPocket.y, 30, 0, 2 * Math.PI);
+        ctx.fillStyle = 'rgba(70, 190, 110, 0.2)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(90, 230, 140, 0.95)';
+        ctx.lineWidth = 3.5;
+        ctx.setLineDash([]);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(ownPocket.x, ownPocket.y, 20, 0, 2 * Math.PI);
+        ctx.strokeStyle = 'rgba(200, 255, 210, 0.75)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     // Draw pocket drop-radius ring (nearest pocket only) that matches real physics
     if (!gameState.isAnimating) {
       const FELT_LEFT = 30.0;
@@ -4262,12 +4287,12 @@ const SimplePoolGame = ({
       
       // Ensure globalAlpha is reset to full opacity at the end of drawing
       ctx.globalAlpha = 1.0;
-     }, [gameState, showAimLine, aimAngle, ballImages, power, highlightedPocket, aimLocked, predictAllBallTrajectories, calledBall, calledPocket, pocketPositions, pushOutAvailable, isPushOut, getLowestNumberedBall]);
+     }, [gameState, showAimLine, aimAngle, ballImages, power, highlightedPocket, aimLocked, predictAllBallTrajectories, calledBall, calledPocket, pocketPositions, pushOutAvailable, isPushOut, getLowestNumberedBall, isOnePocket, targetPockets]);
   
   // Draw on state changes - only when necessary
   useEffect(() => {
     draw();
-  }, [gameState.isAnimating, showAimLine, aimAngle, power, highlightedPocket, aimLocked, calledBall, calledPocket, pushOutAvailable, isPushOut]);
+  }, [gameState.isAnimating, gameState.currentPlayer, showAimLine, aimAngle, power, highlightedPocket, aimLocked, calledBall, calledPocket, pushOutAvailable, isPushOut, targetPockets, isOnePocket]);
 
   useEffect(() => {
     if (!callActive() || gameState.isAnimating || !isPlay(gameState.gamePhase) || isPushOut) return;

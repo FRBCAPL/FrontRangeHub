@@ -14,10 +14,22 @@
   gap: 6px;
 }
 
-/* Menu / launcher needs to scroll on phones; live table stays locked. */
+/* Menu / launcher scrolls inside the hub shell so One Pocket isn’t clipped. */
+.container.menuMode {
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* Fallback when :has is available but menuMode class missed (older mounts). */
 .container:not(:has(.pool-game-live)) {
-  height: auto;
-  min-height: 100%;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
@@ -179,11 +191,15 @@
     overflow: visible;
   }
 
-  .container {
-    height: auto;
-    overflow: visible;
+  .container.menuMode,
+  .container:not(:has(.pool-game-live)) {
+    height: 100%;
+    max-height: none;
+    overflow-x: hidden;
+    overflow-y: auto;
   }
   
+
   .backButton {
     position: static;
     transform: none;
@@ -201,12 +217,22 @@
     gap: 2px;
   }
 
+  /* Keep launcher scrollable in short landscape (One Pocket row below the fold). */
+  .container.menuMode,
+  .container:not(:has(.pool-game-live)) {
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 6px 8px 20px;
+  }
+
   .container:has(.tutorialContainer) {
     flex: 1 1 auto;
     height: 100%;
     max-height: 100%;
     padding: 0;
     gap: 0;
+    overflow: hidden;
   }
 
   .tutorialContainer {

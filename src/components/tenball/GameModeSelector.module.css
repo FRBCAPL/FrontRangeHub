@@ -3,13 +3,14 @@ div[class*="gameModeSelector"],
   max-width: 100% !important;
   width: min(980px, 100%) !important;
   margin: 0 auto !important;
-  padding: 12px 14px 14px;
+  padding: 12px 14px 28px;
   background: #23232a29;
   border-radius: 14px;
   box-shadow: 0 4px 24px #e53e3e22, 0 0 12px #e53e3e11;
   color: #fff;
   box-sizing: border-box !important;
   overflow-x: hidden !important;
+  overflow-y: visible !important;
 }
 
 .bundlesRow {
