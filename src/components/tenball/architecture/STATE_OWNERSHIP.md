@@ -1,10 +1,10 @@
 # Play Pool — Authoritative State Ownership Inventory
 
-**Phase:** 4A (session skeleton landed; production host still mirrors)  
+**Phase:** 4C (session atomic settle landed; production host still mirrors until 4F)  
 **Date:** 2026-11-29  
 **Purpose:** Who owns each class of state. Phase 4 session collapses dual mirrors over 4A–4F.  
-**Host note:** `SimplePoolGame.jsx` is **4505** lines and still holds dual mirrors (tier B) until 4C/4F.  
-**Session note:** `tenball/session/` is the **target** authority; 4A exposes contracts without replacing live React settle.
+**Host note:** `SimplePoolGame.jsx` is **4505** lines and still holds dual mirrors (tier B) until 4F.  
+**Session note:** `tenball/session/` is Node-authoritative for shot physics + rules settle; React production path unchanged.
 
 ---
 
@@ -13,7 +13,7 @@
 | Tier | Owner | May mutate |
 | --- | --- | --- |
 | **S — Session authority (target)** | `session/createGameSession` via `dispatch` | Authoritative snapshot (table + rules + match) |
-| **A — Rules engine** | `rules/*` called by session (or host until 4C) | Pure outcomes only |
+| **A — Rules engine** | `rules/*` called by session settle (host until 4F) | Pure outcomes only |
 | **B — Host projection (temporary)** | `SimplePoolGame` / `commitRotationPlan` | React mirrors until 4F |
 | **C — Physics engine** | `engine/poolPhysics.js` | Kinematics only; never rules |
 | **D — Presentation** | Tips, splash, cards, canvas, aim drag | Must not invent outcomes; not every pointer move is a command |

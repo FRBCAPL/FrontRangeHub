@@ -4,6 +4,7 @@
  */
 import {
   COMMAND_TYPES,
+  RETIRED_COMMAND_TYPES,
   REJECT_REASONS,
   SESSION_LIFECYCLE,
   createCommandEnvelope
@@ -23,7 +24,7 @@ const HOST_COMMANDS = new Set([
   COMMAND_TYPES.START_TABLE_RACK,
   COMMAND_TYPES.RESTART_TABLE_RACK,
   COMMAND_TYPES.ACK_SIMULATION_FAULT,
-  COMMAND_TYPES.CLEAR_SETTLEMENT_HANDOFF
+  COMMAND_TYPES.ACK_SETTLEMENT_FAULT
 ]);
 
 const BLOCKED_DURING_FLIGHT = new Set([
@@ -127,6 +128,14 @@ export function authorizeCommand({ command, context, sessionState, seenCommandId
     };
   }
 
+  if (Object.values(RETIRED_COMMAND_TYPES).includes(command.type)) {
+    return {
+      ok: false,
+      reason: REJECT_REASONS.RETIRED_COMMAND,
+      errors: [`retired-${command.type}`, 'use-atomic-settlement-or-ack-settlement-fault']
+    };
+  }
+
   const known = Object.values(COMMAND_TYPES);
   if (!known.includes(command.type)) {
     return {
@@ -161,6 +170,14 @@ export function authorizeCommand({ command, context, sessionState, seenCommandId
     return invalidLifecycle(lifecycle, type);
   }
 
+  if (lifecycle === SESSION_LIFECYCLE.SETTLEMENT_FAULT
+    && type !== COMMAND_TYPES.ACK_SETTLEMENT_FAULT
+    && type !== COMMAND_TYPES.END_SESSION
+    && type !== COMMAND_TYPES.RESTART_TABLE_RACK
+    && type !== COMMAND_TYPES.START_GAME) {
+    return invalidLifecycle(lifecycle, type);
+  }
+
   if (type === COMMAND_TYPES.START_MATCH) {
     if (lifecycle !== SESSION_LIFECYCLE.READY
       && lifecycle !== SESSION_LIFECYCLE.MATCH_COMPLETE) {
@@ -176,8 +193,8 @@ export function authorizeCommand({ command, context, sessionState, seenCommandId
       return invalidLifecycle(lifecycle, type);
     }
     if (!isHost) return unauthorized('host-required');
-  } else if (type === COMMAND_TYPES.CLEAR_SETTLEMENT_HANDOFF) {
-    if (lifecycle !== SESSION_LIFECYCLE.AWAITING_SETTLEMENT) {
+  } else if (type === COMMAND_TYPES.ACK_SETTLEMENT_FAULT) {
+    if (lifecycle !== SESSION_LIFECYCLE.SETTLEMENT_FAULT) {
       return invalidLifecycle(lifecycle, type);
     }
     if (!isHost) return unauthorized('host-required');
@@ -187,7 +204,8 @@ export function authorizeCommand({ command, context, sessionState, seenCommandId
     }
     if (!isHost) return unauthorized('host-required');
   } else if (PLAYER_COMMANDS.has(type)) {
-    if (lifecycle === SESSION_LIFECYCLE.SETTLEMENT_FAULT) {
+    if (lifecycle === SESSION_LIFECYCLE.SETTLEMENT_FAULT
+      || lifecycle === SESSION_LIFECYCLE.GAME_COMPLETE) {
       return invalidLifecycle(lifecycle, type);
     }
 

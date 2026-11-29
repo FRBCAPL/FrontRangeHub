@@ -4,7 +4,7 @@
  */
 import { structuredCloneSafe } from '../rules/contracts.js';
 
-export const SESSION_CONTRACT_VERSION = '4b.1';
+export const SESSION_CONTRACT_VERSION = '4c.1';
 
 /** @typedef {'nineball'|'tenball'|'eightball'|'onepocket'} ShippingDisciplineId */
 
@@ -15,9 +15,11 @@ export const SESSION_LIFECYCLE = Object.freeze({
   INTENT_ACCEPTED: 'intent_accepted',
   /** Physics in progress (incremental or headless) */
   SHOT_IN_FLIGHT: 'shot_in_flight',
-  /** Physical complete — handoff for Phase 4C settlement (not applied in 4B) */
+  /** Physical complete — preparing/validating atomic settlement */
   AWAITING_SETTLEMENT: 'awaiting_settlement',
   AWAITING_DECISION: 'awaiting_decision',
+  /** Rack/game terminal from rules (full match lifecycle is Phase 4D) */
+  GAME_COMPLETE: 'game_complete',
   SETTLEMENT_FAULT: 'settlement_fault',
   SIMULATION_FAULT: 'simulation_fault',
   MATCH_COMPLETE: 'match_complete',
@@ -48,14 +50,22 @@ export const COMMAND_TYPES = Object.freeze({
   PLACE_CUE: 'PLACE_CUE',
   SET_CALL: 'SET_CALL',
   RESOLVE_DECISION: 'RESOLVE_DECISION',
-  /** Clear simulation fault and restore pre-shot table (host). */
+  /**
+   * Host: clear simulation fault and restore complete pre-shot gameplay state
+   * (table, rules, intent, sensors, called-shot).
+   */
   ACK_SIMULATION_FAULT: 'ACK_SIMULATION_FAULT',
   /**
-   * Host: dismiss 4B settlement handoff without applying rules (4C will replace).
-   * Returns lifecycle to rack_active; table stays at post-shot positions.
+   * Host: clear settlement fault and restore pre-shot table + rules.
+   * Distinct from ACK_SIMULATION_FAULT (physics vs rules/placement failure).
    */
-  CLEAR_SETTLEMENT_HANDOFF: 'CLEAR_SETTLEMENT_HANDOFF',
+  ACK_SETTLEMENT_FAULT: 'ACK_SETTLEMENT_FAULT',
   END_SESSION: 'END_SESSION'
+});
+
+/** Retired Phase 4B temporary bypass — rejected if dispatched. */
+export const RETIRED_COMMAND_TYPES = Object.freeze({
+  CLEAR_SETTLEMENT_HANDOFF: 'CLEAR_SETTLEMENT_HANDOFF'
 });
 
 export const SESSION_EVENT_TYPES = Object.freeze({
@@ -73,7 +83,9 @@ export const SESSION_EVENT_TYPES = Object.freeze({
   SIMULATION_FAULT: 'simulation-fault',
   SETTLEMENT_HANDOFF_READY: 'settlement-handoff-ready',
   RULES_EVALUATED: 'rules-evaluated',
+  SETTLEMENT_COMMITTED: 'settlement-committed',
   SETTLEMENT_FAULT: 'settlement-fault',
+  GAME_COMPLETE: 'game-complete',
   MATCH_COMPLETE: 'match-complete',
   SESSION_CLOSED: 'session-closed'
 });
@@ -93,7 +105,11 @@ export const REJECT_REASONS = Object.freeze({
   DISCIPLINE_UNSUPPORTED: 'discipline-unsupported',
   SHOT_IN_PROGRESS: 'shot-in-progress',
   NO_SHOT_INTENT: 'no-shot-intent',
-  OVERLAPPING_SHOT: 'overlapping-shot'
+  OVERLAPPING_SHOT: 'overlapping-shot',
+  DUPLICATE_SETTLEMENT: 'duplicate-settlement',
+  STALE_SETTLEMENT: 'stale-settlement',
+  INVALID_SETTLEMENT_HANDOFF: 'invalid-settlement-handoff',
+  RETIRED_COMMAND: 'retired-command'
 });
 
 /**

@@ -1,6 +1,6 @@
 # Phase 4 Proposal — Unified Game Session Controller
 
-**Status:** Architecture **approved** with refinements. **4A accepted. 4B complete** (see `PHASE4B_REPORT.md`). 4C–4F await separate authorization.  
+**Status:** Architecture **approved** with refinements. **4A–4C complete** (see `PHASE4C_REPORT.md`). 4D–4F await separate authorization.  
 **Prerequisite:** Phase 3 accepted.  
 **Date:** 2026-11-29  
 **Preserves:** `engine/poolPhysics.js` and `rules/*` — session orchestrates; does not fork.
@@ -12,10 +12,11 @@
 | Subphase | Status |
 | --- | --- |
 | **4A** | **Accepted** |
-| **4B** | **Complete** — shot lifecycle + physics |
-| 4C–4F | Not authorized |
+| **4B** | **Accepted** — shot lifecycle + physics |
+| **4C** | **Complete** — atomic rules + table settlement |
+| 4D–4F | Not authorized |
 
-Do not implement 4B+ without explicit approval.
+Do not implement 4D+ without explicit approval.
 
 ---
 
@@ -134,19 +135,19 @@ tenball/session/
 | Subphase | Responsibility | Status |
 | --- | --- | --- |
 | **4A** | Skeleton, contracts, validation, events, Node tests | **Accepted** |
-| **4B** | Shot lifecycle + physics coordination | **Done** |
-| **4C** | Atomic production settlement | Awaiting approval |
+| **4B** | Shot lifecycle + physics coordination | **Accepted** |
+| **4C** | Atomic production settlement | **Done** — see `PHASE4C_REPORT.md` |
 | **4D** | Decisions, game/match lifecycle, recovery | Awaiting approval |
 | **4E** | Human + AI command integration | Awaiting approval |
 | **4F** | React cutover + mirror cleanup | Awaiting approval |
 
 ---
 
-## 6. Phase 4C proposal (not authorized)
+## 6. Phase 4C (complete)
 
-Atomic rules + table commit from 4B settlement handoff.  
-Replace `CLEAR_SETTLEMENT_HANDOFF` with real apply. No React cutover yet.  
-See `PHASE4B_REPORT.md` §13.
+Atomic rules + table commit from physical shot handoff.  
+`CLEAR_SETTLEMENT_HANDOFF` retired. No React cutover.  
+See `PHASE4C_REPORT.md`.
 
 ---
 

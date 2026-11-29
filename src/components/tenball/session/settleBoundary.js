@@ -1,14 +1,12 @@
 /**
- * Phase 4A — atomic settlement transaction boundary (contract + dry-run helper).
- * Full production settle integration is Phase 4C.
- *
- * A valid settlement prepares BOTH rules-state and table-state patches,
- * validates the combined proposal, then commits atomically — or faults.
+ * Phase 4C — atomic settlement transaction boundary.
+ * Prepare BOTH rules-state and table-state patches, validate, then commit
+ * atomically via the session — or fault with no partial apply.
  */
 import { planApplyOutcomes } from '../rules/index.js';
 import { structuredCloneSafe } from './contracts.js';
 
-export const SETTLE_BOUNDARY_VERSION = '4a.1';
+export const SETTLE_BOUNDARY_VERSION = '4c.1';
 
 /**
  * @typedef {object} TablePatchProposal
@@ -38,7 +36,10 @@ export function prepareSettlementProposal({ rulesState, outcomes, tableState = n
     };
   }
 
-  const tablePatch = deriveTablePatchFromOutcomes(outcomes);
+  const tablePatch = mergeTablePatch(
+    deriveTablePatchFromOutcomes(outcomes),
+    plan.tableHints || []
+  );
   // Dry-run: ensure proposed table ops are well-formed before any commit.
   const tableCheck = validateTablePatch(tablePatch, tableState);
   if (!tableCheck.ok) {
@@ -57,10 +58,40 @@ export function prepareSettlementProposal({ rulesState, outcomes, tableState = n
       pendingDecision: plan.pendingDecision
         ? structuredCloneSafe(plan.pendingDecision)
         : null,
+      awaitingDecision: Boolean(plan.awaitingDecision),
       tablePatch: structuredCloneSafe(tablePatch),
+      tableHints: structuredCloneSafe(plan.tableHints || []),
+      presentationHints: structuredCloneSafe(plan.presentationHints || []),
       outcomes: structuredCloneSafe(outcomes)
     }
   };
+}
+
+/**
+ * Merge outcome-derived patch with plan tableHints (hints win on conflict for region).
+ * @param {TablePatchProposal} base
+ * @param {object[]} tableHints
+ */
+export function mergeTablePatch(base, tableHints) {
+  const patch = {
+    spotIds: [...(base.spotIds || [])],
+    rerack: Boolean(base.rerack),
+    cuePlacement: base.cuePlacement ? { ...base.cuePlacement } : null
+  };
+  for (const h of tableHints || []) {
+    if (h.kind === 'spot-balls' && Array.isArray(h.ids)) {
+      patch.spotIds.push(...h.ids);
+    }
+    if (h.kind === 'rerack') patch.rerack = true;
+    if (h.kind === 'ball-in-hand-placement' || h.kind === 'ball-in-hand') {
+      patch.cuePlacement = {
+        player: h.player,
+        region: h.region || 'anywhere'
+      };
+    }
+  }
+  patch.spotIds = [...new Set(patch.spotIds)];
+  return patch;
 }
 
 /**
@@ -131,11 +162,17 @@ export function describeSettleBoundary() {
     version: SETTLE_BOUNDARY_VERSION,
     steps: [
       'completed-physical-shot',
+      'validate-handoff-identity',
+      'evaluate-discipline-rules',
       'prepare-rules-and-table-changes',
-      'validate-complete-proposed-state',
-      'commit-entire-settlement-or-fault'
+      'validate-spotting-and-placement',
+      'commit-entire-settlement-or-fault',
+      'publish-gameplay-events'
     ],
     invariant: 'never commit rules scores without required table ops (e.g. One Pocket spot)',
+    exactlyOnce: 'settlement keyed by unique shotId from Phase 4B',
+    temporaryBypassRetired: 'CLEAR_SETTLEMENT_HANDOFF',
+    /** Retained for Phase 4A test compatibility — settlement is integrated in 4C */
     productionIntegration: 'phase-4c'
   };
 }

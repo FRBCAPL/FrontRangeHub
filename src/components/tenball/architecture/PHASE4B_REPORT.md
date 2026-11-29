@@ -1,7 +1,7 @@
 # Phase 4B Completion Report — Shot Lifecycle & Physics Coordination
 
 **Date:** 2026-11-29  
-**Status:** Complete — **stopped. Phase 4C not started.**  
+**Status:** Complete — **accepted.** Phase 4C delivered separately (`PHASE4C_REPORT.md`).  
 **Prerequisite:** Phase 4A accepted (`play-pool-arch-phase4a-accepted`); full suite confirmed before 4B.
 
 ---

@@ -74,7 +74,9 @@ export function validateShotIntent(intent) {
       timingOffset: intent.timingOffset == null ? 0 : Number(intent.timingOffset),
       call: intent.call && typeof intent.call === 'object'
         ? { ballId: intent.call.ballId ?? null, pocketId: intent.call.pocketId ?? null }
-        : { ballId: null, pocketId: null }
+        : { ballId: null, pocketId: null },
+      /** Optional push-out stroke flag (rotation); authority still validates eligibility via rules */
+      isPushOut: Boolean(intent.isPushOut)
     }
   };
 }

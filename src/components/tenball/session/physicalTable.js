@@ -66,7 +66,7 @@ export function normalizeBall(ball) {
 }
 
 export function normalizeCue(cue) {
-  return {
+  const out = {
     x: Number(cue.x),
     y: Number(cue.y),
     vx: Number(cue.vx) || 0,
@@ -81,6 +81,10 @@ export function normalizeCue(cue) {
     originalX: cue.originalX ?? cue.x,
     originalY: cue.originalY ?? cue.y
   };
+  // Placement metadata (not physics) — preserved across normalize/clone.
+  if (cue.ballInHand) out.ballInHand = true;
+  if (cue.region) out.region = cue.region;
+  return out;
 }
 
 /** Deep clone for authority / snapshots (no shared refs). */

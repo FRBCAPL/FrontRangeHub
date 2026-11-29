@@ -246,6 +246,8 @@ export function capturePreShotContext({
     shooter: rules?.shooter ?? null,
     rulesStateVersion: rules?.stateVersion ?? null,
     disciplineId: rules?.disciplineId ?? null,
+    /** Full immutable rules clone for settlement + simulation recovery */
+    rulesSnapshot: structuredCloneSafe(rules),
     intent: structuredCloneSafe(intent),
     strike: structuredCloneSafe(strike),
     tableRackGeneration: table?.tableRackGeneration ?? 0,

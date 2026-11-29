@@ -143,7 +143,7 @@ describe('Phase 4B shot intent & resolved strike', () => {
 });
 
 describe('Phase 4B shot lifecycle & overlapping protection', () => {
-  it('transitions intent_accepted → shot_in_flight → awaiting_settlement', () => {
+  it('transitions intent_accepted → shot_in_flight → settled (4C auto-settle)', () => {
     const session = boot('nineball');
     const events = [];
     session.subscribe((e) => events.push(e.type));
@@ -151,10 +151,19 @@ describe('Phase 4B shot lifecycle & overlapping protection', () => {
     assert.equal(session.getSnapshot().lifecycle, SESSION_LIFECYCLE.SHOT_IN_FLIGHT);
     const done = session.runPhysicsUntilRest();
     assert.equal(done.ok, true, done.reason);
-    assert.equal(session.getSnapshot().lifecycle, SESSION_LIFECYCLE.AWAITING_SETTLEMENT);
+    const life = session.getSnapshot().lifecycle;
+    assert.ok(
+      [
+        SESSION_LIFECYCLE.RACK_ACTIVE,
+        SESSION_LIFECYCLE.AWAITING_DECISION,
+        SESSION_LIFECYCLE.GAME_COMPLETE
+      ].includes(life),
+      `unexpected lifecycle ${life}`
+    );
     assert.ok(events.includes(SESSION_EVENT_TYPES.SHOT_BEGAN));
     assert.ok(events.includes(SESSION_EVENT_TYPES.PHYSICAL_SHOT_COMPLETED));
     assert.ok(events.includes(SESSION_EVENT_TYPES.SETTLEMENT_HANDOFF_READY));
+    assert.ok(events.includes(SESSION_EVENT_TYPES.SETTLEMENT_COMMITTED));
   });
 
   it('rejects overlapping SUBMIT/BEGIN during flight', () => {
@@ -261,8 +270,10 @@ describe('Phase 4B PhysicalShotResult sensors', () => {
     assert.ok(typeof physical.contactMade === 'boolean');
     assert.ok(Array.isArray(physical.objectCushionIds));
     assert.ok(Array.isArray(physical.pocketed));
-    assert.ok(session.getSettlementHandoff()?.ready);
+    // Phase 4C clears handoff after atomic settle; physical result + settle remain.
+    assert.equal(session.getSettlementHandoff(), null);
     assert.ok(session.getSnapshot().lastPhysicalResult.preShotContext.shotId);
+    assert.ok(session.getSnapshot().settledShotCount >= 1);
   });
 
   it('preserves immutable pre-shot context', () => {
@@ -400,22 +411,36 @@ describe('Phase 4B representative shots & performance', () => {
   });
 });
 
-describe('Phase 4B settlement handoff boundary', () => {
-  it('does not apply rules settlement; CLEAR returns to rack_active', () => {
+describe('Phase 4B/4C settlement handoff boundary', () => {
+  it('applies rules settlement after physical complete; CLEAR bypass retired', () => {
     const session = boot('nineball');
     const shooterBefore = session.getSnapshot().rules.shooter;
     intentAndBegin(session, { angle: 0, power: 0.5 });
-    session.runPhysicsUntilRest();
-    assert.equal(session.getSnapshot().rules.shooter, shooterBefore);
-    assert.ok(session.getSettlementHandoff().phase.includes('4c'));
+    const done = session.runPhysicsUntilRest();
+    assert.equal(done.ok, true, done.reason);
+    // Miss / foul on open break typically switches shooter — rules must have been applied.
+    assert.notEqual(session.getSnapshot().rules.stateVersion, 0);
+    assert.equal(session.getSettlementHandoff(), null);
+    assert.ok(session._internal.hasSettledShotId(done.shotId));
+    // Temporary 4B CLEAR bypass must not remain a normal gameplay command.
     const cleared = session.dispatch(
       cmd({
-        type: COMMAND_TYPES.CLEAR_SETTLEMENT_HANDOFF,
+        type: 'CLEAR_SETTLEMENT_HANDOFF',
         expectedStateVersion: session.getSnapshot().stateVersion
       }),
       host()
     );
-    assert.equal(cleared.ok, true);
-    assert.equal(session.getSnapshot().lifecycle, SESSION_LIFECYCLE.RACK_ACTIVE);
+    assert.equal(cleared.ok, false);
+    assert.equal(cleared.reason, REJECT_REASONS.RETIRED_COMMAND);
+    // Shooter may stay or switch depending on outcome; lifecycle must be playable/terminal.
+    const life = session.getSnapshot().lifecycle;
+    assert.ok(
+      [
+        SESSION_LIFECYCLE.RACK_ACTIVE,
+        SESSION_LIFECYCLE.AWAITING_DECISION,
+        SESSION_LIFECYCLE.GAME_COMPLETE
+      ].includes(life)
+    );
+    void shooterBefore;
   });
 });

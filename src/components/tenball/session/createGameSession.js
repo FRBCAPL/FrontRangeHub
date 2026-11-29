@@ -1,8 +1,12 @@
 /**
- * Game session factory — Phase 4A/4B.
+ * Game session factory — Phase 4A/4B/4C.
  * Browser-independent. Does not replace React production settle path.
  */
 import { getDisciplineRules, planAuthorizedDecision, assertSerializable } from '../rules/index.js';
+import {
+  assignTargetPockets,
+  FOOT_POCKET_TOP
+} from '../onePocketLogic.js';
 import {
   SESSION_CONTRACT_VERSION,
   SESSION_LIFECYCLE,
@@ -24,6 +28,7 @@ import {
   prepareSettlementProposal,
   describeSettleBoundary
 } from './settleBoundary.js';
+import { prepareAtomicSettlement } from './settleShot.js';
 import {
   createInitialPhysicalTable,
   clonePhysicalTable,
@@ -52,7 +57,10 @@ export function createGameSession(config = {}) {
   const players = normalizePlayers(config.players);
   const bus = createEventBus();
   const seenCommandIds = new Set();
+  /** Exactly-once settlement: shotIds that have successfully committed */
+  const settledShotIds = new Set();
   let shotSeq = 0;
+  let settleGate = false;
 
   const auth = {
     sessionId: config.sessionId || `sess_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
@@ -78,6 +86,8 @@ export function createGameSession(config = {}) {
     lastSettlementFault: null,
     lastSimulationFault: null,
     tableBeforeShot: null,
+    rulesBeforeShot: null,
+    lastSettleTimings: null,
     boundaries: {
       shotPolicy: describeShotPolicyBoundary(),
       settle: describeSettleBoundary()
@@ -123,6 +133,8 @@ export function createGameSession(config = {}) {
       settlementHandoff: auth.settlementHandoff,
       lastSettlementFault: auth.lastSettlementFault,
       lastSimulationFault: auth.lastSimulationFault,
+      lastSettleTimings: auth.lastSettleTimings,
+      settledShotCount: settledShotIds.size,
       boundaries: auth.boundaries,
       policyProfile: auth.policyProfile
     };
@@ -239,8 +251,8 @@ export function createGameSession(config = {}) {
         return resolveDecision(command.payload);
       case COMMAND_TYPES.ACK_SIMULATION_FAULT:
         return ackSimulationFault();
-      case COMMAND_TYPES.CLEAR_SETTLEMENT_HANDOFF:
-        return clearSettlementHandoff();
+      case COMMAND_TYPES.ACK_SETTLEMENT_FAULT:
+        return ackSettlementFault();
       case COMMAND_TYPES.END_SESSION:
         return endSession();
       default:
@@ -294,6 +306,17 @@ export function createGameSession(config = {}) {
         ? { 1: 0, 2: 0 }
         : structuredCloneSafe(priorScores)
     });
+    // Temporary until Phase 4D pocket-choice decision: default OP targets.
+    if (discipline === 'onepocket') {
+      const targets = assignTargetPockets(FOOT_POCKET_TOP, breakerSeat);
+      auth.rules = {
+        ...auth.rules,
+        onePocket: {
+          ...(auth.rules.onePocket || {}),
+          targets
+        }
+      };
+    }
     auth.table = createInitialPhysicalTable(discipline, {
       tableRackGeneration: nextGen
     });
@@ -304,6 +327,8 @@ export function createGameSession(config = {}) {
     auth.lastSettlementFault = null;
     auth.lastSimulationFault = null;
     auth.tableBeforeShot = null;
+    auth.rulesBeforeShot = null;
+    auth.lastSettleTimings = null;
     if (newGame) auth.match.rackIndex = 1;
     else if (auth.match.rackIndex === 0) auth.match.rackIndex = 1;
     else auth.match.rackIndex += 1;
@@ -374,6 +399,7 @@ export function createGameSession(config = {}) {
     shotSeq += 1;
     const shotId = `${auth.sessionId}_shot_${shotSeq}`;
     auth.tableBeforeShot = clonePhysicalTable(auth.table);
+    auth.rulesBeforeShot = structuredCloneSafe(auth.rules);
     const preShotContext = capturePreShotContext({
       shotId,
       rules: auth.rules,
@@ -495,27 +521,58 @@ export function createGameSession(config = {}) {
     return { ok: true, events: ['decision-resolved'] };
   }
 
+  /**
+   * Simulation fault recovery: restore complete pre-shot gameplay state.
+   * Distinct from settlement fault recovery (rules/placement failure after physics).
+   */
   function ackSimulationFault() {
     if (auth.tableBeforeShot) {
       auth.table = clonePhysicalTable(auth.tableBeforeShot);
     }
+    if (auth.rulesBeforeShot) {
+      auth.rules = structuredCloneSafe(auth.rulesBeforeShot);
+    }
     auth.activeFlight = null;
     auth.pendingShotIntent = null;
+    auth.lastPhysicalResult = null;
+    auth.settlementHandoff = null;
     auth.lastSimulationFault = null;
     auth.tableBeforeShot = null;
+    auth.rulesBeforeShot = null;
+    auth.lastSettleTimings = null;
     bumpVersion();
     setLifecycle(SESSION_LIFECYCLE.RACK_ACTIVE);
-    bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, { kind: 'ack-simulation-fault' });
+    bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, {
+      kind: 'ack-simulation-fault',
+      recovery: 'pre-shot-table-rules-intent-cleared'
+    });
     return { ok: true, events: ['ack-simulation-fault'] };
   }
 
-  function clearSettlementHandoff() {
+  /**
+   * Settlement fault recovery: undo failed settle by restoring pre-shot
+   * table + rules. Post-physics table is discarded (shot treated as not applied).
+   */
+  function ackSettlementFault() {
+    if (auth.tableBeforeShot) {
+      auth.table = clonePhysicalTable(auth.tableBeforeShot);
+    }
+    if (auth.rulesBeforeShot) {
+      auth.rules = structuredCloneSafe(auth.rulesBeforeShot);
+    }
+    auth.activeFlight = null;
+    auth.pendingShotIntent = null;
     auth.settlementHandoff = null;
+    // Keep lastPhysicalResult + lastSettlementFault for diagnostics / reproduction
     auth.tableBeforeShot = null;
+    auth.rulesBeforeShot = null;
     bumpVersion();
     setLifecycle(SESSION_LIFECYCLE.RACK_ACTIVE);
-    bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, { kind: 'clear-settlement-handoff' });
-    return { ok: true, events: ['clear-settlement-handoff'] };
+    bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, {
+      kind: 'ack-settlement-fault',
+      recovery: 'pre-shot-table-rules-restored'
+    });
+    return { ok: true, events: ['ack-settlement-fault'] };
   }
 
   function endSession() {
@@ -546,7 +603,8 @@ export function createGameSession(config = {}) {
         errors: finalized.errors
       });
     }
-    auth.table = finalized.nextTable;
+
+    const physicsMs = finalized.frames; // frames counted; wall time set by caller
     auth.lastPhysicalResult = {
       shotId: finalized.shotId,
       physical: finalized.physical,
@@ -554,13 +612,16 @@ export function createGameSession(config = {}) {
       tableHash: finalized.tableHash,
       preShotContext: finalized.preShotContext
     };
+    // Provisional post-physics table visible during settlement prep; commit replaces with placed table.
+    auth.table = finalized.nextTable;
     auth.settlementHandoff = {
       ready: true,
-      phase: 'awaiting-4c-settlement',
+      phase: 'awaiting-settlement',
       shotId: finalized.shotId,
       physical: finalized.physical,
       preShotContext: finalized.preShotContext,
-      note: 'Phase 4B does not apply rules settlement — handoff only'
+      physicsTable: finalized.nextTable,
+      stateVersionAtHandoff: auth.stateVersion
     };
     auth.activeFlight = null;
     auth.pendingShotIntent = null;
@@ -579,12 +640,105 @@ export function createGameSession(config = {}) {
       kind: 'physical-complete',
       shotId: finalized.shotId
     });
-    return {
-      ok: true,
+
+    return settleFromHandoff({
       shotId: finalized.shotId,
       physical: finalized.physical,
-      snapshot: getSnapshot()
-    };
+      preShotContext: finalized.preShotContext,
+      physicsTable: finalized.nextTable,
+      frames: finalized.frames,
+      physicsMs
+    });
+  }
+
+  /**
+   * Atomic settlement path — exactly-once per shotId.
+   */
+  function settleFromHandoff({
+    shotId,
+    physical,
+    preShotContext,
+    physicsTable,
+    frames,
+    physicsMs
+  }) {
+    if (settleGate) {
+      return lockSettlementFault({
+        shotId,
+        errors: ['reentrant-settlement'],
+        stage: 'gate'
+      });
+    }
+    if (settledShotIds.has(shotId)) {
+      return {
+        ok: false,
+        reason: REJECT_REASONS.DUPLICATE_SETTLEMENT,
+        errors: [`already-settled-${shotId}`],
+        snapshot: getSnapshot()
+      };
+    }
+    if (!auth.settlementHandoff || auth.settlementHandoff.shotId !== shotId) {
+      return lockSettlementFault({
+        shotId,
+        errors: ['invalid-settlement-handoff'],
+        stage: 'handoff-identity',
+        reason: REJECT_REASONS.INVALID_SETTLEMENT_HANDOFF
+      });
+    }
+
+    settleGate = true;
+    const t0 = performance.now();
+    try {
+      const rulesForEval = auth.rulesBeforeShot
+        || preShotContext?.rulesSnapshot
+        || auth.rules;
+
+      const prepared = prepareAtomicSettlement({
+        discipline: auth.discipline,
+        rulesState: rulesForEval,
+        physical,
+        preShotContext,
+        physicsTable,
+        shotId
+      });
+
+      if (!prepared.ok) {
+        auth.lastSettleTimings = {
+          ...prepared.timings,
+          physicsFrames: frames,
+          totalSettleMs: performance.now() - t0
+        };
+        return lockSettlementFault({
+          shotId,
+          errors: prepared.errors,
+          stage: prepared.diagnostic?.stage || 'prepare',
+          diagnostic: prepared.diagnostic,
+          timings: auth.lastSettleTimings
+        });
+      }
+
+      const commitMs0 = performance.now();
+      const snapshot = commitSettlementProposal(prepared.proposal);
+      const commitMs = performance.now() - commitMs0;
+      auth.lastSettleTimings = {
+        ...prepared.timings,
+        commitMs,
+        physicsFrames: frames,
+        physicsMs: physicsMs ?? null,
+        totalSettleMs: performance.now() - t0
+      };
+
+      return {
+        ok: true,
+        shotId,
+        physical,
+        settled: true,
+        timings: auth.lastSettleTimings,
+        snapshot
+      };
+    } finally {
+      settleGate = false;
+    }
   }
 
   /**
@@ -653,23 +807,40 @@ export function createGameSession(config = {}) {
     if (!proposal || !proposal.nextRulesState) {
       throw new Error('commitSettlementProposal requires proposal');
     }
+    if (!proposal.shotId) {
+      throw new Error('commitSettlementProposal requires shotId');
+    }
+    if (settledShotIds.has(proposal.shotId)) {
+      throw new Error(`duplicate-settlement-${proposal.shotId}`);
+    }
+    if (!proposal.nextTable) {
+      throw new Error('commitSettlementProposal requires nextTable (placement applied)');
+    }
+
+    // Atomic commit: rules + table + lifecycle + metadata together.
     auth.rules = structuredCloneSafe(proposal.nextRulesState);
-    if (proposal.tablePatch?.rerack) {
-      auth.table.tableRackGeneration += 1;
-    }
-    if (proposal.tablePatch?.cuePlacement) {
-      auth.table.cueBall = normalizeCue({
-        ...(auth.table.cueBall || {}),
-        visible: true,
-        ballInHand: true,
-        region: proposal.tablePatch.cuePlacement.region
-      });
-    }
+    auth.table = clonePhysicalTable(proposal.nextTable);
     auth.pendingShotIntent = null;
     auth.settlementHandoff = null;
     auth.lastSettlementFault = null;
+    auth.tableBeforeShot = null;
+    auth.rulesBeforeShot = null;
+    settledShotIds.add(proposal.shotId);
     bumpVersion();
-    if (auth.rules.pendingDecision) {
+
+    const terminal = proposal.gameTerminal;
+    if (terminal?.kind === 'rack-win' || terminal?.kind === 'game-loss') {
+      const winner = terminal.winner;
+      if (winner === 1 || winner === 2) {
+        auth.match.wins[winner] = (auth.match.wins[winner] || 0) + 1;
+      }
+      setLifecycle(SESSION_LIFECYCLE.GAME_COMPLETE);
+      bus.emit(SESSION_EVENT_TYPES.GAME_COMPLETE, {
+        shotId: proposal.shotId,
+        terminal: structuredCloneSafe(terminal),
+        wins: structuredCloneSafe(auth.match.wins)
+      });
+    } else if (auth.rules.pendingDecision) {
       setLifecycle(SESSION_LIFECYCLE.AWAITING_DECISION);
       bus.emit(SESSION_EVENT_TYPES.DECISION_REQUIRED, {
         decision: structuredCloneSafe(auth.rules.pendingDecision)
@@ -677,21 +848,42 @@ export function createGameSession(config = {}) {
     } else {
       setLifecycle(SESSION_LIFECYCLE.RACK_ACTIVE);
     }
+
     bus.emit(SESSION_EVENT_TYPES.RULES_EVALUATED, {
+      shotId: proposal.shotId,
       outcomeTypes: (proposal.outcomes || []).map((o) => o.type)
     });
-    bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, { kind: 'settlement' });
+    bus.emit(SESSION_EVENT_TYPES.SETTLEMENT_COMMITTED, {
+      shotId: proposal.shotId,
+      outcomeTypes: (proposal.outcomes || []).map((o) => o.type),
+      pendingDecision: Boolean(auth.rules.pendingDecision),
+      gameTerminal: terminal || null
+    });
+    bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, {
+      kind: 'settlement',
+      shotId: proposal.shotId
+    });
     return getSnapshot();
   }
 
   function lockSettlementFault(diagnostic) {
     auth.lastSettlementFault = structuredCloneSafe(diagnostic);
+    // Do not partially apply rules. Keep post-physics table provisional for diagnostics;
+    // ACK_SETTLEMENT_FAULT restores pre-shot table+rules.
+    auth.activeFlight = null;
     setLifecycle(SESSION_LIFECYCLE.SETTLEMENT_FAULT);
     bumpVersion();
     bus.emit(SESSION_EVENT_TYPES.SETTLEMENT_FAULT, {
-      errors: diagnostic?.errors || []
+      shotId: diagnostic?.shotId ?? null,
+      errors: diagnostic?.errors || [],
+      stage: diagnostic?.stage || null
     });
-    return getSnapshot();
+    return {
+      ok: false,
+      reason: diagnostic?.reason || REJECT_REASONS.INVALID_SETTLEMENT_HANDOFF,
+      errors: diagnostic?.errors || [],
+      snapshot: getSnapshot()
+    };
   }
 
   return {
@@ -704,10 +896,17 @@ export function createGameSession(config = {}) {
     getSettlementHandoff: () => (
       auth.settlementHandoff ? immutableClone(auth.settlementHandoff) : null
     ),
+    /** Last settle timing breakdown (actual measurements when present) */
+    getLastSettleTimings: () => (
+      auth.lastSettleTimings ? structuredCloneSafe(auth.lastSettleTimings) : null
+    ),
     _internal: {
       prepareSettlementProposal: (args) => prepareSettlementProposal(args),
+      prepareAtomicSettlement: (args) => prepareAtomicSettlement(args),
       commitSettlementProposal,
       lockSettlementFault,
+      settleFromHandoff,
+      hasSettledShotId: (id) => settledShotIds.has(id),
       getAuthRules: () => structuredCloneSafe(auth.rules),
       getEventLog: () => bus.drainOrdered(),
       readForAi: () => getSnapshot(),
