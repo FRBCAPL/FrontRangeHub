@@ -1,5 +1,5 @@
 /**
- * Phase 4A — command envelope validation + trusted-actor authorization.
+ * Command envelope validation + trusted-actor authorization.
  * Rejected commands must not mutate authoritative state (caller enforces).
  */
 import {
@@ -11,6 +11,7 @@ import {
 
 const PLAYER_COMMANDS = new Set([
   COMMAND_TYPES.SUBMIT_SHOT_INTENT,
+  COMMAND_TYPES.BEGIN_SHOT,
   COMMAND_TYPES.PLACE_CUE,
   COMMAND_TYPES.SET_CALL,
   COMMAND_TYPES.RESOLVE_DECISION
@@ -20,12 +21,24 @@ const HOST_COMMANDS = new Set([
   COMMAND_TYPES.START_MATCH,
   COMMAND_TYPES.START_GAME,
   COMMAND_TYPES.START_TABLE_RACK,
-  COMMAND_TYPES.RESTART_TABLE_RACK
+  COMMAND_TYPES.RESTART_TABLE_RACK,
+  COMMAND_TYPES.ACK_SIMULATION_FAULT,
+  COMMAND_TYPES.CLEAR_SETTLEMENT_HANDOFF
+]);
+
+const BLOCKED_DURING_FLIGHT = new Set([
+  COMMAND_TYPES.SUBMIT_SHOT_INTENT,
+  COMMAND_TYPES.BEGIN_SHOT,
+  COMMAND_TYPES.PLACE_CUE,
+  COMMAND_TYPES.SET_CALL,
+  COMMAND_TYPES.RESOLVE_DECISION,
+  COMMAND_TYPES.START_TABLE_RACK,
+  COMMAND_TYPES.RESTART_TABLE_RACK,
+  COMMAND_TYPES.START_GAME
 ]);
 
 /**
  * @param {unknown} command
- * @returns {{ ok: true, command: object } | { ok: false, errors: string[], reason: string }}
  */
 export function validateCommandEnvelope(command) {
   const errors = [];
@@ -49,7 +62,6 @@ export function validateCommandEnvelope(command) {
   if (command.payload != null && typeof command.payload !== 'object') {
     errors.push('payload-not-object');
   }
-  // Client-claimed identity in the envelope is never proof of authorization.
   if (Object.prototype.hasOwnProperty.call(command, 'actorId')) {
     errors.push('actorId-must-not-be-in-command');
   }
@@ -129,46 +141,82 @@ export function authorizeCommand({ command, context, sessionState, seenCommandId
   const actor = String(context.actorId);
   const isHost = isTrustedHost(sessionState, context);
 
+  // Overlapping physical execution / await settlement
+  if (
+    (lifecycle === SESSION_LIFECYCLE.SHOT_IN_FLIGHT
+      || lifecycle === SESSION_LIFECYCLE.AWAITING_SETTLEMENT)
+    && BLOCKED_DURING_FLIGHT.has(type)
+  ) {
+    return {
+      ok: false,
+      reason: REJECT_REASONS.SHOT_IN_PROGRESS,
+      errors: [`lifecycle-${lifecycle}`, `command-${type}`]
+    };
+  }
+
+  if (lifecycle === SESSION_LIFECYCLE.SIMULATION_FAULT
+    && type !== COMMAND_TYPES.ACK_SIMULATION_FAULT
+    && type !== COMMAND_TYPES.END_SESSION
+    && type !== COMMAND_TYPES.RESTART_TABLE_RACK) {
+    return invalidLifecycle(lifecycle, type);
+  }
+
   if (type === COMMAND_TYPES.START_MATCH) {
     if (lifecycle !== SESSION_LIFECYCLE.READY
       && lifecycle !== SESSION_LIFECYCLE.MATCH_COMPLETE) {
       return invalidLifecycle(lifecycle, type);
     }
-    if (!isHost) {
-      return unauthorized('host-required-for-start-match');
-    }
+    if (!isHost) return unauthorized('host-required-for-start-match');
   } else if (type === COMMAND_TYPES.END_SESSION) {
     if (!isHost && !isListedPlayer(sessionState, actor)) {
       return unauthorized('end-session-unauthorized');
     }
+  } else if (type === COMMAND_TYPES.ACK_SIMULATION_FAULT) {
+    if (lifecycle !== SESSION_LIFECYCLE.SIMULATION_FAULT) {
+      return invalidLifecycle(lifecycle, type);
+    }
+    if (!isHost) return unauthorized('host-required');
+  } else if (type === COMMAND_TYPES.CLEAR_SETTLEMENT_HANDOFF) {
+    if (lifecycle !== SESSION_LIFECYCLE.AWAITING_SETTLEMENT) {
+      return invalidLifecycle(lifecycle, type);
+    }
+    if (!isHost) return unauthorized('host-required');
   } else if (HOST_COMMANDS.has(type)) {
     if (lifecycle === SESSION_LIFECYCLE.READY || lifecycle === SESSION_LIFECYCLE.CLOSED) {
       return invalidLifecycle(lifecycle, type);
     }
-    if (!isHost) {
-      return unauthorized('host-required');
-    }
+    if (!isHost) return unauthorized('host-required');
   } else if (PLAYER_COMMANDS.has(type)) {
     if (lifecycle === SESSION_LIFECYCLE.SETTLEMENT_FAULT) {
       return invalidLifecycle(lifecycle, type);
     }
-    if (lifecycle !== SESSION_LIFECYCLE.RACK_ACTIVE
-      && lifecycle !== SESSION_LIFECYCLE.AWAITING_DECISION) {
+
+    if (type === COMMAND_TYPES.SUBMIT_SHOT_INTENT) {
+      if (lifecycle !== SESSION_LIFECYCLE.RACK_ACTIVE
+        && lifecycle !== SESSION_LIFECYCLE.INTENT_ACCEPTED) {
+        return invalidLifecycle(lifecycle, type);
+      }
+    } else if (type === COMMAND_TYPES.BEGIN_SHOT) {
+      if (lifecycle !== SESSION_LIFECYCLE.INTENT_ACCEPTED) {
+        return {
+          ok: false,
+          reason: REJECT_REASONS.NO_SHOT_INTENT,
+          errors: [`lifecycle-${lifecycle}`]
+        };
+      }
+    } else if (type === COMMAND_TYPES.RESOLVE_DECISION) {
+      if (lifecycle !== SESSION_LIFECYCLE.AWAITING_DECISION) {
+        return invalidLifecycle(lifecycle, type);
+      }
+    } else if (
+      lifecycle !== SESSION_LIFECYCLE.RACK_ACTIVE
+      && lifecycle !== SESSION_LIFECYCLE.INTENT_ACCEPTED
+    ) {
       return invalidLifecycle(lifecycle, type);
     }
-    if (type !== COMMAND_TYPES.RESOLVE_DECISION
-      && lifecycle === SESSION_LIFECYCLE.AWAITING_DECISION) {
-      return {
-        ok: false,
-        reason: REJECT_REASONS.INVALID_LIFECYCLE,
-        errors: ['must-resolve-pending-decision']
-      };
-    }
-
-    const shooter = sessionState.rules?.shooter;
-    const pending = sessionState.rules?.pendingDecision;
 
     if (type === COMMAND_TYPES.RESOLVE_DECISION) {
+      const pending = sessionState.rules?.pendingDecision;
       if (!pending) {
         return {
           ok: false,
@@ -197,12 +245,15 @@ export function authorizeCommand({ command, context, sessionState, seenCommandId
           errors: ['invalid-decision-option']
         };
       }
-    } else if (!actorMatchesSeat(sessionState, actor, shooter)) {
-      return {
-        ok: false,
-        reason: REJECT_REASONS.WRONG_TURN,
-        errors: [`actor-${actor}`, `shooter-${shooter}`]
-      };
+    } else {
+      const shooter = sessionState.rules?.shooter;
+      if (!actorMatchesSeat(sessionState, actor, shooter)) {
+        return {
+          ok: false,
+          reason: REJECT_REASONS.WRONG_TURN,
+          errors: [`actor-${actor}`, `shooter-${shooter}`]
+        };
+      }
     }
   }
 

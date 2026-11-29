@@ -1,15 +1,15 @@
 # Play Pool — Architecture Source of Truth
 
-**Status:** Phase 3 **accepted**. Phase **4A complete** (session skeleton). 4B+ require approval.  
+**Status:** Phase **4B complete** (shot lifecycle + headless physics). 4C+ require approval.  
 **Last updated:** 2026-11-29  
-**Checkpoints:** `…` → `phase3-accepted` → `phase4a`  
+**Checkpoints:** `…` → `phase4a-accepted` → `phase4b`  
 **Host:** `SimplePoolGame.jsx` **4505** lines (production settle still here until 4C/4F)  
-**Session:** `tenball/session/` — browser-independent authority skeleton  
-**Run tests:** `npm run test:play-pool` from `FrontEnd/` (**191** pass at 4A)  
+**Session:** `tenball/session/` — table ownership + physics scheduling; settlement handoff only  
+**Run tests:** `npm run test:play-pool` from `FrontEnd/` (**218** pass at 4B)  
 **Engine / rules:** frozen SoTs — session orchestrates, does not replace  
-**Reports:** `PHASE3E_ACCEPTANCE.md`, `PHASE4A_REPORT.md`, `PHASE4_SESSION_PROPOSAL.md`, `STATE_OWNERSHIP.md`  
-**Known gaps:** 3E perf / legacy-oracle limits; live physics+settle still host-side until 4B/4C  
-**Next:** Phase **4B** (physics coordination) — awaiting approval
+**Reports:** `PHASE4A_ACCEPTANCE.md`, `PHASE4B_REPORT.md`, `PHASE4_SESSION_PROPOSAL.md`  
+**Known gaps:** temporary local-deterministic strike policy; 4C atomic settle not wired to production  
+**Next:** Phase **4C** (atomic settlement) — awaiting approval
 
 This document is the permanent reference for Play Pool architecture. Future agents must follow it and must not invent a competing stack or skip phase gates.
 
@@ -45,25 +45,25 @@ Play Pool is evolving from instructional browser games into a **commercial multi
 
 ---
 
-## 3. Current architecture (as of Phase 4A)
+## 3. Current architecture (as of Phase 4B)
 
 ```
 TenBallTutorial / GameModeSelector / admin / visits
         │
         ▼
-SimplePoolGame.jsx  ← production UI + rAF + settle (unchanged in 4A)
+SimplePoolGame.jsx  ← production UI + rAF + settle (unchanged in 4B)
         │
         ├── Canvas 2D render
-        ├── engine/poolPhysics.js     ← frozen
-        ├── rules/                    ← frozen SoT for discipline outcomes
-        ├── session/                  ← NEW (4A): Node-ready authority skeleton
-        │     createGameSession / dispatch / getSnapshot / events
-        │     (not wired into React production path yet)
+        ├── engine/poolPhysics.js     ← frozen (also driven by session in Node)
+        ├── rules/                    ← frozen SoT
+        ├── session/                  ← 4A+4B: commands, table, shot lifecycle
+        │     intent → resolve strike → simulateFrame / untilRest
+        │     → PhysicalShotResult handoff (rules settle = 4C)
         ├── eightBallLogic.js / onePocketLogic.js (helpers)
         └── policy / AI / constants
 ```
 
-**Progress:** Phase 3 rules extraction complete. Phase 4A session contracts + validation + events land without cutting over live gameplay. See `STATE_OWNERSHIP.md`, `PHASE4A_REPORT.md`.
+**Progress:** Session can execute full physical shots headless. Atomic rules+table commit is **4C**. See `PHASE4B_REPORT.md`.
 
 ---
 
@@ -109,8 +109,9 @@ GameSession controller (commands in → events + snapshots out)
 | **3C** | 8-Ball extraction + invalid-plan recovery | **ACCEPTED** |
 | **3D** | One Pocket extraction | **ACCEPTED** |
 | **3E** | Cross-discipline parity; retire legacy settle | **ACCEPTED** |
-| **4A** | Session skeleton, commands, events, Node tests | **COMPLETE** |
-| **4B–4F** | Physics coord → atomic settle → match → AI → React | Approval required per subphase |
+| **4A** | Session skeleton, commands, events, Node tests | **ACCEPTED** |
+| **4B** | Shot lifecycle + headless physics coordination | **COMPLETE** |
+| **4C–4F** | Atomic settle → match → AI → React | Approval required per subphase |
 | **5** | Reproducible sim + versioning + authority RNG | Approval required |
 | **6** | Serialization, restore, replay | Approval required |
 | **7** | Straight Pool | Expansion |
@@ -139,7 +140,8 @@ GameSession controller (commands in → events + snapshots out)
 | `PHASE3E_REPORT.md` / `PHASE3E_ACCEPTANCE.md` | Cross-discipline cleanup + Phase 3 accept |
 | `STATE_OWNERSHIP.md` | Authoritative ownership inventory |
 | `PHASE4_SESSION_PROPOSAL.md` | Session controller (approved + refinements) |
-| `PHASE4A_REPORT.md` | Session skeleton completion |
+| `PHASE4A_REPORT.md` / `PHASE4A_ACCEPTANCE.md` | Session skeleton + acceptance |
+| `PHASE4B_REPORT.md` | Shot lifecycle + physics coordination |
 | `tests/` | Node regression / compliance harness |
 | `fixtures/` | Physics + Phase 3E golden outcome fixtures |
 

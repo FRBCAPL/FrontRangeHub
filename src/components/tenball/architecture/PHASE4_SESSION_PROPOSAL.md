@@ -1,6 +1,6 @@
 # Phase 4 Proposal — Unified Game Session Controller
 
-**Status:** Architecture **approved** with refinements. **Phase 4A implemented** (see `PHASE4A_REPORT.md`). 4B–4F await separate authorization.  
+**Status:** Architecture **approved** with refinements. **4A accepted. 4B complete** (see `PHASE4B_REPORT.md`). 4C–4F await separate authorization.  
 **Prerequisite:** Phase 3 accepted.  
 **Date:** 2026-11-29  
 **Preserves:** `engine/poolPhysics.js` and `rules/*` — session orchestrates; does not fork.
@@ -11,8 +11,9 @@
 
 | Subphase | Status |
 | --- | --- |
-| **4A** | **Complete** — session skeleton & contracts |
-| 4B–4F | Not authorized |
+| **4A** | **Accepted** |
+| **4B** | **Complete** — shot lifecycle + physics |
+| 4C–4F | Not authorized |
 
 Do not implement 4B+ without explicit approval.
 
@@ -132,8 +133,8 @@ tenball/session/
 
 | Subphase | Responsibility | Status |
 | --- | --- | --- |
-| **4A** | Skeleton, contracts, validation, events, Node tests | **Done** |
-| **4B** | Shot lifecycle + physics coordination | Awaiting approval |
+| **4A** | Skeleton, contracts, validation, events, Node tests | **Accepted** |
+| **4B** | Shot lifecycle + physics coordination | **Done** |
 | **4C** | Atomic production settlement | Awaiting approval |
 | **4D** | Decisions, game/match lifecycle, recovery | Awaiting approval |
 | **4E** | Human + AI command integration | Awaiting approval |
@@ -141,11 +142,11 @@ tenball/session/
 
 ---
 
-## 6. Phase 4B proposal (not authorized)
+## 6. Phase 4C proposal (not authorized)
 
-Headless intent → (stub policy) → engine until rest → `PhysicalShotResult`.  
-No React migration. No CSI fixes. Stop before 4C.  
-See `PHASE4A_REPORT.md` §13 for draft acceptance.
+Atomic rules + table commit from 4B settlement handoff.  
+Replace `CLEAR_SETTLEMENT_HANDOFF` with real apply. No React cutover yet.  
+See `PHASE4B_REPORT.md` §13.
 
 ---
 

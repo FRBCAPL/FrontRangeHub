@@ -4,15 +4,22 @@
  */
 import { structuredCloneSafe } from '../rules/contracts.js';
 
-export const SESSION_CONTRACT_VERSION = '4a.1';
+export const SESSION_CONTRACT_VERSION = '4b.1';
 
 /** @typedef {'nineball'|'tenball'|'eightball'|'onepocket'} ShippingDisciplineId */
 
 export const SESSION_LIFECYCLE = Object.freeze({
   READY: 'ready',
   RACK_ACTIVE: 'rack_active',
+  /** Intent accepted; awaiting BEGIN_SHOT */
+  INTENT_ACCEPTED: 'intent_accepted',
+  /** Physics in progress (incremental or headless) */
+  SHOT_IN_FLIGHT: 'shot_in_flight',
+  /** Physical complete — handoff for Phase 4C settlement (not applied in 4B) */
+  AWAITING_SETTLEMENT: 'awaiting_settlement',
   AWAITING_DECISION: 'awaiting_decision',
   SETTLEMENT_FAULT: 'settlement_fault',
+  SIMULATION_FAULT: 'simulation_fault',
   MATCH_COMPLETE: 'match_complete',
   CLOSED: 'closed'
 });
@@ -36,9 +43,18 @@ export const COMMAND_TYPES = Object.freeze({
   RESTART_TABLE_RACK: 'RESTART_TABLE_RACK',
   /** Player shot intent — NOT a resolved physical strike. */
   SUBMIT_SHOT_INTENT: 'SUBMIT_SHOT_INTENT',
+  /** Authority begins physics after intent (resolves strike server-side). */
+  BEGIN_SHOT: 'BEGIN_SHOT',
   PLACE_CUE: 'PLACE_CUE',
   SET_CALL: 'SET_CALL',
   RESOLVE_DECISION: 'RESOLVE_DECISION',
+  /** Clear simulation fault and restore pre-shot table (host). */
+  ACK_SIMULATION_FAULT: 'ACK_SIMULATION_FAULT',
+  /**
+   * Host: dismiss 4B settlement handoff without applying rules (4C will replace).
+   * Returns lifecycle to rack_active; table stays at post-shot positions.
+   */
+  CLEAR_SETTLEMENT_HANDOFF: 'CLEAR_SETTLEMENT_HANDOFF',
   END_SESSION: 'END_SESSION'
 });
 
@@ -51,6 +67,11 @@ export const SESSION_EVENT_TYPES = Object.freeze({
   DECISION_REQUIRED: 'decision-required',
   DECISION_RESOLVED: 'decision-resolved',
   SHOT_INTENT_RECORDED: 'shot-intent-recorded',
+  SHOT_BEGAN: 'shot-began',
+  PHYSICS_STEPPED: 'physics-stepped',
+  PHYSICAL_SHOT_COMPLETED: 'physical-shot-completed',
+  SIMULATION_FAULT: 'simulation-fault',
+  SETTLEMENT_HANDOFF_READY: 'settlement-handoff-ready',
   RULES_EVALUATED: 'rules-evaluated',
   SETTLEMENT_FAULT: 'settlement-fault',
   MATCH_COMPLETE: 'match-complete',
@@ -69,7 +90,10 @@ export const REJECT_REASONS = Object.freeze({
   SESSION_CLOSED: 'session-closed',
   NO_PENDING_DECISION: 'no-pending-decision',
   DECISION_MISMATCH: 'decision-mismatch',
-  DISCIPLINE_UNSUPPORTED: 'discipline-unsupported'
+  DISCIPLINE_UNSUPPORTED: 'discipline-unsupported',
+  SHOT_IN_PROGRESS: 'shot-in-progress',
+  NO_SHOT_INTENT: 'no-shot-intent',
+  OVERLAPPING_SHOT: 'overlapping-shot'
 });
 
 /**

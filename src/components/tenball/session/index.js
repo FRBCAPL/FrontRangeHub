@@ -1,9 +1,12 @@
 /**
- * Play Pool game session — production public surface.
+ * Play Pool game session — production public surface (Phase 4A/4B).
  * Browser-independent. No React / networking / Supabase.
  *
  * Test-only physical injection: import attachTestHarness from
  * `./testHarness.js` directly — never re-exported here.
+ *
+ * Physics scheduling: session.stepPhysicsFrame / session.runPhysicsUntilRest
+ * (not player command envelopes; not for untrusted network clients).
  */
 export {
   SESSION_CONTRACT_VERSION,
