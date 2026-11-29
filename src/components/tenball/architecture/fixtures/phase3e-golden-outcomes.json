@@ -1,0 +1,361 @@
+{
+  "version": "3e.1",
+  "physicsEngineVersion": "2a.0.0",
+  "description": "Golden PhysicalShotResult → RulesOutcome type sequences for all four shipping disciplines. Re-evaluated by rules.phase3e.test.js.",
+  "fixtures": [
+    {
+      "id": "nine-legal-money-win",
+      "discipline": "nineball",
+      "note": "9 pocketed legally after contacting lowest",
+      "state": { "phase": "play", "shooter": 1 },
+      "ctx": { "isBreakShot": false, "lowestIdAtStrokeStart": 1 },
+      "physical": {
+        "cueScratched": false,
+        "firstBallHitId": 1,
+        "contactMade": true,
+        "railAfterContact": true,
+        "objectCushionIds": [1, 2, 3, 4],
+        "pocketedOverrides": { "9": "top-right" }
+      },
+      "expectContainsTypes": ["rack-win"],
+      "expectNotTypes": ["foul", "ball-in-hand"],
+      "expectSummary": [
+        { "type": "rack-win", "reason": "money-ball" }
+      ]
+    },
+    {
+      "id": "nine-scratch-bih",
+      "discipline": "nineball",
+      "state": { "phase": "play", "shooter": 1 },
+      "ctx": { "isBreakShot": false, "lowestIdAtStrokeStart": 1 },
+      "physical": {
+        "cueScratched": true,
+        "firstBallHitId": 1,
+        "contactMade": true,
+        "railAfterContact": true,
+        "objectCushionIds": [1]
+      },
+      "expectContainsTypes": ["foul", "switch-shooter", "ball-in-hand"],
+      "expectSummary": [
+        { "type": "foul", "code": "scratch" },
+        { "type": "ball-in-hand", "region": "anywhere" }
+      ]
+    },
+    {
+      "id": "nine-legal-break-push-out-offer",
+      "discipline": "nineball",
+      "state": { "phase": "break", "shooter": 1 },
+      "ctx": { "isBreakShot": true, "lowestIdAtStrokeStart": 1 },
+      "physical": {
+        "cueScratched": false,
+        "firstBallHitId": 1,
+        "contactMade": true,
+        "railAfterContact": true,
+        "objectCushionIds": [1, 2, 3, 4],
+        "pocketedOverrides": { "2": "top-left" }
+      },
+      "expectContainsTypes": ["continue-shooter", "push-out-offer"]
+    },
+    {
+      "id": "ten-called-made-continue",
+      "discipline": "tenball",
+      "state": { "phase": "play", "shooter": 1 },
+      "ctx": {
+        "isBreakShot": false,
+        "lowestIdAtStrokeStart": 1,
+        "call": { "ballId": 1, "pocketId": "top-left" }
+      },
+      "physical": {
+        "cueScratched": false,
+        "firstBallHitId": 1,
+        "contactMade": true,
+        "railAfterContact": true,
+        "objectCushionIds": [1],
+        "pocketedOverrides": { "1": "top-left" }
+      },
+      "expectContainsTypes": ["continue-shooter"],
+      "expectNotTypes": ["request-decision", "foul"]
+    },
+    {
+      "id": "ten-illegal-call-decision",
+      "discipline": "tenball",
+      "state": { "phase": "play", "shooter": 1 },
+      "ctx": {
+        "isBreakShot": false,
+        "lowestIdAtStrokeStart": 1,
+        "call": { "ballId": 1, "pocketId": "top-right" }
+      },
+      "physical": {
+        "cueScratched": false,
+        "firstBallHitId": 1,
+        "contactMade": true,
+        "railAfterContact": true,
+        "objectCushionIds": [1],
+        "pocketedOverrides": { "2": "top-left" }
+      },
+      "expectContainsTypes": ["request-decision"],
+      "expectSummary": [
+        { "type": "event", "event": "illegal-call" }
+      ]
+    },
+    {
+      "id": "ten-money-wrong-pocket-illegal-call",
+      "discipline": "tenball",
+      "note": "10 down in wrong pocket vs call → illegal-call decision (shipping); spot/accept happens after decision",
+      "state": { "phase": "play", "shooter": 1 },
+      "ctx": {
+        "isBreakShot": false,
+        "lowestIdAtStrokeStart": 1,
+        "call": { "ballId": 10, "pocketId": "top-left" }
+      },
+      "physical": {
+        "cueScratched": false,
+        "firstBallHitId": 1,
+        "contactMade": true,
+        "railAfterContact": true,
+        "objectCushionIds": [1],
+        "pocketedOverrides": { "10": "top-right" }
+      },
+      "expectContainsTypes": ["request-decision"],
+      "expectNotTypes": ["rack-win"],
+      "expectSummary": [
+        { "type": "event", "event": "illegal-call" }
+      ]
+    },
+    {
+      "id": "eight-group-continue",
+      "discipline": "eightball",
+      "state": {
+        "phase": "play",
+        "shooter": 1,
+        "eight": {
+          "groups": { "1": "solids", "2": "stripes" },
+          "legalIdsAtStrokeStart": [1, 2, 3, 4, 5, 6, 7]
+        }
+      },
+      "ctx": {
+        "isBreakShot": false,
+        "legalObjectIdsAtStrokeStart": [1, 2, 3, 4, 5, 6, 7],
+        "call": { "ballId": 3, "pocketId": "bottom-left" }
+      },
+      "physical": {
+        "cueScratched": false,
+        "firstBallHitId": 3,
+        "contactMade": true,
+        "railAfterContact": true,
+        "objectCushionIds": [3],
+        "pocketedOverrides": { "3": "bottom-left" }
+      },
+      "expectContainsTypes": ["continue-shooter"],
+      "expectNotTypes": ["foul", "rack-win", "game-loss"]
+    },
+    {
+      "id": "eight-illegal-break-rerack",
+      "discipline": "eightball",
+      "state": { "phase": "break", "shooter": 1 },
+      "ctx": { "isBreakShot": true },
+      "physical": {
+        "cueScratched": true,
+        "firstBallHitId": null,
+        "contactMade": false,
+        "railAfterContact": false,
+        "objectCushionIds": []
+      },
+      "expectContainsTypes": ["foul", "request-decision"],
+      "expectNotTypes": ["ball-in-hand"],
+      "expectSummary": [
+        { "type": "event", "event": "illegal-break-eight" }
+      ]
+    },
+    {
+      "id": "eight-wrong-pocket-loss",
+      "discipline": "eightball",
+      "state": {
+        "phase": "play",
+        "shooter": 1,
+        "eight": {
+          "groups": { "1": "solids", "2": "stripes" },
+          "legalIdsAtStrokeStart": [8]
+        }
+      },
+      "ctx": {
+        "isBreakShot": false,
+        "legalObjectIdsAtStrokeStart": [8],
+        "call": { "ballId": 8, "pocketId": "top-left" }
+      },
+      "physical": {
+        "cueScratched": false,
+        "firstBallHitId": 8,
+        "contactMade": true,
+        "railAfterContact": true,
+        "objectCushionIds": [8],
+        "pocketedOverrides": { "8": "top-right" },
+        "tableBallExtras": {
+          "1": { "pocketed": true, "wasPocketedBeforeShot": true, "visible": false },
+          "2": { "pocketed": true, "wasPocketedBeforeShot": true, "visible": false },
+          "3": { "pocketed": true, "wasPocketedBeforeShot": true, "visible": false },
+          "4": { "pocketed": true, "wasPocketedBeforeShot": true, "visible": false },
+          "5": { "pocketed": true, "wasPocketedBeforeShot": true, "visible": false },
+          "6": { "pocketed": true, "wasPocketedBeforeShot": true, "visible": false },
+          "7": { "pocketed": true, "wasPocketedBeforeShot": true, "visible": false }
+        }
+      },
+      "expectContainsTypes": ["game-loss"]
+    },
+    {
+      "id": "onepocket-score-continue",
+      "discipline": "onepocket",
+      "state": {
+        "phase": "play",
+        "shooter": 1,
+        "scores": { "1": 0, "2": 0 },
+        "onePocket": {
+          "targets": { "1": "top-right", "2": "bottom-right" },
+          "owed": { "1": 0, "2": 0 },
+          "scoredIds": { "1": [], "2": [] },
+          "heldIllegalIds": [],
+          "inningScored": false
+        }
+      },
+      "ctx": {
+        "isBreakShot": false,
+        "shooterTargetPocket": "top-right"
+      },
+      "physical": {
+        "cueScratched": false,
+        "firstBallHitId": 4,
+        "contactMade": true,
+        "railAfterContact": true,
+        "objectCushionIds": [4],
+        "pocketedOverrides": { "4": "top-right" }
+      },
+      "expectContainsTypes": ["score-delta", "continue-shooter"],
+      "expectNotTypes": ["ball-in-hand", "foul"]
+    },
+    {
+      "id": "onepocket-scratch-kitchen",
+      "discipline": "onepocket",
+      "state": {
+        "phase": "play",
+        "shooter": 1,
+        "scores": { "1": 2, "2": 0 },
+        "onePocket": {
+          "targets": { "1": "top-right", "2": "bottom-right" },
+          "owed": { "1": 0, "2": 0 },
+          "scoredIds": { "1": [5, 6], "2": [] },
+          "heldIllegalIds": [],
+          "inningScored": false
+        }
+      },
+      "ctx": {
+        "isBreakShot": false,
+        "shooterTargetPocket": "top-right"
+      },
+      "physical": {
+        "cueScratched": true,
+        "firstBallHitId": 1,
+        "contactMade": true,
+        "railAfterContact": true,
+        "objectCushionIds": [1],
+        "absentBallIds": [5, 6]
+      },
+      "expectContainsTypes": ["foul", "switch-shooter", "ball-in-hand", "spot-balls"],
+      "expectSummary": [
+        { "type": "foul", "code": "scratch" },
+        { "type": "ball-in-hand", "region": "kitchen" }
+      ]
+    },
+    {
+      "id": "onepocket-no-rail-no-bih",
+      "discipline": "onepocket",
+      "state": {
+        "phase": "play",
+        "shooter": 1,
+        "scores": { "1": 1, "2": 0 },
+        "onePocket": {
+          "targets": { "1": "top-right", "2": "bottom-right" },
+          "owed": { "1": 0, "2": 0 },
+          "scoredIds": { "1": [3], "2": [] },
+          "heldIllegalIds": [],
+          "inningScored": false
+        }
+      },
+      "ctx": {
+        "isBreakShot": false,
+        "shooterTargetPocket": "top-right"
+      },
+      "physical": {
+        "cueScratched": false,
+        "firstBallHitId": 1,
+        "contactMade": true,
+        "railAfterContact": false,
+        "objectCushionIds": []
+      },
+      "expectContainsTypes": ["foul", "switch-shooter"],
+      "expectNotTypes": ["ball-in-hand"]
+    },
+    {
+      "id": "onepocket-race-win",
+      "discipline": "onepocket",
+      "state": {
+        "phase": "play",
+        "shooter": 1,
+        "scores": { "1": 7, "2": 0 },
+        "onePocket": {
+          "targets": { "1": "top-right", "2": "bottom-right" },
+          "owed": { "1": 0, "2": 0 },
+          "scoredIds": { "1": [2, 3, 4, 5, 6, 7, 8], "2": [] },
+          "heldIllegalIds": [],
+          "inningScored": false
+        }
+      },
+      "ctx": {
+        "isBreakShot": false,
+        "shooterTargetPocket": "top-right"
+      },
+      "physical": {
+        "cueScratched": false,
+        "firstBallHitId": 1,
+        "contactMade": true,
+        "railAfterContact": true,
+        "objectCushionIds": [1],
+        "pocketedOverrides": { "1": "top-right" },
+        "absentBallIds": [2, 3, 4, 5, 6, 7, 8]
+      },
+      "expectContainsTypes": ["rack-win"],
+      "expectSummary": [
+        { "type": "rack-win", "reason": "one-pocket-race" }
+      ]
+    },
+    {
+      "id": "onepocket-opponent-pocket-no-continue",
+      "discipline": "onepocket",
+      "state": {
+        "phase": "play",
+        "shooter": 1,
+        "scores": { "1": 0, "2": 0 },
+        "onePocket": {
+          "targets": { "1": "top-right", "2": "bottom-right" },
+          "owed": { "1": 0, "2": 0 },
+          "scoredIds": { "1": [], "2": [] },
+          "heldIllegalIds": [],
+          "inningScored": false
+        }
+      },
+      "ctx": {
+        "isBreakShot": false,
+        "shooterTargetPocket": "top-right"
+      },
+      "physical": {
+        "cueScratched": false,
+        "firstBallHitId": 9,
+        "contactMade": true,
+        "railAfterContact": true,
+        "objectCushionIds": [9],
+        "pocketedOverrides": { "9": "bottom-right" }
+      },
+      "expectContainsTypes": ["score-delta", "switch-shooter"],
+      "expectNotTypes": ["continue-shooter", "foul"]
+    }
+  ]
+}

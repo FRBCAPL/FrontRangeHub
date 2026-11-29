@@ -1,13 +1,13 @@
 # Play Pool — Architecture Source of Truth
 
-**Status:** Phase 3D **complete** (One Pocket rules path). Phase 3C accepted. Phase 3E+ requires explicit approval.  
+**Status:** Phase 3E **complete** (cross-discipline golden fixtures + legacy settle removed). Phase 3D accepted. Phase 4+ requires explicit approval.  
 **Last updated:** 2026-11-29  
-**Checkpoints:** `…` → `phase3c-accepted` → `phase3d`  
+**Checkpoints:** `…` → `phase3c-accepted` → `phase3d-accepted` → `phase3e`  
 **Run tests:** `npm run test:play-pool` from `FrontEnd/`  
 **Engine:** `tenball/engine/poolPhysics.js` (frozen in Phase 3)  
 **Rules:** `tenball/rules/` — nineBall / tenBall / eightBall / onePocket (+ shared contracts)  
-**Reports:** `PHASE3A–D_REPORT.md`, `PHASE3C_ACCEPTANCE.md`  
-**Next:** Phase 3E (cross-discipline parity) — awaiting approval
+**Reports:** `PHASE3A–E_REPORT.md`, `STATE_OWNERSHIP.md`, `PHASE4_SESSION_PROPOSAL.md`  
+**Next:** Phase 4 (unified session controller) — awaiting approval
 
 This document is the permanent reference for Play Pool architecture. Future agents must follow it and must not invent a competing stack or skip phase gates.
 
@@ -43,14 +43,14 @@ Play Pool is evolving from instructional browser games into a **commercial multi
 
 ---
 
-## 3. Current architecture (as of Phase 3D)
+## 3. Current architecture (as of Phase 3E)
 
 ```
 TenBallTutorial / GameModeSelector / admin / visits
         │
         ▼
 SimplePoolGame.jsx  ← UI + AI + tips + rAF + prediction@20
-        │              8/9/10/One Pocket settle → rules once
+        │              ALL settle → rules.evaluateShot only (legacy host settle removed)
         ├── Canvas 2D render
         ├── engine/poolPhysics.js     ← frozen
         ├── rules/
@@ -63,7 +63,7 @@ SimplePoolGame.jsx  ← UI + AI + tips + rAF + prediction@20
         └── policy / AI / constants
 ```
 
-**Progress:** All four shipping disciplines on extracted rules. Invalid plans lock shooting until Restart rack. Phase 3E = cross-discipline parity / legacy cleanup. Phase 4 owns full atomic rules+table session.
+**Progress:** All four shipping disciplines on extracted rules; golden Physical→outcomes fixtures; obsolete dual-path settle deleted. See `STATE_OWNERSHIP.md`. Phase 4 owns full atomic rules+table session (`PHASE4_SESSION_PROPOSAL.md`).
 
 ---
 
@@ -107,8 +107,8 @@ GameSession controller (commands in → events + snapshots out)
 | **3A** | Rules contracts, outcomes, pending decisions, shared foul primitives | **ACCEPTED** |
 | **3B** | 9-Ball / 10-Ball extraction + conflict hardening | **ACCEPTED** |
 | **3C** | 8-Ball extraction + invalid-plan recovery | **ACCEPTED** |
-| **3D** | One Pocket extraction | **COMPLETE — await review** |
-| **3E** | Cross-discipline parity; retire legacy settle | Approval required |
+| **3D** | One Pocket extraction | **ACCEPTED** |
+| **3E** | Cross-discipline parity; retire legacy settle | **COMPLETE — await acceptance** |
 | **4** | Session controller + command interface | Approval required |
 | **5** | Reproducible sim + versioning + authority RNG | Approval required |
 | **6** | Serialization, restore, replay | Approval required |
@@ -134,8 +134,12 @@ GameSession controller (commands in → events + snapshots out)
 | `PHASE3A_REPORT.md` | Contracts + shared foul primitives completion |
 | `PHASE3B_REPORT.md` | 9/10 extraction + conflict rejection |
 | `PHASE3C_REPORT.md` | 8-ball extraction + settlement fault recovery |
+| `PHASE3D_REPORT.md` / `PHASE3D_ACCEPTANCE.md` | One Pocket extraction + acceptance |
+| `PHASE3E_REPORT.md` | Cross-discipline golden fixtures + legacy cleanup |
+| `STATE_OWNERSHIP.md` | Authoritative ownership inventory (post-3E) |
+| `PHASE4_SESSION_PROPOSAL.md` | Unified session controller (proposal only) |
 | `tests/` | Node regression / compliance harness |
-| `fixtures/` | Representative scenarios (documented) |
+| `fixtures/` | Physics + Phase 3E golden outcome fixtures |
 
 ---
 

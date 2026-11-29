@@ -1,7 +1,7 @@
 # Phase 3D Completion Report — One Pocket Rules Extraction
 
 **Date:** 2026-11-29  
-**Status:** Complete — **stopped. Phase 3E not started.**  
+**Status:** Complete — **accepted.** Phase 3E delivered separately (`PHASE3E_REPORT.md`).  
 **Prerequisite:** Phase 3C accepted (`play-pool-arch-phase3c-accepted`).
 
 ---
@@ -111,10 +111,6 @@ CSI gaps remain documented in `RULES_COMPLIANCE.md` (not gold-plated).
 
 ---
 
-## 8. Proposed Phase 3E (awaiting approval)
+## 8. Phase 3E
 
-Cross-discipline validation/cleanup: golden PhysicalShotResult→outcomes fixtures for all four; remove dead legacy settle; architecture update. **Do not start without approval.**
-
----
-
-**Stop — Phase 3D complete. Do not start Phase 3E.**
+Delivered — see `PHASE3E_REPORT.md`.

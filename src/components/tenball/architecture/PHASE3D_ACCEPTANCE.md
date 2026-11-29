@@ -19,5 +19,5 @@ Post-acceptance UX (included in recovery tip): scoring-pocket highlight on turn;
 
 ## Authorization
 
-Phase 3D accepted. **Phase 3E authorized only** (cross-discipline validation + legacy cleanup).  
+Phase 3D accepted. Phase 3E was authorized and completed (`PHASE3E_REPORT.md`).  
 Do not begin Phase 4 without explicit approval.
