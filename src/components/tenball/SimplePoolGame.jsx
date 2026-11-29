@@ -85,7 +85,9 @@ function foulShortLabel(foulType, { isEight = false, isOnePocket = false } = {})
 const CUE_STICK_LENGTH = 170;
 const CUE_BUTT_GRAB = 26;
 const CUE_SHAFT_GRAB = 18;
-const TOUCH_AIM_SLOP = 8;
+const TOUCH_AIM_SLOP = 12;
+/** Touch drag aim follow rate (0–1). Lower = slower / less twitchy. */
+const TOUCH_AIM_SMOOTH = 0.38;
 /** Mouse hover aim follow rate (0–1). Lower = slower / less twitchy. */
 const MOUSE_AIM_SMOOTH = 0.1;
 
@@ -3150,7 +3152,7 @@ const SimplePoolGame = ({
       const step = wrapAimDelta(pointerAngle - touch.lastPointerAngle);
       touch.lastPointerAngle = pointerAngle;
       if (Math.abs(step) > 0.22) return;
-      touch.aim = wrapAimDelta(touch.aim + step);
+      touch.aim = wrapAimDelta(touch.aim + step * TOUCH_AIM_SMOOTH);
       touch.samples.push({ t: performance.now(), aim: touch.aim });
       if (touch.samples.length > 24) touch.samples.shift();
       aimAngleRef.current = touch.aim;
@@ -4879,6 +4881,27 @@ const SimplePoolGame = ({
         >
           ›
         </button>
+        <div className={styles.clusterShoot}>
+          <button
+            type="button"
+            className={styles.shootButton}
+            disabled={sessionOver || playAgainOpen || awaitingPlayAgain || computerTurn || gameState.isAnimating || (!timingMeterOpen && !isEight && aimLocked && needsCall)}
+            onPointerDown={(event) => event.preventDefault()}
+            onPointerUp={(event) => {
+              if (event.button > 0) return;
+              if (sessionOver || playAgainOpen || awaitingPlayAgain) return;
+              pressShoot();
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' && event.key !== ' ') return;
+              event.preventDefault();
+              if (sessionOver || playAgainOpen || awaitingPlayAgain) return;
+              pressShoot();
+            }}
+          >
+            {sessionOver || playAgainOpen || awaitingPlayAgain ? 'Finished' : shootLabel}
+          </button>
+        </div>
         </div>
 
       </div>
@@ -4930,30 +4953,6 @@ const SimplePoolGame = ({
         })}
       </div>
 
-      <div className={styles.controls}>
-         <div className={styles.shootButton}>
-           <button
-             type="button"
-             className={styles.shootButton}
-             disabled={sessionOver || playAgainOpen || awaitingPlayAgain || computerTurn || gameState.isAnimating || (!timingMeterOpen && !isEight && aimLocked && needsCall)}
-             onPointerDown={(event) => event.preventDefault()}
-             onPointerUp={(event) => {
-               if (event.button > 0) return;
-               if (sessionOver || playAgainOpen || awaitingPlayAgain) return;
-               pressShoot();
-             }}
-             onKeyDown={(event) => {
-               if (event.key !== 'Enter' && event.key !== ' ') return;
-               event.preventDefault();
-               if (sessionOver || playAgainOpen || awaitingPlayAgain) return;
-               pressShoot();
-             }}
-           >
-             {sessionOver || playAgainOpen || awaitingPlayAgain ? 'Finished' : shootLabel}
-           </button>
-         </div>
-
-      </div>
       {menuSlot ? createPortal(gameMenu, menuSlot) : gameMenu}
       {!onEditPlayers && localSetupOpen && (
         <PlayerSetupModal
