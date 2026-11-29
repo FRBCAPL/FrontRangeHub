@@ -93,7 +93,11 @@ export function shotContinuesInEight(pocketedIds, groupsBefore, shooter) {
   return groupBalls.some((id) => groupForBall(id) === group);
 }
 
-/** Result when the 8 is pocketed this shot. */
+/**
+ * Result when the 8 is pocketed this shot (CSI / BCAPL 2-9 / 2-10).
+ * A foul with the 8 still on the table is NOT handled here — that is only ball in hand.
+ * Loss when the 8 is illegally pocketed (early, wrong pocket, with a foul, with last group ball, etc.).
+ */
 export function eightPocketOutcome({
   balls,
   groups,
@@ -107,10 +111,23 @@ export function eightPocketOutcome({
     return { type: 'spot' }; // 8 on the break is spotted; breaker continues if otherwise legal
   }
 
+  const shooterGroup = groups?.[shooter];
+  // Own group balls that were still on the table when this stroke began.
+  const ownBeforeShot = shooterGroup
+    ? (balls || []).filter((ball) => (
+      groupForBall(ball.id) === shooterGroup && !ball.wasPocketedBeforeShot
+    ))
+    : [];
+  // CSI 2-10-c: 8 down on the same stroke as the last ball of your group → loss.
+  if (ownBeforeShot.length > 0 && ownBeforeShot.every((ball) => ball.pocketed)) {
+    return { type: 'loss', reason: 'eight-with-last-group' };
+  }
+
   const onEight = isOnEight(balls, groups, shooter);
   if (!onEight) {
     return { type: 'loss', reason: 'early-eight' };
   }
+  // CSI 2-10-a: illegally pocketed 8 includes pocketing it on a foul/scratch.
   if (foul === 'scratch') {
     return { type: 'loss', reason: 'scratch-on-eight' };
   }
@@ -120,7 +137,7 @@ export function eightPocketOutcome({
   if (calledPocket && eightPocketId && calledPocket !== eightPocketId) {
     return { type: 'loss', reason: 'wrong-pocket' };
   }
-  // Require a called pocket when shooting the 8.
+  // Require a called pocket when shooting the 8 (CSI call shot / 2-10-e).
   if (!calledPocket) {
     return { type: 'loss', reason: 'no-call' };
   }

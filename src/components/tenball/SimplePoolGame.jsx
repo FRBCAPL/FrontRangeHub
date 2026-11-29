@@ -482,6 +482,8 @@ const SimplePoolGame = ({
   const pushOutPendingRef = useRef(false);
   // Removed foulCount - only tracking consecutive fouls for 3-foul rule
   const [consecutiveFouls, setConsecutiveFouls] = useState({ 1: 0, 2: 0 }); // Consecutive fouls per player
+  // CSI three-foul: player must be warned after two before a third can lose the game.
+  const threeFoulWarnedRef = useRef({ 1: false, 2: false });
   const [foulType, setFoulType] = useState(null); // Type of foul committed
   // Sticky foul reason so break/shot rulings stay readable after the splash.
   const [lastFoulNotice, setLastFoulNotice] = useState(null);
@@ -911,27 +913,6 @@ const SimplePoolGame = ({
      return x >= KITCHEN_LEFT && x <= KITCHEN_RIGHT && y >= KITCHEN_TOP && y <= KITCHEN_BOTTOM;
    }, []);
    
-   // Handle scratch (cue ball in pocket)
-   const handleScratch = useCallback(() => {
-     setGameState(prev => ({
-       ...prev,
-       scratchOccurred: true,
-       ballInHand: true,
-       currentPlayer: prev.currentPlayer === 1 ? 2 : 1, // Switch players
-       cueBall: {
-         ...prev.cueBall,
-         x: 100, // Default position in kitchen
-         y: 150,
-         vx: 0,
-         vy: 0,
-         visible: true,
-         isMoving: false,
-         rotation: 0,
-         rotationSpeed: 0
-       }
-     }));
-   }, []);
-   
      // Get lowest numbered ball on table (CSI rule requirement)
   const getLowestNumberedBall = useCallback(() => {
     const visibleBalls = gameState.balls.filter(ball => ball.visible && !ball.pocketed);
@@ -1163,15 +1144,20 @@ const SimplePoolGame = ({
         : `${incomingName} accepts the table in position.`)
       : `${incomingName} has ball in hand.`;
     const isBreakFoul = String(foulType || '').startsWith('break_');
+    // CSI: loss on three successive fouls only after a two-foul warning.
+    const threeFoulLoss = threeFoulRule
+      && nextFoulCount >= 3
+      && Boolean(threeFoulWarnedRef.current[playerWhoFouled]);
+    const threeFoulWarnNow = threeFoulRule
+      && !threeFoulLoss
+      && (nextFoulCount === 2 || (nextFoulCount >= 3 && !threeFoulWarnedRef.current[playerWhoFouled]));
     let foulTip = `Foul. ${onePocketIncomingNote}${ballNote}`;
-    if (threeFoulRule && nextFoulCount >= 3) {
+    if (threeFoulLoss) {
       foulTip = `That is three fouls in a row. ${fouledName} loses the game.`;
     } else if (foulType === 'scratch') {
       foulTip = isOnePocket
         ? `Scratch. Spot one ball. ${incomingName} has ball in hand behind the head string.`
-        : isEight
-          ? `Scratch. The cue ball went in. ${incomingName} has ball in hand behind the head string.`
-          : `Scratch. The cue ball went in. ${incomingName} has ball in hand anywhere.${ballNote}`;
+        : `Scratch. The cue ball went in. ${incomingName} has ball in hand anywhere.${ballNote}`;
     } else if (foulType === 'wrong_ball_first' || foulType === 'break_wrong_ball_first') {
       foulTip = isEight
         ? `Wrong ball first. ${incomingName} has ball in hand.${ballNote}`
@@ -1195,13 +1181,22 @@ const SimplePoolGame = ({
         ? `No rail after contact. Spot one ball. ${onePocketIncomingNote}`
         : `After the hit, a ball has to reach a rail or be pocketed. This is a foul. ${incomingName} has ball in hand.`;
     }
+    if (threeFoulWarnNow) {
+      foulTip = `${foulTip} Warning: two consecutive fouls — a third loses the game.`;
+      threeFoulWarnedRef.current[playerWhoFouled] = true;
+    }
+    // 9/10-Ball: first shooter after the break may push out even after a break foul (with BIH).
+    const breakFoulForPushOut = isBreakFoul || isBreakShot || isBreak(gameState.gamePhase);
+    if (allowPushOut && breakFoulForPushOut) {
+      foulTip = `${foulTip} ${incomingName} may still push out on this first shot.`;
+    }
     offerTableTip(
-      threeFoulRule && nextFoulCount >= 3 ? 'three-foul' : `foul-${foulType}`,
+      threeFoulLoss ? 'three-foul' : (threeFoulWarnNow ? 'three-foul-warning' : `foul-${foulType}`),
       foulTip,
-      threeFoulRule && nextFoulCount >= 3 ? undefined : { repeat: true }
+      threeFoulLoss ? undefined : { repeat: true }
     );
     
-    // Update consecutive fouls only when the game uses the 3-foul rule (9/10-Ball).
+    // Update consecutive fouls only when the game uses the 3-foul rule (9/10-Ball / One Pocket).
     if (threeFoulRule) {
       setConsecutiveFouls((prev) => {
         debugLog('Handling foul - Previous consecutive fouls:', prev, 'Player who fouled:', playerWhoFouled);
@@ -1210,14 +1205,14 @@ const SimplePoolGame = ({
           [playerWhoFouled]: prev[playerWhoFouled] + 1
         };
         debugLog('Handling foul - New consecutive fouls:', newConsecutiveFouls);
-        if (newConsecutiveFouls[playerWhoFouled] >= 3) {
+        if (threeFoulLoss) {
           debugLog(`Player ${playerWhoFouled} loses due to 3 consecutive fouls!`);
         }
         return newConsecutiveFouls;
       });
     }
 
-    if (threeFoulRule && nextFoulCount >= 3) {
+    if (threeFoulLoss) {
       const winner = playerWhoFouled === 1 ? 2 : 1;
       const shortFoul = foulShortLabel(foulType, { isEight, isOnePocket });
       setLastFoulNotice({
@@ -1267,6 +1262,7 @@ const SimplePoolGame = ({
           scratchOccurred: false
         }));
         setConsecutiveFouls({ 1: 0, 2: 0 });
+        threeFoulWarnedRef.current = { 1: false, 2: false };
         setCalledBall(null);
         setCalledPocket(null);
         setCallCleared(false);
@@ -1316,15 +1312,17 @@ const SimplePoolGame = ({
     const incomingPlayer = playerWhoFouled === 1 ? 2 : 1;
     const fouledOnBreak = isBreak(gameState.gamePhase) || isBreakShot;
     // 9/10-Ball: scratch (break or play) → ball in hand anywhere.
-    // 8-Ball & One Pocket: scratch → ball in hand behind the head string (kitchen).
-    const kitchenBallInHand = foulType === 'scratch' && (isEight || isOnePocket);
+    // CSI One Pocket: scratch → kitchen. CSI 8-Ball: all fouls (including scratch) → ball in hand anywhere.
+    const kitchenBallInHand = foulType === 'scratch' && isOnePocket;
     const giveBallInHand = isOnePocket ? foulType === 'scratch' : true;
     const shortFoul = foulShortLabel(foulType, { isEight, isOnePocket });
     setLastFoulNotice({
       player: playerWhoFouled,
       short: shortFoul,
       detail: foulTip,
-      headline: isBreakFoul ? 'Break foul' : 'Foul'
+      headline: threeFoulWarnNow
+        ? 'Two-foul warning'
+        : (isBreakFoul ? 'Break foul' : 'Foul')
     });
     const handLine = !giveBallInHand
       ? `${incomingName}'s shot`
@@ -1345,7 +1343,7 @@ const SimplePoolGame = ({
       ...prev,
       ballInHand: giveBallInHand,
       currentPlayer: incomingPlayer,
-      // scratchOccurred = cue must stay in the kitchen (8-Ball / One Pocket scratch only).
+      // scratchOccurred = cue must stay in the kitchen (CSI One Pocket scratch only).
       scratchOccurred: kitchenBallInHand,
       // Break is over once a break foul is resolved — don't keep break-only placement rules.
       gamePhase: fouledOnBreak ? 'play' : prev.gamePhase
@@ -1368,7 +1366,7 @@ const SimplePoolGame = ({
 
     // Set foul type for display
     setFoulType(foulType);
-  }, [gameState.currentPlayer, gameState.balls, gameState.gamePhase, shotPlayer, consecutiveFouls, offerTableTip, onGameEnd, showSplash, threeFoulRule, isEight, isOnePocket, isBreakShot]);
+  }, [gameState.currentPlayer, gameState.balls, gameState.gamePhase, shotPlayer, consecutiveFouls, offerTableTip, onGameEnd, showSplash, threeFoulRule, isEight, isOnePocket, isBreakShot, allowPushOut]);
 
   // Check if click is on cue ball
   const isClickOnCueBall = useCallback((x, y) => {
@@ -2187,6 +2185,7 @@ const SimplePoolGame = ({
           }
         } else {
           // No foul detected - check for illegally pocketed balls (but not on break shots)
+          let deferredIllegalEight = false;
           if (!isBreakShot) {
             const illegallyPocketed = detectIllegallyPocketedBalls();
             
@@ -2197,37 +2196,40 @@ const SimplePoolGame = ({
               setCalledPocket(null);
               setCallCleared(false);
               const missed = illegallyPocketed.map((ball) => ball.id).join(' and ');
-              if (isEight) {
-                // CSI 8-Ball: missed called shot = lose turn. Pocketed balls stay; 8 is spotted.
-                const eightDown = gameState.balls.some((ball) => (
-                  ball.id === 8 && ball.pocketed && !ball.wasPocketedBeforeShot
-                ));
+              const eightDown = isEight && gameState.balls.some((ball) => (
+                ball.id === 8 && ball.pocketed && !ball.wasPocketedBeforeShot
+              ));
+              if (isEight && eightDown) {
+                // CSI 2-10: illegally pocketed 8 is loss of game — settle via money-ball eightPocketOutcome.
+                debugLog('Illegal 8 on missed call — deferring to money-ball outcome');
+                setIsPushOut(false);
+                deferredIllegalEight = true;
+              } else if (isEight) {
+                // Missed call with 8 still up: end of inning; pocketed balls stay down.
                 setGameState((prev) => ({
                   ...prev,
                   isAnimating: false,
-                  currentPlayer: prev.currentPlayer === 1 ? 2 : 1,
-                  balls: eightDown
-                    ? spotMoneyBall(prev.balls, moneyBall, FOOT_SPOT_X, FOOT_SPOT_Y)
-                    : prev.balls
+                  currentPlayer: prev.currentPlayer === 1 ? 2 : 1
                 }));
                 offerTableTip(
                   'illegal-call',
                   `That was not the called shot (${missed}). ${otherName(shotPlayer)} shoots next.`
                 );
                 return;
+              } else {
+                setIllegallyPocketedBalls(illegallyPocketed);
+                setShowIllegalPocketOption(true);
+                setGameState(prev => ({ ...prev, isAnimating: false }));
+                offerTableTip(
+                  'illegal-call',
+                  `The ${missed}-ball went in, but that was not the called shot. ${otherName(shotPlayer)} can accept the table or make ${nameFor(shotPlayer)} shoot again.`
+                );
+                return; // Don't continue with normal shot processing
               }
-              setIllegallyPocketedBalls(illegallyPocketed);
-              setShowIllegalPocketOption(true);
-              setGameState(prev => ({ ...prev, isAnimating: false }));
-              offerTableTip(
-                'illegal-call',
-                `The ${missed}-ball went in, but that was not the called shot. ${otherName(shotPlayer)} can accept the table or make ${nameFor(shotPlayer)} shoot again.`
-              );
-              
-              return; // Don't continue with normal shot processing
             }
           }
           
+          if (!deferredIllegalEight) {
           // No illegally pocketed balls - reset consecutive fouls for the player who took the shot
           debugLog('Legal shot completed - resetting consecutive fouls for player:', shotPlayer);
           setShotProcessed(true); // Mark shot as processed
@@ -2237,6 +2239,9 @@ const SimplePoolGame = ({
           setCalledPocket(null);
           setCallCleared(false);
           setIsPushOut(false); // Reset push out state after foul detection
+          if (shotPlayer != null) {
+            threeFoulWarnedRef.current[shotPlayer] = false;
+          }
           setConsecutiveFouls(prev => {
             debugLog('Previous consecutive fouls:', prev);
             const newFouls = {
@@ -2342,6 +2347,7 @@ const SimplePoolGame = ({
           }
           // Legal pocket keeps the turn. No “ball made” tip every shot.
           // A foul switches players in handleFoul.
+          }
         }
       }
 
@@ -2486,6 +2492,7 @@ const SimplePoolGame = ({
             }));
             setShowAimLine(true);
             setConsecutiveFouls({ 1: 0, 2: 0 });
+            threeFoulWarnedRef.current = { 1: false, 2: false };
             setPushOutAvailable(false);
             setIsPushOut(false);
             setFirstShotAfterBreak(false);
@@ -2560,8 +2567,9 @@ const SimplePoolGame = ({
             debugLog(`8-ball loss for Player ${shooter}: ${outcome.reason}`);
             const reasonTip = {
               'early-eight': 'The 8-ball went down early.',
-              'scratch-on-eight': 'Scratch while shooting the 8-ball.',
-              'foul-on-eight': 'Foul while shooting the 8-ball.',
+              'eight-with-last-group': 'The 8-ball went down with the last ball of the group.',
+              'scratch-on-eight': 'The 8-ball was pocketed on a scratch.',
+              'foul-on-eight': 'The 8-ball was pocketed on a foul.',
               'wrong-pocket': 'The 8-ball went in the wrong pocket.',
               'no-call': 'The 8-ball pocket was not called.'
             }[outcome.reason] || 'Illegal 8-ball.';
@@ -2630,12 +2638,16 @@ const SimplePoolGame = ({
         gamePhase: (gameWonThisStep || gameLostThisStep) ? prev.gamePhase : nextPhaseAfterShot(prev.gamePhase, allStopped)
       }));
       
-      // Push out only after a legal break that did not win the game (not used in 8-ball).
-      if (!gameWonThisStep && !gameLostThisStep && allowPushOut && shouldEnablePushOut(gameState.gamePhase, allStopped)) {
+      // Push out on the first shot after the break (legal or foul / BIH). Not used in 8-ball.
+      if (
+        !gameWonThisStep
+        && !gameLostThisStep
+        && allowPushOut
+        && shouldEnablePushOut(gameState.gamePhase, allStopped)
+      ) {
         debugLog('Setting pushOutAvailable to true');
         setPushOutAvailable(true);
         setFirstShotAfterBreak(false);
-        
       }
 
       // Continue animation if any balls moving
@@ -4135,6 +4147,7 @@ const SimplePoolGame = ({
     setShowPushOutDecision(false);
     setLowestNumberedBall(null);
     setConsecutiveFouls({ 1: 0, 2: 0 });
+    threeFoulWarnedRef.current = { 1: false, 2: false };
     setFoulType(null);
     setLastFoulNotice(null);
     setFoulHandled(false);
@@ -4461,6 +4474,7 @@ const SimplePoolGame = ({
                   {threeFoulRule && consecutiveFouls[id] > 0 && (
                     <span className={styles.foulCount} title={lastFoulNotice?.player === id ? lastFoulNotice.detail : undefined}>
                       {consecutiveFouls[id]} foul{consecutiveFouls[id] === 1 ? '' : 's'}
+                      {consecutiveFouls[id] >= 2 ? ' — warning' : ''}
                       {lastFoulNotice?.player === id && lastFoulNotice.short
                         ? ` — ${lastFoulNotice.short}`
                         : ''}
@@ -4662,8 +4676,8 @@ const SimplePoolGame = ({
             <TableDecisionCard>
               <h3>Push Out?</h3>
               <p>
-                {nameFor(gameState.currentPlayer)}, you can push out after the break.
-                The cue ball does not have to hit a ball or a rail. After a push out,
+                {nameFor(gameState.currentPlayer)}, you can push out on this first shot after the break
+                (ball in hand is fine). The cue ball does not have to hit a ball or a rail. After a push out,
                 your opponent chooses whether to take the table or give the shot back.
               </p>
               <div className={styles.pushOutButtons}>
@@ -4997,6 +5011,7 @@ const SimplePoolGame = ({
               currentPlayer: 1
             }));
             setConsecutiveFouls({ 1: 0, 2: 0 });
+            threeFoulWarnedRef.current = { 1: false, 2: false };
             setCalledBall(null);
             setCalledPocket(null);
             setCallCleared(false);

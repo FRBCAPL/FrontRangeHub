@@ -108,27 +108,30 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
       <div className={styles.header}>
         {!fromLogin && (
           <button
+            type="button"
             className={styles.backToDashboardButton}
             onClick={() => { window.location.href = '/dashboard'; }}
           >
-            ← Back to Dashboard
+            ← Back
           </button>
         )}
         <h2>Play Pool</h2>
-        {adminSettings.showHowToPlayButton !== false && (
-          <button
-            type="button"
-            className={styles.howToPlayButton}
-            onClick={() => setOpenTopicId(HOW_TO_PLAY_TOPIC.id)}
-          >
-            How to Play / Controls
-          </button>
-        )}
-        {canAdmin && (
-          <Link to="/play-pool/admin" className={styles.adminLink}>
-            Admin
-          </Link>
-        )}
+        <div className={styles.headerActions}>
+          {adminSettings.showHowToPlayButton !== false && (
+            <button
+              type="button"
+              className={styles.howToPlayButton}
+              onClick={() => setOpenTopicId(HOW_TO_PLAY_TOPIC.id)}
+            >
+              How to Play / Controls
+            </button>
+          )}
+          {canAdmin && (
+            <Link to="/play-pool/admin" className={styles.adminLink}>
+              Admin
+            </Link>
+          )}
+        </div>
       </div>
 
       <div className={styles.bundlesRow}>

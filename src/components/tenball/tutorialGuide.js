@@ -29,13 +29,13 @@ export const TUTORIAL_STEPS = [
   },
   {
     title: "Push Out Option",
-    content: "After a legal break, the player at the table may push out. The cue ball does not have to hit a ball or a rail. Balls that fall stay down, except the 10-ball, which is spotted. The other player then shoots, or gives the shot back.",
+    content: "On the first shot after the break, the player at the table may push out — including after a break foul with ball in hand. The cue ball does not have to hit a ball or a rail. Balls that fall stay down, except the 10-ball, which is spotted. The other player then shoots, or gives the shot back.",
     proTip: "Use push out to improve your position when the table is difficult!"
   },
   {
     title: "Fouls and Penalties",
-    content: "Common fouls include: scratching (cue ball in pocket), hitting wrong ball first, not hitting any rail after contact, and jumping any ball off the table.",
-    proTip: "Three consecutive fouls by the same player results in loss of game!"
+    content: "Common fouls include: scratching (cue ball in pocket), hitting wrong ball first, and not driving a ball to a rail after contact. (Balls jumped off the table are not simulated in Play Pool.)",
+    proTip: "After two consecutive fouls you get a warning — a third successive foul loses the game."
   },
   {
     title: "Winning the Game",
@@ -72,17 +72,17 @@ export const NINEBALL_TUTORIAL_STEPS = [
   },
   {
     title: 'Push Out After the Break',
-    content: 'After a legal break, the player at the table may push out. Tell your opponent first. The cue ball does not have to hit the lowest ball or any ball, and no cushion is required. Pocketed balls stay down except the 9, which is spotted.',
+    content: 'On the first shot after the break, the player at the table may push out — including after a break foul with ball in hand. Tell your opponent first. The cue ball does not have to hit the lowest ball or any ball, and no cushion is required. Pocketed balls stay down except the 9, which is spotted.',
     proTip: 'After a clean push-out, your opponent can take the table or make you shoot again.'
   },
   {
     title: 'Continuing Play',
-    content: 'The lowest numbered ball on the table must be hit first. If you legally pocket any ball, you keep shooting. The 9 is spotted if it is illegally pocketed or jumped. Other jumped or illegally pocketed balls stay down.',
+    content: 'The lowest numbered ball on the table must be hit first. If you legally pocket any ball, you keep shooting. The 9 is spotted if it is illegally pocketed. Other illegally pocketed balls stay down.',
     proTip: 'No call shot in CSI 9-Ball. A legal hit that drops the 9 wins the game.'
   },
   {
     title: 'Fouls and Three Fouls',
-    content: 'Scratch, wrong ball first, no rail after contact, and similar fouls give the opponent ball in hand. Three successive fouls by the same player loses the game.',
+    content: 'Scratch, wrong ball first, no rail after contact, and similar fouls give the opponent ball in hand. After two consecutive fouls you are warned; a third successive foul loses the game. (Balls jumped off the table are not simulated in Play Pool.)',
     proTip: 'A push-out foul still gives your opponent ball in hand.'
   },
   {
@@ -115,7 +115,7 @@ export const ONE_POCKET_TUTORIAL_STEPS = [
   },
   {
     title: 'Fouls',
-    content: 'Each foul costs one of your scored balls (or you “owe one” if you have none). After most fouls the opponent takes the table in position. Scratch or jumped cue ball: they get ball in hand behind the head string. Three successive fouls lose the game.',
+    content: 'Each foul costs one of your scored balls (or you “owe one” if you have none). After most fouls the opponent takes the table in position. On a scratch they get ball in hand behind the head string. After two consecutive fouls you are warned; a third successive foul loses the game.',
     proTip: 'Owed balls are spotted after your next scoring inning until the debt is clear.'
   },
   {
@@ -148,17 +148,22 @@ export const EIGHTBALL_TUTORIAL_STEPS = [
   },
   {
     title: 'Call Shot',
-    content: 'CSI 8-Ball is call shot. Designate the ball and the pocket for every shot after the break. On an open table you may call any solid or stripe. After groups are set, call one of your balls. When your group is gone, call the 8. Scratching or fouling on the 8, or pocketing the 8 early or in the wrong pocket, loses the game.',
+    content: 'CSI 8-Ball is call shot. After the break, designate the ball and the pocket. On an open table you may call any solid or stripe. After groups are set, call one of your balls. When your group is cleared, call the 8 and its pocket. Obvious shots may be filled in for you; banks, kicks, and combinations must be called.',
     proTip: 'A straight-in fills the pocket for you. Call banks, kicks, and combinations.'
   },
   {
     title: 'Fouls',
-    content: 'Scratch gives the opponent ball in hand behind the head string. Other fouls (wrong ball first, no rail after contact, and similar) give ball in hand anywhere on the table. There is no three-foul rule in 8-Ball. Scratching or fouling while shooting the 8, pocketing the 8 early, or putting the 8 in the wrong pocket loses the game.',
+    content: 'Under CSI rules, almost every foul — including a scratch — gives the opponent ball in hand anywhere on the table. There is no three-foul rule in 8-Ball. A foul while shooting the 8 is not loss of game if the 8 stays on the table; your opponent just takes ball in hand.',
     proTip: 'After groups are set, hit your ball first — or the 8 when you are on it.'
   },
   {
+    title: 'Losing on the 8',
+    content: 'You lose if you illegally pocket the 8: early (before your group is clear), in the wrong pocket, on an uncalled non-obvious shot, on the same stroke as your last group ball, or on a foul (including a scratch) while the 8 also goes down.',
+    proTip: 'Clear your group completely, then call the 8 cleanly — do not scratch it in.'
+  },
+  {
     title: 'Ready to Play!',
-    content: 'You know the 8-Ball basics. Take a group, clear it, then call and pocket the 8.',
+    content: 'You know the CSI 8-Ball basics. Take a group, clear it, then call and pocket the 8 legally.',
     proTip: 'Leave yourself a simple look at the 8 after your last group ball.'
   }
 ];

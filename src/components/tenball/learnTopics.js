@@ -17,10 +17,8 @@ const oneStep = (title) => ONE_POCKET_TUTORIAL_STEPS.find((item) => item.title =
 
 export { HOW_TO_PLAY_TOPIC };
 
-/** Shared controls guide — first item in every mode’s learn list. */
-const withHowToPlay = (topics) => [HOW_TO_PLAY_TOPIC, ...topics];
-
-export const LEARN_TOPICS = withHowToPlay([
+/** Mode cards stay rules-only; controls live under the shared How to Play button. */
+export const LEARN_TOPICS = [
   {
     id: 'rules',
     label: 'Official CSI 10-Ball Rules',
@@ -62,9 +60,9 @@ export const LEARN_TOPICS = withHowToPlay([
     label: 'Advanced Shot Planning',
     steps: [step('Strategy Tips')]
   }
-]);
+];
 
-export const NINE_LEARN_TOPICS = withHowToPlay([
+export const NINE_LEARN_TOPICS = [
   {
     id: 'nine-rules',
     label: 'Official CSI 9-Ball Rules',
@@ -97,9 +95,9 @@ export const NINE_LEARN_TOPICS = withHowToPlay([
     steps: [nineStep('Ready to Play!')],
     moreTips: ['Legally pocket the 9-ball to win, including on the break or on a combination after contacting the lowest ball first.']
   }
-]);
+];
 
-export const ONE_POCKET_LEARN_TOPICS = withHowToPlay([
+export const ONE_POCKET_LEARN_TOPICS = [
   {
     id: 'one-pocket-rules',
     label: 'One Pocket Overview',
@@ -132,9 +130,9 @@ export const ONE_POCKET_LEARN_TOPICS = withHowToPlay([
     steps: [oneStep('Ready to Play!')],
     moreTips: ['First to eight with no owes wins. Making their eighth for them loses the game.']
   }
-]);
+];
 
-export const EIGHT_LEARN_TOPICS = withHowToPlay([
+export const EIGHT_LEARN_TOPICS = [
   {
     id: 'eight-rules',
     label: '8-Ball Rules Overview',
@@ -154,11 +152,12 @@ export const EIGHT_LEARN_TOPICS = withHowToPlay([
   {
     id: 'eight-fouls',
     label: 'Fouls and Losing on the 8',
-    steps: [eightStep('Fouls'), eightStep('Call Shot')],
+    steps: [eightStep('Fouls'), eightStep('Losing on the 8')],
     moreTips: [
-      'Scratch. The cue ball went in. The other player has ball in hand behind the head string.',
+      'Scratch or any other foul: opponent gets ball in hand anywhere (CSI).',
       'Wrong ball first. The other player has ball in hand anywhere.',
-      'Scratch or foul while shooting the 8 loses the game.',
+      'Foul on the 8 with the 8 still up is only ball in hand — not loss of game.',
+      'Pocketing the 8 on a foul (including a scratch) is loss of game.',
       'There is no three-foul rule in 8-Ball.'
     ]
   },
@@ -168,4 +167,4 @@ export const EIGHT_LEARN_TOPICS = withHowToPlay([
     steps: [eightStep('Ready to Play!')],
     moreTips: ['Clear your group, call the 8 and the pocket, then pocket it legally to win.']
   }
-]);
+];
