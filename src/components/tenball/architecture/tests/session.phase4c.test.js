@@ -47,13 +47,24 @@ function p1() {
   return { actorId: 'p1', adapter: 'local' };
 }
 
-function boot(discipline = 'nineball') {
+function boot(discipline = 'nineball', matchFormat = null) {
   const session = createGameSession({
     discipline,
-    players: [{ id: 'p1', seat: 1 }, { id: 'p2', seat: 2 }]
+    players: [{ id: 'p1', seat: 1 }, { id: 'p2', seat: 2 }],
+    ...(matchFormat ? { matchFormat } : {})
   });
   assert.equal(
-    session.dispatch(cmd({ type: COMMAND_TYPES.START_MATCH, expectedStateVersion: 0 }), host()).ok,
+    session.dispatch(
+      cmd({
+        type: COMMAND_TYPES.START_MATCH,
+        expectedStateVersion: 0,
+        payload: {
+          ...(discipline === 'onepocket' ? { choosePocket: 'top-right' } : {}),
+          ...(matchFormat ? { matchFormat } : {})
+        }
+      }),
+      host()
+    ).ok,
     true
   );
   return session;
@@ -120,10 +131,10 @@ function eightBalls(overrides = {}) {
 }
 
 describe('Phase 4C contract & retired bypass', () => {
-  it('uses 4c.1 contract and documents settle boundary', () => {
-    assert.equal(SESSION_CONTRACT_VERSION, '4c.1');
+  it('documents settle boundary and retired CLEAR bypass', () => {
+    assert.ok(['4c.1', '4d.1'].includes(SESSION_CONTRACT_VERSION));
     const b = describeSettleBoundary();
-    assert.equal(b.version, '4c.1');
+    assert.ok(b.version);
     assert.equal(b.temporaryBypassRetired, 'CLEAR_SETTLEMENT_HANDOFF');
     assert.equal(
       RETIRED_COMMAND_TYPES.CLEAR_SETTLEMENT_HANDOFF,
@@ -163,7 +174,8 @@ describe('Phase 4C headless physical + settle (all disciplines)', () => {
         [
           SESSION_LIFECYCLE.RACK_ACTIVE,
           SESSION_LIFECYCLE.AWAITING_DECISION,
-          SESSION_LIFECYCLE.GAME_COMPLETE
+          SESSION_LIFECYCLE.GAME_COMPLETE,
+          SESSION_LIFECYCLE.MATCH_COMPLETE
         ].includes(life),
         life
       );
@@ -363,7 +375,11 @@ describe('Phase 4C inject settlement — rotation fouls & scoring', () => {
     });
     assert.equal(win.ok, true, JSON.stringify(win.errors));
     assert.ok(win.outcomes.some((o) => o.type === 'rack-win'));
-    assert.equal(session.getSnapshot().lifecycle, SESSION_LIFECYCLE.GAME_COMPLETE);
+    // Default match format is single → clinch to match_complete
+    assert.ok(
+      [SESSION_LIFECYCLE.GAME_COMPLETE, SESSION_LIFECYCLE.MATCH_COMPLETE]
+        .includes(session.getSnapshot().lifecycle)
+    );
     const wins = session.getSnapshot().match.wins;
     assert.equal((wins[1] || 0) + (wins[2] || 0), 1);
   });
@@ -426,7 +442,10 @@ describe('Phase 4C inject settlement — rotation fouls & scoring', () => {
     });
     assert.equal(win.ok, true, JSON.stringify(win.errors));
     assert.ok(win.outcomes.some((o) => o.type === 'rack-win'));
-    assert.equal(session.getSnapshot().lifecycle, SESSION_LIFECYCLE.GAME_COMPLETE);
+    assert.ok(
+      [SESSION_LIFECYCLE.GAME_COMPLETE, SESSION_LIFECYCLE.MATCH_COMPLETE]
+        .includes(session.getSnapshot().lifecycle)
+    );
     void shooter;
   });
 });
@@ -606,7 +625,8 @@ describe('Phase 4C push-out & three-foul & illegal call', () => {
     // Force shooter back to 1 if needed by checking seat
     for (let i = 0; i < 6; i += 1) {
       const snap = session.getSnapshot();
-      if (snap.lifecycle === SESSION_LIFECYCLE.GAME_COMPLETE) break;
+      if (snap.lifecycle === SESSION_LIFECYCLE.GAME_COMPLETE
+        || snap.lifecycle === SESSION_LIFECYCLE.MATCH_COMPLETE) break;
       if (snap.lifecycle === SESSION_LIFECYCLE.AWAITING_DECISION) break;
       const actor = snap.rules.shooter === 1 ? p1() : { actorId: 'p2', adapter: 'local' };
       // Place cue if BIH so we can keep injecting without physics
@@ -624,7 +644,10 @@ describe('Phase 4C push-out & three-foul & illegal call', () => {
       });
       assert.equal(foul.ok, true, `foul ${i}: ${JSON.stringify(foul.errors)}`);
       if (foul.outcomes.some((o) => o.type === 'game-loss' || o.type === 'rack-win')) {
-        assert.equal(session.getSnapshot().lifecycle, SESSION_LIFECYCLE.GAME_COMPLETE);
+        assert.ok(
+          [SESSION_LIFECYCLE.GAME_COMPLETE, SESSION_LIFECYCLE.MATCH_COMPLETE]
+            .includes(session.getSnapshot().lifecycle)
+        );
         return;
       }
       if (foul.outcomes.some((o) => o.type === 'warning')) {

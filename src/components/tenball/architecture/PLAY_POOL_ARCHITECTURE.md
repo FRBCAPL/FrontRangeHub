@@ -1,15 +1,15 @@
 # Play Pool — Architecture Source of Truth
 
-**Status:** Phase **4C complete** (atomic rules + table settlement). 4D+ require approval.  
+**Status:** Phase **4D complete** (decisions, game/match lifecycle). 4E+ require approval.  
 **Last updated:** 2026-11-29  
-**Checkpoints:** `…` → `phase4a-accepted` → `phase4b-accepted` → `phase4c`  
+**Checkpoints:** `…` → `phase4c-accepted` → `phase4d`  
 **Host:** `SimplePoolGame.jsx` **4505** lines (production settle still here until 4F)  
-**Session:** `tenball/session/` — table ownership, physics, **atomic settle** (Node-complete shot)  
-**Run tests:** `npm run test:play-pool` from `FrontEnd/` (**252** pass at 4C)  
+**Session:** `tenball/session/` — physics, settle, decisions, match progression (Node-complete matches)  
+**Run tests:** `npm run test:play-pool` from `FrontEnd/` (**272** pass at 4D)  
 **Engine / rules:** frozen SoTs — session orchestrates, does not replace  
-**Reports:** `PHASE4B_ACCEPTANCE.md`, `PHASE4C_REPORT.md`, `PHASE4_SESSION_PROPOSAL.md`  
-**Known gaps:** temporary strike policy; OP pocket choice / full match lifecycle deferred to 4D  
-**Next:** Phase **4D** (decisions, game/match lifecycle) — awaiting approval
+**Reports:** `PHASE4C_ACCEPTANCE.md`, `PHASE4D_REPORT.md`, `PHASE4_SESSION_PROPOSAL.md`  
+**Known gaps:** temporary strike policy; human/AI adapters (4E); React cutover (4F)  
+**Next:** Phase **4E** (human + AI command integration) — awaiting approval
 
 This document is the permanent reference for Play Pool architecture. Future agents must follow it and must not invent a competing stack or skip phase gates.
 
@@ -45,25 +45,25 @@ Play Pool is evolving from instructional browser games into a **commercial multi
 
 ---
 
-## 3. Current architecture (as of Phase 4C)
+## 3. Current architecture (as of Phase 4D)
 
 ```
 TenBallTutorial / GameModeSelector / admin / visits
         │
         ▼
-SimplePoolGame.jsx  ← production UI + rAF + settle (unchanged through 4C)
+SimplePoolGame.jsx  ← production UI + rAF + settle (unchanged through 4D)
         │
         ├── Canvas 2D render
         ├── engine/poolPhysics.js     ← frozen (also driven by session in Node)
         ├── rules/                    ← frozen SoT
-        ├── session/                  ← 4A–4C: commands, physics, atomic settle
-        │     intent → resolve strike → simulateFrame / untilRest
-        │     → evaluateShot → place → atomic commit → events
+        ├── session/                  ← 4A–4D: shot + settle + decisions + match
+        │     intent → physics → settle → decisions → game/match progression
+        ├── matchFormat.js            ← reused by session match lifecycle
         ├── eightBallLogic.js / onePocketLogic.js (placement helpers)
         └── policy / AI / constants
 ```
 
-**Progress:** Session can execute **and adjudicate** complete pool shots headless in Node. Game/match lifecycle is **4D**. See `PHASE4C_REPORT.md`.
+**Progress:** Session can run **complete headless games and matches** (including decisions). Human/AI adapters are **4E**. See `PHASE4D_REPORT.md`.
 
 ---
 

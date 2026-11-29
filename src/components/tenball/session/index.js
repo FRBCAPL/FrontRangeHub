@@ -1,5 +1,5 @@
 /**
- * Play Pool game session — production public surface (Phase 4A/4B/4C).
+ * Play Pool game session — production public surface (Phase 4A–4D).
  * Browser-independent. No React / networking / Supabase.
  *
  * Test-only physical injection: import attachTestHarness from
@@ -42,4 +42,15 @@ export {
   applyTablePlacement,
   TABLE_PLACEMENT_VERSION
 } from './tablePlacement.js';
+export {
+  prepareDecisionSettlement,
+  DECISION_SETTLEMENT_VERSION
+} from './decisionSettlement.js';
+export {
+  normalizeMatchFormat,
+  describeMatchFormat,
+  evaluateMatchClinch,
+  resolveNextBreakerSeat,
+  MATCH_LIFECYCLE_VERSION
+} from './matchLifecycle.js';
 export { createEventBus } from './events.js';

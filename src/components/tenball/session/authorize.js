@@ -21,8 +21,10 @@ const PLAYER_COMMANDS = new Set([
 const HOST_COMMANDS = new Set([
   COMMAND_TYPES.START_MATCH,
   COMMAND_TYPES.START_GAME,
+  COMMAND_TYPES.START_NEXT_GAME,
   COMMAND_TYPES.START_TABLE_RACK,
   COMMAND_TYPES.RESTART_TABLE_RACK,
+  COMMAND_TYPES.AUTHORIZE_LOCAL_RESTART,
   COMMAND_TYPES.ACK_SIMULATION_FAULT,
   COMMAND_TYPES.ACK_SETTLEMENT_FAULT
 ]);
@@ -184,6 +186,18 @@ export function authorizeCommand({ command, context, sessionState, seenCommandId
       return invalidLifecycle(lifecycle, type);
     }
     if (!isHost) return unauthorized('host-required-for-start-match');
+  } else if (type === COMMAND_TYPES.START_NEXT_GAME) {
+    if (lifecycle !== SESSION_LIFECYCLE.GAME_COMPLETE) {
+      return invalidLifecycle(lifecycle, type);
+    }
+    if (sessionState.match?.complete) {
+      return {
+        ok: false,
+        reason: REJECT_REASONS.MATCH_ALREADY_COMPLETE,
+        errors: ['match-already-complete']
+      };
+    }
+    if (!isHost) return unauthorized('host-required');
   } else if (type === COMMAND_TYPES.END_SESSION) {
     if (!isHost && !isListedPlayer(sessionState, actor)) {
       return unauthorized('end-session-unauthorized');
@@ -198,14 +212,38 @@ export function authorizeCommand({ command, context, sessionState, seenCommandId
       return invalidLifecycle(lifecycle, type);
     }
     if (!isHost) return unauthorized('host-required');
+  } else if (
+    type === COMMAND_TYPES.RESTART_TABLE_RACK
+    || type === COMMAND_TYPES.AUTHORIZE_LOCAL_RESTART
+  ) {
+    if (lifecycle === SESSION_LIFECYCLE.READY
+      || lifecycle === SESSION_LIFECYCLE.CLOSED
+      || lifecycle === SESSION_LIFECYCLE.SHOT_IN_FLIGHT
+      || lifecycle === SESSION_LIFECYCLE.AWAITING_SETTLEMENT
+      || lifecycle === SESSION_LIFECYCLE.MATCH_COMPLETE) {
+      return invalidLifecycle(lifecycle, type);
+    }
+    if (!isHost) return unauthorized('host-required');
+    if (sessionState.recoveryPolicy?.allowHostRestart === false) {
+      return {
+        ok: false,
+        reason: REJECT_REASONS.RESTART_NOT_AUTHORIZED,
+        errors: ['host-restart-disabled']
+      };
+    }
   } else if (HOST_COMMANDS.has(type)) {
     if (lifecycle === SESSION_LIFECYCLE.READY || lifecycle === SESSION_LIFECYCLE.CLOSED) {
+      return invalidLifecycle(lifecycle, type);
+    }
+    if (lifecycle === SESSION_LIFECYCLE.MATCH_COMPLETE
+      && type !== COMMAND_TYPES.START_MATCH) {
       return invalidLifecycle(lifecycle, type);
     }
     if (!isHost) return unauthorized('host-required');
   } else if (PLAYER_COMMANDS.has(type)) {
     if (lifecycle === SESSION_LIFECYCLE.SETTLEMENT_FAULT
-      || lifecycle === SESSION_LIFECYCLE.GAME_COMPLETE) {
+      || lifecycle === SESSION_LIFECYCLE.GAME_COMPLETE
+      || lifecycle === SESSION_LIFECYCLE.MATCH_COMPLETE) {
       return invalidLifecycle(lifecycle, type);
     }
 

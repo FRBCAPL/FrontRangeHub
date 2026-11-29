@@ -1,12 +1,13 @@
 /**
- * Game session factory — Phase 4A/4B/4C.
+ * Game session factory — Phase 4A–4D.
  * Browser-independent. Does not replace React production settle path.
  */
-import { getDisciplineRules, planAuthorizedDecision, assertSerializable } from '../rules/index.js';
 import {
-  assignTargetPockets,
-  FOOT_POCKET_TOP
-} from '../onePocketLogic.js';
+  getDisciplineRules,
+  assertSerializable,
+  planApplyOutcomes,
+  requestChoosePocketDecision
+} from '../rules/index.js';
 import {
   SESSION_CONTRACT_VERSION,
   SESSION_LIFECYCLE,
@@ -29,6 +30,16 @@ import {
   describeSettleBoundary
 } from './settleBoundary.js';
 import { prepareAtomicSettlement } from './settleShot.js';
+import { prepareDecisionSettlement } from './decisionSettlement.js';
+import {
+  createMatchState,
+  createGameIdentity,
+  normalizeMatchFormat,
+  describeMatchFormat,
+  evaluateMatchClinch,
+  resolveNextBreakerSeat,
+  snapshotMatchPublic
+} from './matchLifecycle.js';
 import {
   createInitialPhysicalTable,
   clonePhysicalTable,
@@ -59,23 +70,40 @@ export function createGameSession(config = {}) {
   const seenCommandIds = new Set();
   /** Exactly-once settlement: shotIds that have successfully committed */
   const settledShotIds = new Set();
+  /** Exactly-once decision resolution */
+  const resolvedDecisionIds = new Set();
+  /** Exactly-once game-win accounting */
+  const completedGameIds = new Set();
+  /** Exactly-once match completion */
+  const completedMatchIds = new Set();
   let shotSeq = 0;
+  let matchSeq = 0;
   let settleGate = false;
+  let decisionGate = false;
+
+  const sessionId = config.sessionId || `sess_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+  const matchFormat = normalizeMatchFormat(config.matchFormat);
 
   const auth = {
-    sessionId: config.sessionId || `sess_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
+    sessionId,
     contractVersion: SESSION_CONTRACT_VERSION,
     lifecycle: SESSION_LIFECYCLE.READY,
     stateVersion: 0,
     discipline,
     players,
     systemActorIds: config.systemActorIds || ['system', 'host', 'test-harness'],
-    matchFormat: structuredCloneSafe(config.matchFormat || { type: 'single' }),
-    match: {
-      gameIndex: 0,
-      rackIndex: 0,
-      wins: { 1: 0, 2: 0 },
-      complete: false
+    matchFormat,
+    match: createMatchState({
+      sessionId,
+      matchSeq: 0,
+      format: matchFormat,
+      breakerSeat: 1
+    }),
+    recoveryPolicy: {
+      /** Local play default: host may authorize restart. Competitive: set false. */
+      allowHostRestart: config.recoveryPolicy?.allowHostRestart !== false,
+      /** ACK fault never implies restart permission */
+      ackGrantsRestart: false
     },
     table: { balls: [], cueBall: null, tableRackGeneration: 0 },
     rules: null,
@@ -85,12 +113,14 @@ export function createGameSession(config = {}) {
     settlementHandoff: null,
     lastSettlementFault: null,
     lastSimulationFault: null,
+    lastDecisionTimings: null,
     tableBeforeShot: null,
     rulesBeforeShot: null,
     lastSettleTimings: null,
     boundaries: {
       shotPolicy: describeShotPolicyBoundary(),
-      settle: describeSettleBoundary()
+      settle: describeSettleBoundary(),
+      match: describeMatchFormat(matchFormat)
     },
     policyProfile: config.policyProfile || TEMPORARY_POLICY_PROFILE
   };
@@ -109,10 +139,12 @@ export function createGameSession(config = {}) {
       discipline: auth.discipline,
       players: auth.players,
       matchFormat: auth.matchFormat,
-      match: auth.match,
+      match: snapshotMatchPublic(auth.match),
+      recoveryPolicy: auth.recoveryPolicy,
       units: {
-        match: auth.match.gameIndex,
-        game: auth.match.gameIndex,
+        matchId: auth.match.matchId,
+        gameId: auth.match.gameId,
+        gameIndex: auth.match.gameIndex,
         tableRackGeneration: auth.table.tableRackGeneration
       },
       table: auth.table,
@@ -232,11 +264,19 @@ export function createGameSession(config = {}) {
         return startMatch(command.payload);
       case COMMAND_TYPES.START_GAME:
         return startGame(command.payload);
+      case COMMAND_TYPES.START_NEXT_GAME:
+        return startNextGame(command.payload);
       case COMMAND_TYPES.START_TABLE_RACK:
-        return startTableRack({ resetScores: false, ...command.payload });
-      case COMMAND_TYPES.RESTART_TABLE_RACK:
         return startTableRack({
+          resetScores: false,
+          newGame: false,
+          ...command.payload
+        });
+      case COMMAND_TYPES.RESTART_TABLE_RACK:
+      case COMMAND_TYPES.AUTHORIZE_LOCAL_RESTART:
+        return authorizePhysicalRestart({
           resetScores: Boolean(command.payload?.resetScores),
+          reason: command.payload?.reason || command.type,
           ...command.payload
         });
       case COMMAND_TYPES.SUBMIT_SHOT_INTENT:
@@ -268,34 +308,155 @@ export function createGameSession(config = {}) {
     if (payload.players) {
       auth.players = normalizePlayers(payload.players);
     }
-    auth.match = {
-      gameIndex: 0,
-      rackIndex: 0,
-      wins: { 1: 0, 2: 0 },
-      complete: false
-    };
+    if (payload.matchFormat) {
+      auth.matchFormat = normalizeMatchFormat(payload.matchFormat);
+      auth.boundaries.match = describeMatchFormat(auth.matchFormat);
+    }
+    matchSeq += 1;
+    const breakerSeat = payload.breakerSeat ?? 1;
+    auth.match = createMatchState({
+      sessionId: auth.sessionId,
+      matchSeq,
+      format: auth.matchFormat,
+      breakerSeat
+    });
+    // Bind format onto match record for clinch evaluation
+    auth.match.matchFormat = auth.matchFormat;
     auth.lastSettlementFault = null;
     auth.lastSimulationFault = null;
-    const game = startGame({ breakerSeat: payload.breakerSeat ?? 1 });
+    resolvedDecisionIds.clear();
+    // Keep prior completed ids scoped per match — clear game ids for new match
+    completedGameIds.clear();
+    const game = startGame({ breakerSeat, openingMatch: true });
     if (!game.ok) return game;
-    bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, { kind: 'start-match' });
+    if (payload.choosePocket) {
+      const pocketed = applyOpeningPocketChoice(payload.choosePocket);
+      if (!pocketed.ok) return pocketed;
+    }
+    bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, {
+      kind: 'start-match',
+      matchId: auth.match.matchId
+    });
     return { ok: true, events: ['start-match'] };
   }
 
+  /** Host may supply opening OP pocket with START_MATCH / START_NEXT_GAME (still rules-applied). */
+  function applyOpeningPocketChoice(option) {
+    const pending = auth.rules?.pendingDecision;
+    if (!pending || pending.kind !== 'choose-pocket') {
+      return { ok: true };
+    }
+    if (!pending.options?.includes(option)) {
+      return {
+        ok: false,
+        reason: REJECT_REASONS.DECISION_MISMATCH,
+        errors: ['invalid-opening-pocket']
+      };
+    }
+    return resolveDecision({
+      decisionId: pending.id,
+      option
+    });
+  }
+
   function startGame(payload = {}) {
-    auth.match.gameIndex += auth.rules ? 1 : 0;
+    const breakerSeat = payload.breakerSeat ?? auth.match.lastBreaker ?? 1;
+    if (!payload.openingMatch) {
+      auth.match.gameIndex += 1;
+    } else {
+      auth.match.gameIndex = 1;
+    }
+    auth.match.gameId = createGameIdentity(auth.match.matchId, auth.match.gameIndex);
     auth.match.rackIndex = 0;
-    return startTableRack({
+    auth.match.lastBreaker = breakerSeat;
+    const rack = startTableRack({
       resetScores: true,
-      breakerSeat: payload.breakerSeat ?? 1,
+      breakerSeat,
       newGame: true
     });
+    if (!rack.ok) return rack;
+    bus.emit(SESSION_EVENT_TYPES.GAME_STARTED, {
+      matchId: auth.match.matchId,
+      gameId: auth.match.gameId,
+      gameIndex: auth.match.gameIndex,
+      breakerSeat
+    });
+    return rack;
+  }
+
+  function startNextGame(payload = {}) {
+    if (auth.match.complete) {
+      return {
+        ok: false,
+        reason: REJECT_REASONS.MATCH_ALREADY_COMPLETE,
+        errors: ['match-already-complete']
+      };
+    }
+    if (auth.lifecycle !== SESSION_LIFECYCLE.GAME_COMPLETE) {
+      return {
+        ok: false,
+        reason: REJECT_REASONS.INVALID_LIFECYCLE,
+        errors: [`lifecycle-${auth.lifecycle}`]
+      };
+    }
+    const breakerSeat = payload.breakerSeat ?? resolveNextBreakerSeat({
+      breakRule: auth.matchFormat.breakRule,
+      lastBreaker: auth.match.lastBreaker,
+      winner: auth.match.lastWinner
+    });
+    const started = startGame({ breakerSeat });
+    if (!started.ok) return started;
+    if (payload.choosePocket) {
+      const pocketed = applyOpeningPocketChoice(payload.choosePocket);
+      if (!pocketed.ok) return pocketed;
+    }
+    bus.emit(SESSION_EVENT_TYPES.NEXT_GAME_STARTED, {
+      matchId: auth.match.matchId,
+      gameId: auth.match.gameId,
+      breakerSeat,
+      wins: structuredCloneSafe(auth.match.wins)
+    });
+    bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, { kind: 'next-game' });
+    return { ok: true, events: ['next-game'], breakerSeat };
+  }
+
+  /**
+   * Physical rerack / local restart — same gameId; does not award wins.
+   */
+  function authorizePhysicalRestart({
+    resetScores = false,
+    reason = 'authorize-local-restart',
+    breakerSeat = null
+  } = {}) {
+    if (auth.recoveryPolicy.allowHostRestart === false) {
+      return {
+        ok: false,
+        reason: REJECT_REASONS.RESTART_NOT_AUTHORIZED,
+        errors: ['host-restart-disabled']
+      };
+    }
+    const seat = breakerSeat ?? auth.rules?.shooter ?? auth.match.lastBreaker ?? 1;
+    const rack = startTableRack({
+      resetScores: Boolean(resetScores),
+      breakerSeat: seat,
+      newGame: false,
+      physicalRerackOnly: true
+    });
+    if (!rack.ok) return rack;
+    bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, {
+      kind: 'authorized-physical-restart',
+      reason,
+      gameId: auth.match.gameId,
+      resetScores: Boolean(resetScores)
+    });
+    return { ok: true, events: ['authorized-physical-restart'] };
   }
 
   function startTableRack({
     resetScores = false,
     breakerSeat = 1,
-    newGame = false
+    newGame = false,
+    physicalRerackOnly = false
   } = {}) {
     const priorScores = auth.rules?.scores;
     const nextGen = (auth.table?.tableRackGeneration || 0) + 1;
@@ -306,17 +467,20 @@ export function createGameSession(config = {}) {
         ? { 1: 0, 2: 0 }
         : structuredCloneSafe(priorScores)
     });
-    // Temporary until Phase 4D pocket-choice decision: default OP targets.
+
+    // One Pocket: require CHOOSE_POCKET before break (authoritative decision).
+    let awaitingPocket = false;
     if (discipline === 'onepocket') {
-      const targets = assignTargetPockets(FOOT_POCKET_TOP, breakerSeat);
-      auth.rules = {
-        ...auth.rules,
-        onePocket: {
-          ...(auth.rules.onePocket || {}),
-          targets
-        }
-      };
+      const choose = requestChoosePocketDecision(breakerSeat, auth.rules, {
+        breakerSeat
+      });
+      const planned = planApplyOutcomes(auth.rules, [choose]);
+      if (planned.ok) {
+        auth.rules = planned.nextRulesState;
+        awaitingPocket = Boolean(auth.rules.pendingDecision);
+      }
     }
+
     auth.table = createInitialPhysicalTable(discipline, {
       tableRackGeneration: nextGen
     });
@@ -332,16 +496,27 @@ export function createGameSession(config = {}) {
     if (newGame) auth.match.rackIndex = 1;
     else if (auth.match.rackIndex === 0) auth.match.rackIndex = 1;
     else auth.match.rackIndex += 1;
+    // physicalRerackOnly keeps gameId / match wins unchanged (Straight Pool–safe).
+    void physicalRerackOnly;
 
     bumpVersion();
-    setLifecycle(SESSION_LIFECYCLE.RACK_ACTIVE);
+    if (awaitingPocket) {
+      setLifecycle(SESSION_LIFECYCLE.AWAITING_DECISION);
+      bus.emit(SESSION_EVENT_TYPES.DECISION_REQUIRED, {
+        decision: structuredCloneSafe(auth.rules.pendingDecision),
+        gameId: auth.match.gameId
+      });
+    } else {
+      setLifecycle(SESSION_LIFECYCLE.RACK_ACTIVE);
+    }
     bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, {
-      kind: 'table-rack',
+      kind: physicalRerackOnly ? 'physical-rerack' : 'table-rack',
       tableRackGeneration: auth.table.tableRackGeneration,
+      gameId: auth.match.gameId,
       resetScores: Boolean(resetScores),
       ballCount: auth.table.balls.length
     });
-    return { ok: true, events: ['table-rack'] };
+    return { ok: true, events: [physicalRerackOnly ? 'physical-rerack' : 'table-rack'] };
   }
 
   function submitShotIntent(payload) {
@@ -486,39 +661,79 @@ export function createGameSession(config = {}) {
         errors: ['no-pending-decision']
       };
     }
-    const plan = planAuthorizedDecision(
-      auth.rules,
-      {
-        type: 'resolveDecision',
-        decisionId: payload?.decisionId ?? pending.id,
-        actorId: pending.toPlayer,
-        option: payload?.option,
-        expectedStateVersion: auth.rules.stateVersion
-      },
-      (decision) => rulesMod.applyDecision(auth.rules, {
-        ...decision,
-        payload: { ...(pending.payload || {}), ...(payload || {}) }
-      })
-    );
-    if (!plan.ok) {
+    const decisionId = payload?.decisionId ?? pending.id;
+    if (resolvedDecisionIds.has(decisionId)) {
+      return {
+        ok: false,
+        reason: REJECT_REASONS.DUPLICATE_DECISION,
+        errors: [`already-resolved-${decisionId}`]
+      };
+    }
+    if (decisionGate) {
       return {
         ok: false,
         reason: REJECT_REASONS.DECISION_MISMATCH,
-        errors: plan.errors || ['decision-apply-failed']
+        errors: ['reentrant-decision']
       };
     }
-    auth.rules = plan.nextRulesState;
-    bumpVersion();
-    if (auth.rules.pendingDecision) {
-      setLifecycle(SESSION_LIFECYCLE.AWAITING_DECISION);
-    } else {
-      setLifecycle(SESSION_LIFECYCLE.RACK_ACTIVE);
+
+    decisionGate = true;
+    try {
+      const prepared = prepareDecisionSettlement({
+        rulesState: auth.rules,
+        table: auth.table,
+        discipline: auth.discipline,
+        command: {
+          decisionId,
+          actorId: pending.toPlayer,
+          option: payload?.option,
+          expectedStateVersion: auth.rules.stateVersion,
+          payload
+        },
+        applyDecision: (state, decision) => rulesMod.applyDecision(state, decision),
+        resolutionId: decisionId
+      });
+      auth.lastDecisionTimings = prepared.timings || null;
+      if (!prepared.ok) {
+        return {
+          ok: false,
+          reason: REJECT_REASONS.DECISION_MISMATCH,
+          errors: prepared.errors || ['decision-settle-failed']
+        };
+      }
+
+      // Atomic commit of decision rules + table
+      auth.rules = structuredCloneSafe(prepared.proposal.nextRulesState);
+      auth.table = clonePhysicalTable(prepared.proposal.nextTable);
+      resolvedDecisionIds.add(decisionId);
+      bumpVersion();
+
+      const terminal = prepared.proposal.gameTerminal;
+      if (terminal) {
+        applyGameTerminal(terminal, { source: 'decision', decisionId });
+      } else if (auth.rules.pendingDecision) {
+        setLifecycle(SESSION_LIFECYCLE.AWAITING_DECISION);
+        bus.emit(SESSION_EVENT_TYPES.DECISION_REQUIRED, {
+          decision: structuredCloneSafe(auth.rules.pendingDecision)
+        });
+      } else {
+        setLifecycle(SESSION_LIFECYCLE.RACK_ACTIVE);
+      }
+
+      bus.emit(SESSION_EVENT_TYPES.DECISION_RESOLVED, {
+        decisionId,
+        option: payload?.option ?? null,
+        gameId: auth.match.gameId,
+        outcomeTypes: (prepared.proposal.outcomes || []).map((o) => o.type)
+      });
+      bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, {
+        kind: 'decision',
+        decisionId
+      });
+      return { ok: true, events: ['decision-resolved'] };
+    } finally {
+      decisionGate = false;
     }
-    bus.emit(SESSION_EVENT_TYPES.DECISION_RESOLVED, {
-      option: payload?.option ?? null
-    });
-    bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, { kind: 'decision' });
-    return { ok: true, events: ['decision-resolved'] };
   }
 
   /**
@@ -830,16 +1045,7 @@ export function createGameSession(config = {}) {
 
     const terminal = proposal.gameTerminal;
     if (terminal?.kind === 'rack-win' || terminal?.kind === 'game-loss') {
-      const winner = terminal.winner;
-      if (winner === 1 || winner === 2) {
-        auth.match.wins[winner] = (auth.match.wins[winner] || 0) + 1;
-      }
-      setLifecycle(SESSION_LIFECYCLE.GAME_COMPLETE);
-      bus.emit(SESSION_EVENT_TYPES.GAME_COMPLETE, {
-        shotId: proposal.shotId,
-        terminal: structuredCloneSafe(terminal),
-        wins: structuredCloneSafe(auth.match.wins)
-      });
+      applyGameTerminal(terminal, { source: 'settlement', shotId: proposal.shotId });
     } else if (auth.rules.pendingDecision) {
       setLifecycle(SESSION_LIFECYCLE.AWAITING_DECISION);
       bus.emit(SESSION_EVENT_TYPES.DECISION_REQUIRED, {
@@ -855,6 +1061,7 @@ export function createGameSession(config = {}) {
     });
     bus.emit(SESSION_EVENT_TYPES.SETTLEMENT_COMMITTED, {
       shotId: proposal.shotId,
+      gameId: auth.match.gameId,
       outcomeTypes: (proposal.outcomes || []).map((o) => o.type),
       pendingDecision: Boolean(auth.rules.pendingDecision),
       gameTerminal: terminal || null
@@ -864,6 +1071,65 @@ export function createGameSession(config = {}) {
       shotId: proposal.shotId
     });
     return getSnapshot();
+  }
+
+  /**
+   * Exactly-once game completion + match clinch evaluation.
+   * Physical reracks never call this.
+   */
+  function applyGameTerminal(terminal, meta = {}) {
+    const gameId = auth.match.gameId;
+    if (!gameId) {
+      return { ok: false, errors: ['missing-gameId'] };
+    }
+    if (completedGameIds.has(gameId)) {
+      // Do not award a second win for the same gameId.
+      bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, {
+        kind: 'duplicate-game-complete-suppressed',
+        gameId,
+        ...meta
+      });
+      if (auth.match.complete) setLifecycle(SESSION_LIFECYCLE.MATCH_COMPLETE);
+      else setLifecycle(SESSION_LIFECYCLE.GAME_COMPLETE);
+      return { ok: true, duplicate: true };
+    }
+
+    const winner = terminal.winner;
+    completedGameIds.add(gameId);
+    if (winner === 1 || winner === 2) {
+      auth.match.wins[winner] = (auth.match.wins[winner] || 0) + 1;
+      auth.match.lastWinner = winner;
+    }
+    auth.match.lastCompletedGameId = gameId;
+
+    const clinched = evaluateMatchClinch(auth.match.wins, auth.matchFormat);
+    bus.emit(SESSION_EVENT_TYPES.GAME_COMPLETE, {
+      matchId: auth.match.matchId,
+      gameId,
+      terminal: structuredCloneSafe(terminal),
+      wins: structuredCloneSafe(auth.match.wins),
+      ...meta
+    });
+
+    if (clinched) {
+      if (!completedMatchIds.has(auth.match.matchId)) {
+        completedMatchIds.add(auth.match.matchId);
+        auth.match.complete = true;
+        auth.match.winner = clinched;
+        setLifecycle(SESSION_LIFECYCLE.MATCH_COMPLETE);
+        bus.emit(SESSION_EVENT_TYPES.MATCH_COMPLETE, {
+          matchId: auth.match.matchId,
+          winner: clinched,
+          wins: structuredCloneSafe(auth.match.wins),
+          format: structuredCloneSafe(auth.matchFormat)
+        });
+      } else {
+        setLifecycle(SESSION_LIFECYCLE.MATCH_COMPLETE);
+      }
+    } else {
+      setLifecycle(SESSION_LIFECYCLE.GAME_COMPLETE);
+    }
+    return { ok: true, clinched };
   }
 
   function lockSettlementFault(diagnostic) {
@@ -900,13 +1166,21 @@ export function createGameSession(config = {}) {
     getLastSettleTimings: () => (
       auth.lastSettleTimings ? structuredCloneSafe(auth.lastSettleTimings) : null
     ),
+    getLastDecisionTimings: () => (
+      auth.lastDecisionTimings ? structuredCloneSafe(auth.lastDecisionTimings) : null
+    ),
     _internal: {
       prepareSettlementProposal: (args) => prepareSettlementProposal(args),
       prepareAtomicSettlement: (args) => prepareAtomicSettlement(args),
+      prepareDecisionSettlement: (args) => prepareDecisionSettlement(args),
       commitSettlementProposal,
       lockSettlementFault,
       settleFromHandoff,
+      applyGameTerminal,
       hasSettledShotId: (id) => settledShotIds.has(id),
+      hasCompletedGameId: (id) => completedGameIds.has(id),
+      hasCompletedMatchId: (id) => completedMatchIds.has(id),
+      hasResolvedDecisionId: (id) => resolvedDecisionIds.has(id),
       getAuthRules: () => structuredCloneSafe(auth.rules),
       getEventLog: () => bus.drainOrdered(),
       readForAi: () => getSnapshot(),

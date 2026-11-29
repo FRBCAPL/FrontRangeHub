@@ -1,10 +1,10 @@
 /**
- * Phase 4A — Game session contracts (browser-independent).
+ * Phase 4A–4D — Game session contracts (browser-independent).
  * No React / DOM / Canvas / networking.
  */
 import { structuredCloneSafe } from '../rules/contracts.js';
 
-export const SESSION_CONTRACT_VERSION = '4c.1';
+export const SESSION_CONTRACT_VERSION = '4d.1';
 
 /** @typedef {'nineball'|'tenball'|'eightball'|'onepocket'} ShippingDisciplineId */
 
@@ -18,7 +18,7 @@ export const SESSION_LIFECYCLE = Object.freeze({
   /** Physical complete — preparing/validating atomic settlement */
   AWAITING_SETTLEMENT: 'awaiting_settlement',
   AWAITING_DECISION: 'awaiting_decision',
-  /** Rack/game terminal from rules (full match lifecycle is Phase 4D) */
+  /** Game terminal; match may still continue via START_NEXT_GAME */
   GAME_COMPLETE: 'game_complete',
   SETTLEMENT_FAULT: 'settlement_fault',
   SIMULATION_FAULT: 'simulation_fault',
@@ -41,8 +41,20 @@ export const PLAY_UNIT = Object.freeze({
 export const COMMAND_TYPES = Object.freeze({
   START_MATCH: 'START_MATCH',
   START_GAME: 'START_GAME',
+  /** Host: after GAME_COMPLETE when match not clinched — new gameId, breaker rule */
+  START_NEXT_GAME: 'START_NEXT_GAME',
   START_TABLE_RACK: 'START_TABLE_RACK',
+  /**
+   * Host-authorized physical rerack (same gameId). Does NOT award a game win.
+   * resetScores only when explicitly requested — not an implicit match reset.
+   */
   RESTART_TABLE_RACK: 'RESTART_TABLE_RACK',
+  /**
+   * Host-authorized local recovery restart (same as physical rerack policy).
+   * Distinct from ACK_* fault acknowledgment — never auto-granted by ACK.
+   * Competitive adapters should deny unless tournament rules allow.
+   */
+  AUTHORIZE_LOCAL_RESTART: 'AUTHORIZE_LOCAL_RESTART',
   /** Player shot intent — NOT a resolved physical strike. */
   SUBMIT_SHOT_INTENT: 'SUBMIT_SHOT_INTENT',
   /** Authority begins physics after intent (resolves strike server-side). */
@@ -53,11 +65,12 @@ export const COMMAND_TYPES = Object.freeze({
   /**
    * Host: clear simulation fault and restore complete pre-shot gameplay state
    * (table, rules, intent, sensors, called-shot).
+   * Does NOT authorize rack/game restart.
    */
   ACK_SIMULATION_FAULT: 'ACK_SIMULATION_FAULT',
   /**
    * Host: clear settlement fault and restore pre-shot table + rules.
-   * Distinct from ACK_SIMULATION_FAULT (physics vs rules/placement failure).
+   * Does NOT authorize rack/game restart.
    */
   ACK_SETTLEMENT_FAULT: 'ACK_SETTLEMENT_FAULT',
   END_SESSION: 'END_SESSION'
@@ -87,6 +100,8 @@ export const SESSION_EVENT_TYPES = Object.freeze({
   SETTLEMENT_FAULT: 'settlement-fault',
   GAME_COMPLETE: 'game-complete',
   MATCH_COMPLETE: 'match-complete',
+  GAME_STARTED: 'game-started',
+  NEXT_GAME_STARTED: 'next-game-started',
   SESSION_CLOSED: 'session-closed'
 });
 
@@ -109,7 +124,13 @@ export const REJECT_REASONS = Object.freeze({
   DUPLICATE_SETTLEMENT: 'duplicate-settlement',
   STALE_SETTLEMENT: 'stale-settlement',
   INVALID_SETTLEMENT_HANDOFF: 'invalid-settlement-handoff',
-  RETIRED_COMMAND: 'retired-command'
+  RETIRED_COMMAND: 'retired-command',
+  DUPLICATE_DECISION: 'duplicate-decision',
+  DUPLICATE_GAME_COMPLETE: 'duplicate-game-complete',
+  MATCH_ALREADY_COMPLETE: 'match-already-complete',
+  RESTART_NOT_AUTHORIZED: 'restart-not-authorized',
+  STALE_GAME: 'stale-game',
+  STALE_MATCH: 'stale-match'
 });
 
 /**

@@ -50,7 +50,11 @@ function startSession(discipline = 'tenball') {
     ]
   });
   const started = session.dispatch(
-    cmd({ type: COMMAND_TYPES.START_MATCH, expectedStateVersion: 0 }),
+    cmd({
+      type: COMMAND_TYPES.START_MATCH,
+      expectedStateVersion: 0,
+      payload: discipline === 'onepocket' ? { choosePocket: 'top-right' } : {}
+    }),
     hostCtx()
   );
   assert.equal(started.ok, true, started.errors?.join(','));
@@ -73,7 +77,11 @@ describe('Phase 4A session initialization', () => {
       const session = createGameSession({ discipline: d });
       assert.equal(session.getSnapshot().discipline, d);
       const r = session.dispatch(
-        cmd({ type: COMMAND_TYPES.START_MATCH, expectedStateVersion: 0 }),
+        cmd({
+          type: COMMAND_TYPES.START_MATCH,
+          expectedStateVersion: 0,
+          payload: d === 'onepocket' ? { choosePocket: 'top-right' } : {}
+        }),
         hostCtx()
       );
       assert.equal(r.ok, true);

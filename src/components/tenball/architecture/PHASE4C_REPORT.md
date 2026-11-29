@@ -1,7 +1,7 @@
 # Phase 4C Completion Report — Atomic Rules & Table Settlement
 
 **Date:** 2026-11-29  
-**Status:** Complete — **stopped. Phase 4D not started.**  
+**Status:** Complete — **accepted.** Phase 4D delivered separately (`PHASE4D_REPORT.md`).  
 **Prerequisite:** Phase 4B accepted (`play-pool-arch-phase4b-accepted`)
 
 ---

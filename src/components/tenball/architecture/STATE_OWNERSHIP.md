@@ -1,10 +1,10 @@
 # Play Pool — Authoritative State Ownership Inventory
 
-**Phase:** 4C (session atomic settle landed; production host still mirrors until 4F)  
+**Phase:** 4D (session decisions + match lifecycle landed; production host still mirrors until 4F)  
 **Date:** 2026-11-29  
 **Purpose:** Who owns each class of state. Phase 4 session collapses dual mirrors over 4A–4F.  
 **Host note:** `SimplePoolGame.jsx` is **4505** lines and still holds dual mirrors (tier B) until 4F.  
-**Session note:** `tenball/session/` is Node-authoritative for shot physics + rules settle; React production path unchanged.
+**Session note:** `tenball/session/` is Node-authoritative for shots, settle, decisions, and match progression; React production path unchanged.
 
 ---
 

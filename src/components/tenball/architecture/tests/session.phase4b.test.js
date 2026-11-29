@@ -59,7 +59,14 @@ function boot(discipline = 'nineball') {
     players: [{ id: 'p1', seat: 1 }, { id: 'p2', seat: 2 }]
   });
   assert.equal(
-    session.dispatch(cmd({ type: COMMAND_TYPES.START_MATCH, expectedStateVersion: 0 }), host()).ok,
+    session.dispatch(
+      cmd({
+        type: COMMAND_TYPES.START_MATCH,
+        expectedStateVersion: 0,
+        payload: discipline === 'onepocket' ? { choosePocket: 'top-right' } : {}
+      }),
+      host()
+    ).ok,
     true
   );
   return session;
