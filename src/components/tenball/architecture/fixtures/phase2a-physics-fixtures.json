@@ -1,0 +1,45 @@
+{
+  "physicsEngineVersion": "2a.0.0",
+  "liveSubSteps": 16,
+  "recordedAt": "2026-11-29T01:36:00.501Z",
+  "note": "Captured from extracted engine (literal 2A). Not a separate pre-extract browser capture.",
+  "fixtures": [
+    {
+      "id": "PF-01",
+      "frames": 278,
+      "hash": "1|338.6554|150|0|0",
+      "cue": {
+        "x": 338.6554465882398,
+        "y": 150
+      }
+    },
+    {
+      "id": "PF-02",
+      "frames": 9,
+      "hash": "1|485.2306|40|0|0|1|0|1|top-right|557.8167|40|15.6939|0",
+      "pocketed": true,
+      "pocketId": "top-right",
+      "firstBallHit": 1
+    },
+    {
+      "id": "PF-03",
+      "frames": 234,
+      "hash": "1|430.6566|167.2282|0|0|3|1|0||218.9534|179.6907|0|0",
+      "firstBallHit": 3
+    },
+    {
+      "id": "PF-04",
+      "frames": 81,
+      "hash": "1|100|150|0|0|5|1|0||331.7795|32.7219|0|0",
+      "pocketed": false,
+      "inPocketCheckMoving": false
+    },
+    {
+      "id": "PF-05",
+      "frames": 227,
+      "hash": "1|238.8376|230.7209|0|0|1|1|0||237.1896|87.6761|0|0|2|0|1|top-right|553.0909|32|15.5714|9.8667|3|1|0||233.8583|43.4801|0|0|4|1|0||450.8571|211.8479|0|0",
+      "firstBallHit": 1,
+      "eventCollisionCount": 7
+    }
+  ]
+}

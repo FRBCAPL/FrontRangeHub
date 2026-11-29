@@ -1,25 +1,27 @@
 /**
- * Rules compliance — intended CSI-oriented invariants for pure helpers.
- * gameRules.js is not imported (Node ESM extensionless import blocker).
+ * Rules compliance — intended CSI-oriented invariants against live modules.
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { getGameRules, GAME_EIGHT, GAME_NINE, GAME_TEN, GAME_ONE_POCKET } from '../../gameRules.js';
 import { eightPocketOutcome, GROUP_SOLIDS } from '../../eightBallLogic.js';
 import { shouldEnablePushOut, PHASES } from '../../turnStateMachine.js';
 import { hasWonOnePocket, ONE_POCKET_RACE } from '../../onePocketLogic.js';
 
-describe('rules compliance — discipline policy matrix (documented)', () => {
-  it('documents CSI matrix expected of shipping config', () => {
-    // Mirrored from gameRules.js — live import blocked until .js extension fix approved.
-    const eight = { pushOut: false, threeFoulRule: false };
-    const nine = { pushOut: true, threeFoulRule: true };
-    const ten = { pushOut: true, threeFoulRule: true };
-    const one = { raceToBalls: 8, threeFoulRule: true };
-    assert.equal(eight.pushOut, false);
-    assert.equal(eight.threeFoulRule, false);
-    assert.equal(nine.pushOut, true);
-    assert.equal(ten.threeFoulRule, true);
-    assert.equal(one.raceToBalls, ONE_POCKET_RACE);
+describe('rules compliance — discipline policy matrix', () => {
+  it('8-Ball has no push-out and no three-foul (CSI)', () => {
+    const r = getGameRules(GAME_EIGHT);
+    assert.equal(r.pushOut, false);
+    assert.equal(r.threeFoulRule, false);
+  });
+
+  it('9/10 have push-out and three-foul', () => {
+    assert.equal(getGameRules(GAME_NINE).pushOut, true);
+    assert.equal(getGameRules(GAME_TEN).threeFoulRule, true);
+  });
+
+  it('One Pocket race-to-eight', () => {
+    assert.equal(getGameRules(GAME_ONE_POCKET).raceToBalls, ONE_POCKET_RACE);
   });
 });
 

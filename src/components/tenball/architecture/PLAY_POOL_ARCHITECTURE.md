@@ -1,10 +1,11 @@
 # Play Pool — Architecture Source of Truth
 
-**Status:** Phase 1 complete (docs + harness only). Phase 2+ requires explicit approval.  
+**Status:** Phase 2A complete (headless physics extract). Phase 2B+ requires explicit approval.  
 **Last updated:** 2026-11-29  
-**Pre-Phase-1 checkpoint:** tag `play-pool-arch-phase0-checkpoint` (FrontEnd `ad871dcb1`, root `cecb268f`)  
+**Checkpoints:** `play-pool-arch-phase0-checkpoint` → `play-pool-arch-phase1-accepted` → `play-pool-arch-phase2a`  
 **Run tests:** `npm run test:play-pool` from `FrontEnd/`  
-**Pending approval (non-gameplay):** Node ESM requires `.js` extensions on imports such as `gameRules.js` → `./constants.js` before live rack tests can load under Node.
+**Engine:** `tenball/engine/poolPhysics.js` (`PHYSICS_ENGINE_VERSION`, `simulateFrame` @ `LIVE_SUBSTEPS=16`)  
+**Reports:** `PHASE1_REPORT.md`, `PHASE2A_REPORT.md`
 
 This document is the permanent reference for Play Pool architecture. Future agents must follow it and must not invent a competing stack or skip phase gates.
 
@@ -40,23 +41,23 @@ Play Pool is evolving from instructional browser games into a **commercial multi
 
 ---
 
-## 3. Current architecture (as of Phase 1)
+## 3. Current architecture (as of Phase 2A)
 
 ```
 TenBallTutorial / GameModeSelector / admin / visits
         │
         ▼
-SimplePoolGame.jsx  (~5k lines)  ← physics + rules settle + UI + AI glue + tips
+SimplePoolGame.jsx  (~4.7k lines)  ← rules settle + UI + AI + tips + rAF + prediction@20
         │
         ├── Canvas 2D render
-        ├── constants.js (physics + strike jitter constants co-located)
-        ├── gameRules.js (mode config + racks with Math.random)
-        ├── eightBallLogic.js / onePocketLogic.js / turnStateMachine.js
+        ├── engine/poolPhysics.js  ← headless live physics @16 (Node + browser)
+        ├── constants.js (physics helpers + strike jitter still co-located)
+        ├── gameRules.js / eightBallLogic / onePocketLogic / turnStateMachine
         ├── computerOpponent.js
-        └── shotTimingDifficulty.js (difficulty — good separation already)
+        └── shotTimingDifficulty.js (policy)
 ```
 
-**Problem:** The animation `step()` mutates physics and drives foul/win settle via React state. Not headless. Not serializable as a match record.
+**Progress:** Live physics is headless and discipline-agnostic. Host still owns foul/win settle and React state. Match serialization / authority RNG remain later phases.
 
 ---
 

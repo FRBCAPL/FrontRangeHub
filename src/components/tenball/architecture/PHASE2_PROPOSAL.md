@@ -1,6 +1,6 @@
 # Phase 2 Proposal — Headless Physics Extraction
 
-**Not authorized until Phase 1 review is approved.**
+**Phase 2A completed 2026-11-29 — see `PHASE2A_REPORT.md`. Phase 2B still requires approval.**
 
 ## Goal
 

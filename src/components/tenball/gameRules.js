@@ -1,4 +1,4 @@
-import { BALL_SIZE, TABLE_WIDTH, TABLE_HEIGHT } from './constants';
+import { BALL_SIZE, TABLE_WIDTH, TABLE_HEIGHT } from './constants.js';
 
 export const GAME_TEN = 'tenball';
 export const GAME_NINE = 'nineball';

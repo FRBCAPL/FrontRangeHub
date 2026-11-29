@@ -6,7 +6,7 @@ import {
   KITCHEN_BOTTOM,
   FOOT_SPOT_X,
   FOOT_SPOT_Y
-} from './constants';
+} from './constants.js';
 
 const FELT_LEFT = 30;
 const FELT_RIGHT = 570.77;

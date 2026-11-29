@@ -174,35 +174,6 @@ function drawCueStick(ctx, cue, angle, locked) {
   ctx.restore();
 }
 
-// Same hit the live shot uses. The aim line calls this on every small step.
-function resolveEqualBallHit(a, b) {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const dist = Math.sqrt(dx * dx + dy * dy);
-  if (dist === 0 || dist >= BALL_SIZE) return false;
-
-  const overlap = BALL_SIZE - dist + 0.01;
-  const nx = dx / dist;
-  const ny = dy / dist;
-  a.x -= nx * (overlap / 2);
-  a.y -= ny * (overlap / 2);
-  b.x += nx * (overlap / 2);
-  b.y += ny * (overlap / 2);
-
-  const preVx = a.vx;
-  const preVy = a.vy;
-  const relVel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
-  const impulse = -relVel || 0.01;
-  a.vx += impulse * nx;
-  a.vy += impulse * ny;
-  b.vx -= impulse * nx;
-  b.vy -= impulse * ny;
-  applyHitEnglish(a, b, preVx, preVy);
-  a.isMoving = true;
-  b.isMoving = true;
-  return true;
-}
-
 const POWER_BAR_COUNT = 32;
 const POWER_BARS = Array.from({ length: POWER_BAR_COUNT }, (_, fromBottom) => {
   const t = fromBottom / (POWER_BAR_COUNT - 1);
@@ -268,7 +239,14 @@ import {
       applyHitEnglish,
       SPIN_DECAY,
       MAX_SPIN,
-} from './constants';
+} from './constants.js';
+import {
+  LIVE_SUBSTEPS,
+  resolveEqualBallHit,
+  isInPocket as physicsIsInPocket,
+  getPocketId as physicsGetPocketId,
+  simulateFrame
+} from './engine/poolPhysics.js';
 
 function lowestBallOnTable(balls) {
   const visible = (balls || []).filter((ball) => ball.visible && !ball.pocketed && typeof ball.id === 'number');
@@ -838,75 +816,9 @@ const SimplePoolGame = ({
     peekEightCallFromAim
   ]);
   
-     // Get pocket ID for a given position
-  const getPocketId = useCallback((x, y) => {
-    const FELT_LEFT = 30.0;
-    const FELT_RIGHT = 570.77;
-    const FELT_TOP = 24.5;
-    const FELT_BOTTOM = 270.18;
-    const midX = (FELT_LEFT + FELT_RIGHT) / 2;
-    const pockets = [
-      { x: FELT_LEFT, y: FELT_TOP, id: 'top-left' },
-      { x: FELT_RIGHT, y: FELT_TOP, id: 'top-right' },
-      { x: FELT_LEFT, y: FELT_BOTTOM, id: 'bottom-left' },
-      { x: FELT_RIGHT, y: FELT_BOTTOM, id: 'bottom-right' },
-      { x: midX, y: FELT_TOP, id: 'top-center' },
-      { x: midX, y: FELT_BOTTOM, id: 'bottom-center' }
-    ];
-     
-     // Find the closest pocket
-     let closestPocket = null;
-     let minDistance = Infinity;
-     
-     pockets.forEach(pocket => {
-       const distance = Math.hypot(x - pocket.x, y - pocket.y);
-       if (distance < minDistance) {
-         minDistance = distance;
-         closestPocket = pocket;
-       }
-     });
-     
-     return closestPocket ? closestPocket.id : null;
-   }, []);
-  
-     // Pocket detection (from working simulation)
-   const isInPocket = useCallback((ball) => {
-     // Felt-aligned pocket centers and margins
-     const FELT_LEFT = 30.0;
-     const FELT_RIGHT = 570.77;
-     const FELT_TOP = 24.5;
-     const FELT_BOTTOM = 270.18;
-     const midX = (FELT_LEFT + FELT_RIGHT) / 2;
-     const pockets = [
-       { x: FELT_LEFT, y: FELT_TOP, margin: BALL_SIZE * CORNER_MARGIN_FACTOR, type: 'corner' },
-       { x: FELT_RIGHT, y: FELT_TOP, margin: BALL_SIZE * CORNER_MARGIN_FACTOR, type: 'corner' },
-       { x: FELT_LEFT, y: FELT_BOTTOM, margin: BALL_SIZE * CORNER_MARGIN_FACTOR, type: 'corner' },
-       { x: FELT_RIGHT, y: FELT_BOTTOM, margin: BALL_SIZE * CORNER_MARGIN_FACTOR, type: 'corner' },
-       { x: midX, y: FELT_TOP, margin: BALL_SIZE * SIDE_MARGIN_FACTOR, type: 'side' },
-       { x: midX, y: FELT_BOTTOM, margin: BALL_SIZE * SIDE_MARGIN_FACTOR, type: 'side' }
-     ];
-     const cx = ball.x;
-     const cy = ball.y;
-     const vx = ball.vx ?? 0;
-     const vy = ball.vy ?? 0;
-     const speed = Math.hypot(vx, vy);
-     
-     return pockets.some(pocket => {
-       const dx = pocket.x - cx;
-       const dy = pocket.y - cy;
-       const dist = Math.hypot(dx, dy);
-       if (dist >= pocket.margin + POCKET_DROP_FUDGE) return false;
-       
-       // Require approach direction toward pocket to avoid rail-dribble drops
-       if (speed > 0) {
-         const dot = (vx * dx + vy * dy) / (speed * (dist || 1));
-         const minDot = pocket.type === 'side' ? SIDE_POCKET_APPROACH_DOT : CORNER_POCKET_APPROACH_DOT;
-         const radialSpeed = (vx * dx + vy * dy) / (dist || 1);
-         if (dot < minDot || radialSpeed < MIN_RADIAL_SPEED_TO_DROP) return false;
-       }
-       return true;
-     });
-   }, []);
+  // Pocket helpers — Phase 2A headless engine (same math as before).
+  const getPocketId = useCallback((x, y) => physicsGetPocketId(x, y), []);
+  const isInPocket = useCallback((ball) => physicsIsInPocket(ball), []);
    
    // Check if position is in kitchen (behind head string)
    const isInKitchen = useCallback((x, y) => {
@@ -1815,290 +1727,50 @@ const SimplePoolGame = ({
   
   const initializeBalls = useCallback(() => createRack(gameType), [gameType]);
   
-  // Main animation loop (from working simulation)
+  // Main animation loop — physics via headless engine (Phase 2A); settle/rules stay here.
   const animateBalls = useCallback(() => {
-    const subSteps = 16;
-
-    // Felt bounds in simulation coordinates (from working simulation)
-    const FELT_LEFT = 30.0;
-    const FELT_RIGHT = 570.77;
-    const FELT_TOP = 24.5;
-    const FELT_BOTTOM = 270.18;
-
     function step() {
       let pocketedThisFrame = [];
       let shotEndedInFoul = false;
 
-      for (let s = 0; s < subSteps; s++) {
-        // Update cue ball
-        if (gameState.cueBall.visible) {
-          let nextX = gameState.cueBall.x + gameState.cueBall.vx / subSteps;
-          let nextY = gameState.cueBall.y + gameState.cueBall.vy / subSteps;
+      const frame = simulateFrame(gameState.cueBall, gameState.balls, {
+        subSteps: LIVE_SUBSTEPS,
+        // Preserve prior React-closure semantics for rail-after-contact gating.
+        contactMade,
+        firstContactDetected,
+        firstBallHit,
+        railContact,
+        cueRailBeforeContact: cueRailBeforeContactRef.current
+      });
 
-          // Rail collision using felt bounds with enhanced physics
-          if (nextX < FELT_LEFT + BALL_RADIUS) {
-            const incoming = gameState.cueBall.vx;
-            gameState.cueBall.x = FELT_LEFT + BALL_RADIUS;
-            gameState.cueBall.vx = Math.abs(gameState.cueBall.vx) * RAIL_FRICTION * CUSHION_BOUNCE;
-            applyRailEnglish(gameState.cueBall, 'x', incoming);
-            gameState.cueBall.spinY *= SPIN_DECAY;
-            // Track rail contact for foul detection (cue ball hitting rail)
-            if (!contactMadeRef.current && gameState.gamePhase === 'break') {
-              cueRailBeforeContactRef.current = true;
-            }
-            if (contactMade) {
-              debugLog('Rail contact detected for cue ball');
-              setRailContact(true);
-            }
-          } else if (nextX > FELT_RIGHT - BALL_RADIUS) {
-            const incoming = gameState.cueBall.vx;
-            gameState.cueBall.x = FELT_RIGHT - BALL_RADIUS;
-            gameState.cueBall.vx = -Math.abs(gameState.cueBall.vx) * RAIL_FRICTION * CUSHION_BOUNCE;
-            applyRailEnglish(gameState.cueBall, 'x', incoming);
-            gameState.cueBall.spinY *= SPIN_DECAY;
-            // Track rail contact for foul detection (cue ball hitting rail)
-            if (!contactMadeRef.current && gameState.gamePhase === 'break') {
-              cueRailBeforeContactRef.current = true;
-            }
-            if (contactMade) {
-              setRailContact(true);
-            }
-          } else {
-            gameState.cueBall.x = nextX;
-          }
+      pocketedThisFrame = frame.pocketedIds;
 
-          if (nextY < FELT_TOP + BALL_RADIUS) {
-            const incoming = gameState.cueBall.vy;
-            gameState.cueBall.y = FELT_TOP + BALL_RADIUS;
-            gameState.cueBall.vy = Math.abs(gameState.cueBall.vy) * RAIL_FRICTION * CUSHION_BOUNCE;
-            applyRailEnglish(gameState.cueBall, 'y', incoming);
-            gameState.cueBall.spinX *= SPIN_DECAY;
-            // Track rail contact for foul detection (cue ball hitting rail)
-            if (!contactMadeRef.current && gameState.gamePhase === 'break') {
-              cueRailBeforeContactRef.current = true;
-            }
-            if (contactMade) {
-              setRailContact(true);
-            }
-          } else if (nextY > FELT_BOTTOM - BALL_RADIUS) {
-            const incoming = gameState.cueBall.vy;
-            gameState.cueBall.y = FELT_BOTTOM - BALL_RADIUS;
-            gameState.cueBall.vy = -Math.abs(gameState.cueBall.vy) * RAIL_FRICTION * CUSHION_BOUNCE;
-            applyRailEnglish(gameState.cueBall, 'y', incoming);
-            gameState.cueBall.spinX *= SPIN_DECAY;
-            // Track rail contact for foul detection (cue ball hitting rail)
-            if (!contactMadeRef.current && gameState.gamePhase === 'break') {
-              cueRailBeforeContactRef.current = true;
-            }
-            if (contactMade) {
-              setRailContact(true);
-            }
-          } else {
-            gameState.cueBall.y = nextY;
-          }
-
-          // Apply friction and spin effects. Extra drag once the cue ball is only creeping.
-          const cueDrag = Math.pow(feltDrag(Math.hypot(gameState.cueBall.vx, gameState.cueBall.vy)), 1 / subSteps);
-          gameState.cueBall.vx *= cueDrag;
-          gameState.cueBall.vy *= cueDrag;
-          
-          // Apply spin effects to velocity
-          gameState.cueBall.vx += gameState.cueBall.spinX * MAX_SPIN;
-          gameState.cueBall.vy += gameState.cueBall.spinY * MAX_SPIN;
-          
-          // Decay spin effects
-          gameState.cueBall.spinX *= Math.pow(SPIN_DECAY, 1 / subSteps);
-          gameState.cueBall.spinY *= Math.pow(SPIN_DECAY, 1 / subSteps);
-
-          // Update ball rotation based on movement
-          const speed = Math.sqrt(gameState.cueBall.vx * gameState.cueBall.vx + gameState.cueBall.vy * gameState.cueBall.vy);
-          if (speed > 0.01) {
-            // Calculate rotation speed based on linear velocity
-            gameState.cueBall.rotationSpeed = speed / BALL_RADIUS;
-            
-            // Simple but effective rotation that works for all directions
-            // Use the dominant velocity component to determine rotation direction
-            if (Math.abs(gameState.cueBall.vx) > Math.abs(gameState.cueBall.vy)) {
-              // Horizontal movement dominates - rotate based on x direction
-              gameState.cueBall.rotation += (gameState.cueBall.rotationSpeed / subSteps) * Math.sign(gameState.cueBall.vx);
-            } else {
-              // Vertical movement dominates - rotate based on y direction
-              gameState.cueBall.rotation += (gameState.cueBall.rotationSpeed / subSteps) * Math.sign(gameState.cueBall.vy);
-            }
-          } else {
-            gameState.cueBall.rotationSpeed = 0;
-          }
-
-          // Pocket detection (scratch) - just mark it as pocketed, foul detection will handle it
-          if (isInPocket(gameState.cueBall)) {
-            gameState.cueBall.isMoving = false;
-            gameState.cueBall.visible = false;
-            // Don't handle foul here - let the regular foul detection handle it
-          }
-
-          // Stop if very slow
-          if (gameState.cueBall.isMoving && Math.abs(gameState.cueBall.vx) < 0.03 && Math.abs(gameState.cueBall.vy) < 0.03) {
-            gameState.cueBall.vx = 0;
-            gameState.cueBall.vy = 0;
-            gameState.cueBall.isMoving = false;
-          }
-        }
-
-        // Update other balls
-        gameState.balls.forEach(ball => {
-          if (!ball.visible) return;
-
-          let nextX = ball.x + ball.vx / subSteps;
-          let nextY = ball.y + ball.vy / subSteps;
-
-          // Rail collision using felt bounds with enhanced physics
-          if (nextX < FELT_LEFT + BALL_RADIUS) {
-            ball.x = FELT_LEFT + BALL_RADIUS;
-            ball.vx = Math.abs(ball.vx) * RAIL_FRICTION * CUSHION_BOUNCE;
-            // Apply spin effects on rail contact
-            ball.spinY *= SPIN_DECAY;
-            // Track rail contact for foul detection (any ball after contact)
-            if (contactMade) {
-              debugLog('Rail contact detected for ball:', ball.id);
-              setRailContact(true);
-            }
-            // Track object balls hitting cushions during break
-            if (gameState.gamePhase === 'break' && ball.id !== 'cue' && !breakCushionBallsRef.current.has(ball.id)) {
-              breakCushionBallsRef.current.add(ball.id);
-              setObjectBallsHitCushions(breakCushionBallsRef.current.size);
-            }
-          } else if (nextX > FELT_RIGHT - BALL_RADIUS) {
-            ball.x = FELT_RIGHT - BALL_RADIUS;
-            ball.vx = -Math.abs(ball.vx) * RAIL_FRICTION * CUSHION_BOUNCE;
-            // Apply spin effects on rail contact
-            ball.spinY *= SPIN_DECAY;
-            // Track rail contact for foul detection (any ball after contact)
-            if (contactMade) {
-              setRailContact(true);
-            }
-            // Track object balls hitting cushions during break
-            if (gameState.gamePhase === 'break' && ball.id !== 'cue' && !breakCushionBallsRef.current.has(ball.id)) {
-              breakCushionBallsRef.current.add(ball.id);
-              setObjectBallsHitCushions(breakCushionBallsRef.current.size);
-            }
-          } else {
-            ball.x = nextX;
-          }
-
-          if (nextY < FELT_TOP + BALL_RADIUS) {
-            ball.y = FELT_TOP + BALL_RADIUS;
-            ball.vy = Math.abs(ball.vy) * RAIL_FRICTION * CUSHION_BOUNCE;
-            // Apply spin effects on rail contact
-            ball.spinX *= SPIN_DECAY;
-            // Track rail contact for foul detection (any ball after contact)
-            if (contactMade) {
-              setRailContact(true);
-            }
-            // Track object balls hitting cushions during break
-            if (gameState.gamePhase === 'break' && ball.id !== 'cue' && !breakCushionBallsRef.current.has(ball.id)) {
-              breakCushionBallsRef.current.add(ball.id);
-              setObjectBallsHitCushions(breakCushionBallsRef.current.size);
-            }
-          } else if (nextY > FELT_BOTTOM - BALL_RADIUS) {
-            ball.y = FELT_BOTTOM - BALL_RADIUS;
-            ball.vy = -Math.abs(ball.vy) * RAIL_FRICTION * CUSHION_BOUNCE;
-            // Apply spin effects on rail contact
-            ball.spinX *= SPIN_DECAY;
-            // Track rail contact for foul detection (any ball after contact)
-            if (contactMade) {
-              setRailContact(true);
-            }
-            // Track object balls hitting cushions during break
-            if (gameState.gamePhase === 'break' && ball.id !== 'cue' && !breakCushionBallsRef.current.has(ball.id)) {
-              breakCushionBallsRef.current.add(ball.id);
-              setObjectBallsHitCushions(breakCushionBallsRef.current.size);
-            }
-          } else {
-            ball.y = nextY;
-          }
-
-          // Apply friction and spin effects. Extra drag once the ball is only creeping.
-          const ballDrag = Math.pow(feltDrag(Math.hypot(ball.vx, ball.vy)), 1 / subSteps);
-          ball.vx *= ballDrag;
-          ball.vy *= ballDrag;
-          
-          // Apply spin effects to velocity
-          ball.vx += ball.spinX * MAX_SPIN;
-          ball.vy += ball.spinY * MAX_SPIN;
-          
-          // Decay spin effects
-          ball.spinX *= Math.pow(SPIN_DECAY, 1 / subSteps);
-          ball.spinY *= Math.pow(SPIN_DECAY, 1 / subSteps);
-
-          // Update ball rotation based on movement
-          const speed = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
-          if (speed > 0.01) {
-            // Calculate rotation speed based on linear velocity
-            ball.rotationSpeed = speed / BALL_RADIUS;
-            
-            // Simple but effective rotation that works for all directions
-            // Use the dominant velocity component to determine rotation direction
-            if (Math.abs(ball.vx) > Math.abs(ball.vy)) {
-              // Horizontal movement dominates - rotate based on x direction
-              ball.rotation += (ball.rotationSpeed / subSteps) * Math.sign(ball.vx);
-            } else {
-              // Vertical movement dominates - rotate based on y direction
-              ball.rotation += (ball.rotationSpeed / subSteps) * Math.sign(ball.vy);
-            }
-          } else {
-            ball.rotationSpeed = 0;
-          }
-
-          // Pocket detection
-          if (isInPocket(ball)) {
-            ball.isMoving = false;
-            ball.visible = false;
-            ball.pocketed = true;
-            // Store which pocket the ball was pocketed in
-            ball.pocketedPocket = getPocketId(ball.x, ball.y);
-            if (!pocketedThisFrame.includes(ball.id)) pocketedThisFrame.push(ball.id);
-          }
-
-          // Stop if very slow
-          if (ball.isMoving && Math.abs(ball.vx) < 0.03 && Math.abs(ball.vy) < 0.03) {
-            ball.vx = 0;
-            ball.vy = 0;
-            ball.isMoving = false;
-          }
-        });
-
-        // Ball-ball collision
-        if (gameState.cueBall.visible) {
-          gameState.balls.forEach(ball => {
-            if (ball.visible) {
-              const collisionOccurred = resolveBallCollision(gameState.cueBall, ball);
-              
-              // Track first ball hit for foul detection - only if collision actually occurred
-              if (collisionOccurred) {
-                contactMadeRef.current = true;
-              }
-              if (!firstContactDetected && collisionOccurred && gameState.cueBall.isMoving) {
-                debugLog('First contact made with ball:', ball.id);
-                setFirstBallHit(ball.id);
-                setContactMade(true);
-                setFirstContactDetected(true);
-              }
-            }
-          });
-        }
-
-        gameState.balls.forEach((ball1, i) => {
-          if (!ball1.visible) return;
-          gameState.balls.slice(i + 1).forEach(ball2 => {
-            if (ball2.visible) {
-              resolveBallCollision(ball1, ball2); // Return value not needed for ball-ball collisions
-            }
-          });
-        });
+      if (frame.contactMade) contactMadeRef.current = true;
+      // Host applies break-only cue-rail-before-contact (engine is discipline-agnostic).
+      if (frame.cueRailBeforeContact && gameState.gamePhase === 'break') {
+        cueRailBeforeContactRef.current = true;
+      }
+      if (frame.railContact) {
+        setRailContact(true);
       }
 
+      frame.events.forEach((ev) => {
+        if (ev.type === 'first-contact') {
+          debugLog('First contact made with ball:', ev.ballId);
+          setFirstBallHit(ev.ballId);
+          setContactMade(true);
+          setFirstContactDetected(true);
+        }
+        if (ev.type === 'object-cushion' && gameState.gamePhase === 'break') {
+          if (ev.ballId !== 'cue' && !breakCushionBallsRef.current.has(ev.ballId)) {
+            breakCushionBallsRef.current.add(ev.ballId);
+            setObjectBallsHitCushions(breakCushionBallsRef.current.size);
+          }
+        }
+      });
+
       // Check if all balls stopped
-      const allStopped = gameState.balls.every(ball => !ball.isMoving) && !gameState.cueBall.isMoving;
+      const allStopped = frame.allStopped;
 
       // Check for push out fouls FIRST (only scratches are fouls during push out).
       // Use pushOutPendingRef so a recreated animation callback cannot drop the handoff.
