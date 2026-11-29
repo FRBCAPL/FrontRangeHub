@@ -37,7 +37,8 @@ Legend: **OK** ≈ aligned for shipping instructional play · **GAP** = known sh
 
 | Topic | Intent | Current | Status |
 | --- | --- | --- | --- |
-| BIH anywhere on foul | CSI | Yes | **OK** |
+| BIH anywhere on foul | CSI | Yes (legal-break fouls / play fouls) | **OK** |
+| Illegal break (2-3-3) | Incoming chooses who breaks re-rack; not BIH | `illegal-break-rerack` decision | **OK** |
 | Foul on 8 with 8 up | BIH, not loss | Deferred; not auto-loss | **OK** |
 | Illegal pocketed 8 | Loss | `eightPocketOutcome` + illegal-call defer | **OK** |
 | 8 with last group ball | Loss | Implemented | **OK** |

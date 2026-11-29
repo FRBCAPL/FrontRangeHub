@@ -7,6 +7,7 @@ import {
   createPhysicalShotResult,
   createInitialRulesState,
   planApplyOutcomes,
+  planAuthorizedDecision,
   eightBallRules,
   evaluateEightBallShot,
   createSettlementFault,
@@ -104,6 +105,19 @@ describe('Phase 3C foul presentation mapping', () => {
       tableOpen: true
     });
     assert.ok(instr.foulTip.includes('ball in hand anywhere'));
+  });
+
+  it('8-ball illegal break tip has re-rack choice and no BIH', () => {
+    const instr = buildFoulInstruction({
+      foulCode: 'break_insufficient_cushions',
+      family: 'eightball',
+      fouledName: 'Alex',
+      incomingName: 'Blake',
+      illegalBreak: true
+    });
+    assert.ok(instr.foulTip.includes('re-rack') || instr.foulTip.includes('who breaks'));
+    assert.ok(instr.foulTip.includes('No ball in hand'));
+    assert.ok(!instr.handLine.toLowerCase().includes('ball in hand'));
   });
 });
 
@@ -267,6 +281,66 @@ describe('Phase 3C eight-ball evaluateShot (shipping summaries)', () => {
     assert.equal(plan.ok, true);
     assert.equal(plan.nextRulesState.phase, 'play');
     assert.equal(plan.nextRulesState.shooter, 2);
+  });
+
+  it('illegal break requests re-rack choice without ball in hand (CSI 2-3-3)', () => {
+    const state = rules.createInitialState({ phase: 'break', shooter: 1 });
+    const outcomes = evaluateEightBallShot(state, physical({
+      objectCushionIds: [1, 2],
+      contactMade: true,
+      firstBallHitId: 1
+    }), { isBreakShot: true });
+    assert.ok(outcomes.some((o) => o.type === OUTCOME_TYPES.FOUL && o.detail?.illegalBreak));
+    assert.ok(outcomes.some((o) => o.type === OUTCOME_TYPES.REQUEST_DECISION));
+    assert.ok(!outcomes.some((o) => o.type === OUTCOME_TYPES.BALL_IN_HAND));
+    const plan = planApplyOutcomes(state, outcomes);
+    assert.equal(plan.ok, true);
+    assert.equal(plan.awaitingDecision, true);
+    assert.equal(plan.pendingDecision.kind, 'illegal-break-rerack');
+    assert.equal(plan.pendingDecision.toPlayer, 2);
+    assert.deepEqual(plan.pendingDecision.options, ['incoming-breaks', 'original-breaks']);
+    assert.ok(!plan.tableHints?.some((h) => h.kind === 'ball-in-hand-placement'));
+  });
+
+  it('illegal break with scratch still has no BIH — re-rack takes precedence', () => {
+    const state = rules.createInitialState({ phase: 'break', shooter: 1 });
+    const outcomes = evaluateEightBallShot(state, physical({
+      objectCushionIds: [],
+      cueScratched: true,
+      contactMade: true,
+      firstBallHitId: 1
+    }), { isBreakShot: true });
+    assert.ok(outcomes.some((o) => o.type === OUTCOME_TYPES.REQUEST_DECISION));
+    assert.ok(!outcomes.some((o) => o.type === OUTCOME_TYPES.BALL_IN_HAND));
+  });
+
+  it('resolving illegal-break decision re-racks without BIH', () => {
+    const state = rules.createInitialState({ phase: 'break', shooter: 1 });
+    const outcomes = evaluateEightBallShot(state, physical({
+      objectCushionIds: [1]
+    }), { isBreakShot: true });
+    const pendingPlan = planApplyOutcomes(state, outcomes);
+    assert.equal(pendingPlan.ok, true);
+    const applied = planAuthorizedDecision(
+      pendingPlan.nextRulesState,
+      {
+        type: 'resolveDecision',
+        decisionId: pendingPlan.pendingDecision.id,
+        actorId: 2,
+        option: 'incoming-breaks',
+        expectedStateVersion: pendingPlan.nextRulesState.stateVersion
+      },
+      (decision) => rules.applyDecision(pendingPlan.nextRulesState, {
+        ...decision,
+        payload: { ...(pendingPlan.pendingDecision.payload || {}) }
+      })
+    );
+    assert.equal(applied.ok, true);
+    assert.equal(applied.nextRulesState.phase, 'break');
+    assert.equal(applied.nextRulesState.shooter, 2);
+    assert.equal(applied.nextRulesState.pendingDecision, null);
+    assert.ok(!applied.tableHints?.some((h) => h.kind === 'ball-in-hand-placement'));
+    assert.ok(applied.tableHints?.some((h) => h.kind === 'rerack'));
   });
 
   it('scratch on eight is loss', () => {

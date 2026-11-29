@@ -476,9 +476,11 @@ const SimplePoolGame = ({
     if (isBreak(gameState.gamePhase) || pushOutOfferShown.current) return;
     // Computer decides via its planner — no human offer card.
     if (vsComputer && gameState.currentPlayer === 2) return;
+    // Pro tip / turn splash first — don't cover them with the Push Out? card.
+    if (tipBlockingComputer || tipOpenRef.current || turnSplash || splashOpenRef.current) return;
     pushOutOfferShown.current = true;
     setShowPushOutOffer(true);
-  }, [pushOutAvailable, gameState.gamePhase, gameState.currentPlayer, vsComputer]);
+  }, [pushOutAvailable, gameState.gamePhase, gameState.currentPlayer, vsComputer, tipBlockingComputer, turnSplash]);
   const [firstShotAfterBreak, setFirstShotAfterBreak] = useState(false); // Track if first shot after break has been taken
   const [isBreakShot, setIsBreakShot] = useState(false); // Track if current shot is a break shot
   const [pushOutResult, setPushOutResult] = useState(null); // Track push out result for opponent decision
@@ -543,6 +545,7 @@ const SimplePoolGame = ({
 
   const [illegallyPocketedBalls, setIllegallyPocketedBalls] = useState([]); // Track illegally pocketed balls
   const [showIllegalPocketOption, setShowIllegalPocketOption] = useState(false); // Show opponent option modal
+  const [showIllegalBreakOption, setShowIllegalBreakOption] = useState(false); // CSI 8-ball illegal break re-rack choice
   const tableTipForShot = useRef(null);
 
   const offerTableTip = useCallback((key, text, options = {}) => {
@@ -1870,6 +1873,30 @@ const SimplePoolGame = ({
             openPendingDecision: (pending) => {
               if (pending.kind === DECISION_KINDS.PUSH_OUT_ACCEPT_RETURN) {
                 setShowPushOutDecision(true);
+              } else if (pending.kind === DECISION_KINDS.ILLEGAL_BREAK_RERACK) {
+                setShowIllegalBreakOption(true);
+                setGameState((prev) => ({
+                  ...prev,
+                  isAnimating: false,
+                  ballInHand: false,
+                  scratchOccurred: false
+                }));
+                offerTableTip(
+                  'illegal-break',
+                  `Illegal break — need a pocketed ball or four object balls to a rail. ${otherName(shotPlayer)} chooses: take the break, or make ${nameFor(shotPlayer)} break again. No ball in hand.`,
+                  { repeat: true }
+                );
+                showSplash('Illegal break', 'foul', {
+                  text: 'No ball in hand — re-rack required',
+                  tone: 'foulReason',
+                  next: { text: `${otherName(shotPlayer)} chooses who breaks`, tone: 'turn' }
+                });
+                setLastFoulNotice({
+                  player: shotPlayer,
+                  short: 'Illegal break',
+                  detail: 'Opponent chooses who breaks the re-rack (CSI). No ball in hand.',
+                  headline: 'Illegal break'
+                });
               } else if (pending.kind === DECISION_KINDS.ILLEGAL_POCKET_ACCEPT) {
                 const ids = pending.payload?.balls || [];
                 setIllegallyPocketedBalls(
@@ -1887,11 +1914,14 @@ const SimplePoolGame = ({
             clearPendingDecisionUi: () => {
               setShowPushOutDecision(false);
               setShowIllegalPocketOption(false);
+              setShowIllegalBreakOption(false);
             },
             presentFoul: (hint) => {
               shotEndedInFoul = true;
               setFoulHandled(true);
               setFoulType(hint.code);
+              // CSI 2-3-3: illegal break presentation owned by openPendingDecision (no BIH).
+              if (hint?.detail?.illegalBreak) return;
               const nextBall = lowestBallOnTable(gameState.balls);
               const group = playerGroupsRef.current?.[shotPlayer];
               const instr = buildFoulInstruction({
@@ -1908,7 +1938,8 @@ const SimplePoolGame = ({
                 ),
                 tableOpen: tableIsOpen(playerGroupsRef.current),
                 onEight: isOnEight(gameState.balls, playerGroupsRef.current, shotPlayer),
-                shooterGroup: group
+                shooterGroup: group,
+                illegalBreak: Boolean(hint?.detail?.illegalBreak)
               });
               offerTableTip(instr.tipId, instr.foulTip, { repeat: true });
               showSplash(instr.splashPrimary, 'foul', {
@@ -2819,8 +2850,10 @@ const SimplePoolGame = ({
     action();
   }, []);
   useEffect(() => {
-    if (showPushOutDecision || showIllegalPocketOption) decisionLock.current = false;
-  }, [showPushOutDecision, showIllegalPocketOption]);
+    if (showPushOutDecision || showIllegalPocketOption || showIllegalBreakOption) {
+      decisionLock.current = false;
+    }
+  }, [showPushOutDecision, showIllegalPocketOption, showIllegalBreakOption]);
 
   const acceptPushOut = useCallback(() => {
     pushOutPendingRef.current = false;
@@ -2970,6 +3003,77 @@ const SimplePoolGame = ({
     }));
   }, [illegallyPocketedBalls, moneyBall, isRotation, rotationDisciplineId]);
 
+  const resolveIllegalBreak = useCallback((choice) => {
+    setShowIllegalBreakOption(false);
+    const pending = rulesStateRef.current?.pendingDecision;
+    if (!isEight || !pending || pending.kind !== DECISION_KINDS.ILLEGAL_BREAK_RERACK) {
+      startFreshRack(false);
+      return;
+    }
+    const mod = getDisciplineRules('eightball');
+    const plan = planAuthorizedDecision(
+      rulesStateRef.current,
+      {
+        type: 'resolveDecision',
+        decisionId: pending.id,
+        actorId: pending.toPlayer,
+        option: choice,
+        expectedStateVersion: rulesStateRef.current.stateVersion
+      },
+      (decision) => mod.applyDecision(rulesStateRef.current, {
+        ...decision,
+        payload: { ...(pending.payload || {}) }
+      })
+    );
+    if (!plan.ok) {
+      debugLog('Illegal break decision rejected', plan.errors);
+      offerTableTip('rules-error', `Could not apply break choice (${(plan.errors || []).join(', ')}).`);
+      return;
+    }
+    rulesStateRef.current = plan.nextRulesState;
+    const breaker = plan.nextRulesState.shooter;
+    lastBreakerRef.current = breaker;
+    setPlayerGroups({ 1: null, 2: null });
+    playerGroupsRef.current = { 1: null, 2: null };
+    setGameState((prev) => ({
+      ...prev,
+      balls: initializeBalls(),
+      cueBall: {
+        x: 100, y: 150, originalX: 100, originalY: 150,
+        vx: 0, vy: 0, visible: true, isMoving: false, rotation: 0, rotationSpeed: 0
+      },
+      isAnimating: false,
+      gamePhase: 'break',
+      ballInHand: false,
+      scratchOccurred: false,
+      currentPlayer: breaker
+    }));
+    setShowAimLine(true);
+    setAimLocked(false);
+    setCalledBall(null);
+    setCalledPocket(null);
+    setCallCleared(false);
+    setFoulHandled(false);
+    setShotProcessed(false);
+    setShotPlayer(null);
+    setIsBreakShot(false);
+    setTurnCue((cue) => cue + 1);
+    offerTableTip(
+      'illegal-break-resolved',
+      choice === 'incoming-breaks'
+        ? `${nameFor(breaker)} takes the break after the illegal break.`
+        : `${nameFor(breaker)} breaks again after the illegal break.`
+    );
+  }, [isEight, initializeBalls, nameFor, offerTableTip]);
+
+  const takeIllegalBreakMyself = useCallback(() => {
+    resolveIllegalBreak('incoming-breaks');
+  }, [resolveIllegalBreak]);
+
+  const forceOriginalBreakAgain = useCallback(() => {
+    resolveIllegalBreak('original-breaks');
+  }, [resolveIllegalBreak]);
+
   useEffect(() => {
     if (gameState.isAnimating) computerBusy.current = false;
   }, [gameState.isAnimating]);
@@ -3020,7 +3124,13 @@ const SimplePoolGame = ({
     }
     if (gameState.isAnimating) return undefined;
 
-    if (showPushOutDecision || showIllegalPocketOption || showPushOutOffer || showPocketChoice) return undefined;
+    if (
+      showPushOutDecision
+      || showIllegalPocketOption
+      || showIllegalBreakOption
+      || showPushOutOffer
+      || showPocketChoice
+    ) return undefined;
     if (tipOpenRef.current || tipBlockingComputer || splashOpenRef.current || turnSplash) return undefined;
 
     if (gameOverRef.current || gameState.currentPlayer !== 2 || computerBusy.current || computerArmed) return undefined;
@@ -3069,6 +3179,7 @@ const SimplePoolGame = ({
     gameState.gamePhase,
     showPushOutDecision,
     showIllegalPocketOption,
+    showIllegalBreakOption,
     showPushOutOffer,
     showPocketChoice,
     tipBlockingComputer,
@@ -3085,12 +3196,23 @@ const SimplePoolGame = ({
 
   useEffect(() => {
     if (!vsComputer || shotPlayer !== 1) return undefined;
-    if (!showPushOutDecision && !showIllegalPocketOption) return undefined;
+    if (!showPushOutDecision && !showIllegalPocketOption && !showIllegalBreakOption) return undefined;
     const cue = gameState.cueBall;
     const balls = gameState.balls;
     const spotMoney = illegallyPocketedBalls.some((ball) => ball.id === moneyBall);
     const decidingPush = showPushOutDecision;
+    const decidingIllegalBreak = showIllegalBreakOption;
     const timer = setTimeout(() => {
+      if (decidingIllegalBreak) {
+        takeIllegalBreakMyself();
+        window.dispatchEvent(new CustomEvent('tableTip', {
+          detail: {
+            key: `cpu-choice-${Date.now()}`,
+            text: `${nameFor(2)} takes the break after the illegal break.`
+          }
+        }));
+        return;
+      }
       const legalBallIds = isEight
         ? legalObjectBallIds(balls, playerGroupsRef.current, 2, {
             isBreak: false
@@ -3119,7 +3241,24 @@ const SimplePoolGame = ({
       }));
     }, 700);
     return () => clearTimeout(timer);
-  }, [vsComputer, shotPlayer, showPushOutDecision, showIllegalPocketOption, acceptPushOut, declinePushOut, acceptIllegalTable, requireReshot, gameState.cueBall, gameState.balls, illegallyPocketedBalls, moneyBall, isEight]);
+  }, [
+    vsComputer,
+    shotPlayer,
+    showPushOutDecision,
+    showIllegalPocketOption,
+    showIllegalBreakOption,
+    acceptPushOut,
+    declinePushOut,
+    acceptIllegalTable,
+    requireReshot,
+    takeIllegalBreakMyself,
+    gameState.cueBall,
+    gameState.balls,
+    illegallyPocketedBalls,
+    moneyBall,
+    isEight,
+    nameFor
+  ]);
 
   const handlePointerDown = useCallback((e) => {
     if (vsComputer && gameState.currentPlayer === 2) return;
@@ -4931,6 +5070,54 @@ const SimplePoolGame = ({
                     </div>
                   </>
                 )}
+            </TableDecisionCard>
+          )}
+          {showIllegalBreakOption && (
+            <TableDecisionCard>
+              <h3>Illegal Break</h3>
+              {vsComputer && shotPlayer === 1 ? (
+                <p>Computer is choosing who breaks the re-rack.</p>
+              ) : (
+                <>
+                  <p>
+                    {nameFor(shotPlayer === 1 ? 2 : 1)}, the break was illegal
+                    (need a pocketed ball or four object balls to a rail). No ball in hand.
+                  </p>
+                  <p>Choose who breaks the re-rack:</p>
+                  <div className={styles.pushOutButtons}>
+                    <button
+                      type="button"
+                      className={styles.acceptButton}
+                      onPointerDown={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                      }}
+                      onPointerUp={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        takeDecision(takeIllegalBreakMyself);
+                      }}
+                    >
+                      I&apos;ll break
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.declineButton}
+                      onPointerDown={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                      }}
+                      onPointerUp={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        takeDecision(forceOriginalBreakAgain);
+                      }}
+                    >
+                      {nameFor(shotPlayer)} breaks again
+                    </button>
+                  </div>
+                </>
+              )}
             </TableDecisionCard>
           )}
           </div>

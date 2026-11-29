@@ -1,6 +1,6 @@
 # Play Pool — Architecture Source of Truth
 
-**Status:** Phase 3C **complete** (8-ball rules path + invalid-plan recovery). Phase 3D+ requires explicit approval.  
+**Status:** Phase 3C **accepted** (`PHASE3C_ACCEPTANCE.md`). Phase 3D (One Pocket) authorized; 3E+ requires explicit approval.  
 **Last updated:** 2026-11-28  
 **Checkpoints:** `…` → `phase3b-accepted` → `phase3c`  
 **Run tests:** `npm run test:play-pool` from `FrontEnd/`  

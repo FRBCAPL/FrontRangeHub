@@ -2,7 +2,8 @@
   position: fixed;
   top: 210px;
   left: 50%;
-  z-index: 1000;
+  /* Above decision cards (viewportOverlay 1200) so pro tips stay readable / first. */
+  z-index: 1400;
   transform: translateX(-50%) translateY(-100%);
   transition: transform 0.5s ease-in-out;
   max-width: 250px;
@@ -17,7 +18,7 @@
 
 .tipContainer.dragging {
   user-select: none;
-  z-index: 1001;
+  z-index: 1401;
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
 }
 

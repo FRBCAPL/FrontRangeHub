@@ -1,7 +1,7 @@
 # Phase 3C Completion Report — 8-Ball Rules Extraction
 
-**Date:** 2026-11-28  
-**Status:** Complete — **stopped. Phase 3D not started.**  
+**Date:** 2026-11-28 (accepted 2026-11-29 after smoke + post-smoke fixes)  
+**Status:** **Accepted** — see `PHASE3C_ACCEPTANCE.md`. Phase 3D authorized separately.  
 **Prerequisite:** Phase 3B accepted (`play-pool-arch-phase3b-accepted`) after operator smoke.
 
 ---
@@ -73,7 +73,8 @@ Same approach used for 8-ball in 3C (scenario summaries + `eightBallLogic` as sh
 | Tag | Meaning |
 | --- | --- |
 | `play-pool-arch-phase3b-accepted` | Phase 3B acceptance |
-| `play-pool-arch-phase3c` | This Phase 3C tip |
+| `play-pool-arch-phase3c` | Initial Phase 3C tip |
+| `play-pool-arch-phase3c-accepted` | 3C accepted after 8/9/10 smoke + post-smoke fixes |
 
 ---
 
@@ -132,7 +133,7 @@ Node scenarios (shipping summaries): open-table group assign + continue; wrong-b
 
 ## 7. Automated tests
 
-`npm run test:play-pool` → **123/123** (109 prior + Phase 3C).
+`npm run test:play-pool` → green (Phase 3C base + illegal-break / push-out-clear regression cases; count grows with suite).
 
 ---
 
@@ -176,21 +177,15 @@ Restored via `buildFoulInstruction` for rules-driven fouls (rotation + 8-ball). 
 | 8-ball missed call | Shipping end-inning (no accept card) — preserved |
 | Comparative React dual-run | Not built; outcome-summary fixtures instead |
 | CSI gaps | Documented elsewhere; not gold-plated |
+| Illegal 8-ball break (2-3-3) | Fixed: re-rack choice (incoming/original), **not** BIH — even with scratch |
 | Three-foul warn + foul | May surface as foul tip then warning tip (instructional content preserved) |
 
 ---
 
-## 13. Proposed Phase 3D (awaiting approval)
+## 13. Post-smoke fixes (included in acceptance)
 
-**Scope:** Extract One Pocket into rules modules reusing `onePocketLogic.js`; host single path; keep 8/9/10 behavior.
+Documented in `PHASE3C_ACCEPTANCE.md`: illegal-break CSI 2-3-3, push-out window clear, tip-before-push-out UI, hit-meter position.
 
-**Acceptance (draft):**
-1. One Pocket evaluateShot/applyDecision (pocket choice, owes, spot, kitchen BIH, race-to-8)  
-2. Behavior fixtures for classify / foul penalty / win-with-owes  
-3. Conflict/guard tests green; no regressions on 8/9/10  
-4. Physics unchanged; operator smoke One Pocket  
-5. No automatic 3E  
+## 14. Phase 3D
 
----
-
-**Stop — awaiting review. Do not start Phase 3D without approval.**
+**Authorized** after this acceptance — One Pocket extraction only. See `PHASE3D_REPORT.md` when complete. **Do not auto-start 3E.**

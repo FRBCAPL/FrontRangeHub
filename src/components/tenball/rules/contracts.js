@@ -49,6 +49,8 @@ export const OUTCOME_TYPES = Object.freeze({
 export const DECISION_KINDS = Object.freeze({
   ILLEGAL_POCKET_ACCEPT: 'illegal-pocket-accept',
   PUSH_OUT_ACCEPT_RETURN: 'push-out-accept-return',
+  /** CSI 2-3-3: opponent chooses who breaks after illegal 8-ball break (not BIH). */
+  ILLEGAL_BREAK_RERACK: 'illegal-break-rerack',
   CHOOSE_POCKET: 'choose-pocket',
   GENERIC: 'generic'
 });

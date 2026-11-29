@@ -19,6 +19,7 @@ export {
   switchShooter,
   continueShooter,
   pushOutOffer,
+  clearPushOutOffer,
   requestDecision,
   requestPushOutDecision,
   requestIllegalPocketDecision,
@@ -111,7 +112,14 @@ export {
 export { getDisciplineRules, listDisciplineRules } from './registry.js';
 export { nineBallRules } from './nineBall.js';
 export { tenBallRules } from './tenBall.js';
-export { eightBallRules, evaluateEightBallShot } from './eightBall.js';
+export {
+  eightBallRules,
+  evaluateEightBallShot,
+  applyEightBallDecision,
+  isIllegalEightBallBreak
+} from './eightBall.js';
+
+export { requestIllegalBreakRerackDecision } from './outcome.js';
 
 export {
   createSettlementFault,

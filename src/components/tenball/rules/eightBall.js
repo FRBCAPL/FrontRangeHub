@@ -1,9 +1,12 @@
 /**
- * 8-Ball discipline rules — Phase 3C.
- * Single source of truth for pocket/group helpers remains eightBallLogic.js;
- * this module orchestrates outcomes via Phase 3 contracts.
+ * 8-Ball discipline rules — Phase 3C (+ CSI illegal-break fix).
+ * Helpers stay in eightBallLogic.js; this module orchestrates outcomes.
+ *
+ * CSI 2-3-3: illegal break → incoming chooses who breaks the re-rack (not BIH).
+ * Illegal break takes precedence over a concurrent foul (e.g. scratch).
+ * Legal break + foul (e.g. scratch) → ball in hand anywhere.
  */
-import { createInitialRulesState } from './contracts.js';
+import { createInitialRulesState, DECISION_KINDS } from './contracts.js';
 import {
   classifyFoul,
   foulInputFromPhysical
@@ -18,7 +21,9 @@ import {
   rackWin,
   gameLoss,
   rulesEvent,
-  patchState
+  patchState,
+  rerack,
+  requestIllegalBreakRerackDecision
 } from './outcome.js';
 import {
   assignGroupsFromShot,
@@ -33,6 +38,26 @@ import {
 import { getGameRules, GAME_EIGHT } from '../gameRules.js';
 
 const cfg = getGameRules(GAME_EIGHT);
+
+/**
+ * CSI 2-3-1: illegal if no object ball pocketed AND fewer than four object balls
+ * contacted a cushion (or no contact at all).
+ * @param {object} args
+ */
+export function isIllegalEightBallBreak({
+  phase,
+  balls,
+  objectCushionCount,
+  contactMade,
+  firstBallHitId
+}) {
+  if (phase !== 'break') return false;
+  if (!contactMade && firstBallHitId == null) return true;
+  const objectPocketed = (balls || []).filter(
+    (b) => b.pocketed && !b.wasPocketedBeforeShot && b.id !== 'cue'
+  );
+  return objectPocketed.length === 0 && (Number(objectCushionCount) || 0) < 4;
+}
 
 /**
  * @param {import('./contracts.js').RulesState} state
@@ -50,6 +75,7 @@ export function evaluateEightBallShot(state, physical, ctx = {}) {
   const eightDown = pocketedIds.includes(8);
   const eightBall = pocketedThisShot.find((b) => b.id === 8);
   const call = ctx.call || state.call || { ballId: null, pocketId: null };
+  const cushionCount = (physical.objectCushionIds || []).length;
 
   const foulInput = foulInputFromPhysical(physical, {
     ...ctx,
@@ -61,7 +87,36 @@ export function evaluateEightBallShot(state, physical, ctx = {}) {
   }, { phase, balls });
   const foulCode = classifyFoul(foulInput);
 
-  // Eight pocketed — win/loss/spot owns the stroke when 8 is down.
+  // CSI 2-3-3: illegal break (with or without foul) → re-rack choice, not BIH.
+  const illegalBreak = isIllegalEightBallBreak({
+    phase,
+    balls,
+    objectCushionCount: cushionCount,
+    contactMade: physical.contactMade,
+    firstBallHitId: physical.firstBallHitId
+  });
+  if (illegalBreak) {
+    const code = foulCode && foulCode !== 'scratch'
+      ? foulCode
+      : (physical.contactMade ? 'break_insufficient_cushions' : 'no_contact');
+    return [
+      foul(code, shooter, { phase, illegalBreak: true }),
+      requestIllegalBreakRerackDecision(incoming, state, {
+        originalBreaker: shooter,
+        foulCode: code,
+        scratched: Boolean(physical.cueScratched)
+      }),
+      rulesEvent({
+        type: 'illegal-break-eight',
+        shooter,
+        incoming,
+        foulCode: code,
+        scratched: Boolean(physical.cueScratched)
+      })
+    ];
+  }
+
+  // Eight pocketed on an otherwise legal break / play stroke.
   if (eightDown) {
     const foulForEight = foulCode
       ? (physical.cueScratched || foulCode === 'scratch' ? 'scratch' : foulCode)
@@ -93,7 +148,7 @@ export function evaluateEightBallShot(state, physical, ctx = {}) {
         rulesEvent({ type: 'eight-loss', shooter, reason: outcome.reason })
       ];
     }
-    // Spot 8 on break
+    // Spot 8 on legal break
     const outcomes = [
       spotBalls([8], 'eight-on-break'),
       rulesEvent({ type: 'eight-spot-break' })
@@ -200,6 +255,47 @@ export function evaluateEightBallShot(state, physical, ctx = {}) {
   return outcomes;
 }
 
+/**
+ * Resolve pending 8-ball decisions (illegal-break re-rack).
+ * @param {import('./contracts.js').RulesState} state
+ * @param {{ kind: string, choice: string, payload?: object }} decision
+ */
+export function applyEightBallDecision(state, decision) {
+  const pending = state.pendingDecision;
+  const kind = decision.kind || pending?.kind;
+  if (kind !== DECISION_KINDS.ILLEGAL_BREAK_RERACK) {
+    return [];
+  }
+
+  const originalBreaker = decision.payload?.originalBreaker
+    ?? pending?.payload?.originalBreaker
+    ?? state.shooter;
+  const incoming = originalBreaker === 1 ? 2 : 1;
+  let breaker;
+  if (decision.choice === 'incoming-breaks') {
+    breaker = incoming;
+  } else if (decision.choice === 'original-breaks') {
+    breaker = originalBreaker;
+  } else {
+    throw new Error(`Unknown illegal-break choice: ${decision.choice}`);
+  }
+
+  return [
+    rerack('illegal-break'),
+    patchState({
+      phase: 'break',
+      eight: { groups: { 1: null, 2: null }, legalIdsAtStrokeStart: null }
+    }),
+    switchShooter(breaker),
+    rulesEvent({
+      type: 'illegal-break-resolved',
+      breaker,
+      choice: decision.choice,
+      originalBreaker
+    })
+  ];
+}
+
 function buildEightFoul(foulCode, shooter, incoming, phase) {
   const outcomes = [
     foul(foulCode, shooter, { phase }),
@@ -236,8 +332,8 @@ export const eightBallRules = {
   evaluateShot(state, physical, ctx = {}) {
     return evaluateEightBallShot(state, physical, ctx);
   },
-  applyDecision() {
-    return [];
+  applyDecision(state, decision) {
+    return applyEightBallDecision(state, decision);
   },
   helpers: {
     assignGroupsFromShot,
@@ -246,7 +342,8 @@ export const eightBallRules = {
     tableIsOpen,
     isOnEight,
     groupLabel,
-    groupForBall
+    groupForBall,
+    isIllegalEightBallBreak
   }
 };
 

@@ -6,7 +6,8 @@
   align-items: flex-end;
   justify-content: center;
   padding: 12px;
-  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  /* Sit above the Shoot control cluster (not under it). */
+  padding-bottom: max(96px, calc(84px + env(safe-area-inset-bottom, 0px)));
   background: rgba(8, 12, 24, 0.45);
   pointer-events: auto;
   box-sizing: border-box;

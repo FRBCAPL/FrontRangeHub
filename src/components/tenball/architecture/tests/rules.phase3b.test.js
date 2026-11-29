@@ -237,14 +237,46 @@ describe('Phase 3B nine-ball evaluateShot (shipping summaries)', () => {
     assert.ok(lossOut.some((o) => o.type === OUTCOME_TYPES.GAME_LOSS));
   });
 
-  it('legal push-out requests decision', () => {
-    const state = rules.createInitialState({ phase: 'play', shooter: 1 });
+  it('legal push-out requests decision and clears offer window', () => {
+    const state = rules.createInitialState({
+      phase: 'play',
+      shooter: 1,
+      pushOut: { available: true, pending: false }
+    });
     const outcomes = rules.evaluateShot(state, physical({}), { isPushOutStroke: true });
     assert.ok(outcomes.some((o) => o.type === OUTCOME_TYPES.REQUEST_DECISION));
     assert.equal(
       outcomes.find((o) => o.type === OUTCOME_TYPES.REQUEST_DECISION).decision.kind,
       DECISION_KINDS.PUSH_OUT_ACCEPT_RETURN
     );
+    const plan = planApplyOutcomes(state, outcomes);
+    assert.equal(plan.ok, true);
+    assert.equal(plan.nextRulesState.pushOut.available, false);
+  });
+
+  it('first play shot after break clears push-out (not offered again)', () => {
+    const breakState = rules.createInitialState({ phase: 'break', shooter: 1 });
+    const afterBreak = planApplyOutcomes(
+      breakState,
+      rules.evaluateShot(breakState, physical({ objectCushionIds: [1, 2, 3, 4] }), { isBreakShot: true })
+    );
+    assert.equal(afterBreak.ok, true);
+    assert.equal(afterBreak.nextRulesState.pushOut.available, true);
+
+    const playState = afterBreak.nextRulesState;
+    const afterPlay = planApplyOutcomes(
+      playState,
+      rules.evaluateShot(playState, physical({
+        firstBallHitId: 1,
+        contactMade: true,
+        railAfterContact: true
+      }), {
+        isBreakShot: false,
+        lowestIdAtStrokeStart: 1
+      })
+    );
+    assert.equal(afterPlay.ok, true);
+    assert.equal(afterPlay.nextRulesState.pushOut.available, false);
   });
 
   it('push-out scratch is foul', () => {

@@ -30,6 +30,11 @@ export function pushOutOffer(player) {
   return { type: OUTCOME_TYPES.PUSH_OUT_OFFER, player };
 }
 
+/** End the post-break push-out window (first play stroke consumed it). */
+export function clearPushOutOffer() {
+  return patchState({ pushOut: { available: false, pending: false } });
+}
+
 /**
  * @param {object} decision
  * @param {string} decision.kind
@@ -105,6 +110,17 @@ export function requestIllegalPocketDecision(toPlayer, balls = [], state) {
     toPlayer,
     options: ['accept-table', 'shooter-again'],
     payload: { balls: [...balls] },
+    state
+  });
+}
+
+/** CSI 8-Ball 2-3-3: incoming player chooses who breaks the re-rack. */
+export function requestIllegalBreakRerackDecision(toPlayer, state, payload = {}) {
+  return requestDecision({
+    kind: DECISION_KINDS.ILLEGAL_BREAK_RERACK,
+    toPlayer,
+    options: ['incoming-breaks', 'original-breaks'],
+    payload: { ...payload },
     state
   });
 }

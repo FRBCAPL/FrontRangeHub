@@ -18,6 +18,7 @@
  * @param {boolean} [args.tableOpen]
  * @param {boolean} [args.onEight]
  * @param {string|null} [args.shooterGroup] solids|stripes
+ * @param {boolean} [args.illegalBreak] CSI 8-ball 2-3-3 (re-rack choice, not BIH)
  */
 export function buildFoulInstruction({
   foulCode,
@@ -30,7 +31,8 @@ export function buildFoulInstruction({
   allowPushOutAfterBreakFoul = false,
   tableOpen = false,
   onEight = false,
-  shooterGroup = null
+  shooterGroup = null,
+  illegalBreak = false
 }) {
   const isEight = family === 'eightball';
   const isOnePocket = family === 'onepocket';
@@ -43,6 +45,18 @@ export function buildFoulInstruction({
           ? ` Hit a ${shooterGroup === 'solids' ? 'solid' : 'stripe'} ball first.`
           : '')
     : (nextBallId ? ` The ${nextBallId}-ball is still the ball to hit first.` : '');
+
+  // CSI 2-3-3: illegal break takes precedence — re-rack choice, never BIH.
+  if (illegalBreak && isEight) {
+    return {
+      foulReason: 'Illegal break — need a pocketed ball or four object balls to a rail',
+      foulTip: `Illegal break. ${incomingName} chooses who breaks the re-rack. No ball in hand.`,
+      tipId: 'illegal-break',
+      headline: 'Illegal break',
+      splashPrimary: 'Illegal break',
+      handLine: `${incomingName} chooses who breaks`
+    };
+  }
 
   let foulReason = 'That shot was a foul';
   if (foulCode === 'scratch') foulReason = 'The cue ball was pocketed';

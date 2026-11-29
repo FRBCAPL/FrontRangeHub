@@ -22,6 +22,7 @@ import {
   continueShooter,
   ballInHand,
   pushOutOffer,
+  clearPushOutOffer,
   requestPushOutDecision,
   requestIllegalPocketDecision,
   spotBalls,
@@ -70,10 +71,12 @@ export function evaluateRotationShot(state, physical, ctx) {
         allowPushOut: ctx.allowPushOut,
         threeFoulRule: ctx.threeFoulRule,
         moneyDown,
-        moneyBall: ctx.moneyBall
+        moneyBall: ctx.moneyBall,
+        consumePushOut: true
       });
     }
     return [
+      clearPushOutOffer(),
       requestPushOutDecision(incoming, state),
       rulesEvent({ type: 'push-out-complete', shooter })
     ];
@@ -97,7 +100,9 @@ export function evaluateRotationShot(state, physical, ctx) {
       allowPushOut: ctx.allowPushOut,
       threeFoulRule: ctx.threeFoulRule,
       moneyDown,
-      moneyBall: ctx.moneyBall
+      moneyBall: ctx.moneyBall,
+      // First play stroke consumes the window; break fouls may re-offer below.
+      consumePushOut: phase === 'play'
     });
   }
 
@@ -119,6 +124,7 @@ export function evaluateRotationShot(state, physical, ctx) {
     }
     if (illegalIds.length > 0) {
       return [
+        clearPushOutOffer(),
         requestIllegalPocketDecision(incoming, illegalIds, state),
         rulesEvent({ type: 'illegal-call', balls: illegalIds, shooter })
       ];
@@ -138,6 +144,7 @@ export function evaluateRotationShot(state, physical, ctx) {
   })) {
     const cleared = clearConsecutiveFoulsForPlayer(state.consecutiveFouls, shooter);
     return [
+      clearPushOutOffer(),
       setConsecutiveFouls(cleared),
       setThreeFoulWarned({ ...state.threeFoulWarned, [shooter]: false }),
       rackWin(shooter, 'money-ball'),
@@ -148,6 +155,7 @@ export function evaluateRotationShot(state, physical, ctx) {
   const cleared = clearConsecutiveFoulsForPlayer(state.consecutiveFouls, shooter);
   /** @type {object[]} */
   const outcomes = [
+    ...(phase === 'play' ? [clearPushOutOffer()] : []),
     setConsecutiveFouls(cleared),
     setThreeFoulWarned({ ...state.threeFoulWarned, [shooter]: false })
   ];
@@ -209,6 +217,7 @@ export function applyRotationDecision(state, decision, cfg) {
   const outcomes = [];
 
   if (kind === DECISION_KINDS.PUSH_OUT_ACCEPT_RETURN) {
+    outcomes.push(clearPushOutOffer());
     if (decision.choice === 'accept-table') {
       outcomes.push(switchShooter(incoming));
       outcomes.push(rulesEvent({ type: 'push-out-accepted', by: incoming }));
@@ -272,7 +281,8 @@ function buildFoulOutcomes(state, {
   allowPushOut,
   threeFoulRule,
   moneyDown,
-  moneyBall
+  moneyBall,
+  consumePushOut = false
 }) {
   const progress = evaluateThreeFoulProgress({
     enabled: threeFoulRule,
@@ -282,6 +292,7 @@ function buildFoulOutcomes(state, {
 
   if (progress.loss) {
     const outcomes = [
+      ...(consumePushOut ? [clearPushOutOffer()] : []),
       foul(foulCode, shooter, { phase }),
       setConsecutiveFouls({
         ...state.consecutiveFouls,
@@ -295,6 +306,7 @@ function buildFoulOutcomes(state, {
   }
 
   const outcomes = [
+    ...(consumePushOut ? [clearPushOutOffer()] : []),
     foul(foulCode, shooter, { phase }),
     setConsecutiveFouls({
       ...state.consecutiveFouls,
