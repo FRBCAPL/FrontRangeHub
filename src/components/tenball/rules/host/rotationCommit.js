@@ -41,6 +41,9 @@ export function commitRotationPlan(plan, deps) {
   deps.syncConsecutiveFouls?.(state.consecutiveFouls);
   deps.syncThreeFoulWarned?.(state.threeFoulWarned);
   deps.syncPushOutAvailable?.(Boolean(state.pushOut?.available));
+  if (state.eight?.groups) {
+    deps.syncEightGroups?.(state.eight.groups);
+  }
 
   if (plan.awaitingDecision && state.pendingDecision) {
     deps.openPendingDecision?.(state.pendingDecision);
@@ -95,6 +98,7 @@ export function buildRotationEvalInput({
   winOnBreak,
   allowPushOut,
   threeFoulRule,
+  legalObjectIdsAtStrokeStart = null,
   physicsEngineVersion = '2a.0.0'
 }) {
   const physical = {
@@ -132,7 +136,10 @@ export function buildRotationEvalInput({
     callShot: Boolean(callShot),
     winOnBreak: Boolean(winOnBreak),
     allowPushOut: Boolean(allowPushOut),
-    threeFoulRule: Boolean(threeFoulRule)
+    threeFoulRule: Boolean(threeFoulRule),
+    legalObjectIdsAtStrokeStart: Array.isArray(legalObjectIdsAtStrokeStart)
+      ? [...legalObjectIdsAtStrokeStart]
+      : null
   };
   return { physical, ctx, rulesState };
 }

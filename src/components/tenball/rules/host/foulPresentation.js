@@ -1,0 +1,145 @@
+/**
+ * Host-side instructional foul copy (presentation mapping).
+ * Rules emit structured foul codes; this module maps them to coaching tips.
+ * No React / DOM — pure strings for the host tip/splash layer.
+ */
+
+/**
+ * @param {object} args
+ * @param {string} args.foulCode
+ * @param {'rotation'|'eightball'|'onepocket'} args.family
+ * @param {1|2} args.fouledPlayer
+ * @param {string} args.fouledName
+ * @param {string} args.incomingName
+ * @param {number|null} [args.nextBallId]
+ * @param {boolean} [args.threeFoulLoss]
+ * @param {boolean} [args.threeFoulWarnNow]
+ * @param {boolean} [args.allowPushOutAfterBreakFoul]
+ * @param {boolean} [args.tableOpen]
+ * @param {boolean} [args.onEight]
+ * @param {string|null} [args.shooterGroup] solids|stripes
+ */
+export function buildFoulInstruction({
+  foulCode,
+  family,
+  fouledName,
+  incomingName,
+  nextBallId = null,
+  threeFoulLoss = false,
+  threeFoulWarnNow = false,
+  allowPushOutAfterBreakFoul = false,
+  tableOpen = false,
+  onEight = false,
+  shooterGroup = null
+}) {
+  const isEight = family === 'eightball';
+  const isOnePocket = family === 'onepocket';
+  const ballNote = isEight
+    ? (onEight
+      ? ' The 8-ball is the ball to hit.'
+      : tableOpen
+        ? ' The table is still open.'
+        : shooterGroup
+          ? ` Hit a ${shooterGroup === 'solids' ? 'solid' : 'stripe'} ball first.`
+          : '')
+    : (nextBallId ? ` The ${nextBallId}-ball is still the ball to hit first.` : '');
+
+  let foulReason = 'That shot was a foul';
+  if (foulCode === 'scratch') foulReason = 'The cue ball was pocketed';
+  else if (foulCode === 'wrong_ball_first' || foulCode === 'break_wrong_ball_first') {
+    foulReason = isEight
+      ? 'The wrong ball was hit first'
+      : (nextBallId ? `The ${nextBallId}-ball had to be hit first` : 'The wrong ball was hit first');
+  } else if (foulCode === 'break_cushion_first') {
+    foulReason = isEight
+      ? 'The cue ball hit a rail before the rack'
+      : 'The cue ball hit a rail before the 1-ball';
+  } else if (foulCode === 'break_insufficient_cushions') {
+    foulReason = isOnePocket
+      ? 'Illegal break — need a scored ball or a cushion after contact'
+      : 'Break foul — no ball pocketed and fewer than four object balls hit a rail';
+  } else if (foulCode === 'no_contact') foulReason = 'The cue ball missed every ball';
+  else if (foulCode === 'no_rail_contact') foulReason = 'No ball reached a rail after the hit';
+
+  const incomingNote = isOnePocket
+    ? (foulCode === 'scratch'
+      ? `${incomingName} has ball in hand behind the head string.`
+      : `${incomingName} accepts the table in position.`)
+    : `${incomingName} has ball in hand.`;
+
+  let foulTip = `Foul. ${incomingNote}${ballNote}`;
+  if (threeFoulLoss) {
+    foulTip = `That is three fouls in a row. ${fouledName} loses the game.`;
+  } else if (foulCode === 'scratch') {
+    foulTip = isOnePocket
+      ? `Scratch. Spot one ball. ${incomingName} has ball in hand behind the head string.`
+      : `Scratch. The cue ball went in. ${incomingName} has ball in hand anywhere.${ballNote}`;
+  } else if (foulCode === 'wrong_ball_first' || foulCode === 'break_wrong_ball_first') {
+    foulTip = isEight
+      ? `Wrong ball first. ${incomingName} has ball in hand.${ballNote}`
+      : (nextBallId
+        ? `The ${nextBallId}-ball had to be hit first. Hitting another ball is a foul, and ${incomingName} has ball in hand.`
+        : `The wrong ball was hit first. ${incomingName} has ball in hand.`);
+  } else if (foulCode === 'break_cushion_first') {
+    foulTip = isEight
+      ? `Break foul: the cue ball hit a cushion before the rack. ${incomingName} has ball in hand.`
+      : `Break foul: the cue ball hit a cushion before the 1-ball. ${incomingName} has ball in hand.`;
+  } else if (foulCode === 'break_insufficient_cushions') {
+    foulTip = isOnePocket
+      ? `Illegal break. Spot one ball. ${incomingNote}`
+      : `Break foul: no ball was pocketed and fewer than four object balls hit a rail. ${incomingName} has ball in hand.`;
+  } else if (foulCode === 'no_contact') {
+    foulTip = isOnePocket
+      ? `The cue ball missed every ball. Spot one ball. ${incomingNote}`
+      : `The cue ball missed every ball.${ballNote} ${incomingName} has ball in hand.`;
+  } else if (foulCode === 'no_rail_contact') {
+    foulTip = isOnePocket
+      ? `No rail after contact. Spot one ball. ${incomingNote}`
+      : `After the hit, a ball has to reach a rail or be pocketed. This is a foul. ${incomingName} has ball in hand.`;
+  }
+
+  if (threeFoulWarnNow) {
+    foulTip = `${foulTip} Warning: two consecutive fouls — a third loses the game.`;
+  }
+  if (allowPushOutAfterBreakFoul && !isEight && !isOnePocket) {
+    foulTip = `${foulTip} ${incomingName} may still push out on this first shot.`;
+  }
+
+  const isBreakFoul = String(foulCode || '').startsWith('break_');
+  return {
+    foulReason,
+    foulTip,
+    tipId: threeFoulLoss
+      ? 'three-foul'
+      : (threeFoulWarnNow ? 'three-foul-warning' : `foul-${foulCode}`),
+    headline: threeFoulLoss
+      ? 'Three fouls'
+      : (threeFoulWarnNow ? 'Two-foul warning' : (isBreakFoul ? 'Break foul' : 'Foul')),
+    splashPrimary: isBreakFoul ? 'Break foul' : shortLabel(foulCode, { isEight, isOnePocket }),
+    handLine: !isOnePocket || foulCode === 'scratch'
+      ? (isOnePocket && foulCode === 'scratch'
+        ? `${incomingName} — ball in hand behind the head string`
+        : `${incomingName} has ball in hand`)
+      : `${incomingName}'s shot`
+  };
+}
+
+function shortLabel(foulType, { isEight = false, isOnePocket = false } = {}) {
+  switch (foulType) {
+    case 'scratch':
+      return 'Scratch';
+    case 'break_insufficient_cushions':
+      return isOnePocket ? 'Illegal break' : 'Break — need pocket or 4 rails';
+    case 'break_cushion_first':
+      return isEight ? 'Cue hit rail before rack' : 'Cue hit rail before the 1';
+    case 'break_wrong_ball_first':
+    case 'wrong_ball_first':
+      return isEight ? 'Wrong ball first' : 'Must hit lowest first';
+    case 'no_contact':
+      return 'No contact';
+    case 'no_rail_contact':
+      return 'No rail after contact';
+    default:
+      return 'Foul';
+  }
+}

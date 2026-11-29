@@ -12,6 +12,10 @@ export const PATCH_STATE_ALLOWED_KEYS = Object.freeze([
   'call',
   'pushOut',
   'rotation',
+  'eight',
+  'onePocket',
+  'straight',
+  'bank',
   'rulesetVersion'
 ]);
 
@@ -21,11 +25,7 @@ export const PATCH_STATE_FORBIDDEN_KEYS = Object.freeze([
   'pendingDecision',
   'disciplineId',
   'contractVersion',
-  'stateVersion',
-  'eight',
-  'onePocket',
-  'straight',
-  'bank'
+  'stateVersion'
 ]);
 
 /**

@@ -111,3 +111,12 @@ export {
 export { getDisciplineRules, listDisciplineRules } from './registry.js';
 export { nineBallRules } from './nineBall.js';
 export { tenBallRules } from './tenBall.js';
+export { eightBallRules, evaluateEightBallShot } from './eightBall.js';
+
+export {
+  createSettlementFault,
+  isSettlementLocked,
+  settlementFaultTip
+} from './host/settlementGuard.js';
+
+export { buildFoulInstruction } from './host/foulPresentation.js';

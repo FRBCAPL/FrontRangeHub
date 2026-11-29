@@ -11,8 +11,7 @@ const DISALLOWED = new Set(['function', 'symbol', 'undefined']);
  * @param {string} [label]
  */
 export function assertSerializable(value, label = 'value') {
-  const seen = new WeakSet();
-  const walk = (v, path) => {
+  const walk = (v, path, stack) => {
     const t = typeof v;
     if (v == null) return;
     if (DISALLOWED.has(t)) {
@@ -22,19 +21,20 @@ export function assertSerializable(value, label = 'value') {
       throw new Error(`${label} not serializable at ${path}: bigint`);
     }
     if (t !== 'object') return;
-    if (seen.has(v)) {
+    if (stack.has(v)) {
       throw new Error(`${label} not serializable at ${path}: circular`);
     }
-    seen.add(v);
+    stack.add(v);
     if (Array.isArray(v)) {
-      v.forEach((item, i) => walk(item, `${path}[${i}]`));
-      return;
+      v.forEach((item, i) => walk(item, `${path}[${i}]`, stack));
+    } else {
+      for (const [k, child] of Object.entries(v)) {
+        walk(child, `${path}.${k}`, stack);
+      }
     }
-    for (const [k, child] of Object.entries(v)) {
-      walk(child, `${path}.${k}`);
-    }
+    stack.delete(v);
   };
-  walk(value, label);
+  walk(value, label, new WeakSet());
 }
 
 /**
