@@ -1,0 +1,30 @@
+/**
+ * Windows-safe Phase 1 runner (avoids shell glob expansion issues).
+ */
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const dir = dirname(fileURLToPath(import.meta.url));
+const tests = [
+  'constants.behavior.test.js',
+  'eightBall.behavior.test.js',
+  'onePocket.behavior.test.js',
+  'turnState.behavior.test.js',
+  'shotPolicy.behavior.test.js',
+  'gameRules.behavior.test.js',
+  'rules.compliance.test.js'
+].map((f) => join(dir, f));
+
+const unit = spawnSync(process.execPath, ['--test', ...tests], { stdio: 'inherit' });
+if (unit.status !== 0) process.exit(unit.status ?? 1);
+
+const perf = spawnSync(process.execPath, [join(dir, 'baseline-perf.mjs')], { stdio: 'inherit' });
+if (perf.status !== 0) process.exit(perf.status ?? 1);
+
+const legacy = spawnSync(
+  process.execPath,
+  [join(dir, '..', '..', 'eightBallLogic.test.js')],
+  { stdio: 'inherit' }
+);
+process.exit(legacy.status ?? 0);

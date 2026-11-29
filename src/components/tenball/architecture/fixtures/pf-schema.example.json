@@ -1,0 +1,14 @@
+{
+  "id": "PF-01",
+  "physicsEngineVersion": "unextracted",
+  "subSteps": 16,
+  "initial": {
+    "cueBall": { "x": 100, "y": 150, "vx": 0, "vy": 0, "visible": true },
+    "balls": []
+  },
+  "strike": { "vx": 23, "vy": 0, "spinFollow": 0, "spinSide": 0 },
+  "expected": {
+    "endHash": "TBD-after-phase-2A",
+    "notes": "Record after headless extract without retune"
+  }
+}

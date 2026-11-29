@@ -12,6 +12,7 @@
     "sync:preview": "node scripts/sync.cjs preview",
     "sync:apply": "node scripts/sync.cjs apply",
     "test:sync": "node --test scripts/frontendSync.test.cjs",
+    "test:play-pool": "node src/components/tenball/architecture/tests/run-phase1.mjs",
     "sync-arcade-player": "node ../scripts/sync-arcade-player-to-events.cjs"
   },
   "dependencies": {
