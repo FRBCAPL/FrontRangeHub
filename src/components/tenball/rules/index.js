@@ -119,6 +119,14 @@ export {
   isIllegalEightBallBreak
 } from './eightBall.js';
 
+export {
+  onePocketRules,
+  evaluateOnePocketShot,
+  applyOnePocketDecision,
+  settleOnePocketStroke,
+  requestChoosePocketDecision
+} from './onePocket.js';
+
 export { requestIllegalBreakRerackDecision } from './outcome.js';
 
 export {

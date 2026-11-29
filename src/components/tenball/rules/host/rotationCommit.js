@@ -44,6 +44,9 @@ export function commitRotationPlan(plan, deps) {
   if (state.eight?.groups) {
     deps.syncEightGroups?.(state.eight.groups);
   }
+  if (state.onePocket) {
+    deps.syncOnePocket?.(state.onePocket, state.scores);
+  }
 
   if (plan.awaitingDecision && state.pendingDecision) {
     deps.openPendingDecision?.(state.pendingDecision);

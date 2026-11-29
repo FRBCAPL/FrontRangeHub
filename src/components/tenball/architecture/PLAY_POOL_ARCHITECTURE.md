@@ -1,13 +1,13 @@
 # Play Pool — Architecture Source of Truth
 
-**Status:** Phase 3C **accepted** (`PHASE3C_ACCEPTANCE.md`). Phase 3D (One Pocket) authorized; 3E+ requires explicit approval.  
-**Last updated:** 2026-11-28  
-**Checkpoints:** `…` → `phase3b-accepted` → `phase3c`  
+**Status:** Phase 3D **complete** (One Pocket rules path). Phase 3C accepted. Phase 3E+ requires explicit approval.  
+**Last updated:** 2026-11-29  
+**Checkpoints:** `…` → `phase3c-accepted` → `phase3d`  
 **Run tests:** `npm run test:play-pool` from `FrontEnd/`  
 **Engine:** `tenball/engine/poolPhysics.js` (frozen in Phase 3)  
-**Rules:** `tenball/rules/` — nineBall / tenBall / eightBall (+ shared contracts)  
-**Reports:** `PHASE3A_REPORT.md`, `PHASE3B_REPORT.md`, `PHASE3C_REPORT.md`  
-**Next:** Phase 3D (One Pocket) — awaiting approval
+**Rules:** `tenball/rules/` — nineBall / tenBall / eightBall / onePocket (+ shared contracts)  
+**Reports:** `PHASE3A–D_REPORT.md`, `PHASE3C_ACCEPTANCE.md`  
+**Next:** Phase 3E (cross-discipline parity) — awaiting approval
 
 This document is the permanent reference for Play Pool architecture. Future agents must follow it and must not invent a competing stack or skip phase gates.
 
@@ -43,27 +43,27 @@ Play Pool is evolving from instructional browser games into a **commercial multi
 
 ---
 
-## 3. Current architecture (as of Phase 3C)
+## 3. Current architecture (as of Phase 3D)
 
 ```
 TenBallTutorial / GameModeSelector / admin / visits
         │
         ▼
 SimplePoolGame.jsx  ← UI + AI + tips + rAF + prediction@20
-        │              8/9/10 settle → rules once; One Pocket → legacy
+        │              8/9/10/One Pocket settle → rules once
         ├── Canvas 2D render
         ├── engine/poolPhysics.js     ← frozen
         ├── rules/
         │     ├── contracts / ordering / invariants / decisions
         │     ├── common/… + rotation
-        │     ├── nineBall / tenBall / eightBall (uses eightBallLogic.js)
+        │     ├── nineBall / tenBall / eightBall / onePocket
         │     └── host/… + settlementGuard + foulPresentation
         ├── eightBallLogic.js (helpers; not a second settle engine)
-        ├── onePocketLogic.js (legacy host settle for One Pocket)
+        ├── onePocketLogic.js (helpers; used by rules/onePocket.js)
         └── policy / AI / constants
 ```
 
-**Progress:** Three disciplines on extracted rules. Invalid plans lock shooting until Restart rack. Phase 4 owns full atomic rules+table session.
+**Progress:** All four shipping disciplines on extracted rules. Invalid plans lock shooting until Restart rack. Phase 3E = cross-discipline parity / legacy cleanup. Phase 4 owns full atomic rules+table session.
 
 ---
 
@@ -106,8 +106,8 @@ GameSession controller (commands in → events + snapshots out)
 | **2B** | Parity validation vs pre-extract fixtures | **ACCEPTED** |
 | **3A** | Rules contracts, outcomes, pending decisions, shared foul primitives | **ACCEPTED** |
 | **3B** | 9-Ball / 10-Ball extraction + conflict hardening | **ACCEPTED** |
-| **3C** | 8-Ball extraction + invalid-plan recovery | **COMPLETE — await review** |
-| **3D** | One Pocket extraction | Approval required |
+| **3C** | 8-Ball extraction + invalid-plan recovery | **ACCEPTED** |
+| **3D** | One Pocket extraction | **COMPLETE — await review** |
 | **3E** | Cross-discipline parity; retire legacy settle | Approval required |
 | **4** | Session controller + command interface | Approval required |
 | **5** | Reproducible sim + versioning + authority RNG | Approval required |

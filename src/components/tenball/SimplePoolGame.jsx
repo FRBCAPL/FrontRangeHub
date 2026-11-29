@@ -22,7 +22,8 @@ import {
   isSettlementLocked,
   settlementFaultTip,
   buildFoulInstruction,
-  DECISION_KINDS
+  DECISION_KINDS,
+  requestChoosePocketDecision
 } from './rules/index.js';
 import { createRack, getGameRules, spotMoneyBall, GAME_TEN, GAME_NINE, GAME_EIGHT, GAME_ONE_POCKET } from './gameRules';
 import { getPlayPoolAdminSettings } from './admin/playPoolAdminStore';
@@ -50,7 +51,7 @@ import {
   clearOwesAfterScoring,
   hasWonOnePocket,
   pocketLabelShort,
-  spotObjectBalls
+  spotObjectBalls as spotOnePocketBalls
 } from './onePocketLogic';
   // Debug flag and logger
   const DEBUG = false;
@@ -295,10 +296,12 @@ const SimplePoolGame = ({
   const isEight = gameType === GAME_EIGHT || rules.groups;
   const isOnePocket = gameType === GAME_ONE_POCKET || !!rules.onePocket;
   const isRotation = !isEight && !isOnePocket;
-  const isRulesDriven = isRotation || isEight;
+  const isRulesDriven = isRotation || isEight || isOnePocket;
   const rulesDisciplineId = isEight
     ? 'eightball'
-    : (gameType === GAME_NINE ? 'nineball' : 'tenball');
+    : isOnePocket
+      ? 'onepocket'
+      : (gameType === GAME_NINE ? 'nineball' : 'tenball');
   const rotationDisciplineId = rulesDisciplineId;
   const rulesStateRef = useRef(null);
   const [settlementFault, setSettlementFault] = useState(null);
@@ -575,6 +578,48 @@ const SimplePoolGame = ({
 
   const chooseOnePocket = useCallback((pocketId) => {
     const breaker = lastBreakerRef.current === 2 ? 2 : 1;
+    if (isRulesDriven && rulesDisciplineId === 'onepocket' && rulesStateRef.current) {
+      let state = rulesStateRef.current;
+      if (!state.pendingDecision || state.pendingDecision.kind !== DECISION_KINDS.CHOOSE_POCKET) {
+        const offer = planApplyOutcomes(state, [
+          requestChoosePocketDecision(breaker, state, { breaker })
+        ]);
+        if (offer.ok) {
+          state = offer.nextRulesState;
+          rulesStateRef.current = state;
+        }
+      }
+      const pending = rulesStateRef.current?.pendingDecision;
+      if (pending?.kind === DECISION_KINDS.CHOOSE_POCKET) {
+        const mod = getDisciplineRules('onepocket');
+        const plan = planAuthorizedDecision(
+          rulesStateRef.current,
+          {
+            type: 'resolveDecision',
+            decisionId: pending.id,
+            actorId: pending.toPlayer,
+            option: pocketId,
+            expectedStateVersion: rulesStateRef.current.stateVersion
+          },
+          (decision) => mod.applyDecision(rulesStateRef.current, {
+            ...decision,
+            payload: { breaker, ...(pending.payload || {}) }
+          })
+        );
+        if (plan.ok) {
+          rulesStateRef.current = plan.nextRulesState;
+          const next = plan.nextRulesState.onePocket?.targets || assignTargetPockets(pocketId, breaker);
+          targetPocketsRef.current = next;
+          setTargetPockets(next);
+          setShowPocketChoice(false);
+          offerTableTip(
+            'pocket-chosen',
+            `${nameFor(breaker)} takes the ${pocketLabelShort(next[breaker]).toLowerCase()}. ${otherName(breaker)} takes the ${pocketLabelShort(next[breaker === 1 ? 2 : 1]).toLowerCase()}.`
+          );
+          return;
+        }
+      }
+    }
     const next = assignTargetPockets(pocketId, breaker);
     targetPocketsRef.current = next;
     setTargetPockets(next);
@@ -583,7 +628,7 @@ const SimplePoolGame = ({
       'pocket-chosen',
       `${nameFor(breaker)} takes the ${pocketLabelShort(next[breaker]).toLowerCase()}. ${otherName(breaker)} takes the ${pocketLabelShort(next[breaker === 1 ? 2 : 1]).toLowerCase()}.`
     );
-  }, [offerTableTip]);
+  }, [offerTableTip, isRulesDriven, rulesDisciplineId, nameFor, otherName]);
 
   useEffect(() => {
     if (!isOnePocket) {
@@ -689,7 +734,7 @@ const SimplePoolGame = ({
     if (spotNow.length > 0) {
       setGameState((prev) => ({
         ...prev,
-        balls: spotObjectBalls(prev.balls, spotNow, FOOT_SPOT_X, FOOT_SPOT_Y, BALL_RADIUS)
+                balls: spotOnePocketBalls(prev.balls, spotNow, FOOT_SPOT_X, FOOT_SPOT_Y, BALL_RADIUS)
       }));
     }
 
@@ -1178,7 +1223,7 @@ const SimplePoolGame = ({
       if (penalty.spottedId != null) {
         setGameState((prev) => ({
           ...prev,
-          balls: spotObjectBalls(prev.balls, [penalty.spottedId], FOOT_SPOT_X, FOOT_SPOT_Y, BALL_RADIUS)
+          balls: spotOnePocketBalls(prev.balls, [penalty.spottedId], FOOT_SPOT_X, FOOT_SPOT_Y, BALL_RADIUS)
         }));
       }
     }
@@ -1774,6 +1819,20 @@ const SimplePoolGame = ({
               legalIdsAtStrokeStart: legalIdsAtShotStartRef.current
             };
           }
+          if (isOnePocket) {
+            prior.onePocket = {
+              ...(prior.onePocket || {}),
+              targets: targetPocketsRef.current || prior.onePocket?.targets || { 1: null, 2: null },
+              owed: owedBallsRef.current || prior.onePocket?.owed || { 1: 0, 2: 0 },
+              scoredIds: scoredBallIdsRef.current || prior.onePocket?.scoredIds || { 1: [], 2: [] },
+              heldIllegalIds: heldIllegalIdsRef.current || prior.onePocket?.heldIllegalIds || [],
+              inningScored: Boolean(onePocketInningScoredRef.current)
+            };
+            prior.scores = {
+              1: pocketScoresRef.current?.[1] || 0,
+              2: pocketScoresRef.current?.[2] || 0
+            };
+          }
 
           const lowest = lowestNumberedBall || getLowestNumberedBall();
           const { physical, ctx } = buildRotationEvalInput({
@@ -1800,6 +1859,11 @@ const SimplePoolGame = ({
             legalObjectIdsAtStrokeStart: isEight ? legalIdsAtShotStartRef.current : null
           });
           if (isEight) ctx.disciplineFamily = 'eightball';
+          if (isOnePocket) {
+            ctx.disciplineFamily = 'onepocket';
+            ctx.shooterTargetPocket = targetPocketsRef.current?.[shotPlayer] || null;
+            ctx.threeFoulRule = threeFoulRule;
+          }
 
           const outcomes = mod.evaluateShot(prior, physical, ctx);
           const plan = planApplyOutcomes(prior, outcomes);
@@ -1832,10 +1896,12 @@ const SimplePoolGame = ({
               if (!ids?.length) return;
               setGameState((prev) => ({
                 ...prev,
-                balls: ids.reduce(
-                  (balls, id) => spotMoneyBall(balls, id, FOOT_SPOT_X, FOOT_SPOT_Y),
-                  prev.balls
-                )
+                balls: isOnePocket
+                  ? spotOnePocketBalls(prev.balls, ids, FOOT_SPOT_X, FOOT_SPOT_Y, BALL_RADIUS)
+                  : ids.reduce(
+                    (balls, id) => spotMoneyBall(balls, id, FOOT_SPOT_X, FOOT_SPOT_Y),
+                    prev.balls
+                  )
               }));
             },
             applyBallInHand: (player, region) => {
@@ -1870,9 +1936,39 @@ const SimplePoolGame = ({
               setPlayerGroups(groups);
               playerGroupsRef.current = groups;
             },
+            syncOnePocket: (bag, scores) => {
+              if (!bag) return;
+              const nextScores = {
+                1: scores?.[1] || 0,
+                2: scores?.[2] || 0
+              };
+              const nextOwed = { 1: bag.owed?.[1] || 0, 2: bag.owed?.[2] || 0 };
+              const nextIds = {
+                1: [...(bag.scoredIds?.[1] || [])],
+                2: [...(bag.scoredIds?.[2] || [])]
+              };
+              const nextTargets = {
+                1: bag.targets?.[1] ?? null,
+                2: bag.targets?.[2] ?? null
+              };
+              const nextHeld = [...(bag.heldIllegalIds || [])];
+              pocketScoresRef.current = nextScores;
+              owedBallsRef.current = nextOwed;
+              scoredBallIdsRef.current = nextIds;
+              targetPocketsRef.current = nextTargets;
+              heldIllegalIdsRef.current = nextHeld;
+              onePocketInningScoredRef.current = Boolean(bag.inningScored);
+              setPocketScores(nextScores);
+              setOwedBalls(nextOwed);
+              setScoredBallIds(nextIds);
+              setTargetPockets(nextTargets);
+              setHeldIllegalIds(nextHeld);
+            },
             openPendingDecision: (pending) => {
               if (pending.kind === DECISION_KINDS.PUSH_OUT_ACCEPT_RETURN) {
                 setShowPushOutDecision(true);
+              } else if (pending.kind === DECISION_KINDS.CHOOSE_POCKET) {
+                setShowPocketChoice(true);
               } else if (pending.kind === DECISION_KINDS.ILLEGAL_BREAK_RERACK) {
                 setShowIllegalBreakOption(true);
                 setGameState((prev) => ({
@@ -1926,7 +2022,7 @@ const SimplePoolGame = ({
               const group = playerGroupsRef.current?.[shotPlayer];
               const instr = buildFoulInstruction({
                 foulCode: hint.code,
-                family: isEight ? 'eightball' : 'rotation',
+                family: isOnePocket ? 'onepocket' : (isEight ? 'eightball' : 'rotation'),
                 fouledPlayer: shotPlayer,
                 fouledName: nameFor(shotPlayer),
                 incomingName: otherName(shotPlayer),
@@ -1981,6 +2077,8 @@ const SimplePoolGame = ({
                   : `The ${moneyBall}-ball is down. ${nameFor(winner)} wins the game.`;
               } else if (reason === 'eight-ball') {
                 tip = `The 8-ball is down in the called pocket. ${nameFor(winner)} wins the game.`;
+              } else if (reason === 'one-pocket-race') {
+                tip = `${nameFor(winner)} scored ${ONE_POCKET_RACE}. ${nameFor(winner)} wins the game.`;
               } else if (eightLossTips[reason]) {
                 tip = `${eightLossTips[reason]} ${nameFor(winner)} wins the game.`;
               } else {
@@ -2001,6 +2099,11 @@ const SimplePoolGame = ({
               setIsPushOut(false);
               setPlayerGroups({ 1: null, 2: null });
               playerGroupsRef.current = { 1: null, 2: null };
+              if (isOnePocket) {
+                resetOnePocketRackStats();
+                targetPocketsRef.current = { 1: null, 2: null };
+                setTargetPockets({ 1: null, 2: null });
+              }
               offerTableTip('game-won', tip);
               showSplash(
                 `${nameFor(winner)} wins`,
@@ -2047,6 +2150,12 @@ const SimplePoolGame = ({
                   setCallCleared(false);
                   setPlayerGroups({ 1: null, 2: null });
                   playerGroupsRef.current = { 1: null, 2: null };
+                  if (isOnePocket) {
+                    resetOnePocketRackStats();
+                    targetPocketsRef.current = { 1: null, 2: null };
+                    setTargetPockets({ 1: null, 2: null });
+                    setShowPocketChoice(true);
+                  }
                   gameOverRef.current = false;
                   setTurnCue((cue) => cue + 1);
                 }, splashChainMs('win'));
@@ -2106,6 +2215,28 @@ const SimplePoolGame = ({
                 );
               } else if (event?.type === 'push-out-complete') {
                 setShowPushOutDecision(true);
+              } else if (event?.type === 'one-pocket-continue' || event?.type === 'break-continue-one-pocket') {
+                offerTableTip(
+                  event.type === 'break-continue-one-pocket' ? 'break-done' : 'one-pocket-continue',
+                  event.type === 'break-continue-one-pocket'
+                    ? `Legal break — ball in your pocket. ${nameFor(shotPlayer)} continues.`
+                    : `Ball counts. ${nameFor(shotPlayer)} continues — ${event.score || ''} to ${ONE_POCKET_RACE}.`,
+                  { repeat: true }
+                );
+              } else if (event?.type === 'miss-one-pocket' || event?.type === 'break-done-one-pocket') {
+                offerTableTip(
+                  event.type === 'break-done-one-pocket' ? 'break-done' : 'miss',
+                  event.type === 'break-done-one-pocket'
+                    ? `Legal break. ${otherName(shotPlayer)} shoots.`
+                    : (event.forShooterCount === 0
+                      ? `Nothing in the target pocket. ${otherName(shotPlayer)} shoots.`
+                      : `${otherName(shotPlayer)} shoots.`)
+                );
+              } else if (event?.type === 'pocket-chosen') {
+                offerTableTip(
+                  'pocket-chosen',
+                  `${nameFor(event.breaker)} takes the ${String(event.breakerLabel || '').toLowerCase()}. ${otherName(event.breaker)} takes the ${String(event.otherLabel || '').toLowerCase()}.`
+                );
               }
             },
             presentPushOutOffer: () => setPushOutAvailable(true),
@@ -2534,8 +2665,13 @@ const SimplePoolGame = ({
         }
       };
 
-      // One Pocket race-to-8 win check (after scoring updates above).
-      if (isOnePocket && allStopped && !rackWinRecordedRef.current) {
+      // One Pocket race-to-8 win check (legacy settle only — rules path uses rackWin).
+      if (
+        !rotationSettledThisFrame
+        && isOnePocket
+        && allStopped
+        && !rackWinRecordedRef.current
+      ) {
         const s = pocketScoresRef.current;
         const o = owedBallsRef.current;
         if (hasWonOnePocket(s, o, 1)) {
