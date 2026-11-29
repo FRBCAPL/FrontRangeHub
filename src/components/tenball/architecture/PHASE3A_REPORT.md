@@ -48,7 +48,7 @@
 
 | Repo | Commit | Tag |
 | --- | --- | --- |
-| FrontEnd | `437051f7e` | `play-pool-arch-phase3a` |
+| FrontEnd | `5d8c47032` | `play-pool-arch-phase3a` |
 | Root | *(submodule pointer — see root tag)* | `play-pool-arch-phase3a` |
 
 Recoverable prior gate: `play-pool-arch-phase2-accepted`.
