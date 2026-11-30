@@ -1,15 +1,15 @@
 # Play Pool — Architecture Source of Truth
 
-**Status:** Phase **4F.2 complete** (isolated presentation bridge). **4F.3+ not authorized.**  
-**Last updated:** 2026-11-29  
-**Checkpoints:** `…` → `phase4f1-accepted` → `phase4f2`  
-**Host:** `SimplePoolGame.jsx` **4505** lines — **sole production authority through 4F.4**  
-**Session:** policies + adapters + `session/bridge/` (isolated; not wired to production)  
-**Run tests:** `npm run test:play-pool` from `FrontEnd/` (**320** pass at 4F.2)  
+**Status:** Phase **4F.3 complete** (experimental session cutover; default still legacy). **4F.4+ not authorized.**  
+**Last updated:** 2026-11-30  
+**Checkpoints:** `…` → `phase4f2-accepted` → `phase4f3`  
+**Host:** `SimplePoolGame.jsx` — **default production authority**; session when admin experimental flag latched  
+**Session:** policies + adapters + bridge + `session/host/` runtime (opt-in per match)  
+**Run tests:** `npm run test:play-pool` from `FrontEnd/` (**333** pass at 4F.3)  
 **Engine / rules:** frozen SoTs — session orchestrates, does not replace  
-**Reports:** `PHASE4F2_REPORT.md`, `PHASE4F_CUTOVER_PROPOSAL.md`  
-**Known gaps:** experimental cutover (4F.3); **actual browser performance baseline** (prereq for 4F.3)  
-**Next:** Authorize **4F.3 only** when ready (after browser baseline)  
+**Reports:** `PHASE4F3_REPORT.md`, `PHASE4F2_GATE_RESULTS.md`, `PHASE4F_CUTOVER_PROPOSAL.md`  
+**Baseline:** `fixtures/phase4f1-browser-baseline.json` (preserve for 4F.4)  
+**Next:** Operator **4F.4** validation — do not default-on or delete legacy  
 **Dual authority:** forbidden — never settle one live game with both host and session
 
 This document is the permanent reference for Play Pool architecture. Future agents must follow it and must not invent a competing stack or skip phase gates.

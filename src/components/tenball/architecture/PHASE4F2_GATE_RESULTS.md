@@ -38,7 +38,16 @@ Artifact: `fixtures/phase4f1-browser-baseline.json`
 
 ---
 
+## Explicit confirmation (authorization prerequisite)
+
+| Concern | Documented result |
+| --- | --- |
+| Multi-bridge animation ownership | Pass — session `claimAnimationOwner` / owner mismatch rejects rogue steppers |
+| Gameplay projection update frequency | Pass — physics frames do not bump `stateVersion`; UI publish skipped on `PHYSICS_STEPPED` |
+| Structured event deduplication | Pass — bridge presentation key set |
+| Trusted strikeKind authorization | Pass — controller-derived; command payload cannot select computer policy |
+
 ## Phase 4F.3 authorization
 
-Conditional authorization from the operator prompt is **met**.  
-Do **not** default-on production. Experimental engine remains off until explicitly enabled in admin/dev controls during 4F.3.
+Conditional authorization from the operator prompt is **met** and **4F.3 was implemented**.  
+Do **not** default-on production. See `PHASE4F3_REPORT.md`.

@@ -1,11 +1,11 @@
 # Phase 4F Production Cutover Proposal
 
-**Status:** Architecturally **approved**. **4F.1 accepted · 4F.2 complete** — stop; 4F.3+ not authorized.  
-**Date:** 2026-11-29  
-**Prerequisite:** Phase 4E / 4F.1 accepted tags  
-**Baseline tests:** **320** pass at 4F.2 (see `PHASE4F2_REPORT.md`)  
-**Host:** `SimplePoolGame.jsx` (~4505 lines) — sole live production authority through 4F.4  
-**Session:** policies + adapters + **isolated** `session/bridge/` (4F.2)
+**Status:** Architecturally **approved**. **4F.1–4F.3 complete** — stop; await 4F.4 operator acceptance.  
+**Date:** 2026-11-30  
+**Prerequisite:** Phase 4F.2 gate + browser baseline  
+**Baseline tests:** **333** pass at 4F.3 (see `PHASE4F3_REPORT.md`)  
+**Host:** `SimplePoolGame.jsx` — default live authority; session via admin experimental flag  
+**Session:** policies + adapters + bridge + `session/host/` (4F.3 experimental)
 
 ---
 

@@ -30,6 +30,11 @@ export const DEFAULT_PLAY_POOL_ADMIN_SETTINGS = {
   tipsEnabled: true,
   showHowToPlayButton: true,
   defaultVsComputer: true,
+  /**
+   * Phase 4F.3 — when true, the *next* new match uses GameSession.
+   * Default false. Never switch mid-match; latch at match start.
+   */
+  experimentalSessionEngine: false,
   notes: ''
 };
 
@@ -59,6 +64,7 @@ function normalize(raw) {
     tipsEnabled: base.tipsEnabled !== false,
     showHowToPlayButton: base.showHowToPlayButton !== false,
     defaultVsComputer: base.defaultVsComputer !== false,
+    experimentalSessionEngine: base.experimentalSessionEngine === true,
     notes: typeof base.notes === 'string' ? base.notes.slice(0, 2000) : ''
   };
 }

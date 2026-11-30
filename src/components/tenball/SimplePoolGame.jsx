@@ -231,6 +231,10 @@ import {
   getPocketId as physicsGetPocketId,
   simulateFrame
 } from './engine/poolPhysics.js';
+import { useSessionEngineHost } from './session/host/useSessionEngineHost.js';
+import { blockLegacyAuthority } from './session/host/sessionAuthorityGuards.js';
+import SessionEngineBadge from './session/host/SessionEngineBadge.jsx';
+import { mapPendingDecisionToHostFlags } from './session/host/syncHostViewFromSession.js';
 
 function lowestBallOnTable(balls) {
   const visible = (balls || []).filter((ball) => ball.visible && !ball.pocketed && typeof ball.id === 'number');
@@ -251,11 +255,16 @@ const SimplePoolGame = ({
   onLeaveMatch = null,
   menuSlot = null,
   gameType = GAME_TEN,
-  initialBreaker = 1
+  initialBreaker = 1,
+  /** Phase 4F.3 — latched at match start; default false preserves legacy. */
+  sessionEngine = false,
+  /** Admin-only HUD badge so operators can tell engines apart. */
+  showEngineBadge = false
 }) => {
   const location = useLocation();
   // Only the standalone /simple-pool route; TenBallTutorial tracks its own sessions.
   usePlayPoolPageVisitTracker(location.pathname === '/simple-pool' ? 'simple' : false);
+  const sessionMode = Boolean(sessionEngine);
   const rules = getGameRules(gameType);
   const moneyBall = rules.moneyBall;
   const callShot = rules.callShot;
@@ -273,6 +282,11 @@ const SimplePoolGame = ({
       ? 'onepocket'
       : (gameType === GAME_NINE ? 'nineball' : 'tenball');
   const rotationDisciplineId = rulesDisciplineId;
+  const sessionPresentationHostRef = useRef({});
+  const getSessionPresentationHost = useCallback(
+    () => sessionPresentationHostRef.current || {},
+    []
+  );
   const rulesStateRef = useRef(null);
   const [settlementFault, setSettlementFault] = useState(null);
   if (isRulesDriven && !rulesStateRef.current) {
@@ -380,6 +394,32 @@ const SimplePoolGame = ({
   const tipSeat = (vsComputer && gameState.currentPlayer === 2) ? 1 : gameState.currentPlayer;
   window.__tenballTipSeat = tipSeat;
   window.__tenballTipAllow = !mutedTipSeats.has(tipSeat);
+
+  const sessionRuntimeRef = useSessionEngineHost({
+    enabled: sessionMode,
+    discipline: rulesDisciplineId,
+    vsComputer,
+    matchFormat: match,
+    breakerSeat: initialBreaker === 2 ? 2 : 1,
+    names: {
+      1: (playerNames[1] || '').trim() || 'Player 1',
+      2: vsComputer ? 'Computer' : ((playerNames[2] || '').trim() || 'Player 2')
+    },
+    setGameState,
+    getPresentationHost: getSessionPresentationHost
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    window.__playPoolEngineMode = sessionMode ? 'session' : 'legacy';
+    window.__playPoolSessionRuntime = sessionMode ? () => sessionRuntimeRef.current : null;
+    return () => {
+      if (window.__playPoolEngineMode === (sessionMode ? 'session' : 'legacy')) {
+        window.__playPoolEngineMode = null;
+        window.__playPoolSessionRuntime = null;
+      }
+    };
+  }, [sessionMode, sessionRuntimeRef]);
 
   const showSplash = useCallback((text, tone, next) => {
     const splashMs = (stepTone) => splashDuration(stepTone);
@@ -528,6 +568,37 @@ const SimplePoolGame = ({
       detail: { key, text, repeat: Boolean(options.repeat) }
     }));
   }, []);
+
+  // Keep session presentation host late-bound so tips/splash work after mount.
+  sessionPresentationHostRef.current = {
+    offerTableTip,
+    showSplash: (lines, tone) => {
+      const text = Array.isArray(lines) ? lines.filter(Boolean).join(' ') : String(lines || '');
+      if (text) showSplash(text, tone || 'foul');
+    },
+    setFoulNotice: (notice) => setLastFoulNotice(notice),
+    onDecision: (decision) => {
+      const flags = mapPendingDecisionToHostFlags(decision);
+      setShowPushOutDecision(flags.showPushOutDecision);
+      setShowIllegalPocketOption(flags.showIllegalPocketOption);
+      setShowIllegalBreakOption(flags.showIllegalBreakOption);
+    },
+    onGameTerminal: () => {
+      queuePlayAgain(splashChainMs('win'));
+    },
+    onGameplayProjection: (proj) => {
+      const flags = mapPendingDecisionToHostFlags(proj?.pendingDecision);
+      setShowPushOutDecision(flags.showPushOutDecision);
+      setShowIllegalPocketOption(flags.showIllegalPocketOption);
+      setShowIllegalBreakOption(flags.showIllegalBreakOption);
+      if (proj?.pushOutAvailable != null) {
+        setPushOutAvailable(Boolean(proj.pushOutAvailable));
+      }
+      if (proj?.scores && typeof onGameEnd === 'function') {
+        /* match scores stay parent-owned; wins arrive via game-terminal / play-again */
+      }
+    }
+  };
 
   const onePocketInningScoredRef = useRef(false);
 
@@ -887,11 +958,30 @@ const SimplePoolGame = ({
    
    // Stop dragging and place cue ball
    const stopDraggingCueBall = useCallback(() => {
-     if (isDraggingCueBall) {
-       setIsDraggingCueBall(false);
-       // Don't set ballInHand to false - keep it true so user can reposition again
+     if (!isDraggingCueBall) return;
+     setIsDraggingCueBall(false);
+     // Phase 4F.3 — commit placement through session (strict overlap rules).
+     if (sessionMode) {
+       const runtime = sessionRuntimeRef.current;
+       const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+       if (adapter && typeof adapter.placeCue === 'function') {
+         const cue = gameState.cueBall;
+         const kitchenHand = (
+           (isBreak(gameState.gamePhase) && !gameState.ballInHand)
+           || gameState.scratchOccurred
+         );
+         const result = adapter.placeCue(cue.x, cue.y, {
+           region: kitchenHand ? 'kitchen' : 'anywhere',
+           requireBallInHand: true
+         });
+         if (!result?.ok) {
+           // eslint-disable-next-line no-console
+           console.warn('[play-pool][session-engine] cue placement rejected', result);
+         }
+       }
      }
-   }, [isDraggingCueBall]);
+     // Don't set ballInHand to false - keep it true so user can reposition again
+   }, [isDraggingCueBall, sessionMode, sessionRuntimeRef, gameState.currentPlayer, gameState.cueBall, gameState.gamePhase, gameState.ballInHand, gameState.scratchOccurred]);
    
    // Place cue ball in kitchen (for break shots or ball-in-hand)
    const placeCueBallInKitchen = useCallback((x, y) => {
@@ -1277,7 +1367,12 @@ const SimplePoolGame = ({
   const initializeBalls = useCallback(() => createRack(gameType), [gameType]);
   
   // Main animation loop — physics via headless engine (Phase 2A); settle/rules stay here.
+  // Phase 4F.3 session mode: bridge scheduler owns stepping — never dual-simulate.
   const animateBalls = useCallback(() => {
+    if (sessionMode) {
+      blockLegacyAuthority('animateBalls');
+      return;
+    }
     function step() {
       let pocketedThisFrame = [];
       let shotEndedInFoul = false;
@@ -1430,6 +1525,11 @@ const SimplePoolGame = ({
 
 
           let gameWonThisRotation = false;
+          if (sessionMode) {
+            blockLegacyAuthority('commitRotationPlan');
+            setGameState((prev) => ({ ...prev, isAnimating: false }));
+            return;
+          }
           commitRotationPlan(plan, {
             onRulesState: (next) => { rulesStateRef.current = next; },
             spotObjectBalls: (ids) => {
@@ -1822,7 +1922,7 @@ const SimplePoolGame = ({
     }
 
     animationFrame.current = requestAnimationFrame(step);
-  }, [gameState, isInPocket, resolveBallCollision, firstBallHit, isPushOut, pushOutResult, foulHandled, shotPlayer, shotProcessed, isBreakShot, offerTableTip, showIllegalPocketOption, moneyBall, callShot, winOnBreak, initializeBalls, isEight, isOnePocket, isRotation, isRulesDriven, rulesDisciplineId, rotationDisciplineId, allowPushOut, threeFoulRule, calledBall, calledPocket, resetOnePocketRackStats, lowestNumberedBall, getLowestNumberedBall, contactMade, railContact, showSplash, nameFor, otherName, queuePlayAgain, settlementFault]);
+  }, [sessionMode, gameState, isInPocket, resolveBallCollision, firstBallHit, isPushOut, pushOutResult, foulHandled, shotPlayer, shotProcessed, isBreakShot, offerTableTip, showIllegalPocketOption, moneyBall, callShot, winOnBreak, initializeBalls, isEight, isOnePocket, isRotation, isRulesDriven, rulesDisciplineId, rotationDisciplineId, allowPushOut, threeFoulRule, calledBall, calledPocket, resetOnePocketRackStats, lowestNumberedBall, getLowestNumberedBall, contactMade, railContact, showSplash, nameFor, otherName, queuePlayAgain, settlementFault]);
   
   const handleShoot = useCallback((timingOffset = null) => {
     if (
@@ -1850,6 +1950,44 @@ const SimplePoolGame = ({
       if (pocketLockRef.current && calledPocket) shootPocket = calledPocket;
     }
     if (mustCall && (!shootBall || !shootPocket)) {
+      return;
+    }
+
+    // Phase 4F.3 — session authority: intent → shipping-local policy → BEGIN_SHOT.
+    // Do not apply host-side jitter/strike (policy owns that once).
+    if (sessionMode) {
+      if (vsComputer && gameState.currentPlayer === 2) return;
+      const runtime = sessionRuntimeRef.current;
+      if (!runtime || runtime.isDisposed()) return;
+      const adapter = runtime.humanForSeat(gameState.currentPlayer);
+      if (mustCall && shootBall && shootPocket && typeof adapter.setCall === 'function') {
+        adapter.setCall(shootBall, shootPocket);
+      }
+      const result = adapter.commitAndBeginShot({
+        angle: aimAngle,
+        power,
+        timingOffset: typeof timingOffset === 'number' ? timingOffset : 0,
+        english,
+        englishDirection,
+        call: mustCall ? { ballId: shootBall, pocketId: shootPocket } : undefined,
+        pushOut: Boolean(isPushOut)
+      });
+      if (!result?.ok) {
+        // eslint-disable-next-line no-console
+        console.warn('[play-pool][session-engine] shot rejected', result);
+        return;
+      }
+      setFirstBallHit(null);
+      setRailContact(false);
+      setFoulType(null);
+      setLastFoulNotice(null);
+      setFoulHandled(false);
+      setContactMade(false);
+      setFirstContactDetected(false);
+      setShotProcessed(false);
+      setShotPlayer(gameState.currentPlayer);
+      setAimLocked(false);
+      setGameState((prev) => ({ ...prev, isAnimating: true }));
       return;
     }
     
@@ -1986,7 +2124,7 @@ const SimplePoolGame = ({
       setPushOutAvailable(false);
       setFirstShotAfterBreak(true);
     }
-  }, [callShot, gameState.isAnimating, aimLocked, showPushOutOffer, gameState.cueBall, power, aimAngle, english, englishDirection, isPushOut, calledBall, calledPocket, gameState.gamePhase, pushOutAvailable, firstShotAfterBreak, vsComputer, gameState.currentPlayer, isEight, confirmEightCallFromAim, peekEightCallFromAim, settlementFault]);
+  }, [callShot, gameState.isAnimating, aimLocked, showPushOutOffer, gameState.cueBall, power, aimAngle, english, englishDirection, isPushOut, calledBall, calledPocket, gameState.gamePhase, pushOutAvailable, firstShotAfterBreak, vsComputer, gameState.currentPlayer, isEight, confirmEightCallFromAim, peekEightCallFromAim, settlementFault, sessionMode, sessionRuntimeRef]);
 
   const decisionLock = useRef(false);
   const takeDecision = useCallback((action) => {
@@ -2007,6 +2145,12 @@ const SimplePoolGame = ({
     setAimLocked(false);
     setShowAimLine(true);
     setTurnCue((cue) => cue + 1);
+    if (sessionMode) {
+      const runtime = sessionRuntimeRef.current;
+      const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+      adapter?.resolveDecision?.('accept-table');
+      return;
+    }
     if (isRotation && rulesStateRef.current?.pendingDecision) {
       const pending = rulesStateRef.current.pendingDecision;
       const mod = getDisciplineRules(rotationDisciplineId);
@@ -2037,7 +2181,7 @@ const SimplePoolGame = ({
       currentPlayer: prev.currentPlayer === 1 ? 2 : 1,
       isAnimating: false
     }));
-  }, [isRotation, rotationDisciplineId]);
+  }, [isRotation, rotationDisciplineId, sessionMode, sessionRuntimeRef, gameState.currentPlayer]);
 
   const declinePushOut = useCallback(() => {
     pushOutPendingRef.current = false;
@@ -2046,6 +2190,12 @@ const SimplePoolGame = ({
     setAimLocked(false);
     setShowAimLine(true);
     setTurnCue((cue) => cue + 1);
+    if (sessionMode) {
+      const runtime = sessionRuntimeRef.current;
+      const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+      adapter?.resolveDecision?.('return-shot');
+      return;
+    }
     if (isRotation && rulesStateRef.current?.pendingDecision) {
       const pending = rulesStateRef.current.pendingDecision;
       const mod = getDisciplineRules(rotationDisciplineId);
@@ -2069,12 +2219,18 @@ const SimplePoolGame = ({
         }));
       }
     }
-  }, [isRotation, rotationDisciplineId]);
+  }, [isRotation, rotationDisciplineId, sessionMode, sessionRuntimeRef, gameState.currentPlayer]);
 
   const acceptIllegalTable = useCallback(() => {
     const spotMoney = illegallyPocketedBalls.some((ball) => ball.id === moneyBall);
     setShowIllegalPocketOption(false);
     setIllegallyPocketedBalls([]);
+    if (sessionMode) {
+      const runtime = sessionRuntimeRef.current;
+      const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+      adapter?.resolveDecision?.('accept-table');
+      return;
+    }
     if (isRotation && rulesStateRef.current?.pendingDecision) {
       const pending = rulesStateRef.current.pendingDecision;
       const mod = getDisciplineRules(rotationDisciplineId);
@@ -2113,6 +2269,12 @@ const SimplePoolGame = ({
     const spotMoney = illegallyPocketedBalls.some((ball) => ball.id === moneyBall);
     setShowIllegalPocketOption(false);
     setIllegallyPocketedBalls([]);
+    if (sessionMode) {
+      const runtime = sessionRuntimeRef.current;
+      const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+      adapter?.resolveDecision?.('shooter-again');
+      return;
+    }
     if (isRotation && rulesStateRef.current?.pendingDecision) {
       const pending = rulesStateRef.current.pendingDecision;
       const mod = getDisciplineRules(rotationDisciplineId);
@@ -2252,6 +2414,8 @@ const SimplePoolGame = ({
   }, []);
 
   useEffect(() => {
+    // Session mode: AI adapter owns computer strokes (no legacy handleShoot arming).
+    if (sessionMode) return undefined;
     if (!computerArmed || !vsComputer) return undefined;
     if (tipOpenRef.current || tipBlockingComputer || splashOpenRef.current || turnSplash) return undefined;
     const timer = setTimeout(() => {
@@ -2259,9 +2423,14 @@ const SimplePoolGame = ({
       handleShoot();
     }, 700);
     return () => clearTimeout(timer);
-  }, [computerArmed, vsComputer, handleShoot, tipBlockingComputer, turnSplash]);
+  }, [sessionMode, computerArmed, vsComputer, handleShoot, tipBlockingComputer, turnSplash]);
 
   useEffect(() => {
+    if (sessionMode) {
+      computerBusy.current = false;
+      setComputerArmed(false);
+      return undefined;
+    }
     if (!vsComputer) {
       computerBusy.current = false;
       setComputerArmed(false);
@@ -2677,17 +2846,20 @@ const SimplePoolGame = ({
     getDefaultAimAngle
   ]);
   
-  // Initialize game
+  // Initialize game (legacy rack only — session runtime seeds the table).
   useEffect(() => {
+    if (sessionMode) return undefined;
     setGameState(prev => ({
       ...prev,
       balls: initializeBalls()
     }));
-  }, [initializeBalls]);
+    return undefined;
+  }, [initializeBalls, sessionMode]);
   
-  // Physics animation loop
+  // Physics animation loop (legacy only — session bridge owns rAF stepping).
   useEffect(() => {
-    if (!gameState.isAnimating) return;
+    if (sessionMode) return undefined;
+    if (!gameState.isAnimating) return undefined;
     
     animateBalls();
     
@@ -2696,7 +2868,7 @@ const SimplePoolGame = ({
         cancelAnimationFrame(animationFrame.current);
       }
     };
-  }, [gameState.isAnimating, animateBalls]);
+  }, [sessionMode, gameState.isAnimating, animateBalls]);
   
   useEffect(() => {
     const onKey = (event) => {
@@ -3715,7 +3887,11 @@ const SimplePoolGame = ({
   );
 
   return (
-    <div className={styles.simplePoolGame}>
+    <div className={styles.simplePoolGame} data-engine={sessionMode ? 'session' : 'legacy'}>
+      <SessionEngineBadge
+        engineMode={sessionMode ? 'session' : 'legacy'}
+        visible={Boolean(showEngineBadge)}
+      />
       {/* Aiming Instructions moved above the table */}
       <div className={styles.aimingInstructions}>
         <div className={styles.instructions}>

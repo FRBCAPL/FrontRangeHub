@@ -65,8 +65,8 @@ export { validateCuePlacement, CUE_PLACEMENT_VERSION } from './cuePlacementRules
 export { createEventBus } from './events.js';
 
 /**
- * Isolated adapters (Phase 4E). Do NOT wire into production SimplePoolGame until 4F.3.
- * Import from `./adapters/index.js` for explicit isolation boundary.
+ * Adapters (Phase 4E) — production wiring is opt-in via experimentalSessionEngine (4F.3).
+ * Default Play Pool path remains SimplePoolGame legacy authority.
  */
 export {
   createLocalPlaySession,
@@ -77,7 +77,7 @@ export {
 } from './adapters/index.js';
 
 /**
- * Isolated presentation bridge (Phase 4F.2). Do NOT wire into SimplePoolGame until 4F.3.
+ * Presentation bridge (Phase 4F.2) — mounted for experimental session matches (4F.3).
  */
 export {
   createPresentationBridge,
@@ -89,3 +89,18 @@ export {
   describePresentationInventory,
   PRESENTATION_BRIDGE_VERSION
 } from './bridge/index.js';
+
+export {
+  ENGINE_MODE_LEGACY,
+  ENGINE_MODE_SESSION,
+  latchEngineModeForNewMatch,
+  isExperimentalSessionEngineEnabled,
+  setExperimentalSessionEngineEnabled,
+  describeExperimentalEngineControl,
+  EXPERIMENTAL_ENGINE_VERSION
+} from './experimentalEngine.js';
+
+export {
+  createSessionMatchRuntime,
+  SESSION_MATCH_RUNTIME_VERSION
+} from './host/index.js';

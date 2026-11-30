@@ -14,6 +14,10 @@ import { getPlayPoolAdminSettings } from './tenball/admin/playPoolAdminStore';
 import usePlayPoolAdminSettings from './tenball/admin/usePlayPoolAdminSettings';
 import usePlayPoolPageVisitTracker from './tenball/visits/usePlayPoolPageVisitTracker';
 import { playPoolSessionView } from './tenball/visits/playPoolVisitPages';
+import {
+  ENGINE_MODE_LEGACY,
+  latchEngineModeForNewMatch
+} from './tenball/session/experimentalEngine.js';
 import styles from './tenball/TenBallTutorial.module.css';
 
 const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false }) => {
@@ -21,6 +25,8 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   const [currentMode, setCurrentMode] = useState('menu'); // menu, tutorial, game
   const [gameType, setGameType] = useState(GAME_TEN);
   const [lessonOn, setLessonOn] = useState(true);
+  /** Latched at match start — ignores mid-match admin toggles. */
+  const [latchedEngineMode, setLatchedEngineMode] = useState(ENGINE_MODE_LEGACY);
   usePlayPoolPageVisitTracker(
     playPoolSessionView({
       gameType,
@@ -103,6 +109,8 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
 
   const finishFlip = (breaker) => {
     const startNew = pendingMatchStartRef.current || currentMode === 'menu';
+    // Engine selection is fixed for this remount only (4F.3 — no mid-match switch).
+    setLatchedEngineMode(latchEngineModeForNewMatch(getPlayPoolAdminSettings()));
     setOpeningBreaker(breaker);
     setFlipOpen(false);
     setPendingMatchStart(false);
@@ -224,6 +232,8 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
               key={gameKey}
               gameType={gameType}
               initialBreaker={openingBreaker}
+              sessionEngine={latchedEngineMode === 'session'}
+              showEngineBadge={Boolean(canAdmin)}
               onGameEnd={handleGameEnd}
               playerNames={playerNames}
               vsComputer={vsComputer}

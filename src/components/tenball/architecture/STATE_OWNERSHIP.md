@@ -1,10 +1,10 @@
 # Play Pool — Authoritative State Ownership Inventory
 
-**Phase:** 4F.2 (isolated presentation bridge; host still sole live production authority through 4F.4)  
-**Date:** 2026-11-29  
+**Phase:** 4F.3 (experimental session cutover; legacy default)  
+**Date:** 2026-11-30  
 **Purpose:** Who owns each class of state. Phase 4 session collapses dual mirrors over 4A–4F.  
-**Host note:** `SimplePoolGame.jsx` is **4505** lines and still holds dual mirrors (tier B) until 4F.5.  
-**Session note:** Bridge consumes snapshots/events/render table only. `players[].controller` owns strikeKind. Never dual-settle one live game.
+**Host note:** Legacy matches still use host settle. Session matches: host is presentation + adapters only.  
+**Session note:** When `sessionEngine` latched, `GameSession` owns table/rules/match; bridge + projections feed UI. `players[].controller` owns strikeKind. Never dual-settle one live game.
 
 ---
 

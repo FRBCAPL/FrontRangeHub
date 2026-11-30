@@ -23,6 +23,15 @@ export default function PlayPoolAdminSettings({ settings }) {
     setStatus('Default opponent saved for new matches.');
   };
 
+  const saveExperimentalEngine = (checked) => {
+    setPlayPoolAdminSettings({ experimentalSessionEngine: checked });
+    setStatus(
+      checked
+        ? 'Experimental session engine ON for the next new match only.'
+        : 'Experimental session engine OFF — new matches use legacy.'
+    );
+  };
+
   const resetAll = () => {
     if (!window.confirm('Reset all Play Pool admin settings on this device?')) return;
     resetPlayPoolAdminSettings();
@@ -47,6 +56,24 @@ export default function PlayPoolAdminSettings({ settings }) {
           type="checkbox"
           checked={settings.defaultVsComputer !== false}
           onChange={(event) => saveDefaultOpponent(event.target.checked)}
+        />
+      </label>
+
+      <label className={styles.row}>
+        <span className={styles.rowLabel}>
+          <strong>Experimental session engine</strong>
+          <span>
+            Use the new GameSession architecture for the next match. Disabled by default.
+            Ordinary players are unaffected. Applies only when starting a new match — never mid-match.
+            Turn off and start a new match to roll back to legacy.
+          </span>
+        </span>
+        <input
+          className={styles.toggle}
+          type="checkbox"
+          data-testid="admin-experimental-session-engine"
+          checked={settings.experimentalSessionEngine === true}
+          onChange={(event) => saveExperimentalEngine(event.target.checked)}
         />
       </label>
 

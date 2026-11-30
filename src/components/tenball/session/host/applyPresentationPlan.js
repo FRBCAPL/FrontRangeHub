@@ -1,0 +1,64 @@
+/**
+ * Phase 4F.3 — map bridge presentation plans onto shipping tip/splash hooks.
+ */
+export const APPLY_PRESENTATION_PLAN_VERSION = '4f.3';
+
+/**
+ * @param {object} plan  frozen presentation plan from createPresentationBridge
+ * @param {object} host
+ * @param {(tipId: string, tip: string, opts?: object) => void} [host.offerTableTip]
+ * @param {(lines: string[], tone?: string) => void} [host.showSplash]
+ * @param {(notice: object) => void} [host.setFoulNotice]
+ * @param {(decision: object) => void} [host.onDecision]
+ * @param {(info: object) => void} [host.onGameTerminal]
+ */
+export function applyPresentationPlan(plan, host = {}) {
+  if (!plan || !host) return { ok: false, reason: 'missing' };
+
+  if (plan.kind === 'foul') {
+    if (typeof host.offerTableTip === 'function' && plan.tipId) {
+      host.offerTableTip(plan.tipId, plan.tip, { repeat: plan.repeat !== false });
+    }
+    if (typeof host.showSplash === 'function' && plan.splashPrimary) {
+      host.showSplash([plan.splashPrimary], 'foul');
+    }
+    if (typeof host.setFoulNotice === 'function') {
+      host.setFoulNotice({
+        headline: plan.headline || 'Foul',
+        foulReason: plan.foulReason || plan.tip,
+        handLine: plan.handLine || null
+      });
+    }
+    return { ok: true, kind: 'foul' };
+  }
+
+  if (plan.kind === 'warning') {
+    if (typeof host.offerTableTip === 'function' && plan.tipId) {
+      host.offerTableTip(plan.tipId, plan.tip, { repeat: true });
+    }
+    if (typeof host.showSplash === 'function') {
+      host.showSplash([plan.tip || 'Warning'], 'warn');
+    }
+    return { ok: true, kind: 'warning' };
+  }
+
+  if (plan.kind === 'game-terminal' || plan.kind === 'game-complete' || plan.kind === 'match-complete') {
+    if (typeof host.onGameTerminal === 'function') {
+      host.onGameTerminal(plan);
+    }
+    if (typeof host.showSplash === 'function') {
+      const line = plan.tip || plan.reason || 'Game complete';
+      host.showSplash([line], 'win');
+    }
+    return { ok: true, kind: plan.kind };
+  }
+
+  if (plan.kind === 'decision-card') {
+    if (typeof host.onDecision === 'function') {
+      host.onDecision(plan.decision);
+    }
+    return { ok: true, kind: 'decision-card' };
+  }
+
+  return { ok: true, kind: plan.kind || 'unknown', ignored: true };
+}
