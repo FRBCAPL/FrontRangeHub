@@ -1,8 +1,8 @@
 # Phase 4E Acceptance Checkpoint
 
 **Date:** 2026-11-29  
-**Status:** Complete — awaiting review  
-**Tag (pending):** `play-pool-arch-phase4e`
+**Status:** **Accepted**  
+**Tags:** `play-pool-arch-phase4e` (delivery) · `play-pool-arch-phase4e-accepted`
 
 ---
 
@@ -28,11 +28,12 @@
 Phase 4E adapters are **not** wired into production `SimplePoolGame`.  
 Comparative / harness paths may run session + adapters in isolation.  
 **Never** run host settle and session settle on the same live production game.  
-Production cutover is **Phase 4F only**.
+Production cutover is **Phase 4F only**, under separate authorization — preferably subdivided (4F.1–4F.5).
 
 ---
 
 ## Authorization
 
-Phase 4E complete. **Stop.** Do not begin Phase 4F without explicit approval.  
-See `PHASE4E_REPORT.md` and `PHASE4F_CUTOVER_PROPOSAL.md`.
+Phase 4E accepted.  
+**Phase 4F implementation is not authorized.** Architecture review of `PHASE4F_CUTOVER_PROPOSAL.md` is the next gate.  
+Do not begin any 4F.x implementation without explicit approval of that subphase.
