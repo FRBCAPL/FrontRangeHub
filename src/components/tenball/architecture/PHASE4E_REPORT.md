@@ -1,6 +1,6 @@
 # Phase 4E Completion Report — Human & AI Command Adapters
 
-**Status:** Complete — awaiting review (stop; no Phase 4F)  
+**Status:** **Accepted** (`play-pool-arch-phase4e-accepted`). Phase 4F proposal under review — no implementation.  
 **Date:** 2026-11-29  
 **Baseline:** Phase 4D accepted (272 tests) → Phase 4E **288 / 288** pass, **0** fail  
 **Contracts:** `SESSION_CONTRACT_VERSION = '4e.1'`

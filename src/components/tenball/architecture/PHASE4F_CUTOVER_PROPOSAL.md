@@ -1,148 +1,404 @@
-# Phase 4F Production Cutover Proposal (NOT AUTHORIZED)
+# Phase 4F Production Cutover Proposal (ARCHITECTURE REVIEW ONLY)
 
-**Status:** Proposal only — **do not implement without explicit approval.**  
+**Status:** Proposal for review — **no 4F.x implementation authorized.**  
 **Date:** 2026-11-29  
-**Depends on:** Phase 4E accepted (isolated adapters validated)  
-**Prerequisite reading:** `PHASE4E_REPORT.md`, `STATE_OWNERSHIP.md`, `SimplePoolGame.jsx`
+**Prerequisite:** Phase 4E **accepted** (`play-pool-arch-phase4e-accepted`)  
+**Baseline tests:** **288** pass / 0 fail  
+**Host:** `SimplePoolGame.jsx` (~4505 lines) — sole live production authority today  
+**Session:** `tenball/session/` + `session/adapters/` — isolated until an authorized cutover subphase
 
 ---
 
-## 1. Cutover principle (non-negotiable)
+## 0. Executive recommendation
 
-At any moment, **exactly one** authoritative gameplay engine may settle a live production game.
+**Adopt the proposed 4F.1 → 4F.5 subdivision**, with one dependency adjustment:
 
-| Mode | Allowed |
+| Adjustment | Why |
 | --- | --- |
-| Current production | React / `SimplePoolGame` authority only |
-| Phase 4E | Isolated session + adapters; production unchanged |
-| Phase 4F target | `GameSession` authority only; React presentation |
+| Treat **fault-recovery product choice** (host “Restart rack” vs session pre-shot ACK restore) as a **4F.1 decision**, not deferred to 4F.5 | Affects feel and coaching after settlement faults; must be intentional before players use session-driven mode |
+| Keep **coin-flip / play-again** as presentation + thin command bridges in **4F.2**, with match progression already in session (**4D**) | Parent (`TenBallTutorial` + `CoinFlipBreak`) owns flip UX; session already has breaker / next-game commands |
+| Do **not** merge 4F.3 and 4F.4 | Cutover switch and operator validation are different risk gates |
+| Keep **4F.5 cleanup last** and irreversible only after 4F.4 sign-off | Avoid deleting host authority while a rollback flag may still be needed |
 
-**Forbidden:** host `endShot` / `commitRotationPlan` (or equivalent) running in parallel with session settle on the same match.
+**Ideal player-facing outcome:** all four disciplines feel unchanged.  
+**Ideal engineering outcome:** one authoritative `GameSession` per active game; React is presentation + adapters only.
 
-Rollback = feature flag off (restore host authority on a **new** session). Never dual-run for “safety.”
-
----
-
-## 2. `SimplePoolGame.jsx` responsibility map
-
-### 2.1 Become session snapshot projections
-
-| Today (host) | After 4F |
-| --- | --- |
-| Ball positions / velocities | `snapshot.table.balls` (+ optional presentation lerp) |
-| `currentPlayer` / phase / fouls | `snapshot.rules.*` |
-| Groups / One Pocket bag / scores | `snapshot.rules` / match |
-| `pendingDecision` | `snapshot.pendingDecision` → decision cards |
-| Match race / clinch / breaker | `snapshot.match` (`matchFormat` already shared) |
-| Ball-in-hand rights / kitchen flags | session placement rights + `PLACE_CUE` |
-| Settlement fault lock | `lifecycle === settlement_fault` + recovery commands |
-
-### 2.2 Remain legitimate local presentation state
-
-- Aim angle, stick drag, touch pointers, aim lock
-- Timing meter open / animation frames / sweet-spot UX
-- Highlighted pocket, cue preview geometry
-- Tips, splash, coaching copy, audio trigger scheduling
-- Menu / play-again chrome / coin-flip **presentation**
-- Canvas image caches and draw-only helpers
-- Transient “thinking…” UI for AI (delay owned by adapter, not physics)
-
-### 2.3 Become adapter inputs (commands)
-
-| Interaction | Command path |
-| --- | --- |
-| Meter commit / human shoot | `SUBMIT_SHOT_INTENT` → `BEGIN_SHOT` |
-| Call ball / pocket | `SET_CALL` (and/or intent.call) |
-| Cue drag release (BIH) | `PLACE_CUE` |
-| Decision card buttons | `RESOLVE_DECISION` |
-| Local restart after fault | `REQUEST_HOST_RESTART` (local `allowHostRestart: true`) |
-| AI arm / shoot / decisions | `createAiPlayerAdapter` → same commands |
+**Non-negotiable:** exactly one authoritative engine per active game. No dual settlement. No mid-match engine switching.
 
 ---
 
-## 3. Integration plan (ordered)
+## 1. Dual-authority and cutover modes
 
-1. **Feature flag** `useGameSessionAuthority` (default **off**).  
-2. Under flag: `createLocalPlaySession` + human adapter + optional AI adapter; **disable** host settle / rotation commit path entirely for that mount.  
-3. Subscribe to session events/snapshots; drive React state as **projections** only.  
-4. Physics presentation choice (pick one, measure both):  
-   - A) `stepPhysicsFrame` on rAF while `lifecycle` simulating, or  
-   - B) run-until-rest in session then animate recorded path  
-5. Wire ball-in-hand drag to validate via `PLACE_CUE` (reject overlaps/kitchen illegally).  
-6. Remap coaching / audio / splash from host settle hooks → session event types.  
-7. Once flag defaults **on** and smoke passes: delete obsolete authoritative host paths.  
-8. Document rollback: flag off; do not leave half-wired dual settle.
-
----
-
-## 4. Gaps that must be closed before 4F acceptance
-
-| Gap | Risk if ignored | Proposed resolution |
+| Mode | Authority | When |
 | --- | --- | --- |
-| `local-deterministic` omits shipping `Math.random` jitter | Feel change (easier/harder) | Authority-owned policy profile mirroring shipping human + CPU jitter **before** cutover (not full Phase 5 seeding) |
-| Host BIH drag allows some overlaps; session rejects | UX difference | Align UX to session rules **or** document approved host-stricter delta |
-| Coin-flip / play-again still presentation-owned | OK if commands start/restart match | Map vote → session match start / rematch commands |
-| AI admin “strength” unused in planner | Preserve current behavior | Do not “fix” in 4F; keep shipping planner |
-| Audio/tips wired to host settle events | Missing feedback | Event → presentation bridge |
-| Mobile touch aim + meter | Command mapping bugs | Explicit mobile smoke |
-| Incomplete inventory of host-only side effects | Surprise regressions | Complete `SimplePoolGame` audit during 4F kickoff |
+| **Production (today)** | `SimplePoolGame` settle / `handleShoot` / BIH / decisions | Default until 4F.3 defaults on |
+| **Isolated session (4E)** | `GameSession` + adapters in Node / harness | Tests only — already true |
+| **Dev session-driven (4F.3)** | `GameSession` only for that mount | Feature flag / isolated entry — default **off** |
+| **Production session-driven (post 4F.3–4F.4)** | `GameSession` only | After validation |
+| **Forbidden** | Host settle **and** session settle on the same match | Never |
 
-### Remaining production behaviors not yet supported by isolated session (inventory seed)
-
-- Full timing-meter random jitter + assist feel as shipped  
-- Host-permissive BIH overlap during drag preview (session is commit-time strict)  
-- Entire Canvas/audio/coaching presentation pipeline  
-- Coin-flip UX and play-again vote UX  
-- Admin overlays / visit tracking / tutorial chrome  
-- Any Supabase / online path (out of scope)  
-- Straight Pool / Bank Pool (out of scope)
+Rollback = start a **new** game under the previous mode. Never flip authority mid-rack.
 
 ---
 
-## 5. Validation plan (4F)
+## 2. Inventory — authoritative responsibilities still in `SimplePoolGame`
+
+### 2.1 Authoritative (must move to session under cutover)
+
+| Concern | Shipping location (approx) | Session counterpart today |
+| --- | --- | --- |
+| Cue kinematics + object balls during shot | `gameState` + `animateBalls` / `simulateFrame` | `shotExecution` + table snapshot |
+| Shot strike resolution | `handleShoot` (~1827–1989) | `validateShotIntent` / `resolveStrikeFromIntent` (**gap:** jitter) |
+| Contact / rail / pocket sensors → settle input | refs in rAF loop | physical handoff / settle |
+| Rules evaluate + apply | `evaluateShot` → `planApplyOutcomes` → **`commitRotationPlan`** (~1433–1786) | atomic `settleShot` / settle boundary |
+| Pending decisions resolve | handlers ~2003–2220 + UI | `RESOLVE_DECISION` |
+| BIH rights + cue place commit | drag ~840–913, pointer ~2408–2579 | `PLACE_CUE` + `cuePlacementRules` (**gap:** overlap strictness) |
+| Match win / breaker / race | `endRackWin` + `matchFormat` | `matchLifecycle` (reuses `matchFormat`) |
+| Settlement fault lock | `settlementFault` + Restart rack | ACK restore **or** restart (**product gap**) |
+| AI mutations | plan/fire effects ~2254–2406 → `handleShoot` / decisions | `createAiPlayerAdapter` (isolated) |
+
+**Note:** There is no `endShot` symbol. Settlement runs **inline** when `animateBalls` detects `allStopped`.
+
+### 2.2 Presentation-only (must remain outside authority)
+
+- Aim angle / lock / stick drag / touch smoothing / keyboard nudge  
+- Timing meter open/animation (`ShotTimingMeter`); host submits `timingOffset`, not `vx/vy`  
+- Trajectory preview, pocket highlight, call UX chrome (until commit → `SET_CALL` / intent.call)  
+- Canvas `draw`, image caches, CSS, portals  
+- Tips (`offerTableTip` / TipManager), splash (`showSplash`), foul notice dismiss  
+- Decision **card chrome** (`TableDecisionCard`) — choice → command  
+- Play-again prompt UI, player setup modal, menus  
+- AI “thinking” delay UI (scheduling already outside physics in 4E adapter)  
+- Coin-flip UI in parent (`TenBallTutorial` / `CoinFlipBreak`)
+
+### 2.3 Side-effect bridges (authority → presentation)
+
+Today, `commitRotationPlan` deps call **`presentFoul`**, **`presentEvent`**, **`presentWarning`**, **`endRackWin`** which invoke `buildFoulInstruction`, `offerTableTip`, `showSplash`.  
+
+**4F requirement:** session emits **structured events**; React maps events → the **same** tip/splash/foul copy paths so coaching explanations are preserved.
+
+**Audio:** no direct audio APIs inside `SimplePoolGame` today; any audio elsewhere must continue to key off the same presentation hooks / events (inventory at 4F.2 kickoff).
+
+### 2.4 Related modules (not deleted in 4F.1–4F.3)
+
+| Module | Role after cutover |
+| --- | --- |
+| `rules/*` | Unchanged SoT — called by session |
+| `engine/poolPhysics.js` | Unchanged — stepped by session |
+| `rules/host/rotationCommit.js` | Becomes obsolete for live path in 4F.5 |
+| `rules/host/foulPresentation.js` | **Keep** — presentation mapping |
+| `matchFormat.js` / `playAgain.js` | Keep; session already uses matchFormat |
+| `computerOpponent.js` | Keep planner; adapter only |
+| `ShotTimingMeter`, TipManager, decision cards | Keep as presentation |
+
+---
+
+## 3. Shipping vs isolated session — remaining differences
+
+| # | Area | Shipping | Session today | 4F action |
+| --- | ---: | --- | --- | --- |
+| 1 | Human strike jitter | Outside sweet spot: `Math.random` × `SHOT_*_JITTER` | `local-deterministic` omits random | **4F.1** add `shipping-local` policy profile |
+| 2 | CPU strike jitter | `jitter=0.15` × random in `handleShoot` | Deterministic resolve if via session | **4F.1** mirror CPU path in policy (`actorKind: human\|computer`) |
+| 3 | Planner noise | `withAimMiss` / break-side random in `computerOpponent` | Same planner via AI adapter | **Preserve** — do not redesign |
+| 4 | Timing bands | Host banding + random outside green | Banding without random | **4F.1** parity |
+| 5 | English / power | `englishFromControl`, `MAX_SHOT_SPEED` | Same helpers in policy | Verify bit-for-bit with fixtures |
+| 6 | BIH drag preview | Clamp kitchen/table; **no overlap reject** | N/A (presentation) | **4F.2** preview can stay permissive |
+| 7 | BIH **commit** | Accepts overlapping places | Rejects `cue-overlaps-ball-*` | **4F.1** decide: keep session-strict (safer) **or** document approved shipping-lax delta |
+| 8 | BIH restore after foul | Hard `(100,150)` | `placeCueBallInHand` free-spot search | **4F.1** align or approve delta |
+| 9 | Fault recovery | Restart rack | Pre-shot ACK restore | **4F.1** product decision + UX copy |
+| 10 | Coaching / splash | Inline in commit deps | Events exist; no React map | **4F.2** |
+| 11 | Coin-flip | Parent prop `onRequestFirstBreak` | `breakerSeat` on match/game start | **4F.2** bridge |
+| 12 | Play-again | `playAgain.js` + UI | Next-game / rematch commands | **4F.2** bridge |
+| 13 | rAF physics | Host owns sim + settle in same loop | Headless step / run-until-rest | **4F.2–4F.3** presentation stepper only |
+| 14 | Exactly-once shot settle | `shotProcessed` flags | `settledShotIds` + handoff | Prefer session semantics under cutover |
+| 15 | Legacy decision fallbacks | Some handlers flip player if plan fails | Session faults | **4F.3** no legacy fallback under session mode |
+| 16 | Admin skill tip | Presentation / tips only | N/A | Preserve presentation; no AI redesign |
+
+**Separate tracks (do not conflate):**
+
+- **Shipping-behavior regression** — feel and outcomes match today’s product.  
+- **CSI compliance** — tracked in `RULES_COMPLIANCE.md`; **no silent fixes** in 4F.
+
+---
+
+## 4. Recommended subphase sequence (independently authorized)
+
+```
+4F.1 Shipping parity          →  approve → implement → accept
+4F.2 React bridge / presentation → approve → implement → accept
+4F.3 Controlled cutover switch   → approve → implement → accept
+4F.4 Validation (auto + manual)  → approve → execute → accept
+4F.5 Host authority cleanup      → approve → implement → Phase 4 final
+```
+
+Each subphase needs its own explicit authorization. **No automatic progression.**
+
+---
+
+### 4F.1 — Shipping behavior parity & session capability gaps
+
+**Goal:** Session can reproduce shipping **feel** for strikes, placement, and agreed fault/BIH semantics — still **without** mounting production React authority.
+
+**Work**
+1. Add authority-owned policy profile (working name: `shipping-local`) that mirrors:
+   - Human timing bands **including** `Math.random` terms outside sweet spot  
+   - Computer fixed `0.15` jitter × random  
+   - Same `englishFromControl` / `MAX_SHOT_SPEED`  
+2. Keep RNG **inside** session policy (not client-supplied `vx/vy`). Phase 5 later adds seeds / reproducibility — **do not** build full Phase 5 here; optional `seedRef: null` remains OK.  
+3. Document + test BIH commit policy (recommend **session-strict** overlaps; preview may still show illegal drag until release).  
+4. Align or explicitly approve BIH foul restore pose.  
+5. Document fault recovery product choice (recommend: session ACK = undo-to-pre-shot for settlement/sim faults; separate explicit “Restart rack” command for local play).  
+6. Expand automated parity tests for policy (human bands + CPU jitter statistical shape or golden samples with injectable RNG).  
+7. Inventory coin-flip / play-again command mapping (implement bridges in 4F.2).
+
+**Out of scope:** React wiring, flag cutover, deleting host code, AI strategy changes, physics retune.
+
+**Acceptance (4F.1)**
+- [ ] `shipping-local` (or equivalent) profile selectable; `local-deterministic` retained for harnesses  
+- [ ] Documented matrix: shipping vs session differences = **zero unapproved**  
+- [ ] Automated tests for policy + BIH rules; full suite ≥ **288** pass (additive)  
+- [ ] Production `SimplePoolGame` still sole live authority  
+- [ ] Written fault-recovery decision recorded in this doc’s decision log  
+
+---
+
+### 4F.2 — React bridge, snapshots & presentation integration
+
+**Goal:** A **non-default** React mount can subscribe to a session and render/coach identically, while host authority path remains the default production path.
+
+**Architecture**
+```
+createLocalPlaySession / createGameSession
+        │
+   human + AI adapters (trusted actor)
+        │
+   subscribe(events) + getSnapshot()
+        │
+   React bridge module (new, small)  ← projections only
+        │
+   Canvas · Tips · Splash · Decision cards · Meter · Menus
+```
+
+**Work**
+1. New bridge module(s) under `tenball/` (keep files modest): snapshot → React projection helpers; event → `buildFoulInstruction` / tip / splash.  
+2. Preserve coaching: foul events must still produce the **same instructional tip + splash** copy as today.  
+3. Presentation state stays local (aim, meter frames, drag preview).  
+4. **Animation without duplicate authority physics:**  
+   - **Recommended:** while session lifecycle is simulating, bridge calls `session.stepPhysicsFrame` (or equivalent) once per rAF and draws from snapshot — **session** owns ball mutation; React does not run a second `simulateFrame` settle path.  
+   - **Alternative:** `runPhysicsUntilRest` then interpolate recorded path (measure both in 4F.4).  
+5. Aim prediction / ghost trajectory: **read-only** copy of balls; never write authority.  
+6. AI adapter delays interact with tip/splash gates as today (wait for clear before shoot).  
+7. React lifecycle: create session on mount; dispose adapters + unsubscribe on unmount; guard against StrictMode double-mount (ref-owned session id / disposed flag); no stale subscriptions.  
+8. Coin-flip: parent result → `START_MATCH` / game start with `breakerSeat`.  
+9. Play-again votes → session next-game / rematch commands; UI stays `PlayAgainPrompt`.  
+10. Dev-only entry: e.g. query/hash flag or admin/dev menu “Session engine (experimental)” — **default off**.
+
+**Out of scope:** Making session the default; deleting `commitRotationPlan` live path.
+
+**Acceptance (4F.2)**
+- [ ] Bridge exists; production default still host authority  
+- [ ] Event→coaching map covers foul / warn / win / push-out / illegal-break / group / OP score events used today  
+- [ ] Remount/dispose tests (or harness) prove no duplicate sessions / leaked subscriptions  
+- [ ] Full suite green; no dual settle on default path  
+
+---
+
+### 4F.3 — Controlled session-driven gameplay cutover
+
+**Goal:** With an explicit **dev/experimental** switch, a **new** game runs **only** on `GameSession` (adapters + bridge). Host settle/`handleShoot` authority disabled for that mount.
+
+**Work**
+1. Feature flag (name TBD): `useGameSessionAuthority` — default **false**.  
+2. When true at game start: construct session + adapters; **do not** register host `animateBalls` settle/`commitRotationPlan` path.  
+3. Human meter commit → adapter `SUBMIT_SHOT_INTENT` + `BEGIN_SHOT`.  
+4. AI → existing adapter; planner unchanged.  
+5. Decisions / BIH commit / fault ACK / local restart via commands only.  
+6. Refuse mid-match flag changes (ignore until remount / new match).  
+7. Rollback: flag off + new game → host authority. Preserve unrelated repo work (do not revert legends CSS, etc.).
+
+**Out of scope:** Default-on for all users; mass deletion of host code.
+
+**Acceptance (4F.3)**
+- [ ] Flag-off: bitwise production path unchanged  
+- [ ] Flag-on: zero calls to host settle authority for that match (assert via guard / debug probe)  
+- [ ] No dual settle possible  
+- [ ] Suite green  
+
+---
+
+### 4F.4 — Cross-discipline validation & performance
+
+**Goal:** Prove feel + correctness before cleanup.
 
 **Automated**
-- Full `npm run test:play-pool` green  
-- Adapter + session regression retained  
-- Optional flagged integration smoke if added under test harness (not dual settle)
+- Preserve **288** baseline; add only additive tests  
+- Shipping-behavior fixtures ≠ CSI compliance tests  
 
-**Manual (required — most extensive of the project)**
-- Desktop + mobile: all four disciplines  
-- Human vs computer full race  
-- Decision cards: push-out, illegal call, illegal break, One Pocket pocket choose  
-- BIH drag + kitchen + invalid place rejection  
-- Timing meter feel vs pre-cutover baseline  
-- Fault recovery + local restart  
-- Match progression / breaker / rematch  
-- Perf: frame time with chosen stepping strategy  
-- Rollback drill: flag off (new game only)
+**Performance (before cutover baseline → after compare)**
+- Capture pre-cutover: rAF frame time during full-rack break, idle aim, mobile if practical (`BASELINE_PERFORMANCE.md` extension or `phase4f-perf-*.json`)  
+- Post flag-on: same scenarios; document deltas  
+- React render overhead: count projection updates per shot  
 
-**Success criterion (player-facing):** ideally players cannot tell the engine changed.
+**Manual — Phase 4F acceptance checklist (operator)**
 
----
+Disciplines: 8-ball · 9-ball · 10-ball · One Pocket  
 
-## 6. Draft acceptance criteria
+Modes: HvH · HvC · single game · multi-game race  
 
-1. Production live games settle **only** via `GameSession`.  
-2. No dual authority paths remain reachable under the default flag.  
-3. Shipping shot feel matched **or** explicitly approved documented delta.  
-4. Human + AI adapters drive production UI commands.  
-5. Presentation-only state remains outside authority.  
-6. Automated suite green; manual smoke signed off.  
-7. Documented rollback works without dual settle.  
-8. Obsolete host settle code removed or permanently unreachable.
+Physical: full-power break · soft/thin cuts · draw/follow · side spin/banks · BIH placement  
+
+Experience: timing/difficulty · called shots · coaching/foul explanations · audio/animations · decision cards/push-outs · completion/play-again · desktop · mobile  
+
+**Acceptance (4F.4)**
+- [ ] Checklist signed (all applicable rows)  
+- [ ] Perf deltas documented; no unexplained multi-frame stalls  
+- [ ] Rollback drill verified  
+- [ ] Explicit written approval to enter 4F.5  
 
 ---
 
-## 7. Explicit non-goals for 4F
+### 4F.5 — Obsolete host authority removal & Phase 4 finalize
 
-- Phase 5 full reproducibility / engine versioning redesign  
-- Networking, Supabase, persistence inside session core  
-- AI strategy redesign / difficulty retune  
-- Physics retune / CSI compliance “fixes”  
-- Straight Pool / Bank Pool / multiplayer  
-- UI redesign unrelated to cutover wiring  
+**Goal:** Simplify architecture after validation — not arbitrary LOC reduction.
+
+**Candidates for removal / quarantine (after 4F.4)**
+- Live `commitRotationPlan` wiring inside `animateBalls`  
+- Host `handleShoot` strike authority (replace with adapter calls only)  
+- Dual mirrors: `rulesStateRef` vs React copies that session snapshot replaces  
+- Legacy decision fallback flip-player branches under session mode  
+- Temporary migration flags once default is session  
+- Dead `isRulesDriven` gates if always true  
+
+**Keep**
+- Canvas, tips, splash, meter, decision chrome, play-again UI  
+- `foulPresentation`, TipManager, `computerOpponent` planner  
+- Session core + adapters  
+
+**Acceptance (4F.5) = Phase 4 complete**
+- [ ] Default production path is session authority  
+- [ ] No reachable dual authority  
+- [ ] Host authoritative settle code removed or permanently unreachable  
+- [ ] Full suite green; manual checklist still holds  
+- [ ] Architecture docs updated; Phase 5 still gated  
 
 ---
 
-**Stop — proposal only. Await Phase 4E review, then separate 4F authorization.**
+## 5. Required design answers (review checklist)
+
+### 5.1 Preserve human shot execution
+- Meter remains presentation; commit sends `timingOffset` + aim/power/english/call.  
+- Session `shipping-local` applies identical banding + random jitter as `handleShoot`.  
+- Clients never submit authoritative `vx/vy`.
+
+### 5.2 Preserve AI behavior
+- Continue `planComputerShot` / `computerTakesTheTable`.  
+- Adapter only; no difficulty redesign; admin skill remains tip/presentation unless already unused for planning.
+
+### 5.3 Ball-in-hand
+- Drag = presentation preview.  
+- Pointer-up = `PLACE_CUE`.  
+- Kitchen region from rules/BIH flags.  
+- Illegal commit rejected with UX feedback (recommend keeping session overlap rejection).
+
+### 5.4 Snapshot / event consumption
+- `getSnapshot()` immutable; `subscribe` ordered events; subscriber errors isolated (already 4A+).  
+- Bridge projects to React state minimally (avoid full deep clone into React every frame if perf requires selective fields).
+
+### 5.5 Authoritative vs presentation
+See §2.1–2.2. Aim prediction and AI hypotheticals use **copies** only.
+
+### 5.6 Incremental animation
+One physics owner: session. rAF only drives `stepPhysicsFrame` + draw.
+
+### 5.7 Coaching preservation
+Map settlement/decision events → existing `buildFoulInstruction` / `offerTableTip` / `showSplash` so foul **reason text** survives.
+
+### 5.8 Match shell
+- Init: session create + players + matchFormat.  
+- Coin-flip → breakerSeat.  
+- Progression: existing match lifecycle.  
+- Play-again → next game / new match commands.  
+- Dispose: cancel AI, unsubscribe, `close` session.
+
+### 5.9 AI scheduling vs presentation
+Delays in adapter; cancel on epoch change; wait for tip/splash clear as today before `BEGIN_SHOT`.
+
+### 5.10 React lifecycle
+Ref-stable session; dispose on unmount; ignore events after dispose; no mid-match engine swap.
+
+### 5.11 Controlled validation mechanism
+Dev flag / isolated entry (§4F.3). Default remains host until authorized default flip (end of 4F.3 or start of 4F.5 — recommend default-on only after 4F.4).
+
+### 5.12 Rollback
+Flag off + new game. Git: `play-pool-arch-phase4e-accepted` recoverable. Do not revert unrelated working tree (e.g. legends CSS).
+
+### 5.13 Performance
+Baselines before 4F.3 default considerations; compare in 4F.4.
+
+### 5.14 Legacy removal list
+§4F.5 candidates. Exact line deletion plan produced at 4F.5 kickoff from then-current tree.
+
+### 5.15 Phase 5 hygiene
+Policy may use `Math.random` for shipping parity; record `policyProfile` on strikes; leave `seedRef` null until Phase 5. No engine versioning redesign in 4F.
+
+---
+
+## 6. Risks
+
+| Risk | Severity | Mitigation |
+| --- | --- | --- |
+| Feel change from missing jitter | High | 4F.1 before any player-facing session mode |
+| Dual settle bug | Critical | Flag architecture; assert host path disabled when session on |
+| Coaching regressions | High | Event map parity tests + manual foul checklist |
+| rAF + React setState thrash | Medium | Selective projection; perf gates in 4F.4 |
+| BIH stricter rejection surprises | Medium | Preview feedback; decide in 4F.1 |
+| Fault recovery behavior change | Medium | Explicit product choice in 4F.1 |
+| Scope creep (CSI fixes, AI buffs) | High | Hard restrictions below |
+| Large PR / OOM on `SimplePoolGame` | Medium | Bridge modules; delete only in 4F.5; small diffs |
+
+---
+
+## 7. Restrictions (binding until implementation auth)
+
+- No 4F.x code without **that subphase’s** authorization  
+- No physics retune, intentional rules/CSI “fixes”, AI redesign, UI redesign  
+- No multiplayer, networking, Supabase-in-session, Straight/Bank Pool  
+- No full Phase 5 reproducibility  
+- No unrelated refactoring  
+- No mid-match dual authority or engine switching  
+
+If a shipping behavior cannot be preserved inside these boundaries, **stop and obtain approval** before proceeding.
+
+---
+
+## 8. Decision log (to be filled during review / 4F.1)
+
+| ID | Question | Options | Decision | Date |
+| --- | --- | --- | --- | --- |
+| D1 | BIH commit overlaps | Session-strict vs shipping-lax | *pending* | |
+| D2 | Fault recovery | ACK pre-shot vs Restart rack vs both | *pending* | |
+| D3 | Default-on timing | After 4F.4 vs during 4F.3 | *pending* (recommend after 4F.4) | |
+| D4 | Animation strategy | step-per-rAF vs run-then-interpolate | *pending* (recommend step-per-rAF) | |
+| D5 | Injectable RNG for tests | Required in 4F.1? | *pending* (recommend yes for determinism in CI) | |
+
+---
+
+## 9. Documentation / checkpoint plan
+
+| Artifact | When |
+| --- | --- |
+| This proposal | Architecture review (now) |
+| `PHASE4F1_REPORT.md` … `PHASE4F5_REPORT.md` | Per subphase completion |
+| Update `PLAY_POOL_ARCHITECTURE.md`, `STATE_OWNERSHIP.md` | Each accepted subphase |
+| Git tags `play-pool-arch-phase4f1` … `phase4f5` / `-accepted` | Per gate |
+| Extend `MANUAL_SMOKE_TESTS.md` with §4F.4 checklist | Before 4F.4 |
+
+---
+
+## 10. Stop
+
+Phase 4E is accepted. This document is the **full cutover proposal** for architectural review.
+
+**Do not implement Phase 4F or any 4F.x subphase until explicitly authorized.**
+
+Recommended next authorization (when ready): **4F.1 only** — shipping behavior parity.

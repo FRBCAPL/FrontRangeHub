@@ -1,6 +1,6 @@
 # Play Pool — Authoritative State Ownership Inventory
 
-**Phase:** 4E (human/AI adapters isolated; production host still sole live authority until 4F)  
+**Phase:** 4E accepted (human/AI adapters isolated; production host still sole live authority until authorized 4F.x)  
 **Date:** 2026-11-29  
 **Purpose:** Who owns each class of state. Phase 4 session collapses dual mirrors over 4A–4F.  
 **Host note:** `SimplePoolGame.jsx` is **4505** lines and still holds dual mirrors (tier B) until 4F.  

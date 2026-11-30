@@ -1,15 +1,15 @@
 # Play Pool — Architecture Source of Truth
 
-**Status:** Phase **4E complete** (human + AI adapters, isolated). Awaiting review — **no 4F**.  
+**Status:** Phase **4E accepted**. Phase **4F** under architecture review — **no implementation**.  
 **Last updated:** 2026-11-29  
-**Checkpoints:** `…` → `phase4d-accepted` → `phase4e`  
-**Host:** `SimplePoolGame.jsx` **4505** lines (production settle still here until 4F)  
+**Checkpoints:** `…` → `phase4e` → `phase4e-accepted`  
+**Host:** `SimplePoolGame.jsx` **4505** lines (production settle still here until authorized 4F cutover)  
 **Session:** `tenball/session/` + `session/adapters/` — headless matches; adapters **not** wired to production  
 **Run tests:** `npm run test:play-pool` from `FrontEnd/` (**288** pass at 4E)  
 **Engine / rules:** frozen SoTs — session orchestrates, does not replace  
-**Reports:** `PHASE4E_REPORT.md`, `PHASE4F_CUTOVER_PROPOSAL.md`, `PHASE4_SESSION_PROPOSAL.md`  
-**Known gaps:** temporary `local-deterministic` strike policy (no shipping jitter); React cutover (4F)  
-**Next:** Phase **4F** (production cutover) — **not authorized**  
+**Reports:** `PHASE4E_REPORT.md`, `PHASE4E_ACCEPTANCE.md`, `PHASE4F_CUTOVER_PROPOSAL.md`  
+**Known gaps:** shipping shot jitter / BIH parity; React bridge; controlled cutover (proposed **4F.1–4F.5**)  
+**Next:** Review `PHASE4F_CUTOVER_PROPOSAL.md`; authorize **4F.1 only** when ready  
 **Dual authority:** forbidden — never settle one live game with both host and session
 
 This document is the permanent reference for Play Pool architecture. Future agents must follow it and must not invent a competing stack or skip phase gates.
@@ -116,8 +116,8 @@ GameSession controller (commands in → events + snapshots out)
 | **4B** | Shot lifecycle + headless physics coordination | **ACCEPTED** |
 | **4C** | Atomic rules + table settlement | **ACCEPTED** |
 | **4D** | Decisions, game/match lifecycle | **ACCEPTED** |
-| **4E** | Human + AI command adapters (isolated) | **COMPLETE** — awaiting review |
-| **4F** | Production React cutover | **Not authorized** |
+| **4E** | Human + AI command adapters (isolated) | **ACCEPTED** |
+| **4F** | Production cutover (proposed 4F.1–4F.5) | **Architecture review only** |
 | **5** | Reproducible sim + versioning + authority RNG | Approval required |
 | **6** | Serialization, restore, replay | Approval required |
 | **7** | Straight Pool | Expansion |
