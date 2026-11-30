@@ -187,8 +187,8 @@ Baseline 4D: 272. Phase 4E added **16** tests (288 total).
 
 | Tag / note | Repo | Purpose |
 | --- | --- | --- |
-| `play-pool-arch-phase4d-accepted` | FrontEnd + root | Pre-4E recovery |
-| `play-pool-arch-phase4e` | FrontEnd + root | This completion (pending commit) |
+| `play-pool-arch-phase4d-accepted` | FrontEnd `f7e68c8e2` / root `67b9574d` | Pre-4E recovery |
+| `play-pool-arch-phase4e` | FrontEnd `7c8de1f7d` / root `9f2dbcef` | This completion |
 
 Unrelated working tree changes (e.g. legends CSS) left unstaged.
 
