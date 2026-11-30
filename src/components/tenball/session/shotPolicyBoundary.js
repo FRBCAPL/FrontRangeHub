@@ -1,11 +1,12 @@
 /**
- * Phase 4A/4B — shot execution policy boundary.
+ * Phase 4A/4B/4F.1 — shot execution policy boundary.
  *
  * Player intent ≠ resolved physical strike.
  * Authority owns difficulty / timing / assistance / randomness (Phase 5 for competitive RNG).
  *
- * TEMPORARY (4B): `local-deterministic` mirrors shipping timing→aim math WITHOUT Math.random
- * terms. NOT suitable for competitive multiplayer authorization.
+ * Profiles:
+ * - `local-deterministic` (temporary harness): shipping timing bands WITHOUT Math.random
+ * - `shipping-local` (4F.1): mirrors handleShoot including random jitter; injectable RNG
  */
 import {
   MAX_SHOT_SPEED,
@@ -13,11 +14,18 @@ import {
   SHOT_POWER_JITTER,
   englishFromControl
 } from '../constants.js';
+import {
+  createShippingLocalPolicy,
+  SHIPPING_LOCAL_PROFILE,
+  STRIKE_KIND
+} from './shippingLocalPolicy.js';
 
-export const SHOT_POLICY_BOUNDARY_VERSION = '4b.1';
+export const SHOT_POLICY_BOUNDARY_VERSION = '4f.1';
 
-/** Explicit temporary profile — replace for competitive play (Phase 5). */
+/** Explicit temporary profile — retain for harnesses / regression. */
 export const TEMPORARY_POLICY_PROFILE = 'local-deterministic';
+
+export { SHIPPING_LOCAL_PROFILE, STRIKE_KIND };
 
 /**
  * @typedef {import('./contracts.js').ShotIntent} ShotIntent
@@ -61,6 +69,10 @@ export function validateShotIntent(intent) {
     return { ok: false, errors: ['invalid-englishDirection'] };
   }
 
+  const strikeKind = intent.strikeKind === STRIKE_KIND.COMPUTER
+    ? STRIKE_KIND.COMPUTER
+    : STRIKE_KIND.HUMAN;
+
   return {
     ok: true,
     intent: {
@@ -76,7 +88,12 @@ export function validateShotIntent(intent) {
         ? { ballId: intent.call.ballId ?? null, pocketId: intent.call.pocketId ?? null }
         : { ballId: null, pocketId: null },
       /** Optional push-out stroke flag (rotation); authority still validates eligibility via rules */
-      isPushOut: Boolean(intent.isPushOut)
+      isPushOut: Boolean(intent.isPushOut),
+      /**
+       * Human vs computer strike path (shipping handleShoot branch).
+       * AI planner aim error must already be in `angle` — policy must not double-apply it.
+       */
+      strikeKind
     }
   };
 }
@@ -85,10 +102,25 @@ export function validateShotIntent(intent) {
  * Authority-owned resolution: intent → physical strike parameters.
  * @param {object} intent validated ShotIntent
  * @param {object} [policyContext]
+ * @param {string} [policyContext.profile]
+ * @param {ReturnType<typeof createShippingLocalPolicy>} [policyContext.shippingPolicy]
+ * @param {() => number} [policyContext.random]
  * @returns {{ ok: true, strike: ResolvedPhysicalStrike } | { ok: false, errors: string[] }}
  */
 export function resolveStrikeFromIntent(intent, policyContext = {}) {
   const profile = policyContext.profile || TEMPORARY_POLICY_PROFILE;
+
+  const checked = intent.angle != null && intent.power != null && intent.strikeKind != null
+    ? { ok: true, intent }
+    : validateShotIntent(intent);
+  if (!checked.ok) return checked;
+
+  if (profile === SHIPPING_LOCAL_PROFILE || profile === 'shipping-local') {
+    const policy = policyContext.shippingPolicy
+      || createShippingLocalPolicy({ random: policyContext.random || Math.random });
+    return policy.resolveStrike(checked.intent);
+  }
+
   if (profile !== TEMPORARY_POLICY_PROFILE && profile !== 'local-deterministic') {
     return {
       ok: false,
@@ -96,12 +128,36 @@ export function resolveStrikeFromIntent(intent, policyContext = {}) {
     };
   }
 
-  const checked = intent.angle != null && intent.power != null
-    ? { ok: true, intent }
-    : validateShotIntent(intent);
-  if (!checked.ok) return checked;
-
   const i = checked.intent;
+  // Computer path under deterministic harness: no random (tests stay stable).
+  // Production cutover uses shipping-local for both human and computer.
+  if (i.strikeKind === STRIKE_KIND.COMPUTER) {
+    const speed = Math.max(0.05, i.power) * MAX_SHOT_SPEED;
+    const vx = Math.cos(i.angle) * speed;
+    const vy = Math.sin(i.angle) * speed;
+    const shotEnglish = englishFromControl(i.english || 0, i.englishDirection ?? 90);
+    return {
+      ok: true,
+      strike: {
+        vx,
+        vy,
+        spinX: 0,
+        spinY: 0,
+        spinFollow: shotEnglish.follow,
+        spinSide: shotEnglish.side,
+        policyVersion: SHOT_POLICY_BOUNDARY_VERSION,
+        policyProfile: TEMPORARY_POLICY_PROFILE,
+        temporary: true,
+        notForCompetitiveAuthority: true,
+        resolvedAngle: i.angle,
+        resolvedPower: i.power,
+        strikeKind: STRIKE_KIND.COMPUTER,
+        randomSamplesUsed: 0,
+        seedRef: null
+      }
+    };
+  }
+
   const t = Math.max(-1, Math.min(1, Number(i.timingOffset) || 0));
   const err = Math.abs(t);
   const side = t === 0 ? 1 : Math.sign(t);
@@ -150,6 +206,8 @@ export function resolveStrikeFromIntent(intent, policyContext = {}) {
       notForCompetitiveAuthority: true,
       resolvedAngle: strikeAngle,
       resolvedPower: strikePower,
+      strikeKind: STRIKE_KIND.HUMAN,
+      randomSamplesUsed: 0,
       seedRef: null
     }
   };
@@ -159,16 +217,21 @@ export function describeShotPolicyBoundary() {
   return {
     version: SHOT_POLICY_BOUNDARY_VERSION,
     temporaryProfile: TEMPORARY_POLICY_PROFILE,
-    playerSubmits: 'ShotIntent (angle, power, english, timingOffset, call)',
+    shippingProfile: SHIPPING_LOCAL_PROFILE,
+    playerSubmits: 'ShotIntent (angle, power, english, timingOffset, call, strikeKind)',
     sessionOwns: 'validation → policy → ResolvedPhysicalStrike → physics',
     clientsMustNot: 'supply authoritative vx/vy or bypass difficulty/timing',
     presentationExcluded: [
       'aim drag frames',
       'meter animation',
+      'aim assistance (applied before intent.angle)',
+      'timingErrorFromOffset / sweet-zone mapping (applied before timingOffset)',
       'camera',
       'cue preview'
     ],
     competitiveNote:
-      'local-deterministic omits Math.random jitter; unsuitable for multiplayer authority until Phase 5'
+      'shipping-local uses injectable Math.random for local parity; Phase 5 adds seedRef / reproducibility'
   };
 }
+
+export { createShippingLocalPolicy };

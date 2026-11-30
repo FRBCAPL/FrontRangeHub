@@ -119,10 +119,22 @@ export function attachTestHarness(session, opts = {}) {
     };
   }
 
+  /**
+   * Test-only cue metadata patch (BIH / placementCommitted gates).
+   * Not a player command — never expose via session/index.
+   */
+  function patchCueBallForTest(patch = {}) {
+    if (typeof session._internal?.patchCueBall !== 'function') {
+      throw new Error('session._internal.patchCueBall unavailable');
+    }
+    return session._internal.patchCueBall(patch);
+  }
+
   return {
     token,
     kind: TEST_ONLY_INJECT_PHYSICAL,
     injectPhysicalAndSettle,
+    patchCueBallForTest,
     /** Expose for tests that assert isolation from dispatch surface */
     isPlayerCommand: false
   };

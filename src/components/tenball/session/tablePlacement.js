@@ -169,7 +169,9 @@ export function placeCueBallInHand(table, cuePlacement) {
       isMoving: false,
       pocketed: false,
       ballInHand: true,
-      region
+      region,
+      /** Foul restore is a legal committed pose (approved 4F.1 free-position search). */
+      placementCommitted: true
     })
   };
 }

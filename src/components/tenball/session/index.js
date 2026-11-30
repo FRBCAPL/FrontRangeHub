@@ -26,8 +26,16 @@ export {
   validateShotIntent,
   resolveStrikeFromIntent,
   describeShotPolicyBoundary,
-  SHOT_POLICY_BOUNDARY_VERSION
+  SHOT_POLICY_BOUNDARY_VERSION,
+  TEMPORARY_POLICY_PROFILE,
+  SHIPPING_LOCAL_PROFILE,
+  STRIKE_KIND,
+  createShippingLocalPolicy
 } from './shotPolicyBoundary.js';
+export {
+  legacyHandleShootStrikeReference,
+  SHIPPING_LOCAL_POLICY_VERSION
+} from './shippingLocalPolicy.js';
 export {
   prepareSettlementProposal,
   describeSettleBoundary,

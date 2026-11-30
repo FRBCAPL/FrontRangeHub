@@ -1,6 +1,6 @@
 # Phase 4 Proposal — Unified Game Session Controller
 
-**Status:** Architecture **approved** with refinements. **4A–4E accepted**. **4F architecture review** — see `PHASE4F_CUTOVER_PROPOSAL.md` (proposed **4F.1–4F.5**).  
+**Status:** Architecture **approved**. **4A–4F.1 complete**. **4F.2+ not authorized** — see `PHASE4F_CUTOVER_PROPOSAL.md`.  
 **Prerequisite:** Phase 3 accepted.  
 **Date:** 2026-11-29  
 **Preserves:** `engine/poolPhysics.js` and `rules/*` — session orchestrates; does not fork.
@@ -16,9 +16,10 @@
 | **4C** | **Accepted** — atomic rules + table settlement |
 | **4D** | **Accepted** — decisions, game/match lifecycle |
 | **4E** | **Accepted** — human + AI adapters (isolated) |
-| **4F** | **Not authorized** — proposal under review (`PHASE4F_CUTOVER_PROPOSAL.md`) |
+| **4F.1** | **Complete** — shipping-local parity (`PHASE4F1_REPORT.md`) |
+| **4F.2–4F.5** | **Not authorized** |
 
-Do not implement any 4F.x without that subphase’s explicit approval. **No dual authoritative settle.**
+Do not implement 4F.2+ without that subphase’s explicit approval. **No dual authoritative settle.** Host remains default through 4F.4.
 
 ---
 
@@ -141,7 +142,8 @@ tenball/session/
 | **4C** | Atomic production settlement | **Accepted** — see `PHASE4C_REPORT.md` |
 | **4D** | Decisions, game/match lifecycle, recovery | **Accepted** — see `PHASE4D_REPORT.md` |
 | **4E** | Human + AI command integration (isolated) | **Accepted** — see `PHASE4E_REPORT.md` |
-| **4F.1–4F.5** | Parity → bridge → cutover → validate → cleanup | **Proposal only** — see `PHASE4F_CUTOVER_PROPOSAL.md` |
+| **4F.1** | Shipping-local parity, BIH, fault, browser baseline proc | **Complete** — `PHASE4F1_REPORT.md` |
+| **4F.2–4F.5** | Bridge → experimental → validate → default-on/cleanup | **Not authorized** |
 
 ---
 

@@ -46,11 +46,14 @@ function startMatch(session, payload = {}) {
 
 describe('Phase 4E contract & dual-authority ban', () => {
   it('documents adapter isolation until 4F', () => {
-    assert.equal(ADAPTER_CONTRACT_VERSION, '4e.1');
-    assert.ok(['4d.1', '4e.1'].includes(SESSION_CONTRACT_VERSION) || SESSION_CONTRACT_VERSION);
+    assert.ok(['4e.1', '4f.1'].includes(ADAPTER_CONTRACT_VERSION));
+    assert.ok(['4d.1', '4e.1', '4f.1'].includes(SESSION_CONTRACT_VERSION));
     const cmp = describeShippingVsSessionShotPolicy();
     assert.equal(cmp.sessionTemporary.suitableForProductionAuthority, false);
-    assert.ok(cmp.phase4FPlan.length > 0);
+    assert.ok(
+      (cmp.sessionShippingLocal && cmp.sessionShippingLocal.mirrorsHandleShoot)
+      || (cmp.approvedBehaviorDifferences && cmp.approvedBehaviorDifferences.length > 0)
+    );
   });
 
   it('defaults allowHostRestart to false', () => {

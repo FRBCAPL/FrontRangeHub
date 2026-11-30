@@ -15,7 +15,14 @@ const FELT_RIGHT = 570.77;
 const FELT_TOP = 24.5;
 const FELT_BOTTOM = 270.18;
 
-export const CUE_PLACEMENT_VERSION = '4e.1';
+export const CUE_PLACEMENT_VERSION = '4f.1';
+
+/**
+ * Approved 4F.1 behavior (intentional improvement vs shipping lax overlaps):
+ * - Drag preview may be permissive (presentation / 4F.2).
+ * - Commit rejects overlaps and kitchen violations.
+ * - Rejected commits must not consume ball-in-hand rights.
+ */
 
 /**
  * @param {object} args

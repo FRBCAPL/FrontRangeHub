@@ -84,6 +84,8 @@ export function normalizeCue(cue) {
   // Placement metadata (not physics) — preserved across normalize/clone.
   if (cue.ballInHand) out.ballInHand = true;
   if (cue.region) out.region = cue.region;
+  // Approved 4F.1: legal committed pose required before shoot while BIH.
+  if (cue.placementCommitted) out.placementCommitted = true;
   return out;
 }
 

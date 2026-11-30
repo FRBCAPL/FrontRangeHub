@@ -1,15 +1,15 @@
 # Play Pool — Architecture Source of Truth
 
-**Status:** Phase **4E accepted**. Phase **4F** under architecture review — **no implementation**.  
+**Status:** Phase **4F.1 complete** (shipping-local policy, BIH/fault decisions). **4F.2+ not authorized.**  
 **Last updated:** 2026-11-29  
-**Checkpoints:** `…` → `phase4e` → `phase4e-accepted`  
-**Host:** `SimplePoolGame.jsx` **4505** lines (production settle still here until authorized 4F cutover)  
-**Session:** `tenball/session/` + `session/adapters/` — headless matches; adapters **not** wired to production  
-**Run tests:** `npm run test:play-pool` from `FrontEnd/` (**288** pass at 4E)  
+**Checkpoints:** `…` → `phase4e-accepted` → `phase4f1`  
+**Host:** `SimplePoolGame.jsx` **4505** lines — **sole production authority through 4F.4**  
+**Session:** `shipping-local` + `local-deterministic` policies; adapters still **not** wired to production  
+**Run tests:** `npm run test:play-pool` from `FrontEnd/` (see `PHASE4F1_REPORT.md`)  
 **Engine / rules:** frozen SoTs — session orchestrates, does not replace  
-**Reports:** `PHASE4E_REPORT.md`, `PHASE4E_ACCEPTANCE.md`, `PHASE4F_CUTOVER_PROPOSAL.md`  
-**Known gaps:** shipping shot jitter / BIH parity; React bridge; controlled cutover (proposed **4F.1–4F.5**)  
-**Next:** Review `PHASE4F_CUTOVER_PROPOSAL.md`; authorize **4F.1 only** when ready  
+**Reports:** `PHASE4F1_REPORT.md`, `PHASE4F_CUTOVER_PROPOSAL.md`, `PHASE4E_ACCEPTANCE.md`  
+**Known gaps:** React bridge (4F.2); experimental cutover (4F.3); operator browser capture  
+**Next:** Authorize **4F.2 only** when ready  
 **Dual authority:** forbidden — never settle one live game with both host and session
 
 This document is the permanent reference for Play Pool architecture. Future agents must follow it and must not invent a competing stack or skip phase gates.
@@ -117,7 +117,8 @@ GameSession controller (commands in → events + snapshots out)
 | **4C** | Atomic rules + table settlement | **ACCEPTED** |
 | **4D** | Decisions, game/match lifecycle | **ACCEPTED** |
 | **4E** | Human + AI command adapters (isolated) | **ACCEPTED** |
-| **4F** | Production cutover (proposed 4F.1–4F.5) | **Architecture review only** |
+| **4F.1** | Shipping-local policy, BIH, fault, browser baseline proc | **COMPLETE** — awaiting review |
+| **4F.2–4F.5** | Bridge → experimental → validate → default-on/cleanup | **Not authorized** |
 | **5** | Reproducible sim + versioning + authority RNG | Approval required |
 | **6** | Serialization, restore, replay | Approval required |
 | **7** | Straight Pool | Expansion |
@@ -151,7 +152,8 @@ GameSession controller (commands in → events + snapshots out)
 | `PHASE4C_REPORT.md` / `PHASE4C_ACCEPTANCE.md` | Atomic settle |
 | `PHASE4D_REPORT.md` / `PHASE4D_ACCEPTANCE.md` | Decisions + match lifecycle |
 | `PHASE4E_REPORT.md` / `PHASE4E_ACCEPTANCE.md` | Human + AI adapters (isolated) |
-| `PHASE4F_CUTOVER_PROPOSAL.md` | Production cutover plan (**not authorized**) |
+| `PHASE4F_CUTOVER_PROPOSAL.md` | Cutover plan (approved; gated 4F.1–4F.5) |
+| `PHASE4F1_REPORT.md` / `PHASE4F1_BROWSER_BASELINE.md` | Shipping parity + browser baseline procedure |
 | `tests/` | Node regression / compliance harness |
 | `fixtures/` | Physics + Phase 3E golden outcome fixtures |
 

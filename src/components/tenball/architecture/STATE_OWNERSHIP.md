@@ -1,10 +1,10 @@
 # Play Pool — Authoritative State Ownership Inventory
 
-**Phase:** 4E accepted (human/AI adapters isolated; production host still sole live authority until authorized 4F.x)  
+**Phase:** 4F.1 (shipping-local policy + approved BIH/fault semantics; host still sole live production authority through 4F.4)  
 **Date:** 2026-11-29  
 **Purpose:** Who owns each class of state. Phase 4 session collapses dual mirrors over 4A–4F.  
-**Host note:** `SimplePoolGame.jsx` is **4505** lines and still holds dual mirrors (tier B) until 4F.  
-**Session note:** `tenball/session/` is Node-authoritative for harness/tests; `session/adapters/` translate human/AI to `dispatch`. **Production React path unchanged.** Never dual-settle one live game.
+**Host note:** `SimplePoolGame.jsx` is **4505** lines and still holds dual mirrors (tier B) until 4F.5.  
+**Session note:** Strike resolution may use `shipping-local` (injectable RNG) or `local-deterministic` (harness). Adapters not wired to production. Never dual-settle one live game.
 
 ---
 

@@ -1,11 +1,11 @@
-# Phase 4F Production Cutover Proposal (ARCHITECTURE REVIEW ONLY)
+# Phase 4F Production Cutover Proposal
 
-**Status:** Proposal for review — **no 4F.x implementation authorized.**  
+**Status:** Architecturally **approved** with refinements. **4F.1 implemented** — stop; 4F.2+ not authorized.  
 **Date:** 2026-11-29  
 **Prerequisite:** Phase 4E **accepted** (`play-pool-arch-phase4e-accepted`)  
-**Baseline tests:** **288** pass / 0 fail  
-**Host:** `SimplePoolGame.jsx` (~4505 lines) — sole live production authority today  
-**Session:** `tenball/session/` + `session/adapters/` — isolated until an authorized cutover subphase
+**Baseline tests:** **288** at 4E accept → **4F.1 additive** (see `PHASE4F1_REPORT.md`)  
+**Host:** `SimplePoolGame.jsx` (~4505 lines) — sole live production authority through 4F.4  
+**Session:** `tenball/session/` + adapters — `shipping-local` policy in 4F.1; React bridge in 4F.2+
 
 ---
 
@@ -29,13 +29,23 @@
 
 ## 1. Dual-authority and cutover modes
 
+| Subphase | Default gameplay authority |
+| --- | --- |
+| **4F.1** | Existing host |
+| **4F.2** | Existing host (bridge built/validated **in isolation**) |
+| **4F.3** | Existing host; **experimental** session path available (flag off by default) |
+| **4F.4** | Existing host; session undergoing validation |
+| **4F.5** | Session, only after explicit 4F.4 operator acceptance |
+
 | Mode | Authority | When |
 | --- | --- | --- |
-| **Production (today)** | `SimplePoolGame` settle / `handleShoot` / BIH / decisions | Default until 4F.3 defaults on |
-| **Isolated session (4E)** | `GameSession` + adapters in Node / harness | Tests only — already true |
-| **Dev session-driven (4F.3)** | `GameSession` only for that mount | Feature flag / isolated entry — default **off** |
-| **Production session-driven (post 4F.3–4F.4)** | `GameSession` only | After validation |
+| **Production** | `SimplePoolGame` | Default through 4F.4 |
+| **Isolated session (4E/4F.1)** | `GameSession` in Node / harness | Tests — no production mount |
+| **Experimental (4F.3)** | `GameSession` only for that mount | Flag / entry — default **off** |
+| **Production session (4F.5)** | `GameSession` only | After 4F.4 acceptance |
 | **Forbidden** | Host settle **and** session settle on the same match | Never |
+
+**4F.2 vs 4F.3 boundary:** 4F.2 builds the React presentation bridge in isolation (no Play Pool default wiring). 4F.3 connects the existing Play Pool experience via an explicit experimental switch. Neither changes production default.
 
 Rollback = start a **new** game under the previous mode. Never flip authority mid-rack.
 
@@ -327,13 +337,13 @@ Delays in adapter; cancel on epoch change; wait for tip/splash clear as today be
 Ref-stable session; dispose on unmount; ignore events after dispose; no mid-match engine swap.
 
 ### 5.11 Controlled validation mechanism
-Dev flag / isolated entry (§4F.3). Default remains host until authorized default flip (end of 4F.3 or start of 4F.5 — recommend default-on only after 4F.4).
+Dev flag / isolated entry in **4F.3 only**. Production default changes only in **4F.5** after **4F.4** operator acceptance.
 
 ### 5.12 Rollback
-Flag off + new game. Git: `play-pool-arch-phase4e-accepted` recoverable. Do not revert unrelated working tree (e.g. legends CSS).
+Flag off + new game. Git: `play-pool-arch-phase4e-accepted` / `phase4f1` recoverable. Do not revert unrelated working tree (e.g. legends CSS).
 
 ### 5.13 Performance
-Baselines before 4F.3 default considerations; compare in 4F.4.
+Browser baselines captured / procedurally documented in **4F.1** (`PHASE4F1_BROWSER_BASELINE.md`). Compare in **4F.4**.
 
 ### 5.14 Legacy removal list
 §4F.5 candidates. Exact line deletion plan produced at 4F.5 kickoff from then-current tree.
@@ -371,15 +381,15 @@ If a shipping behavior cannot be preserved inside these boundaries, **stop and o
 
 ---
 
-## 8. Decision log (to be filled during review / 4F.1)
+## 8. Decision log (approved)
 
-| ID | Question | Options | Decision | Date |
-| --- | --- | --- | --- | --- |
-| D1 | BIH commit overlaps | Session-strict vs shipping-lax | *pending* | |
-| D2 | Fault recovery | ACK pre-shot vs Restart rack vs both | *pending* | |
-| D3 | Default-on timing | After 4F.4 vs during 4F.3 | *pending* (recommend after 4F.4) | |
-| D4 | Animation strategy | step-per-rAF vs run-then-interpolate | *pending* (recommend step-per-rAF) | |
-| D5 | Injectable RNG for tests | Required in 4F.1? | *pending* (recommend yes for determinism in CI) | |
+| ID | Question | Decision | Date |
+| --- | --- | --- | --- |
+| **D1** | BIH commit overlaps | **Session-strict.** Free drag preview; invalid release does not commit or consume BIH; cannot shoot until valid committed pose; foul restore uses free-position search (not fixed 100,150). **Approved intentional improvements.** Presentation feedback in 4F.2. | 2026-11-29 |
+| **D2** | Fault recovery | **Both:** ACK = complete pre-shot restore after genuine sim/settlement fault only (not undo-shot). Separate **Restart rack** when `allowHostRestart` opted in. ACK never grants restart. | 2026-11-29 |
+| **D3** | Default-on timing | Host default through **4F.4**. Experimental in **4F.3**. Production default only in **4F.5** after 4F.4 acceptance. | 2026-11-29 |
+| **D4** | Animation | Incremental `session.stepPhysicsFrame` on rAF; session owns physics; lightweight canvas projection; avoid per-frame full React tree updates. Bridge in 4F.2. | 2026-11-29 |
+| **D5** | Injectable RNG | **Required** for shipping-local parity tests. `createShippingLocalPolicy({ random })` at trusted construction. Not Phase 5 seeding. | 2026-11-29 |
 
 ---
 
@@ -395,10 +405,20 @@ If a shipping behavior cannot be preserved inside these boundaries, **stop and o
 
 ---
 
-## 10. Stop
+## 10. Updated 4F.2 proposal (next gate)
 
-Phase 4E is accepted. This document is the **full cutover proposal** for architectural review.
+**4F.2 — React presentation bridge (isolated)**  
+- Snapshot/event → tips/splash/foulPresentation; canvas lightweight projection  
+- Aim/meter/BIH **preview** feedback for strict placement (no production authority change)  
+- Lifecycle dispose / StrictMode safety  
+- **Does not** wire Play Pool experimental switch (that is 4F.3)  
+- Host remains default authority  
 
-**Do not implement Phase 4F or any 4F.x subphase until explicitly authorized.**
+**Acceptance (draft):** bridge tests; coaching event map; no dual settle; suite green; production path unchanged.
 
-Recommended next authorization (when ready): **4F.1 only** — shipping behavior parity.
+---
+
+## 11. Stop
+
+**4F.1 complete.** Do not implement 4F.2+ without explicit authorization.  
+See `PHASE4F1_REPORT.md`.

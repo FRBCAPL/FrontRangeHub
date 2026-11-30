@@ -23,7 +23,9 @@ import {
   validateShotIntent,
   resolveStrikeFromIntent,
   describeShotPolicyBoundary,
-  TEMPORARY_POLICY_PROFILE
+  TEMPORARY_POLICY_PROFILE,
+  SHIPPING_LOCAL_PROFILE,
+  createShippingLocalPolicy
 } from './shotPolicyBoundary.js';
 import {
   prepareSettlementProposal,
@@ -127,8 +129,21 @@ export function createGameSession(config = {}) {
       settle: describeSettleBoundary(),
       match: describeMatchFormat(matchFormat)
     },
-    policyProfile: config.policyProfile || TEMPORARY_POLICY_PROFILE
+    /**
+     * Default remains local-deterministic for harness stability.
+     * Production cutover (4F.3+) should pass policyProfile: 'shipping-local'.
+     */
+    policyProfile: config.policyProfile || TEMPORARY_POLICY_PROFILE,
+    /** Trusted construction only — never from player commands (D5). */
+    policyRandom: typeof config.policyRandom === 'function'
+      ? config.policyRandom
+      : Math.random,
+    shippingPolicy: null
   };
+
+  if (auth.policyProfile === SHIPPING_LOCAL_PROFILE || auth.policyProfile === 'shipping-local') {
+    auth.shippingPolicy = createShippingLocalPolicy({ random: auth.policyRandom });
+  }
 
   bus.emit(SESSION_EVENT_TYPES.SESSION_CREATED, {
     sessionId: auth.sessionId,
@@ -565,8 +580,37 @@ export function createGameSession(config = {}) {
       };
     }
 
+    // Approved D1: cannot shoot while BIH without a legal committed cue pose.
+    const cue = auth.table?.cueBall;
+    const bihActive = Boolean(cue?.ballInHand);
+    if (bihActive) {
+      if (!cue.placementCommitted) {
+        return {
+          ok: false,
+          reason: REJECT_REASONS.INVALID_SCHEMA,
+          errors: ['cue-placement-not-committed']
+        };
+      }
+      const region = cue.region || 'anywhere';
+      const placeCheck = validateCuePlacement({
+        x: cue.x,
+        y: cue.y,
+        table: auth.table,
+        region
+      });
+      if (!placeCheck.ok) {
+        return {
+          ok: false,
+          reason: REJECT_REASONS.INVALID_SCHEMA,
+          errors: ['cue-illegal-at-begin', ...(placeCheck.errors || [])]
+        };
+      }
+    }
+
     const resolved = resolveStrikeFromIntent(auth.pendingShotIntent, {
-      profile: auth.policyProfile
+      profile: auth.policyProfile,
+      shippingPolicy: auth.shippingPolicy,
+      random: auth.policyRandom
     });
     if (!resolved.ok) {
       return {
@@ -602,6 +646,19 @@ export function createGameSession(config = {}) {
       };
     }
 
+    // Clear BIH only when the stroke begins (shipping clears on shoot, not on drag).
+    if (bihActive) {
+      auth.table = {
+        ...auth.table,
+        cueBall: normalizeCue({
+          ...auth.table.cueBall,
+          ballInHand: false,
+          region: null,
+          placementCommitted: false
+        })
+      };
+    }
+
     auth.activeFlight = started.flight;
     auth.lastPhysicalResult = null;
     auth.settlementHandoff = null;
@@ -610,7 +667,7 @@ export function createGameSession(config = {}) {
     bus.emit(SESSION_EVENT_TYPES.SHOT_BEGAN, {
       shotId,
       policyProfile: auth.policyProfile,
-      temporaryPolicy: true
+      temporaryPolicy: auth.policyProfile === TEMPORARY_POLICY_PROFILE
     });
     bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, { kind: 'shot-began', shotId });
     return { ok: true, events: ['shot-began'], shotId };
@@ -619,13 +676,14 @@ export function createGameSession(config = {}) {
   function placeCue(payload) {
     const x = payload?.x;
     const y = payload?.y;
-    const bih = Boolean(auth.table?.cueBall?.ballInHand);
+    const priorCue = auth.table?.cueBall || {};
+    const bih = Boolean(priorCue.ballInHand);
     const breakKitchen = auth.rules?.phase === 'break' && !bih;
     const region = payload?.region
-      || auth.table?.cueBall?.region
+      || priorCue.region
       || (breakKitchen ? 'kitchen' : (bih ? 'anywhere' : 'anywhere'));
     const enforceKitchen = region === 'kitchen' || breakKitchen
-      || (bih && auth.table?.cueBall?.region === 'kitchen');
+      || (bih && priorCue.region === 'kitchen');
     const checked = validateCuePlacement({
       x,
       y,
@@ -633,30 +691,38 @@ export function createGameSession(config = {}) {
       region: enforceKitchen ? 'kitchen' : 'anywhere'
     });
     if (!checked.ok) {
+      // Rejected commit: do not mutate table / consume BIH (approved D1).
       return {
         ok: false,
         reason: REJECT_REASONS.INVALID_SCHEMA,
         errors: checked.errors
       };
     }
+    // BIH rights retained until BEGIN_SHOT (shipping clears on shoot, not drag).
+    // Break kitchen place is not BIH — commit pose only.
+    const retainBih = bih;
     auth.table = {
       ...auth.table,
       cueBall: normalizeCue({
-        ...(auth.table.cueBall || {}),
+        ...priorCue,
         x,
         y,
         vx: 0,
         vy: 0,
         visible: true,
         isMoving: false,
-        ballInHand: false,
-        region: null
+        ballInHand: retainBih,
+        region: retainBih
+          ? (enforceKitchen ? 'kitchen' : (priorCue.region || 'anywhere'))
+          : (enforceKitchen ? 'kitchen' : null),
+        placementCommitted: true
       })
     };
     bumpVersion();
     bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, {
       kind: 'place-cue',
-      region: enforceKitchen ? 'kitchen' : 'anywhere'
+      region: enforceKitchen ? 'kitchen' : 'anywhere',
+      ballInHandRetained: retainBih
     });
     return { ok: true, events: ['place-cue'] };
   }
@@ -773,7 +839,7 @@ export function createGameSession(config = {}) {
     auth.pendingShotIntent = null;
     auth.lastPhysicalResult = null;
     auth.settlementHandoff = null;
-    auth.lastSimulationFault = null;
+    // Keep lastSimulationFault for diagnostics (D2) — does not grant restart.
     auth.tableBeforeShot = null;
     auth.rulesBeforeShot = null;
     auth.lastSettleTimings = null;
@@ -781,7 +847,8 @@ export function createGameSession(config = {}) {
     setLifecycle(SESSION_LIFECYCLE.RACK_ACTIVE);
     bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, {
       kind: 'ack-simulation-fault',
-      recovery: 'pre-shot-table-rules-intent-cleared'
+      recovery: 'pre-shot-table-rules-intent-cleared',
+      restartAuthorized: false
     });
     return { ok: true, events: ['ack-simulation-fault'] };
   }
@@ -807,7 +874,8 @@ export function createGameSession(config = {}) {
     setLifecycle(SESSION_LIFECYCLE.RACK_ACTIVE);
     bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, {
       kind: 'ack-settlement-fault',
-      recovery: 'pre-shot-table-rules-restored'
+      recovery: 'pre-shot-table-rules-restored',
+      restartAuthorized: false
     });
     return { ok: true, events: ['ack-settlement-fault'] };
   }
@@ -1208,7 +1276,19 @@ export function createGameSession(config = {}) {
       readForAi: () => getSnapshot(),
       getActiveFlight: () => (auth.activeFlight
         ? { shotId: auth.activeFlight.shotId, frameIndex: auth.activeFlight.frameIndex }
-        : null)
+        : null),
+      /** Test-only: patch cue BIH / placementCommitted without a player command. */
+      patchCueBall: (patch = {}) => {
+        auth.table = {
+          ...auth.table,
+          cueBall: normalizeCue({
+            ...(auth.table.cueBall || {}),
+            ...patch
+          })
+        };
+        bumpVersion();
+        return getSnapshot();
+      }
     }
   };
 }

@@ -1,0 +1,43 @@
+{
+  "version": "4f.1",
+  "status": "awaiting-operator-capture",
+  "environment": {
+    "hardware": null,
+    "os": null,
+    "browser": null,
+    "refreshHz": null,
+    "viewport": null,
+    "build": "dev",
+    "commit": null,
+    "capturedAt": null
+  },
+  "scenarios": {
+    "idleAiming": {
+      "medianFrameMs": null,
+      "p95FrameMs": null,
+      "longFramesOver33": null,
+      "longFramesOver50": null
+    },
+    "fullRackBreak": {
+      "medianFrameMs": null,
+      "p95FrameMs": null,
+      "shotDurationMs": null,
+      "reactRenders": null
+    },
+    "softCut": {
+      "medianFrameMs": null,
+      "p95FrameMs": null,
+      "shotDurationMs": null
+    },
+    "repeatedGames": {
+      "runs": 5,
+      "heapDeltaApproxMb": null,
+      "notes": null
+    },
+    "mobile": {
+      "available": false,
+      "notes": null
+    }
+  },
+  "notes": "Compare like-for-like in Phase 4F.4 against session-driven experimental path. See PHASE4F1_BROWSER_BASELINE.md."
+}
