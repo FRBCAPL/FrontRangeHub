@@ -4,7 +4,7 @@
  */
 import { structuredCloneSafe } from '../rules/contracts.js';
 
-export const SESSION_CONTRACT_VERSION = '4f.1';
+export const SESSION_CONTRACT_VERSION = '4f.2';
 
 /** @typedef {'nineball'|'tenball'|'eightball'|'onepocket'} ShippingDisciplineId */
 

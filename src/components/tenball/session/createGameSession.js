@@ -539,8 +539,22 @@ export function createGameSession(config = {}) {
     return { ok: true, events: [physicalRerackOnly ? 'physical-rerack' : 'table-rack'] };
   }
 
+  /**
+   * Trusted strike kind from session player configuration — never from command payload.
+   * Human cannot select computer jitter by forging strikeKind on intent.
+   */
+  function trustedStrikeKindForShooter() {
+    const seat = auth.rules?.shooter;
+    const p = (auth.players || []).find((pl) => Number(pl.seat) === Number(seat));
+    return p?.controller === 'computer' ? 'computer' : 'human';
+  }
+
   function submitShotIntent(payload) {
-    const checked = validateShotIntent(payload?.intent || payload);
+    const raw = payload?.intent || payload || {};
+    // Strip client-supplied strikeKind — authority overwrites from trusted config.
+    const { strikeKind: _ignoredStrikeKind, ...safePayload } = raw;
+    void _ignoredStrikeKind;
+    const checked = validateShotIntent(safePayload);
     if (!checked.ok) {
       return {
         ok: false,
@@ -548,6 +562,7 @@ export function createGameSession(config = {}) {
         errors: checked.errors
       };
     }
+    checked.intent.strikeKind = trustedStrikeKindForShooter();
     auth.pendingShotIntent = checked.intent;
     if (checked.intent.call) {
       auth.rules = {
@@ -606,6 +621,12 @@ export function createGameSession(config = {}) {
         };
       }
     }
+
+    // Re-assert trusted strikeKind at begin (defense in depth).
+    auth.pendingShotIntent = {
+      ...auth.pendingShotIntent,
+      strikeKind: trustedStrikeKindForShooter()
+    };
 
     const resolved = resolveStrikeFromIntent(auth.pendingShotIntent, {
       profile: auth.policyProfile,
@@ -1153,8 +1174,11 @@ export function createGameSession(config = {}) {
       shotId: proposal.shotId,
       gameId: auth.match.gameId,
       outcomeTypes: (proposal.outcomes || []).map((o) => o.type),
+      /** Structured outcomes for presentation (coaching) — do not re-evaluate rules in React. */
+      outcomes: structuredCloneSafe(proposal.outcomes || []),
       pendingDecision: Boolean(auth.rules.pendingDecision),
-      gameTerminal: terminal || null
+      gameTerminal: terminal ? structuredCloneSafe(terminal) : null,
+      rulesSnapshot: structuredCloneSafe(auth.rules)
     });
     bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, {
       kind: 'settlement',
@@ -1249,6 +1273,31 @@ export function createGameSession(config = {}) {
     /** Physics scheduling (server/local) — not player command envelopes */
     stepPhysicsFrame,
     runPhysicsUntilRest,
+    /**
+     * Lightweight read-only table for Canvas (flight positions while animating).
+     * Not a deep authority snapshot — bridge must not mutate returned objects.
+     */
+    getRenderTable: () => {
+      if (auth.activeFlight && auth.lifecycle === SESSION_LIFECYCLE.SHOT_IN_FLIGHT) {
+        return Object.freeze({
+          cueBall: Object.freeze({ ...auth.activeFlight.cueBall }),
+          balls: Object.freeze(
+            (auth.activeFlight.balls || []).map((b) => Object.freeze({ ...b }))
+          ),
+          source: 'flight',
+          shotId: auth.activeFlight.shotId,
+          frameIndex: auth.activeFlight.frameIndex
+        });
+      }
+      const t = auth.table || {};
+      return Object.freeze({
+        cueBall: Object.freeze({ ...(t.cueBall || {}) }),
+        balls: Object.freeze((t.balls || []).map((b) => Object.freeze({ ...b }))),
+        source: 'table',
+        shotId: null,
+        frameIndex: null
+      });
+    },
     getSettlementHandoff: () => (
       auth.settlementHandoff ? immutableClone(auth.settlementHandoff) : null
     ),
@@ -1299,6 +1348,11 @@ function normalizePlayers(players) {
     : [{ id: 'player1', seat: 1 }, { id: 'player2', seat: 2 }];
   return list.map((p, i) => ({
     id: p.id,
-    seat: p.seat != null ? Number(p.seat) : (i + 1)
+    seat: p.seat != null ? Number(p.seat) : (i + 1),
+    /**
+     * Trusted controller kind (session construction / host config only).
+     * Drives strike policy human vs computer — never from command payload.
+     */
+    controller: p.controller === 'computer' ? 'computer' : 'human'
   }));
 }

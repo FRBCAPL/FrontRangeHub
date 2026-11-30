@@ -1,11 +1,11 @@
 # Phase 4F Production Cutover Proposal
 
-**Status:** Architecturally **approved** with refinements. **4F.1 implemented** — stop; 4F.2+ not authorized.  
+**Status:** Architecturally **approved**. **4F.1 accepted · 4F.2 complete** — stop; 4F.3+ not authorized.  
 **Date:** 2026-11-29  
-**Prerequisite:** Phase 4E **accepted** (`play-pool-arch-phase4e-accepted`)  
-**Baseline tests:** **288** at 4E accept → **4F.1 additive** (see `PHASE4F1_REPORT.md`)  
+**Prerequisite:** Phase 4E / 4F.1 accepted tags  
+**Baseline tests:** **320** pass at 4F.2 (see `PHASE4F2_REPORT.md`)  
 **Host:** `SimplePoolGame.jsx` (~4505 lines) — sole live production authority through 4F.4  
-**Session:** `tenball/session/` + adapters — `shipping-local` policy in 4F.1; React bridge in 4F.2+
+**Session:** policies + adapters + **isolated** `session/bridge/` (4F.2)
 
 ---
 
@@ -420,5 +420,6 @@ If a shipping behavior cannot be preserved inside these boundaries, **stop and o
 
 ## 11. Stop
 
-**4F.1 complete.** Do not implement 4F.2+ without explicit authorization.  
-See `PHASE4F1_REPORT.md`.
+**4F.2 complete.** Do not implement 4F.3+ without explicit authorization.  
+**4F.3 prereq:** actual browser performance baseline (see `PHASE4F1_BROWSER_BASELINE.md`).  
+See `PHASE4F2_REPORT.md`.

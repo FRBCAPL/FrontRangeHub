@@ -69,10 +69,6 @@ export function validateShotIntent(intent) {
     return { ok: false, errors: ['invalid-englishDirection'] };
   }
 
-  const strikeKind = intent.strikeKind === STRIKE_KIND.COMPUTER
-    ? STRIKE_KIND.COMPUTER
-    : STRIKE_KIND.HUMAN;
-
   return {
     ok: true,
     intent: {
@@ -88,12 +84,7 @@ export function validateShotIntent(intent) {
         ? { ballId: intent.call.ballId ?? null, pocketId: intent.call.pocketId ?? null }
         : { ballId: null, pocketId: null },
       /** Optional push-out stroke flag (rotation); authority still validates eligibility via rules */
-      isPushOut: Boolean(intent.isPushOut),
-      /**
-       * Human vs computer strike path (shipping handleShoot branch).
-       * AI planner aim error must already be in `angle` — policy must not double-apply it.
-       */
-      strikeKind
+      isPushOut: Boolean(intent.isPushOut)
     }
   };
 }
@@ -110,10 +101,16 @@ export function validateShotIntent(intent) {
 export function resolveStrikeFromIntent(intent, policyContext = {}) {
   const profile = policyContext.profile || TEMPORARY_POLICY_PROFILE;
 
-  const checked = intent.angle != null && intent.power != null && intent.strikeKind != null
-    ? { ok: true, intent }
+  const checked = intent.angle != null && intent.power != null
+    ? { ok: true, intent: { ...intent } }
     : validateShotIntent(intent);
   if (!checked.ok) return checked;
+
+  // Authority / caller must supply strikeKind; default human for harness-only calls.
+  const strikeKind = checked.intent.strikeKind === STRIKE_KIND.COMPUTER
+    ? STRIKE_KIND.COMPUTER
+    : STRIKE_KIND.HUMAN;
+  checked.intent.strikeKind = strikeKind;
 
   if (profile === SHIPPING_LOCAL_PROFILE || profile === 'shipping-local') {
     const policy = policyContext.shippingPolicy
@@ -218,9 +215,12 @@ export function describeShotPolicyBoundary() {
     version: SHOT_POLICY_BOUNDARY_VERSION,
     temporaryProfile: TEMPORARY_POLICY_PROFILE,
     shippingProfile: SHIPPING_LOCAL_PROFILE,
-    playerSubmits: 'ShotIntent (angle, power, english, timingOffset, call, strikeKind)',
-    sessionOwns: 'validation → policy → ResolvedPhysicalStrike → physics',
-    clientsMustNot: 'supply authoritative vx/vy or bypass difficulty/timing',
+    playerSubmits: 'ShotIntent (angle, power, english, timingOffset, call) — strikeKind ignored',
+    sessionOwns: 'strikeKind from players[].controller; validation → policy → strike → physics',
+    clientsMustNot: [
+      'supply authoritative vx/vy or bypass difficulty/timing',
+      'supply authoritative strikeKind (use players[].controller)'
+    ],
     presentationExcluded: [
       'aim drag frames',
       'meter animation',

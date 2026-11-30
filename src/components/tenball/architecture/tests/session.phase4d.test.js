@@ -141,7 +141,7 @@ function leaveBreak(harness, balls = rotationBalls()) {
 
 describe('Phase 4D contract & match format', () => {
   it('uses session contract 4d+/4e', () => {
-    assert.ok(['4d.1', '4e.1', '4f.1'].includes(SESSION_CONTRACT_VERSION));
+    assert.ok(['4d.1', '4e.1', '4f.1', '4f.2'].includes(SESSION_CONTRACT_VERSION));
   });
 
   it('normalizes shipping match formats', () => {

@@ -132,7 +132,7 @@ function eightBalls(overrides = {}) {
 
 describe('Phase 4C contract & retired bypass', () => {
   it('documents settle boundary and retired CLEAR bypass', () => {
-    assert.ok(['4c.1', '4d.1', '4e.1', '4f.1'].includes(SESSION_CONTRACT_VERSION));
+    assert.ok(['4c.1', '4d.1', '4e.1', '4f.1', '4f.2'].includes(SESSION_CONTRACT_VERSION));
     const b = describeSettleBoundary();
     assert.ok(b.version);
     assert.equal(b.temporaryBypassRetired, 'CLEAR_SETTLEMENT_HANDOFF');

@@ -77,7 +77,7 @@ function rotationBalls() {
 
 describe('Phase 4F.1 contract & decision log', () => {
   it('uses session contract 4f.1', () => {
-    assert.equal(SESSION_CONTRACT_VERSION, '4f.1');
+    assert.ok(['4f.1', '4f.2'].includes(SESSION_CONTRACT_VERSION));
   });
 
   it('documents approved BIH and shipping-local profiles', () => {

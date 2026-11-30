@@ -5,7 +5,7 @@
 import { createCommandEnvelope, COMMAND_TYPES } from '../contracts.js';
 import { createGameSession } from '../createGameSession.js';
 
-export const ADAPTER_CONTRACT_VERSION = '4f.1';
+export const ADAPTER_CONTRACT_VERSION = '4f.2';
 
 /**
  * Local-play session factory: explicitly opts into host restart.

@@ -1,6 +1,6 @@
 # Phase 4F.1 Completion Report — Shipping Behavior Parity
 
-**Status:** Complete — awaiting review (stop; no 4F.2)  
+**Status:** **Accepted** (`play-pool-arch-phase4f1-accepted`). StrikeKind trust hardened in 4F.2 kickoff.  
 **Date:** 2026-11-29  
 **Precondition:** Phase 4E accepted (`play-pool-arch-phase4e-accepted`); baseline **288** pass  
 **Contracts:** `SESSION_CONTRACT_VERSION = '4f.1'`

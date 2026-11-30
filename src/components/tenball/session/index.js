@@ -65,7 +65,7 @@ export { validateCuePlacement, CUE_PLACEMENT_VERSION } from './cuePlacementRules
 export { createEventBus } from './events.js';
 
 /**
- * Isolated adapters (Phase 4E). Do NOT wire into production SimplePoolGame until 4F.
+ * Isolated adapters (Phase 4E). Do NOT wire into production SimplePoolGame until 4F.3.
  * Import from `./adapters/index.js` for explicit isolation boundary.
  */
 export {
@@ -75,3 +75,17 @@ export {
   describeShippingVsSessionShotPolicy,
   ADAPTER_CONTRACT_VERSION
 } from './adapters/index.js';
+
+/**
+ * Isolated presentation bridge (Phase 4F.2). Do NOT wire into SimplePoolGame until 4F.3.
+ */
+export {
+  createPresentationBridge,
+  createRenderProjection,
+  createGameplayProjection,
+  mapEventToPresentation,
+  previewCuePlacement,
+  createAnimationScheduler,
+  describePresentationInventory,
+  PRESENTATION_BRIDGE_VERSION
+} from './bridge/index.js';

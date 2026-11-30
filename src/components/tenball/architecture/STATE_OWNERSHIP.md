@@ -1,10 +1,10 @@
 # Play Pool — Authoritative State Ownership Inventory
 
-**Phase:** 4F.1 (shipping-local policy + approved BIH/fault semantics; host still sole live production authority through 4F.4)  
+**Phase:** 4F.2 (isolated presentation bridge; host still sole live production authority through 4F.4)  
 **Date:** 2026-11-29  
 **Purpose:** Who owns each class of state. Phase 4 session collapses dual mirrors over 4A–4F.  
 **Host note:** `SimplePoolGame.jsx` is **4505** lines and still holds dual mirrors (tier B) until 4F.5.  
-**Session note:** Strike resolution may use `shipping-local` (injectable RNG) or `local-deterministic` (harness). Adapters not wired to production. Never dual-settle one live game.
+**Session note:** Bridge consumes snapshots/events/render table only. `players[].controller` owns strikeKind. Never dual-settle one live game.
 
 ---
 

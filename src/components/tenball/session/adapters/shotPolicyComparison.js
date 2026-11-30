@@ -2,7 +2,7 @@
  * Phase 4E/4F.1 — shipping vs session shot-execution policy comparison.
  */
 
-export const SHOT_POLICY_COMPARISON_VERSION = '4f.1';
+export const SHOT_POLICY_COMPARISON_VERSION = '4f.2';
 
 /**
  * Shipping source: SimplePoolGame.handleShoot + ShotTimingMeter + computerOpponent.
@@ -42,8 +42,15 @@ export function describeShippingVsSessionShotPolicy() {
       'BIH commit rejects overlaps (shipping lax) — intentional 4F.1',
       'Foul cue restore uses free-position search (shipping fixed 100,150) — intentional 4F.1'
     ],
+    strikeKindTrust: {
+      owner: 'players[].controller at session construction',
+      commandPayloadStrikeKind: 'stripped / ignored',
+      difficultyOwner: 'presentation meter params (skillLevel) → timingOffset input',
+      aimAssistanceOwner: 'presentation before intent.angle'
+    },
     adaptersMustNot: [
       'supply vx/vy as player intent',
+      'supply authoritative strikeKind',
       'bypass validateShotIntent / resolveStrikeFromIntent',
       'mutate table/rules directly',
       'double-apply planner aim error in strike policy'

@@ -199,14 +199,13 @@ export function createAiPlayerAdapter({
     }
 
     const intent = {
-      // Planner aim error already baked into aimAngle — strikeKind computer
-      // applies only handleShoot CPU jitter (no double planner miss).
+      // Planner aim error already baked into aimAngle.
+      // Computer strike jitter comes from trusted players[].controller === 'computer'.
       angle: plan.aimAngle,
       power: plan.power,
       english: plan.english ?? 0,
       englishDirection: plan.englishDirection ?? 90,
       timingOffset: 0,
-      strikeKind: 'computer',
       call: {
         ballId: plan.calledBall ?? null,
         pocketId: plan.calledPocket ?? null

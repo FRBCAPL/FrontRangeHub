@@ -46,8 +46,8 @@ function startMatch(session, payload = {}) {
 
 describe('Phase 4E contract & dual-authority ban', () => {
   it('documents adapter isolation until 4F', () => {
-    assert.ok(['4e.1', '4f.1'].includes(ADAPTER_CONTRACT_VERSION));
-    assert.ok(['4d.1', '4e.1', '4f.1'].includes(SESSION_CONTRACT_VERSION));
+    assert.ok(['4e.1', '4f.1', '4f.2'].includes(ADAPTER_CONTRACT_VERSION));
+    assert.ok(['4d.1', '4e.1', '4f.1', '4f.2'].includes(SESSION_CONTRACT_VERSION));
     const cmp = describeShippingVsSessionShotPolicy();
     assert.equal(cmp.sessionTemporary.suitableForProductionAuthority, false);
     assert.ok(

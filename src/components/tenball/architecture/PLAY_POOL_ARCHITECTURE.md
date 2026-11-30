@@ -1,15 +1,15 @@
 # Play Pool — Architecture Source of Truth
 
-**Status:** Phase **4F.1 complete** (shipping-local policy, BIH/fault decisions). **4F.2+ not authorized.**  
+**Status:** Phase **4F.2 complete** (isolated presentation bridge). **4F.3+ not authorized.**  
 **Last updated:** 2026-11-29  
-**Checkpoints:** `…` → `phase4e-accepted` → `phase4f1`  
+**Checkpoints:** `…` → `phase4f1-accepted` → `phase4f2`  
 **Host:** `SimplePoolGame.jsx` **4505** lines — **sole production authority through 4F.4**  
-**Session:** `shipping-local` + `local-deterministic` policies; adapters still **not** wired to production  
-**Run tests:** `npm run test:play-pool` from `FrontEnd/` (see `PHASE4F1_REPORT.md`)  
+**Session:** policies + adapters + `session/bridge/` (isolated; not wired to production)  
+**Run tests:** `npm run test:play-pool` from `FrontEnd/` (**320** pass at 4F.2)  
 **Engine / rules:** frozen SoTs — session orchestrates, does not replace  
-**Reports:** `PHASE4F1_REPORT.md`, `PHASE4F_CUTOVER_PROPOSAL.md`, `PHASE4E_ACCEPTANCE.md`  
-**Known gaps:** React bridge (4F.2); experimental cutover (4F.3); operator browser capture  
-**Next:** Authorize **4F.2 only** when ready  
+**Reports:** `PHASE4F2_REPORT.md`, `PHASE4F_CUTOVER_PROPOSAL.md`  
+**Known gaps:** experimental cutover (4F.3); **actual browser performance baseline** (prereq for 4F.3)  
+**Next:** Authorize **4F.3 only** when ready (after browser baseline)  
 **Dual authority:** forbidden — never settle one live game with both host and session
 
 This document is the permanent reference for Play Pool architecture. Future agents must follow it and must not invent a competing stack or skip phase gates.
@@ -117,8 +117,9 @@ GameSession controller (commands in → events + snapshots out)
 | **4C** | Atomic rules + table settlement | **ACCEPTED** |
 | **4D** | Decisions, game/match lifecycle | **ACCEPTED** |
 | **4E** | Human + AI command adapters (isolated) | **ACCEPTED** |
-| **4F.1** | Shipping-local policy, BIH, fault, browser baseline proc | **COMPLETE** — awaiting review |
-| **4F.2–4F.5** | Bridge → experimental → validate → default-on/cleanup | **Not authorized** |
+| **4F.1** | Shipping-local policy, BIH, fault, browser baseline proc | **ACCEPTED** |
+| **4F.2** | Isolated React presentation bridge | **COMPLETE** — awaiting review |
+| **4F.3–4F.5** | Experimental → validate → default-on/cleanup | **Not authorized** |
 | **5** | Reproducible sim + versioning + authority RNG | Approval required |
 | **6** | Serialization, restore, replay | Approval required |
 | **7** | Straight Pool | Expansion |
@@ -153,7 +154,8 @@ GameSession controller (commands in → events + snapshots out)
 | `PHASE4D_REPORT.md` / `PHASE4D_ACCEPTANCE.md` | Decisions + match lifecycle |
 | `PHASE4E_REPORT.md` / `PHASE4E_ACCEPTANCE.md` | Human + AI adapters (isolated) |
 | `PHASE4F_CUTOVER_PROPOSAL.md` | Cutover plan (approved; gated 4F.1–4F.5) |
-| `PHASE4F1_REPORT.md` / `PHASE4F1_BROWSER_BASELINE.md` | Shipping parity + browser baseline procedure |
+| `PHASE4F1_REPORT.md` / `PHASE4F1_ACCEPTANCE.md` / `PHASE4F1_BROWSER_BASELINE.md` | Shipping parity |
+| `PHASE4F2_REPORT.md` | Isolated presentation bridge |
 | `tests/` | Node regression / compliance harness |
 | `fixtures/` | Physics + Phase 3E golden outcome fixtures |
 

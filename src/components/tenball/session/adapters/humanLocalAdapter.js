@@ -57,11 +57,10 @@ export function createHumanLocalAdapter({ session, playerId, seat = null }) {
    * timingOffset may come from ShotTimingMeter; angle/power from UI.
    */
   function submitShotIntent(intent) {
-    return dispatch(COMMAND_TYPES.SUBMIT_SHOT_INTENT, {
-      ...intent,
-      // Human adapter default; harness may pass strikeKind:'computer' explicitly.
-      strikeKind: intent?.strikeKind === 'computer' ? 'computer' : 'human'
-    });
+    // strikeKind is derived by session from trusted players[].controller — do not send.
+    const { strikeKind: _drop, ...safe } = intent || {};
+    void _drop;
+    return dispatch(COMMAND_TYPES.SUBMIT_SHOT_INTENT, { ...safe });
   }
 
   function beginShot() {
