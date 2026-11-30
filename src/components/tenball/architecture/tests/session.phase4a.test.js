@@ -44,6 +44,7 @@ function playerCtx(id) {
 function startSession(discipline = 'tenball') {
   const session = createGameSession({
     discipline,
+    recoveryPolicy: { allowHostRestart: true },
     players: [
       { id: 'p1', seat: 1 },
       { id: 'p2', seat: 2 }

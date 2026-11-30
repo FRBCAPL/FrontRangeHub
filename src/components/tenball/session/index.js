@@ -53,4 +53,17 @@ export {
   resolveNextBreakerSeat,
   MATCH_LIFECYCLE_VERSION
 } from './matchLifecycle.js';
+export { validateCuePlacement, CUE_PLACEMENT_VERSION } from './cuePlacementRules.js';
 export { createEventBus } from './events.js';
+
+/**
+ * Isolated adapters (Phase 4E). Do NOT wire into production SimplePoolGame until 4F.
+ * Import from `./adapters/index.js` for explicit isolation boundary.
+ */
+export {
+  createLocalPlaySession,
+  createHumanLocalAdapter,
+  createAiPlayerAdapter,
+  describeShippingVsSessionShotPolicy,
+  ADAPTER_CONTRACT_VERSION
+} from './adapters/index.js';

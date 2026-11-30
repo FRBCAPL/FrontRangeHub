@@ -45,6 +45,7 @@ import {
   clonePhysicalTable,
   normalizeCue
 } from './physicalTable.js';
+import { validateCuePlacement } from './cuePlacementRules.js';
 import {
   createInFlightShot,
   stepFlightFrame,
@@ -100,8 +101,12 @@ export function createGameSession(config = {}) {
       breakerSeat: 1
     }),
     recoveryPolicy: {
-      /** Local play default: host may authorize restart. Competitive: set false. */
-      allowHostRestart: config.recoveryPolicy?.allowHostRestart !== false,
+      /**
+       * Restrictive default (Phase 4E): false.
+       * Local human adapter / createLocalPlaySession must opt in explicitly.
+       * Competitive adapters must not inherit restart privileges by accident.
+       */
+      allowHostRestart: config.recoveryPolicy?.allowHostRestart === true,
       /** ACK fault never implies restart permission */
       ackGrantsRestart: false
     },
@@ -614,12 +619,24 @@ export function createGameSession(config = {}) {
   function placeCue(payload) {
     const x = payload?.x;
     const y = payload?.y;
-    if (typeof x !== 'number' || typeof y !== 'number'
-      || !Number.isFinite(x) || !Number.isFinite(y)) {
+    const bih = Boolean(auth.table?.cueBall?.ballInHand);
+    const breakKitchen = auth.rules?.phase === 'break' && !bih;
+    const region = payload?.region
+      || auth.table?.cueBall?.region
+      || (breakKitchen ? 'kitchen' : (bih ? 'anywhere' : 'anywhere'));
+    const enforceKitchen = region === 'kitchen' || breakKitchen
+      || (bih && auth.table?.cueBall?.region === 'kitchen');
+    const checked = validateCuePlacement({
+      x,
+      y,
+      table: auth.table,
+      region: enforceKitchen ? 'kitchen' : 'anywhere'
+    });
+    if (!checked.ok) {
       return {
         ok: false,
         reason: REJECT_REASONS.INVALID_SCHEMA,
-        errors: ['place-cue-requires-finite-x-y']
+        errors: checked.errors
       };
     }
     auth.table = {
@@ -631,11 +648,16 @@ export function createGameSession(config = {}) {
         vx: 0,
         vy: 0,
         visible: true,
-        isMoving: false
+        isMoving: false,
+        ballInHand: false,
+        region: null
       })
     };
     bumpVersion();
-    bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, { kind: 'place-cue' });
+    bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, {
+      kind: 'place-cue',
+      region: enforceKitchen ? 'kitchen' : 'anywhere'
+    });
     return { ok: true, events: ['place-cue'] };
   }
 

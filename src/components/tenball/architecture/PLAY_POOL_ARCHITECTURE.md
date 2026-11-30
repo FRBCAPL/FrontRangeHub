@@ -1,15 +1,16 @@
 # Play Pool — Architecture Source of Truth
 
-**Status:** Phase **4D complete** (decisions, game/match lifecycle). 4E+ require approval.  
+**Status:** Phase **4E complete** (human + AI adapters, isolated). Awaiting review — **no 4F**.  
 **Last updated:** 2026-11-29  
-**Checkpoints:** `…` → `phase4c-accepted` → `phase4d`  
+**Checkpoints:** `…` → `phase4d-accepted` → `phase4e`  
 **Host:** `SimplePoolGame.jsx` **4505** lines (production settle still here until 4F)  
-**Session:** `tenball/session/` — physics, settle, decisions, match progression (Node-complete matches)  
-**Run tests:** `npm run test:play-pool` from `FrontEnd/` (**272** pass at 4D)  
+**Session:** `tenball/session/` + `session/adapters/` — headless matches; adapters **not** wired to production  
+**Run tests:** `npm run test:play-pool` from `FrontEnd/` (**288** pass at 4E)  
 **Engine / rules:** frozen SoTs — session orchestrates, does not replace  
-**Reports:** `PHASE4C_ACCEPTANCE.md`, `PHASE4D_REPORT.md`, `PHASE4_SESSION_PROPOSAL.md`  
-**Known gaps:** temporary strike policy; human/AI adapters (4E); React cutover (4F)  
-**Next:** Phase **4E** (human + AI command integration) — awaiting approval
+**Reports:** `PHASE4E_REPORT.md`, `PHASE4F_CUTOVER_PROPOSAL.md`, `PHASE4_SESSION_PROPOSAL.md`  
+**Known gaps:** temporary `local-deterministic` strike policy (no shipping jitter); React cutover (4F)  
+**Next:** Phase **4F** (production cutover) — **not authorized**  
+**Dual authority:** forbidden — never settle one live game with both host and session
 
 This document is the permanent reference for Play Pool architecture. Future agents must follow it and must not invent a competing stack or skip phase gates.
 
@@ -45,25 +46,27 @@ Play Pool is evolving from instructional browser games into a **commercial multi
 
 ---
 
-## 3. Current architecture (as of Phase 4D)
+## 3. Current architecture (as of Phase 4E)
 
 ```
 TenBallTutorial / GameModeSelector / admin / visits
         │
         ▼
-SimplePoolGame.jsx  ← production UI + rAF + settle (unchanged through 4D)
+SimplePoolGame.jsx  ← production UI + rAF + settle (unchanged through 4E)
         │
         ├── Canvas 2D render
         ├── engine/poolPhysics.js     ← frozen (also driven by session in Node)
         ├── rules/                    ← frozen SoT
-        ├── session/                  ← 4A–4D: shot + settle + decisions + match
-        │     intent → physics → settle → decisions → game/match progression
+        ├── session/                  ← 4A–4D authority core
+        │     intent → physics → settle → decisions → game/match
+        ├── session/adapters/         ← 4E human + AI → dispatch (isolated harness/tests)
         ├── matchFormat.js            ← reused by session match lifecycle
+        ├── computerOpponent.js       ← planner reused by AI adapter (strategy unchanged)
         ├── eightBallLogic.js / onePocketLogic.js (placement helpers)
         └── policy / AI / constants
 ```
 
-**Progress:** Session can run **complete headless games and matches** (including decisions). Human/AI adapters are **4E**. See `PHASE4D_REPORT.md`.
+**Progress:** Isolated adapters translate human/AI intent into the same commands. Production path **unchanged**. See `PHASE4E_REPORT.md`. Cutover plan: `PHASE4F_CUTOVER_PROPOSAL.md`.
 
 ---
 
@@ -110,8 +113,11 @@ GameSession controller (commands in → events + snapshots out)
 | **3D** | One Pocket extraction | **ACCEPTED** |
 | **3E** | Cross-discipline parity; retire legacy settle | **ACCEPTED** |
 | **4A** | Session skeleton, commands, events, Node tests | **ACCEPTED** |
-| **4B** | Shot lifecycle + headless physics coordination | **COMPLETE** |
-| **4C–4F** | Atomic settle → match → AI → React | Approval required per subphase |
+| **4B** | Shot lifecycle + headless physics coordination | **ACCEPTED** |
+| **4C** | Atomic rules + table settlement | **ACCEPTED** |
+| **4D** | Decisions, game/match lifecycle | **ACCEPTED** |
+| **4E** | Human + AI command adapters (isolated) | **COMPLETE** — awaiting review |
+| **4F** | Production React cutover | **Not authorized** |
 | **5** | Reproducible sim + versioning + authority RNG | Approval required |
 | **6** | Serialization, restore, replay | Approval required |
 | **7** | Straight Pool | Expansion |
@@ -141,7 +147,11 @@ GameSession controller (commands in → events + snapshots out)
 | `STATE_OWNERSHIP.md` | Authoritative ownership inventory |
 | `PHASE4_SESSION_PROPOSAL.md` | Session controller (approved + refinements) |
 | `PHASE4A_REPORT.md` / `PHASE4A_ACCEPTANCE.md` | Session skeleton + acceptance |
-| `PHASE4B_REPORT.md` | Shot lifecycle + physics coordination |
+| `PHASE4B_REPORT.md` / `PHASE4B_ACCEPTANCE.md` | Shot lifecycle + physics coordination |
+| `PHASE4C_REPORT.md` / `PHASE4C_ACCEPTANCE.md` | Atomic settle |
+| `PHASE4D_REPORT.md` / `PHASE4D_ACCEPTANCE.md` | Decisions + match lifecycle |
+| `PHASE4E_REPORT.md` / `PHASE4E_ACCEPTANCE.md` | Human + AI adapters (isolated) |
+| `PHASE4F_CUTOVER_PROPOSAL.md` | Production cutover plan (**not authorized**) |
 | `tests/` | Node regression / compliance harness |
 | `fixtures/` | Physics + Phase 3E golden outcome fixtures |
 

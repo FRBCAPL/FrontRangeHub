@@ -52,6 +52,7 @@ function boot(discipline = 'nineball', matchFormat = { type: 'race', length: 2, 
   const session = createGameSession({
     discipline,
     matchFormat,
+    recoveryPolicy: { allowHostRestart: true },
     players: [{ id: 'p1', seat: 1 }, { id: 'p2', seat: 2 }]
   });
   const payload = {
@@ -139,8 +140,8 @@ function leaveBreak(harness, balls = rotationBalls()) {
 }
 
 describe('Phase 4D contract & match format', () => {
-  it('uses 4d.1 contract', () => {
-    assert.equal(SESSION_CONTRACT_VERSION, '4d.1');
+  it('uses session contract 4d+/4e', () => {
+    assert.ok(['4d.1', '4e.1'].includes(SESSION_CONTRACT_VERSION));
   });
 
   it('normalizes shipping match formats', () => {

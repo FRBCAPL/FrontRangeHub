@@ -1,10 +1,10 @@
 # Play Pool — Authoritative State Ownership Inventory
 
-**Phase:** 4D (session decisions + match lifecycle landed; production host still mirrors until 4F)  
+**Phase:** 4E (human/AI adapters isolated; production host still sole live authority until 4F)  
 **Date:** 2026-11-29  
 **Purpose:** Who owns each class of state. Phase 4 session collapses dual mirrors over 4A–4F.  
 **Host note:** `SimplePoolGame.jsx` is **4505** lines and still holds dual mirrors (tier B) until 4F.  
-**Session note:** `tenball/session/` is Node-authoritative for shots, settle, decisions, and match progression; React production path unchanged.
+**Session note:** `tenball/session/` is Node-authoritative for harness/tests; `session/adapters/` translate human/AI to `dispatch`. **Production React path unchanged.** Never dual-settle one live game.
 
 ---
 
@@ -19,7 +19,7 @@
 | **D — Presentation** | Tips, splash, cards, canvas, aim drag | Must not invent outcomes; not every pointer move is a command |
 | **E — Match shell UI** | Play-again votes, visits, admin | Outside or via session commands (4D+) |
 
-**AI:** may read snapshots and simulate on copies; must not mutate authority except by `dispatch`.
+**AI / human adapters (4E):** may read snapshots; AI may simulate on copies; both mutate authority **only** via `dispatch` + trusted actor context from the adapter. Presentation aim/meter/drag is tier D until a command commits.
 
 ---
 
