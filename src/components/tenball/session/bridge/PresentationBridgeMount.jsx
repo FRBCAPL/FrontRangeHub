@@ -3,6 +3,10 @@
  *
  * NOT imported by SimplePoolGame / TenBallTutorial (4F.3 cutover only).
  * Safe under StrictMode: dispose on cleanup; generation prevents stale control.
+ *
+ * Render vs gameplay:
+ * - onGameplay → React state (scoreboard / decisions / coaching) — stateVersion gated
+ * - onRender → DOM/canvas refs only — must NOT setState every physics frame
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { createPresentationBridge } from './createPresentationBridge.js';
@@ -23,10 +27,20 @@ export default function PresentationBridgeMount({
   onBridge = null
 }) {
   const [gameplay, setGameplay] = useState(null);
-  const [renderTick, setRenderTick] = useState(0);
   const [lastPlan, setLastPlan] = useState(null);
   const bridgeRef = useRef(null);
-  const renderRef = useRef(null);
+  const renderTickElRef = useRef(null);
+  const ballsElRef = useRef(null);
+  const renderCountRef = useRef(0);
+  const onBridgeRef = useRef(onBridge);
+  onBridgeRef.current = onBridge;
+
+  // Stabilize names by value so parent inline objects do not remount the bridge.
+  const namesKey = JSON.stringify(names || {});
+  const namesStableRef = useRef(names || {});
+  if (JSON.stringify(namesStableRef.current) !== namesKey) {
+    namesStableRef.current = names || {};
+  }
 
   useEffect(() => {
     if (!session) return undefined;
@@ -35,18 +49,25 @@ export default function PresentationBridgeMount({
       session,
       humanAdapter,
       aiAdapter,
-      names,
+      names: namesStableRef.current,
       onGameplay: (proj) => {
         if (!cancelled) setGameplay(proj);
       },
       onRender: (proj) => {
-        renderRef.current = proj;
-        if (!cancelled) setRenderTick((n) => n + 1);
+        // High-frequency path: mutate DOM text only — no React setState.
+        renderCountRef.current += 1;
+        if (renderTickElRef.current) {
+          renderTickElRef.current.textContent = String(renderCountRef.current);
+          renderTickElRef.current.setAttribute('data-render-tick', String(renderCountRef.current));
+        }
+        if (ballsElRef.current) {
+          const n = proj?.balls?.length ?? '—';
+          ballsElRef.current.textContent = String(n);
+        }
       },
       onPresentation: (plan) => {
         if (!cancelled) setLastPlan(plan);
       },
-      // Node-safe: no browser rAF required for mount smoke
       rafOpts: {
         raf: typeof requestAnimationFrame === 'function'
           ? requestAnimationFrame.bind(globalThis)
@@ -57,23 +78,26 @@ export default function PresentationBridgeMount({
       }
     });
     bridgeRef.current = bridge;
-    if (typeof onBridge === 'function') onBridge(bridge);
+    // Ref callback — do not put onBridge in effect deps (avoids remount loops).
+    if (typeof onBridgeRef.current === 'function') onBridgeRef.current(bridge);
 
     return () => {
       cancelled = true;
       bridge.dispose();
       if (bridgeRef.current === bridge) bridgeRef.current = null;
     };
-  }, [session, humanAdapter, aiAdapter, names, onBridge]);
-
-  const balls = renderRef.current?.balls?.length ?? gameplay?.match?.gameId ?? '—';
+  }, [session, humanAdapter, aiAdapter, namesKey]);
 
   return (
-    <div data-play-pool-bridge="isolated" data-render-tick={renderTick}>
+    <div data-play-pool-bridge="isolated">
       <p data-testid="bridge-lifecycle">{gameplay?.lifecycle || 'idle'}</p>
       <p data-testid="bridge-discipline">{gameplay?.discipline || ''}</p>
-      <p data-testid="bridge-balls">{String(balls)}</p>
+      <p data-testid="bridge-balls" ref={ballsElRef}>
+        {gameplay?.match?.gameId ?? '—'}
+      </p>
+      <p data-testid="bridge-render-tick" ref={renderTickElRef} data-render-tick="0">0</p>
       <p data-testid="bridge-plan">{lastPlan?.kind || ''}</p>
+      <p data-testid="bridge-session">{gameplay?.sessionId || ''}</p>
     </div>
   );
 }

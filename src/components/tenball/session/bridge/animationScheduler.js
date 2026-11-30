@@ -14,6 +14,7 @@ export const ANIMATION_SCHEDULER_VERSION = '4f.2';
  */
 export function createAnimationScheduler({
   session,
+  ownerId = null,
   onFrame = null,
   getRenderProjection = null,
   raf = globalThis.requestAnimationFrame?.bind(globalThis),
@@ -27,11 +28,12 @@ export function createAnimationScheduler({
   let running = false;
   let handle = null;
   let frames = 0;
+  const stepOwnerId = ownerId || `anim_${Math.random().toString(36).slice(2, 10)}`;
 
   function tick() {
     handle = null;
     if (disposed || !running) return;
-    const result = session.stepPhysicsFrame();
+    const result = session.stepPhysicsFrame({ ownerId: stepOwnerId });
     frames += 1;
     if (typeof onFrame === 'function') {
       try {
@@ -61,13 +63,19 @@ export function createAnimationScheduler({
     if (snap.lifecycle !== 'shot_in_flight') {
       return { ok: false, reason: 'not-in-flight' };
     }
+    if (typeof session.claimAnimationOwner === 'function') {
+      const claimed = session.claimAnimationOwner(stepOwnerId);
+      if (!claimed.ok) {
+        return { ok: false, reason: claimed.reason || 'claim-failed', errors: claimed.errors };
+      }
+    }
     running = true;
     if (typeof raf === 'function') {
       handle = raf(tick);
     } else {
       handle = setTimeout(tick, 0);
     }
-    return { ok: true };
+    return { ok: true, ownerId: stepOwnerId };
   }
 
   function stop() {
@@ -80,6 +88,9 @@ export function createAnimationScheduler({
       }
       handle = null;
     }
+    if (typeof session.releaseAnimationOwner === 'function') {
+      session.releaseAnimationOwner(stepOwnerId);
+    }
   }
 
   function dispose() {
@@ -89,6 +100,7 @@ export function createAnimationScheduler({
 
   return {
     version: ANIMATION_SCHEDULER_VERSION,
+    ownerId: stepOwnerId,
     start,
     stop,
     dispose,

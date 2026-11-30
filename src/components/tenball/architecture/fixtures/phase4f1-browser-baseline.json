@@ -1,43 +1,87 @@
 {
   "version": "4f.1",
-  "status": "awaiting-operator-capture",
+  "status": "captured",
   "environment": {
-    "hardware": null,
-    "os": null,
-    "browser": null,
-    "refreshHz": null,
-    "viewport": null,
-    "build": "dev",
-    "commit": null,
-    "capturedAt": null
+    "hardware": "Windows desktop (operator machine); exact CPU/GPU not queried",
+    "os": "Windows 10 (10.0.19045)",
+    "browser": "Cursor embedded Chromium 150 / Electron 43.8.4 (not standalone Chrome)",
+    "refreshHz": 60,
+    "viewport": "909x435 @1x DPR",
+    "build": "dev (vite npm run dev)",
+    "commit": "d173634bd",
+    "capturedAt": "2026-11-30T07:51:53.770Z",
+    "url": "http://localhost:5173/#/play-pool",
+    "discipline": "9-ball",
+    "measurementMethod": "requestAnimationFrame delta sampling via CDP Runtime.evaluate (not DevTools Performance panel export)"
   },
   "scenarios": {
     "idleAiming": {
-      "medianFrameMs": null,
-      "p95FrameMs": null,
-      "longFramesOver33": null,
-      "longFramesOver50": null
+      "medianFrameMs": 16.7,
+      "p95FrameMs": 16.8,
+      "meanFrameMs": 16.68,
+      "longFramesOver33": 0,
+      "longFramesOver50": 0,
+      "sampleFrames": 479,
+      "durationApproxSec": 8
     },
     "fullRackBreak": {
-      "medianFrameMs": null,
-      "p95FrameMs": null,
-      "shotDurationMs": null,
-      "reactRenders": null
+      "medianFrameMs": 16.8,
+      "p95FrameMs": 33.5,
+      "meanFrameMs": 25.61,
+      "longFramesOver33": 129,
+      "longFramesOver50": 7,
+      "shotDurationMs": 6751,
+      "sampleFrames": 275,
+      "powerPercent": 50,
+      "notes": "Real shipping SimplePoolGame break via Lock aim → Shoot → Strike (pointerup). Power remained 50% (max-power UI not driven). Not a soft cut — full rack break physics at medium power."
     },
     "softCut": {
-      "medianFrameMs": null,
-      "p95FrameMs": null,
-      "shotDurationMs": null
+      "medianFrameMs": 16.8,
+      "p95FrameMs": 33.5,
+      "meanFrameMs": 25.22,
+      "longFramesOver33": 119,
+      "longFramesOver50": 4,
+      "shotDurationMs": 6279,
+      "sampleFrames": 258,
+      "powerPercent": 50,
+      "notes": "Post-break ordinary shot after dismissing Push Out with Shoot Normally."
     },
     "repeatedGames": {
-      "runs": 5,
+      "runs": 0,
       "heapDeltaApproxMb": null,
-      "notes": null
+      "notes": "Not measured this capture (heap snapshots unavailable in automation)."
     },
     "mobile": {
       "available": false,
-      "notes": null
+      "notes": "Not measured."
+    },
+    "reactRenders": {
+      "idleAiming": null,
+      "fullRackBreak": null,
+      "notes": "React Profiler extension not available in embedded browser; not fabricated."
     }
   },
-  "notes": "Compare like-for-like in Phase 4F.4 against session-driven experimental path. See PHASE4F1_BROWSER_BASELINE.md."
+  "isolatedHarness": {
+    "url": "http://localhost:5173/#/play-pool/bridge-harness",
+    "capturedAt": "2026-11-30T07:48:30.298Z",
+    "results": {
+      "bridgeReadyOnce": true,
+      "startMatch": "ok life=rack_active",
+      "shot": "ok life=shot_in_flight then settled",
+      "animationOwnerClaimed": true,
+      "renderTicksDuringShot": 254,
+      "shotDurationMs": 4260.2,
+      "presentationPlan": "game-terminal",
+      "dispose": "gen=1 humanAlive=true",
+      "log": [
+        "bridge ready gen=0 disposed=false session=sess_1796024859578_0e3qroe",
+        "START_MATCH ok=true life=rack_active v=1",
+        "SHOT ok=true life=shot_in_flight animStart=false owner=bridge_sess_1796024859578_0e3qroe_w1sv86x",
+        "SHOT settled life=match_complete durationMs=4260.2 renderTicks=254",
+        "bridge disposed gen=1 humanAlive=true"
+      ],
+      "notes": "animStart=false because SHOT_BEGAN already started the scheduler (owner claimed). Animation still ran (254 rAF render ticks). Remount spam fixed (single bridge ready)."
+    }
+  },
+  "notes": "Compare like-for-like in Phase 4F.4 against session-driven experimental path. This capture used the Cursor IDE browser (Electron), a small viewport, and 50% power — re-run on desktop Chrome at full viewport before treating numbers as final operator acceptance."
 }

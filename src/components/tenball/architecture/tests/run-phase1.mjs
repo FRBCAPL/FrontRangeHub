@@ -27,7 +27,8 @@ const tests = [
   'session.phase4d.test.js',
   'session.phase4e.test.js',
   'session.phase4f1.test.js',
-  'session.phase4f2.test.js'
+  'session.phase4f2.test.js',
+  'session.phase4f2.gate.test.js'
 ].map((f) => join(dir, f));
 
 const unit = spawnSync(process.execPath, ['--test', ...tests], { stdio: 'inherit' });

@@ -82,6 +82,8 @@ export function createGameSession(config = {}) {
   let shotSeq = 0;
   let matchSeq = 0;
   let settleGate = false;
+  /** Exactly one animation stepper may advance physics for this session. */
+  let animationOwnerId = null;
   let decisionGate = false;
 
   const sessionId = config.sessionId || `sess_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
@@ -1068,16 +1070,58 @@ export function createGameSession(config = {}) {
   }
 
   /**
+   * Claim exclusive animation stepping for this session (bridge / host rAF).
+   * Prevents two PresentationBridge instances from advancing the same match.
+   */
+  function claimAnimationOwner(ownerId) {
+    if (ownerId == null || ownerId === '') {
+      return { ok: false, reason: 'missing-owner-id' };
+    }
+    if (animationOwnerId != null && animationOwnerId !== ownerId) {
+      return {
+        ok: false,
+        reason: 'animation-owner-held',
+        errors: [`held-by-${animationOwnerId}`]
+      };
+    }
+    animationOwnerId = ownerId;
+    return { ok: true, ownerId };
+  }
+
+  function releaseAnimationOwner(ownerId) {
+    if (animationOwnerId === ownerId) {
+      animationOwnerId = null;
+      return { ok: true };
+    }
+    return {
+      ok: false,
+      reason: 'not-owner',
+      errors: [`held-by-${animationOwnerId}`]
+    };
+  }
+
+  /**
    * Incremental physics step (same simulateFrame path as headless).
    * Scheduling API — not a networked player command.
+   * When an animation owner is claimed, only that owner may step.
    */
-  function stepPhysicsFrame() {
+  function stepPhysicsFrame(opts = {}) {
     if (auth.lifecycle !== SESSION_LIFECYCLE.SHOT_IN_FLIGHT || !auth.activeFlight) {
       return {
         ok: false,
         reason: REJECT_REASONS.INVALID_LIFECYCLE,
         errors: ['no-active-flight']
       };
+    }
+    if (animationOwnerId != null) {
+      const caller = opts.ownerId;
+      if (caller !== animationOwnerId) {
+        return {
+          ok: false,
+          reason: 'animation-owner-mismatch',
+          errors: [`expected-${animationOwnerId}`, `got-${caller}`]
+        };
+      }
     }
     const stepped = stepFlightFrame(auth.activeFlight);
     if (!stepped.ok) {
@@ -1111,6 +1155,14 @@ export function createGameSession(config = {}) {
         ok: false,
         reason: REJECT_REASONS.INVALID_LIFECYCLE,
         errors: ['no-active-flight']
+      };
+    }
+    // Reject dual advancement while a bridge/rAF owner is animating.
+    if (animationOwnerId != null && !opts.forceBypassAnimationOwner) {
+      return {
+        ok: false,
+        reason: 'animation-owner-held',
+        errors: [`held-by-${animationOwnerId}`]
       };
     }
     const t0 = performance.now();
@@ -1273,6 +1325,9 @@ export function createGameSession(config = {}) {
     /** Physics scheduling (server/local) — not player command envelopes */
     stepPhysicsFrame,
     runPhysicsUntilRest,
+    claimAnimationOwner,
+    releaseAnimationOwner,
+    getAnimationOwnerId: () => animationOwnerId,
     /**
      * Lightweight read-only table for Canvas (flight positions while animating).
      * Not a deep authority snapshot — bridge must not mutate returned objects.

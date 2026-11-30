@@ -91,6 +91,7 @@ import FloatingLogos from './components/FloatingLogos';
 import TenBallTutorial from './components/TenBallTutorial';
 import SimplePoolGame from './components/tenball/SimplePoolGame';
 import PlayPoolAdminPage from './components/tenball/admin/PlayPoolAdminPage';
+import BridgeHarnessPage from './components/tenball/session/bridge/BridgeHarnessPage';
 import MobileTestPage from './components/MobileTestPage';
 import AppHub from '@apps/hub/frontend/src/components/hub/AppHub';
 import LoggedOutHub from '@apps/hub/frontend/src/components/hub/LoggedOutHub';
@@ -1171,6 +1172,11 @@ function AppContent() {
                   <Navigate to="/play-pool" replace />
                 )
               }
+            />
+            {/* Dev/verification only — isolated presentation bridge (Phase 4F.2/4F.3 gate) */}
+            <Route
+              path="/play-pool/bridge-harness"
+              element={<BridgeHarnessPage />}
             />
             <Route
               path="/mobile-test"

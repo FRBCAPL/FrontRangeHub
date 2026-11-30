@@ -78,8 +78,11 @@ export function createPresentationBridge({
     return proj;
   }
 
+  const bridgeOwnerId = `bridge_${session.getSnapshot().sessionId}_${Math.random().toString(36).slice(2, 9)}`;
+
   const scheduler = createAnimationScheduler({
     session,
+    ownerId: bridgeOwnerId,
     getRenderProjection: getRender,
     onFrame: (proj) => {
       if (disposed) return;
@@ -90,6 +93,7 @@ export function createPresentationBridge({
           /* isolate */
         }
       }
+      // Do NOT publishGameplay here — physics frames must not thrash React UI tree.
     },
     ...rafOpts
   });
@@ -131,6 +135,12 @@ export function createPresentationBridge({
       || ev.type === SESSION_EVENT_TYPES.SETTLEMENT_FAULT) {
       scheduler.stop();
     }
+
+    // High-frequency physics ticks: Canvas via onRender only — never force gameplay UI.
+    if (ev.type === SESSION_EVENT_TYPES.PHYSICS_STEPPED) {
+      return;
+    }
+
     const mapped = mapEventToPresentation({ event: ev, snapshot: snap, names });
     emitPlans(mapped);
     publishGameplay(true);
@@ -228,23 +238,11 @@ export function createPresentationBridge({
     disposed = true;
     generation += 1;
     scheduler.dispose();
+    // Cancel in-flight AI presentation work, but do NOT dispose parent-owned
+    // adapters — StrictMode remounts would permanently kill shared adapters.
     if (aiAdapter && typeof aiAdapter.cancelPending === 'function') {
       try {
         aiAdapter.cancelPending();
-      } catch {
-        /* ignore */
-      }
-    }
-    if (aiAdapter && typeof aiAdapter.dispose === 'function') {
-      try {
-        aiAdapter.dispose();
-      } catch {
-        /* ignore */
-      }
-    }
-    if (humanAdapter && typeof humanAdapter.dispose === 'function') {
-      try {
-        humanAdapter.dispose();
       } catch {
         /* ignore */
       }
