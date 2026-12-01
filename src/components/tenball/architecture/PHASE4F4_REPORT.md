@@ -1,10 +1,10 @@
 # Phase 4F.4 — Cross-Discipline Validation & Performance
 
-**Status:** **In progress — awaiting operator gameplay acceptance** (engineering handoff; stop at operator gate)  
+**Status:** **Accepted** (operator 2026-12-01 — gameplay satisfactory; no outstanding issues)  
 **Kickoff:** 2026-12-01  
 **Prerequisite:** Phase 4F.3 **Accepted** (`PHASE4F3_REPORT.md`)  
-**Default authority:** still **Legacy** (no production default change)  
-**Suite:** see §14 after latest run (`npm run test:play-pool`)  
+**Default authority after acceptance:** Session via **4F.5 step 1** (see `PHASE4F5_REPORT.md`); legacy retained as rollback  
+**Suite:** see §14 / latest `npm run test:play-pool`  
 **New coverage:** `session.phase4f4.test.js` + `session.phase4f4.perf.test.js` + `session.phase4f4.render.test.js` + `session.phase4f4.harness.test.js`  
 **Operator handoff:** `OPERATOR_HANDOFF_4F4.md`  
 **Browser baseline (preserve):** `fixtures/phase4f1-browser-baseline.json`  
@@ -12,9 +12,9 @@
 **Session browser capture:** `fixtures/phase4f4-browser-session.json` (post-integration-fix Phase A; single sample)  
 **Harness routes (DEV or admin gated):** `#/play-pool/benchmark-harness` · `#/play-pool/decision-harness` · `#/play-pool/lifecycle-harness`  
 **Measurement boundaries:** `fixtures/phase4f4-perf-boundaries.md`  
-**Benchmark classes:** isolated session harness ≠ full `#/play-pool` integration; matched legacy Phase A **required** for definitive comparison  
-**Git checkpoint:** see §13; existing `play-pool-arch-phase4f3` tag **not moved**  
-**4F.5:** **Not authorized**
+**Perf note:** Controlled multi-run matched Chrome comparison **incomplete** — not marked passed; uncertainty accepted for reversible cutover  
+**Git checkpoint:** see §13; tag `play-pool-arch-phase4f4-accepted`  
+**4F.5:** **Authorized staged** (default-on first; legacy removal later)
 
 ---
 
@@ -284,21 +284,20 @@ Provide when F4-1 soft-cut / remaining presentation items are ready (0/11 still 
 
 ---
 
-## 11. Acceptance (4F.4 gate) — not met
+## 11. Acceptance (4F.4 gate) — met
 
-- [ ] Checklist signed (applicable rows)  
-- [ ] Perf deltas documented; soft-cut captured; no unexplained multi-frame stalls  
+- [x] Operator gameplay satisfactory (four disciplines + further play; no outstanding issues)  
+- [ ] Controlled multi-run Chrome perf — **incomplete** (documented; not claimed passed)  
 - [x] Rollback drill verified (new match → legacy)  
-- [ ] Production-blocking integration defects resolved  
-- [ ] **Explicit written approval** to enter **4F.5**
-
-**Until then:** experimental flag stays **off** by default. **Do not start 4F.5.**
+- [x] No production-blocking gameplay defects reported  
+- [x] **Explicit written approval** to enter **4F.5** (staged)
 
 ---
 
-## 12. Restrictions
+## 12. Restrictions (post-acceptance)
 
-No default-on · no legacy host deletion · no mid-match engine switch · no dual settle · no physics retune · no AI redesign · no UI redesign · no CSI “fixes” · no Phase 5.
+No mid-match engine switch · no dual settle · no physics retune · no AI redesign · no UI redesign · no CSI “fixes” · no Phase 5.  
+4F.5 step 1 may default-on session; **legacy host deletion waits** for explicit stability approval.
 
 ---
 
@@ -335,7 +334,6 @@ No default-on · no legacy host deletion · no mid-match engine switch · no dua
 
 **Suite:** see latest `npm run test:play-pool`  
 **Operator doc:** `OPERATOR_HANDOFF_4F4.md` (play-focused; optional one-click perf)  
-**Engineering blockers for acceptance?** None known — feel/coaching/decisions/match progression are operator.  
-**4F.4 accepted?** No (needs your play sign-off)  
-**4F.5 authorized?** No  
-**Legacy remains production default.**
+**4F.4 accepted?** Yes  
+**4F.5 authorized?** Yes — staged (default-on; legacy retained until step 2)  
+**Phase 5?** No

@@ -30,14 +30,14 @@ import {
 import { applyPresentationPlan } from '../../session/host/applyPresentationPlan.js';
 import { SESSION_LIFECYCLE } from '../../session/contracts.js';
 
-describe('Phase 4F.3 — experimental engine selection', () => {
-  it('defaults off', () => {
-    assert.equal(isExperimentalSessionEngineEnabled({}), false);
+describe('Phase 4F.3 — engine selection (updated 4F.5 default-on)', () => {
+  it('defaults on (session); explicit false selects legacy rollback', () => {
+    assert.equal(isExperimentalSessionEngineEnabled({}), true);
     assert.equal(isExperimentalSessionEngineEnabled({ experimentalSessionEngine: false }), false);
-    assert.equal(latchEngineModeForNewMatch({}), ENGINE_MODE_LEGACY);
+    assert.equal(latchEngineModeForNewMatch({}), ENGINE_MODE_SESSION);
   });
 
-  it('latches session mode only when explicitly enabled', () => {
+  it('latches session mode when enabled (default path)', () => {
     assert.equal(
       latchEngineModeForNewMatch({ experimentalSessionEngine: true }),
       ENGINE_MODE_SESSION
@@ -47,8 +47,9 @@ describe('Phase 4F.3 — experimental engine selection', () => {
   it('documents enable/disable paths', () => {
     const d = describeExperimentalEngineControl();
     assert.equal(d.version, EXPERIMENTAL_ENGINE_VERSION);
-    assert.equal(d.default, ENGINE_MODE_LEGACY);
+    assert.equal(d.default, ENGINE_MODE_SESSION);
     assert.equal(d.midMatchSwitch, false);
+    assert.equal(d.legacyCodeRetained, true);
     assert.match(d.enablePath, /Admin/i);
   });
 });

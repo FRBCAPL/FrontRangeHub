@@ -27,8 +27,8 @@ export default function PlayPoolAdminSettings({ settings }) {
     setPlayPoolAdminSettings({ experimentalSessionEngine: checked });
     setStatus(
       checked
-        ? 'Experimental session engine ON for the next new match only.'
-        : 'Experimental session engine OFF — new matches use legacy.'
+        ? 'Session engine ON (production default) for the next new match.'
+        : 'Legacy rollback ON — new matches use the legacy engine. Re-enable session when ready.'
     );
   };
 
@@ -61,18 +61,18 @@ export default function PlayPoolAdminSettings({ settings }) {
 
       <label className={styles.row}>
         <span className={styles.rowLabel}>
-          <strong>Experimental session engine</strong>
+          <strong>Session engine (production default)</strong>
           <span>
-            Use the new GameSession architecture for the next match. Disabled by default.
-            Ordinary players are unaffected. Applies only when starting a new match — never mid-match.
-            Turn off and start a new match to roll back to legacy.
+            GameSession is the default for new matches. Uncheck to use the temporary legacy
+            rollback engine. Applies only when starting a new match — never mid-match.
+            Legacy code is retained until a later 4F.5 cleanup step.
           </span>
         </span>
         <input
           className={styles.toggle}
           type="checkbox"
           data-testid="admin-experimental-session-engine"
-          checked={settings.experimentalSessionEngine === true}
+          checked={settings.experimentalSessionEngine !== false}
           onChange={(event) => saveExperimentalEngine(event.target.checked)}
         />
       </label>

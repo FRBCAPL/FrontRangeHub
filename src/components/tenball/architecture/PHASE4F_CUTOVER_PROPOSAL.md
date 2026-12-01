@@ -1,11 +1,11 @@
 # Phase 4F Production Cutover Proposal
 
-**Status:** Architecturally **approved**. **4F.1–4F.3 accepted** — **4F.4 in progress (not accepted)**. Do not start 4F.5 until signed.  
-**Date:** 2026-11-30 (proposal) / 2026-12-01 (4F.4 engineering)  
-**Prerequisite:** Phase 4F.2 gate + browser baseline + 4F.3 operator accept  
-**Baseline tests:** **399** pass mid–4F.4 (see `PHASE4F3_REPORT.md`, `PHASE4F4_REPORT.md`)  
-**Host:** `SimplePoolGame.jsx` — default live authority; session via admin experimental flag  
-**Session:** policies + adapters + bridge + `session/host/` (4F.3 experimental)
+**Status:** Architecturally **approved**. **4F.1–4F.4 accepted**. **4F.5 step 1 (default-on) authorized** — legacy retention until stability.  
+**Date:** 2026-11-30 (proposal) / 2026-12-01 (4F.4 accept + 4F.5 step 1)  
+**Prerequisite:** Phase 4F.2 gate + browser baseline + 4F.3/4F.4 operator accept  
+**Baseline tests:** see `PHASE4F4_REPORT.md` / `PHASE4F5_REPORT.md`  
+**Host:** `SimplePoolGame.jsx` — presentation; session is production default (4F.5 step 1)  
+**Session:** policies + adapters + bridge + `session/host/`
 
 ---
 
@@ -412,12 +412,13 @@ If a shipping behavior cannot be preserved inside these boundaries, **stop and o
 | 4F.1 | Accepted | `PHASE4F1_REPORT.md` |
 | 4F.2 | Accepted | `PHASE4F2_REPORT.md` |
 | 4F.3 | **Accepted** | `PHASE4F3_REPORT.md` |
-| 4F.4 | **In progress** | `PHASE4F4_REPORT.md` |
-| 4F.5 | Blocked | — |
+| 4F.4 | **Accepted** | `PHASE4F4_REPORT.md` |
+| 4F.5 | **Step 1 (default-on)** — legacy removal blocked | `PHASE4F5_REPORT.md` |
 
 ---
 
 ## 11. Stop
 
-**4F.4 in progress.** Do **not** implement 4F.5 (legacy removal / default-on) without explicit written approval after the 4F.4 checklist + perf gate.  
-Production default remains **legacy**. Experimental session engine remains **opt-in**.
+**4F.5 step 1:** session is production default; legacy rollback retained.  
+Do **not** delete obsolete host/legacy settle paths until operator confirms stability and authorizes step 2.  
+**Phase 5** not authorized.
