@@ -246,15 +246,13 @@ No default-on · no legacy host deletion · no mid-match engine switch · no dua
 | Root monorepo | Submodule pointer only; **exclude** unrelated Legends CSS |
 | Tags | Existing acceptance tags unchanged |
 
-### Exact refs (pre-commit baseline of this write-up)
+### Exact refs
 
 - Tag `play-pool-arch-phase4f3` → `937379f271f86450783a94940ac3a8071381af56` (**unchanged**)  
 - Tag `play-pool-arch-phase4f2-accepted` → `1a9201c776982af5135b96c1f072fc797e1ccb19` (**unchanged**)  
+- FrontEnd this checkpoint: `c42455e83` — `feat(play-pool): 4F.4 gates, catalog wiring, dist lifecycle + browser capture`  
 - Prior FrontEnd 4F.4 engineering: `61de1fdcd`  
-- Prior docs SHA notes: `7295b953c`, `f7ae6c660`  
-- Root prior: `7a50e633` (points at FrontEnd `f7ae6c660`)  
-
-*(Commit SHAs created after this report update are recorded in the follow-up checkpoint commit message / §13 amend note.)*
+- Prior docs SHA notes: `7295b953c`, `f7ae6c660`
 
 ---
 
