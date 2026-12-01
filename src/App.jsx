@@ -92,6 +92,10 @@ import TenBallTutorial from './components/TenBallTutorial';
 import SimplePoolGame from './components/tenball/SimplePoolGame';
 import PlayPoolAdminPage from './components/tenball/admin/PlayPoolAdminPage';
 import BridgeHarnessPage from './components/tenball/session/bridge/BridgeHarnessPage';
+import BenchmarkHarnessPage from './components/tenball/session/benchmark/BenchmarkHarnessPage';
+import DecisionHarnessPage from './components/tenball/session/benchmark/DecisionHarnessPage';
+import MatchLifecycleHarnessPage from './components/tenball/session/benchmark/MatchLifecycleHarnessPage';
+import PlayPoolHarnessGate from './components/tenball/session/benchmark/PlayPoolHarnessGate';
 import MobileTestPage from './components/MobileTestPage';
 import AppHub from '@apps/hub/frontend/src/components/hub/AppHub';
 import LoggedOutHub from '@apps/hub/frontend/src/components/hub/LoggedOutHub';
@@ -1173,10 +1177,38 @@ function AppContent() {
                 )
               }
             />
-            {/* Dev/verification only — isolated presentation bridge (Phase 4F.2/4F.3 gate) */}
+            {/* Dev/admin only — harnesses (Vite DEV or hub admin). Not for ordinary players. */}
             <Route
               path="/play-pool/bridge-harness"
-              element={<BridgeHarnessPage />}
+              element={(
+                <PlayPoolHarnessGate canAdmin={isAuthenticated && isAdmin()} adminLoading={adminLoading} title="Bridge harness">
+                  <BridgeHarnessPage />
+                </PlayPoolHarnessGate>
+              )}
+            />
+            <Route
+              path="/play-pool/benchmark-harness"
+              element={(
+                <PlayPoolHarnessGate canAdmin={isAuthenticated && isAdmin()} adminLoading={adminLoading} title="Benchmark harness">
+                  <BenchmarkHarnessPage />
+                </PlayPoolHarnessGate>
+              )}
+            />
+            <Route
+              path="/play-pool/decision-harness"
+              element={(
+                <PlayPoolHarnessGate canAdmin={isAuthenticated && isAdmin()} adminLoading={adminLoading} title="Decision harness">
+                  <DecisionHarnessPage />
+                </PlayPoolHarnessGate>
+              )}
+            />
+            <Route
+              path="/play-pool/lifecycle-harness"
+              element={(
+                <PlayPoolHarnessGate canAdmin={isAuthenticated && isAdmin()} adminLoading={adminLoading} title="Lifecycle harness">
+                  <MatchLifecycleHarnessPage />
+                </PlayPoolHarnessGate>
+              )}
             />
             <Route
               path="/mobile-test"

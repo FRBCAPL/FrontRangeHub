@@ -1,0 +1,19 @@
+{
+  "version": "4f.4",
+  "status": "browser-harness-verified",
+  "url": "http://127.0.0.1:5173/#/play-pool/decision-harness",
+  "capturedAt": "2026-12-01T06:45:00.000Z",
+  "browser": "Cursor embedded Chromium (dev Vite)",
+  "notes": "Controlled fixtures — not production SimplePoolGame overlay cards. Option ids match HOST_DECISION_ACTION_OPTIONS / catalog. Live raise+click verified for push-out accept-table; Resolve-all matrix for every catalog kind/option.",
+  "matrix": [
+    { "kind": "choose-pocket", "option": "top-right", "ok": true, "afterLife": "rack_active", "pendingCleared": true },
+    { "kind": "choose-pocket", "option": "bottom-right", "ok": true, "afterLife": "rack_active", "pendingCleared": true },
+    { "kind": "push-out-accept-return", "option": "accept-table", "ok": true, "afterLife": "rack_active", "pendingCleared": true, "uiClick": true },
+    { "kind": "push-out-accept-return", "option": "return-shot", "ok": true, "afterLife": "rack_active", "pendingCleared": true },
+    { "kind": "illegal-pocket-accept", "option": "accept-table", "ok": true, "afterLife": "rack_active", "pendingCleared": true },
+    { "kind": "illegal-pocket-accept", "option": "shooter-again", "ok": true, "afterLife": "rack_active", "pendingCleared": true },
+    { "kind": "illegal-break-rerack", "option": "incoming-breaks", "ok": true, "afterLife": "rack_active", "pendingCleared": true },
+    { "kind": "illegal-break-rerack", "option": "original-breaks", "ok": true, "afterLife": "rack_active", "pendingCleared": true }
+  ],
+  "productionOverlayCards": "still operator — harness is fixture UI with same option ids"
+}

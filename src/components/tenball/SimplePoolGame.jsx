@@ -451,10 +451,23 @@ const SimplePoolGame = ({
     if (typeof window === 'undefined') return undefined;
     window.__playPoolEngineMode = sessionMode ? 'session' : 'legacy';
     window.__playPoolSessionRuntime = sessionMode ? () => sessionRuntimeRef.current : null;
+    /** Measurement-only Phase A busy probe (integration benchmark). Not authority. */
+    window.__playPoolIsPhysicsActive = () => {
+      if (sessionMode) {
+        const rt = sessionRuntimeRef.current;
+        const life = rt?.session?.getLifecycle?.();
+        if (life === 'shot_in_flight') return true;
+        if (rt?.bridge?.isAnimating?.()) return true;
+      }
+      return Boolean(gameStateRef.current?.isAnimating);
+    };
     return () => {
       if (window.__playPoolEngineMode === (sessionMode ? 'session' : 'legacy')) {
         window.__playPoolEngineMode = null;
         window.__playPoolSessionRuntime = null;
+      }
+      if (typeof window.__playPoolIsPhysicsActive === 'function') {
+        window.__playPoolIsPhysicsActive = null;
       }
     };
   }, [sessionMode, sessionRuntimeRef]);

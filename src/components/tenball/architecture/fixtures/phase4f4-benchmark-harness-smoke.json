@@ -1,0 +1,17 @@
+{
+  "version": "4f.4",
+  "status": "harness-smoke-invalid-for-comparison",
+  "url": "http://127.0.0.1:5173/#/play-pool/benchmark-harness",
+  "capturedAt": "2026-12-01T06:44:38.514Z",
+  "repeats": 1,
+  "browser": "Cursor embedded Chromium / Electron (background-throttled rAF)",
+  "verdict": "Harness executed end-to-end (idle, fullRackBreak, softCut, ordinaryMidRack, spinShot). Numbers are NOT valid Phase A comparisons — p95≈1001 ms and multi-minute durations indicate tab background throttling. Do not claim performance superiority from this sample.",
+  "limitations": [
+    "IDE browser automation backgrounds the tab; rAF throttles to ~1 Hz",
+    "Not standalone desktop Chrome",
+    "Not matched legacy Phase A rebaseline",
+    "Single repeat only"
+  ],
+  "operatorRequired": "Run #/play-pool/benchmark-harness in foreground standalone Chrome against vite preview/dist with repeats=5; export JSON; preserve phase4f1-browser-baseline.json",
+  "scenariosObserved": ["idleAiming", "fullRackBreak", "softCut", "ordinaryMidRack", "spinShot"]
+}

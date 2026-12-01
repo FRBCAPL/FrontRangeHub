@@ -4,13 +4,16 @@
 **Kickoff:** 2026-12-01  
 **Prerequisite:** Phase 4F.3 **Accepted** (`PHASE4F3_REPORT.md`)  
 **Default authority:** still **Legacy** (no production default change)  
-**Suite:** **385 / 385** pass (`npm run test:play-pool`)  
-**New coverage:** `session.phase4f4.test.js` + `session.phase4f4.perf.test.js` + `session.phase4f4.render.test.js`  
+**Suite:** see §14 after latest run (`npm run test:play-pool`)  
+**New coverage:** `session.phase4f4.test.js` + `session.phase4f4.perf.test.js` + `session.phase4f4.render.test.js` + `session.phase4f4.harness.test.js`  
+**Operator handoff:** `OPERATOR_HANDOFF_4F4.md`  
 **Browser baseline (preserve):** `fixtures/phase4f1-browser-baseline.json`  
 — idle median **16.7 ms** · break median **16.8 ms** · break p95 **33.5 ms** · break duration **~6.8 s** · frames >50 ms **7**  
-**Session browser capture:** `fixtures/phase4f4-browser-session.json` (post-integration-fix Phase A)  
+**Session browser capture:** `fixtures/phase4f4-browser-session.json` (post-integration-fix Phase A; single sample)  
+**Harness routes (DEV or admin gated):** `#/play-pool/benchmark-harness` · `#/play-pool/decision-harness` · `#/play-pool/lifecycle-harness`  
 **Measurement boundaries:** `fixtures/phase4f4-perf-boundaries.md`  
-**Git checkpoint:** FrontEnd + root commits this pass (see §13); existing `play-pool-arch-phase4f3` tag **not moved**  
+**Benchmark classes:** isolated session harness ≠ full `#/play-pool` integration; matched legacy Phase A **required** for definitive comparison  
+**Git checkpoint:** see §13; existing `play-pool-arch-phase4f3` tag **not moved**  
 **4F.5:** **Not authorized**
 
 ---
@@ -29,10 +32,10 @@ Prove experimental `GameSession` feel + correctness across all four shipping dis
 
 | ID | Issue | Priority | Status |
 | --- | --- | --- | --- |
-| F4-1 | Comparative browser performance (legacy vs session) | **High** | Fixes + render-correctness suite landed; Phase A sample improved; **5-run Chrome / soft-cut still open** |
-| F4-2 | Decision-option parity (exhaustive matrix) | **High** | Node/catalog complete; **live decision-card click-through still open** |
-| F4-3 | Race / best-of progression + score sync | **High** | Absolute wins + Node race/best-of; play-again Yes→flip observed; rematch still open |
-| F4-4 | Splash-chain presentation parity | **Medium** | Gate timings + AI wait; clinch chain host-owned; copy parity still open |
+| F4-1 | Comparative browser performance (legacy vs session) | **High** | Isolated harness + integration capture procedure shipped; **operator must run matched legacy+session full-UI Phase A in Chrome** |
+| F4-2 | Decision-option parity (exhaustive matrix) | **High** | Node + harness browser matrix complete; production overlay cards still operator |
+| F4-3 | Race / best-of progression + score sync | **High** | Absolute wins + Node + lifecycle harness browser; production play-again Yes/No still operator |
+| F4-4 | Splash-chain presentation parity | **Medium** | Gate timings + AI wait + static coaching source checks; live tip/splash copy still operator |
 | F4-5 | AutoSync re-enablement | **Low** (optional) | Deferred — acceptable |
 | F4-6 | Remount / white-screen root-cause verification | **High** | Dev root cause documented; **dist preview lifecycle exercised** |
 
@@ -48,9 +51,9 @@ Prove experimental `GameSession` feel + correctness across all four shipping dis
 | One game — One Pocket | Passed | Operator smoke |
 | Open-table foul / aim / telegraph / spin | Fixed + tests | Shipping-behavior restoration |
 | Scoreboard | Absolute projection | Session: `onMatchWins`; legacy: incremental `onGameEnd` |
-| Automated tests | 340 → **371** | Additive 4F.4 coverage |
+| Automated tests | 340 → **397** | Additive 4F.4 coverage (incl. harness fixtures) |
 
-No silent playing-rule changes.
+No silent playing-rule changes. **Preserve the four previously completed operator games.**
 
 ---
 
@@ -67,7 +70,7 @@ No silent playing-rule changes.
 | `illegal-pocket-accept` | `accept-table`, `shooter-again` | `showIllegalPocketOption` | 9 / 10 (call-shot) |
 | `illegal-break-rerack` | `incoming-breaks`, `original-breaks` | `showIllegalBreakOption` | 8-ball |
 
-### Automated matrix (`session.phase4f4.test.js`)
+### Automated matrix (`session.phase4f4.test.js` + `session.phase4f4.harness.test.js`)
 
 - [x] Host flags mutually exclusive per kind  
 - [x] Choose-pocket / illegal-break / push-out — every valid option + reject unauthorized / invalid / stale / duplicate  
@@ -75,8 +78,9 @@ No silent playing-rule changes.
 - [x] Three-foul warning + third-foul terminal via session settle  
 - [x] Human + AI decision resolution paths  
 - [x] **Browser decision cards:** `SimplePoolGame` imports and uses `HOST_DECISION_ACTION_OPTIONS` for all resolveDecision option ids (static source regression)  
-- [ ] Live in-browser click-through of every card under dist (operator / remaining engineering)  
-- [ ] Presentation splash/tip **copy** parity per decision (ties F4-4)
+- [x] **Harness browser click-through:** `#/play-pool/decision-harness` — every catalog kind/option resolved; fixture export `fixtures/phase4f4-decision-browser-matrix.json`  
+- [ ] Production overlay card UX under dist (operator)  
+- [ ] Presentation splash/tip **copy** parity per decision on live table (ties F4-4; operator)
 
 ---
 
@@ -95,10 +99,14 @@ No silent playing-rule changes.
 | Check | Status |
 | --- | --- |
 | Session `match.wins` increments exactly once per game terminal | Automated |
-| `START_NEXT_GAME` preserves prior wins | Automated |
-| Best-of / race clinch rejects further gameplay when complete | Automated (partial) |
+| `START_NEXT_GAME` preserves prior wins | Automated + harness browser |
+| Best-of / race clinch rejects further gameplay when complete | Automated + harness browser |
+| Rematch `START_MATCH` resets scoreboard | Automated + harness browser |
+| Stale `START_NEXT_GAME` after clinch / rematch rejected | Automated + harness browser |
 | Remount / duplicate terminal cannot diverge scores | Automated helper + absolute projection |
-| Play-again / rematch UX | Operator checklist |
+| Production play-again Yes/No UX | Operator checklist (9-ball Yes→flip observed earlier; not full acceptance) |
+
+Fixture: `fixtures/phase4f4-lifecycle-browser.json`
 
 ---
 
@@ -109,8 +117,11 @@ No silent playing-rule changes.
 | `presentationGate.js` foul=3000 / win=5000 | Implemented + tested |
 | Bridge extends gate for foul / warning / terminal plans | Implemented |
 | AI `setCanAct` waits on `bridge.canAiAct` | Wired in `createSessionMatchRuntime` |
-| TipManager / instructional explanations | Preserved (not simplified) |
+| TipManager / instructional explanations | Static source parity: `offerTableTip` / `instr.foulTip` / `queuePlayAgain` retained |
 | Multi-step clinch splash chains | Still presentation-owned in host `queuePlayAgain` — not fully sessionized |
+| Live coaching copy on table | **Operator** |
+
+Do **not** move presentation into `GameSession`.
 
 ---
 
@@ -127,7 +138,7 @@ No silent playing-rule changes.
 
 **AutoSync may remain disabled** during validation (F4-5 deferred).
 
-### Production `dist` preview results (this pass)
+### Production `dist` preview results (prior pass)
 
 URL: `http://127.0.0.1:4173/#/play-pool` · experimental flag on · 9-ball
 
@@ -155,7 +166,7 @@ Preserve `phase4f1-browser-baseline.json` (do **not** overwrite). Boundaries: `p
 | React `setGameState` every flight frame | `useSessionEngineHost.onRender` → full `SimplePoolGame` re-render + draw | `onFlightRender` canvas paint via refs (no setState in flight) |
 | Physics constants / friction / substeps | — | **Not changed** |
 
-### Before / after (session break)
+### Before / after (session break) — single prior samples
 
 | Metric | Pre-fix (unbounded) | Post-fix Phase A | Legacy baseline |
 | --- | ---: | ---: | ---: |
@@ -166,11 +177,26 @@ Preserve `phase4f1-browser-baseline.json` (do **not** overwrite). Boundaries: `p
 
 | Metric | Legacy baseline | Session post-fix | Notes |
 | --- | ---: | ---: | --- |
-| Idle aiming median / p95 | 16.7 / 16.8 | **16.7 / 16.8** | Matched |
-| Soft cut | documented | *not captured* | Still open |
-| 5-run matched Chrome series | — | *pending* | Prefer standalone Chrome |
+| Idle aiming median / p95 | 16.7 / 16.8 | **16.7 / 16.8** | Matched (single sample) |
+| Soft cut | documented | *harness ready; valid Chrome capture still open* | — |
+| 5-run matched Chrome series | — | *pending operator/Chrome* | Prefer standalone Chrome |
 
-**Assessment:** Prior 9.2s / p95=50 sample mixed physics with settle→overlay and paid for per-frame snapshot clones + React thrash. After narrow integration fixes, a Phase A session break sample is **comparable or better** than the legacy baseline on this machine/browser — still a **single** embedded-Chromium sample. No physics retune. Soft-cut + ≥5 Chrome runs still required before operator feel acceptance. Long multi-run CDP automation in the IDE browser aborted; do not treat that as a product defect.
+**Assessment:** Prior 9.2s / p95=50 sample mixed physics with settle→overlay and paid for per-frame snapshot clones + React thrash. After narrow integration fixes, a Phase A session break sample looked **comparable or better** than the legacy baseline on this machine — still a **single** embedded-Chromium sample. **Do not declare definitive performance superiority.** No physics retune.
+
+### Reusable benchmark harness
+
+| Item | Detail |
+| --- | --- |
+| Route | `#/play-pool/benchmark-harness` (**DEV or admin**) |
+| What it measures | **Isolated session engine only** (`runSessionScenarios.js`, empty `onRender`) |
+| What it does **not** measure | Legacy engine; shipping `SimplePoolGame` canvas/React flight path |
+| Modules | `measureFrames.js`, `runSessionScenarios.js`, `integrationPhaseACapture.js`, `BenchmarkHarnessPage.jsx` |
+| Access gate | `PlayPoolHarnessGate` — ordinary production users redirected |
+| README / handoff | `session/benchmark/README.md`, `OPERATOR_HANDOFF_4F4.md` |
+
+**Harness smoke (IDE Chromium):** invalid for comparison (`fixtures/phase4f4-benchmark-harness-smoke.json`).
+
+**Required for F4-1 close:** matched **full-UI** legacy + session Phase A on `#/play-pool` (integration snippet), ≥5 runs, soft-cut included, foreground Chrome. Isolated harness alone is insufficient.
 
 ### Rendering correctness (post-optimization safeguards)
 
@@ -191,12 +217,12 @@ Preserve `phase4f1-browser-baseline.json` (do **not** overwrite). Boundaries: `p
 
 | Field | Value |
 | --- | --- |
-| Browser | Cursor embedded Chromium / Electron |
+| Browser | Cursor embedded Chromium / Electron (+ harness designed for standalone Chrome) |
 | OS | Windows 10 (10.0.19045) |
-| Build | `vite preview` production `dist` (+ prior Vite notes for AutoSync) |
-| Commit / tree | See §12 |
+| Build | Vite dev for harness smoke; prefer `vite preview` / dist for operator |
+| Commit / tree | See §13 |
 | Legacy baseline JSON | Preserved |
-| Session capture JSON | Written this pass |
+| Session capture JSON | Preserved (single post-fix sample) |
 
 ---
 
@@ -222,7 +248,8 @@ Preserve `phase4f1-browser-baseline.json` (do **not** overwrite). Boundaries: `p
 | Play-again / next game | [ ] | partial* | [ ] | [ ] |
 | Race clinch | [ ] | [ ] | [ ] | [ ] |
 
-\*9-ball: “Another game?” → Yes returned to coin flip (not full rematch/race acceptance).
+\*9-ball: “Another game?” → Yes returned to coin flip (not full rematch/race acceptance).  
+Harness decision/lifecycle browser matrices are **engineering fixtures**, not operator production-overlay acceptance.
 
 ### Feel / coaching / mobile — deferred to operator after engineering pass
 
@@ -245,6 +272,15 @@ Provide when F4-1 soft-cut / remaining presentation items are ready (0/11 still 
 11. Disable experimental mode and verify legacy gameplay  
 
 **Preserve the four previously completed operator games.** Do not mark untested items passed.
+
+### Concise final operator gameplay checklist (engineering → operator gate)
+
+1. Enable experimental → one game each discipline (already done — preserve).  
+2. Foreground Chrome: run `#/play-pool/benchmark-harness` repeats=5; archive export; optionally matched legacy Phase A.  
+3. On live table: exercise each decision overlay + coaching tips/splashes.  
+4. Race / best-of / play-again Yes & No / rematch scoreboard on live `#/play-pool`.  
+5. Rollback drill: flag off → new match → legacy feel.  
+6. Sign checklist only for exercised rows; then written approval for 4F.5.
 
 ---
 
@@ -278,23 +314,26 @@ No default-on · no legacy host deletion · no mid-match engine switch · no dua
 
 - Tag `play-pool-arch-phase4f3` → `937379f271f86450783a94940ac3a8071381af56` (**unchanged**)  
 - Tag `play-pool-arch-phase4f2-accepted` → `1a9201c776982af5135b96c1f072fc797e1ccb19` (**unchanged**)  
-- FrontEnd this checkpoint: `ee05969dc` — `test(play-pool): 4F.4 render-correctness suite + latch/report update`  
-- FrontEnd perf fix: `004f8f16a` — docs `d37baaa2c`  
-- Root prior: `4c72468f` → FrontEnd `d37baaa2c`
+- FrontEnd prior: `455b3a425` / `ee05969dc`  
+- Root prior: `637cfc38` → FrontEnd `455b3a425`  
+- **This handoff:** FrontEnd + root SHAs recorded in commit messages after operator-handoff commit  
 
 ---
 
-## 14. Engineering handoff summary (this pass)
+## 14. Engineering handoff summary (operator gate)
 
 | ID | Resolution |
 | --- | --- |
-| F4-1 | Fixes + render-correctness suite; Phase A sample improved; **5-run Chrome / soft-cut / legacy Phase A rebaseline still open** |
-| F4-2 | Catalog + Node complete; **live decision-card click-through still open** |
-| F4-3 | Absolute wins; mid-match latch verified in browser; play-again Yes→flip observed; rematch/race browser still open |
-| F4-4 | Gate timings + AI wait; clinch chain host-owned; copy parity pending |
-| F4-5 | Deferred (acceptable) |
-| F4-6 | Dist lifecycle pass; AutoSync/Vite = dev-only |
+| F4-1 | Clarified: isolated harness ≠ full UI; integration capture + matched legacy **required**; operator Chrome |
+| F4-2 | Catalog + Node + harness matrix; production overlays — operator (controlled setups in handoff) |
+| F4-3 | Absolute wins + lifecycle harness; live play-again — operator |
+| F4-4 | Gate/AI/static coaching; live copy — operator |
+| F4-5 | Deferred |
+| F4-6 | Dist lifecycle pass |
+| Access | Harness routes gated (Vite DEV or hub admin) |
 
-**Suite:** 385 / 385  
+**Suite:** **399 / 399**  
+**Operator doc:** `OPERATOR_HANDOFF_4F4.md`  
 **4F.4 accepted?** No  
 **4F.5 authorized?** No  
+**Legacy remains production default.**

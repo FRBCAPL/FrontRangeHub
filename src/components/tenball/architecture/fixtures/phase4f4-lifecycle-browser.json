@@ -1,0 +1,22 @@
+{
+  "version": "4f.4",
+  "status": "browser-harness-verified",
+  "url": "http://127.0.0.1:5173/#/play-pool/lifecycle-harness",
+  "capturedAt": "2026-12-01T06:46:00.000Z",
+  "browser": "Cursor embedded Chromium (dev Vite)",
+  "raceToTwo": {
+    "ok": true,
+    "winsAfterGame1": { "1": 0, "2": 1 },
+    "winsPreservedOnNextGame": true,
+    "clinchWins": { "1": 0, "2": 2 },
+    "staleStartNextRejected": true,
+    "rematchScoreboardReset": { "1": 0, "2": 0 },
+    "staleCallbackAfterRematchRejected": true
+  },
+  "bestOfThree": {
+    "ok": true,
+    "clinchWins": { "1": 0, "2": 2 },
+    "postClinchStartNextRejected": true
+  },
+  "notes": "Absolute match.wins preserved across START_NEXT_GAME; rematch START_MATCH resets wins. Production play-again Yes/No UX still operator."
+}
