@@ -41,11 +41,18 @@ export const MIN_RADIAL_SPEED_TO_DROP = 0.05;   // minimum velocity component to
 // half power goes end rail to end rail, back to the start rail, and dies near the middle;
 // full power continues that path for one more down-and-back and also dies near the middle.
 export const FRICTION = 0.984;          // Felt drag per frame
-export const SETTLE_SPEED = 0.35;       // Below this, the ball is only creeping
-export const SETTLE_FRICTION = 0.92;    // Stronger drag so the creep does not last a few extra seconds
+// Settle band: only true creep gets extra drag. Keep it low/soft so roll-out still drifts
+// instead of hitting a hard brake and freezing in place.
+export const SETTLE_SPEED = 0.15;       // Below this, blend toward settle friction
+export const SETTLE_FRICTION = 0.96;    // Milder creep drag (was 0.92 — felt like an early stop)
+export const SETTLE_BLEND_FLOOR = 0.04; // Full settle friction at/under this speed
 
 export function feltDrag(speed) {
-  return speed < SETTLE_SPEED ? SETTLE_FRICTION : FRICTION;
+  if (!(speed < SETTLE_SPEED)) return FRICTION;
+  if (!(speed > SETTLE_BLEND_FLOOR)) return SETTLE_FRICTION;
+  // Smooth blend so the last few feet of roll fade out instead of slamming to a stop.
+  const t = (speed - SETTLE_BLEND_FLOOR) / (SETTLE_SPEED - SETTLE_BLEND_FLOOR);
+  return SETTLE_FRICTION + t * (FRICTION - SETTLE_FRICTION);
 }
 
 // The spin control is a cue-ball face. Up is follow, down is draw, right is right english.

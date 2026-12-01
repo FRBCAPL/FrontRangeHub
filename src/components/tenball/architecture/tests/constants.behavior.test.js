@@ -4,6 +4,7 @@ import {
   FRICTION,
   SETTLE_FRICTION,
   SETTLE_SPEED,
+  SETTLE_BLEND_FLOOR,
   feltDrag,
   englishFromControl,
   SHOT_ANGLE_JITTER,
@@ -12,9 +13,11 @@ import {
 } from '../../constants.js';
 
 describe('constants behavior — physics helpers', () => {
-  it('feltDrag uses settle friction below threshold', () => {
-    assert.equal(feltDrag(SETTLE_SPEED - 0.01), SETTLE_FRICTION);
+  it('feltDrag blends settle friction under threshold (no hard brake cliff)', () => {
+    assert.equal(feltDrag(SETTLE_BLEND_FLOOR), SETTLE_FRICTION);
     assert.equal(feltDrag(SETTLE_SPEED + 1), FRICTION);
+    const mid = feltDrag((SETTLE_SPEED + SETTLE_BLEND_FLOOR) / 2);
+    assert.ok(mid > SETTLE_FRICTION && mid < FRICTION);
   });
 
   it('englishFromControl maps up to follow (negative sin of 90°)', () => {

@@ -22,7 +22,7 @@ import {
   MAX_SPIN
 } from '../constants.js';
 
-export const PHYSICS_ENGINE_VERSION = '2a.0.0';
+export const PHYSICS_ENGINE_VERSION = '2a.0.1';
 
 /** Live animation frame substeps (preserve — do not “fix” to match prediction). */
 export const LIVE_SUBSTEPS = 16;
