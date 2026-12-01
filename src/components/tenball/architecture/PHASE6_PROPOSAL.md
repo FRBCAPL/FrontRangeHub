@@ -1,10 +1,10 @@
 # Phase 6 Proposal — Serialization, Restoration and Replay
 
-**Status:** **Implemented** — see `PHASE6_REPORT.md` (authorized 2026-12-01)  
+**Status:** **Accepted** — see `PHASE6_REPORT.md` (authorized + final review 2026-12-01)  
 **Prerequisite:** Phase 5 Accepted (`PHASE5_REPORT.md`)  
 **Preserve:** current gameplay / physics / rules / AI / controls / coaching; Phase 5 reproducibility tuple + seeds  
 **Out of scope:** Multiplayer networking · Straight Pool · ranked / economy · physics retune · redesign  
-**Phase 7:** Not authorized — stop after Phase 6
+**Phase 7:** Proposal only (`PHASE7_PROPOSAL.md`) — not authorized for implementation
 
 ---
 
