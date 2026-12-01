@@ -120,7 +120,7 @@ Ship **Straight Pool (14.1 Continuous)** as a fifth discipline on the existing a
 | Phase 7 start tag | `play-pool-arch-phase7-start` |
 | FrontEnd HEAD at start | `0230ba48d5954ad283a73ce69e5364462cd81dcf` (settle-feel 2a.0.1) |
 | Root repo at report time | `cc30c23bba93c104dbaa6b81d345bd4f56835019` |
-| Implementation commit | *(set when Phase 7 changes are committed)* |
+| Implementation commit | `60f449c69c250bfbb5e7873dd4c747b89ba1697b` |
 
 ---
 
