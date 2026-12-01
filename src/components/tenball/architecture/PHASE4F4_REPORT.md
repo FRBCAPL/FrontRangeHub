@@ -235,7 +235,6 @@ No default-on · no legacy host deletion · no mid-match engine switch · no dua
 | Root monorepo | AutoSync script + FrontEnd submodule pointer; **exclude** unrelated Legends CSS |
 | Tags | Existing acceptance tags unchanged |
 
-Fill exact SHAs after commit:
-
-- FrontEnd HEAD: *(see `git rev-parse HEAD`)*  
-- Root HEAD: *(see monorepo `git rev-parse HEAD`)*
+- FrontEnd: `61de1fdcd` (`61de1fdcdfc83a776d62d81f0777d1fd3bbeaa8f`) — `feat(play-pool): 4F.4 engineering — decisions, absolute wins, regressions`  
+- Root: `f4c9d071` (`f4c9d07150fd4ac276a8e689ce7b5561c0daa198`) — submodule pointer + AutoSync harden  
+- Tag `play-pool-arch-phase4f3` unchanged (still points at prior 4F.3 cutover commit)
