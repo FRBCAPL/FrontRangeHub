@@ -38,6 +38,7 @@ import {
   INTEGRATION_CAPTURE_CONSOLE_SNIPPET
 } from '../../session/benchmark/integrationPhaseACapture.js';
 import { canAccessPlayPoolHarness } from '../../session/benchmark/harnessAccess.js';
+import { compareSessionSuiteToBaselines } from '../../session/benchmark/compareToBaselines.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -160,9 +161,32 @@ describe('Phase 4F.4 — benchmark classes + harness access', () => {
 
   it('canAccessPlayPoolHarness allows admin; DEV depends on Vite flag', () => {
     assert.equal(canAccessPlayPoolHarness(true), true);
-    // In Node test runner import.meta.env.DEV is typically undefined/false
     if (!import.meta.env?.DEV) {
       assert.equal(canAccessPlayPoolHarness(false), false);
     }
+  });
+
+  it('one-click compare flags invalid throttle and accepts healthy break p95', () => {
+    const bad = compareSessionSuiteToBaselines({
+      scenarios: {
+        fullRackBreak: { aggregate: { p95FrameMs: { median: 1001 }, durationMs: { median: 48000 }, longFramesOver50: { median: 10 } } }
+      }
+    });
+    assert.equal(bad.invalid, true);
+    const good = compareSessionSuiteToBaselines({
+      scenarios: {
+        fullRackBreak: {
+          aggregate: {
+            p95FrameMs: { median: 16.8 },
+            durationMs: { median: 5900 },
+            longFramesOver50: { median: 0 }
+          }
+        },
+        softCut: { aggregate: { p95FrameMs: { median: 17 } } }
+      }
+    });
+    assert.equal(good.invalid, false);
+    assert.equal(good.engineeringBlocker, false);
+    assert.ok(good.vsLegacy.breakP95DeltaMs < 0);
   });
 });

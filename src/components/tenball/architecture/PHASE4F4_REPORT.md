@@ -1,6 +1,6 @@
 # Phase 4F.4 — Cross-Discipline Validation & Performance
 
-**Status:** **In progress — not accepted** (engineering validation continuing; stop at operator gate)  
+**Status:** **In progress — awaiting operator gameplay acceptance** (engineering handoff; stop at operator gate)  
 **Kickoff:** 2026-12-01  
 **Prerequisite:** Phase 4F.3 **Accepted** (`PHASE4F3_REPORT.md`)  
 **Default authority:** still **Legacy** (no production default change)  
@@ -333,8 +333,9 @@ No default-on · no legacy host deletion · no mid-match engine switch · no dua
 | F4-6 | Dist lifecycle pass |
 | Access | Harness routes gated (Vite DEV or hub admin) |
 
-**Suite:** **399 / 399**  
-**Operator doc:** `OPERATOR_HANDOFF_4F4.md`  
-**4F.4 accepted?** No  
+**Suite:** see latest `npm run test:play-pool`  
+**Operator doc:** `OPERATOR_HANDOFF_4F4.md` (play-focused; optional one-click perf)  
+**Engineering blockers for acceptance?** None known — feel/coaching/decisions/match progression are operator.  
+**4F.4 accepted?** No (needs your play sign-off)  
 **4F.5 authorized?** No  
 **Legacy remains production default.**
