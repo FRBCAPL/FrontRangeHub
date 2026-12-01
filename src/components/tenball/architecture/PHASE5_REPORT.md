@@ -127,7 +127,7 @@ Gameplay hashing uses `hashTableState` (cue + balls). Presentation state, wall-c
 | --- | --- | --- |
 | FrontEnd | Tag `play-pool-arch-phase5-start` | `8e8752bae` |
 | FrontEnd | Tag `play-pool-arch-phase5-accepted` | `ad1cdfe0a` |
-| Root | Phase 5 close (`FrontEnd` bumped) | `3e81b0cbb` |
+| Root | Phase 5 close (`FrontEnd` @ `0120ddf79`) | `727141175` |
 
 Prior Phase 4 tags remain valid for rollback before reproducibility work.
 
