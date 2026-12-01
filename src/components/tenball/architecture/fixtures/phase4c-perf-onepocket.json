@@ -1,12 +1,12 @@
 {
-  "measuredAt": "2026-11-30T08:10:21.898Z",
+  "measuredAt": "2026-12-01T03:58:29.118Z",
   "kind": "actual",
   "discipline": "onepocket",
-  "wallClockMs": 7.41,
+  "wallClockMs": 2.64,
   "timings": {
-    "rulesEvalMs": 0.31819999999970605,
-    "prepareMs": 0.3239999999996144,
-    "placementMs": 3.9148000000004686
+    "rulesEvalMs": 0.31999999999970896,
+    "prepareMs": 0.34690000000045984,
+    "placementMs": 0.5491000000001804
   },
   "outcomeTypes": [
     "foul",

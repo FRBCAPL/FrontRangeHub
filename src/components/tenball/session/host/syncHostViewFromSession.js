@@ -34,14 +34,15 @@ export function buildHostViewPatch({ renderProj = null, gameplayProj = null, pre
     }
   }
   if (gameplayProj) {
+    // Sole owner of isAnimating. Do not let render/flight frames set this —
+    // a late flight projection after settle was leaving isAnimating true and
+    // hiding aim lines for the rest of the rack.
     patch.isAnimating = gameplayProj.lifecycle === 'shot_in_flight';
     if (gameplayProj.shooter != null) patch.currentPlayer = gameplayProj.shooter;
     patch.gamePhase = mapLifecycleToPhase(gameplayProj.lifecycle, gameplayProj.phase);
     patch.ballInHand = Boolean(gameplayProj.ballInHand);
     if (gameplayProj.cueRegion === 'kitchen') patch.scratchOccurred = true;
     if (gameplayProj.cueRegion === 'anywhere') patch.scratchOccurred = false;
-  } else if (renderProj?.source === 'flight') {
-    patch.isAnimating = true;
   }
   return patch;
 }
@@ -52,14 +53,23 @@ export function mapPendingDecisionToHostFlags(pending) {
       showPushOutDecision: false,
       showIllegalPocketOption: false,
       showIllegalBreakOption: false,
+      showPocketChoice: false,
       pendingDecision: null
     };
   }
   const kind = pending.kind || pending.type || '';
   return {
-    showPushOutDecision: kind === 'push_out_choice' || kind === 'push-out',
-    showIllegalPocketOption: kind === 'illegal_pocket' || kind === 'illegal_table',
-    showIllegalBreakOption: kind === 'illegal_break',
+    showPushOutDecision:
+      kind === 'push-out-accept-return'
+      || kind === 'push_out_choice'
+      || kind === 'push-out',
+    showIllegalPocketOption:
+      kind === 'illegal-pocket-accept'
+      || kind === 'illegal_pocket'
+      || kind === 'illegal_table',
+    // Exact 8-ball CSI kind only — never match One Pocket choose-pocket.
+    showIllegalBreakOption: kind === 'illegal-break-rerack',
+    showPocketChoice: kind === 'choose-pocket',
     pendingDecision: pending
   };
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import SimplePoolGame from './tenball/SimplePoolGame';
 import TutorialRules from './tenball/TutorialRules';
 import GameModeSelector from './tenball/GameModeSelector';
@@ -18,7 +18,12 @@ import {
   ENGINE_MODE_LEGACY,
   latchEngineModeForNewMatch
 } from './tenball/session/experimentalEngine.js';
+import { releaseSessionMount } from './tenball/session/host/createSessionMatchRuntime.js';
 import styles from './tenball/TenBallTutorial.module.css';
+
+function sessionMountKeyFor(gameKey) {
+  return `pp-match-${gameKey}`;
+}
 
 const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false }) => {
   const adminSettings = usePlayPoolAdminSettings();
@@ -109,6 +114,8 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
 
   const finishFlip = (breaker) => {
     const startNew = pendingMatchStartRef.current || currentMode === 'menu';
+    // Drop the previous latched session before remounting under a new gameKey.
+    releaseSessionMount(sessionMountKeyFor(gameKey));
     // Engine selection is fixed for this remount only (4F.3 — no mid-match switch).
     setLatchedEngineMode(latchEngineModeForNewMatch(getPlayPoolAdminSettings()));
     setOpeningBreaker(breaker);
@@ -157,6 +164,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
     }
   };
 
+  /** Legacy path only — increments a presentation tally from a winner seat. */
   const handleGameEnd = (winner) => {
     setGameState((prev) => ({
       ...prev,
@@ -165,6 +173,23 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
       player2Score: winner === 2 ? prev.player2Score + 1 : prev.player2Score
     }));
   };
+
+  /**
+   * Session path — project absolute GameSession.match.wins into the parent HUD.
+   * Never independently awards a win (safe under remount / duplicate terminal events).
+   */
+  const handleMatchWins = useCallback((wins) => {
+    const p1 = Number(wins?.[1]) || 0;
+    const p2 = Number(wins?.[2]) || 0;
+    setGameState((prev) => {
+      if (prev.player1Score === p1 && prev.player2Score === p2) return prev;
+      return {
+        ...prev,
+        player1Score: p1,
+        player2Score: p2
+      };
+    });
+  }, []);
 
   const resetGame = () => {
     const nextRules = getGameRules(gameType);
@@ -183,6 +208,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   };
 
   const cancelMatch = () => {
+    releaseSessionMount(sessionMountKeyFor(gameKey));
     setSetupOpen(false);
     setFlipOpen(false);
     setPendingMatchStart(false);
@@ -233,8 +259,12 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
               gameType={gameType}
               initialBreaker={openingBreaker}
               sessionEngine={latchedEngineMode === 'session'}
+              sessionMountKey={
+                latchedEngineMode === 'session' ? sessionMountKeyFor(gameKey) : null
+              }
               showEngineBadge={Boolean(canAdmin)}
-              onGameEnd={handleGameEnd}
+              onGameEnd={latchedEngineMode === 'session' ? undefined : handleGameEnd}
+              onMatchWins={latchedEngineMode === 'session' ? handleMatchWins : undefined}
               playerNames={playerNames}
               vsComputer={vsComputer}
               matchScores={{ 1: gameState.player1Score, 2: gameState.player2Score }}
@@ -254,6 +284,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
                 setVsComputer(computer);
               }}
               onLeaveMatch={() => {
+                releaseSessionMount(sessionMountKeyFor(gameKey));
                 setCurrentMode('menu');
                 setShowRules(false);
                 setSetupOpen(false);
@@ -296,7 +327,10 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
           {!fromLogin && (
             <button
               className={styles.backButton}
-              onClick={() => setCurrentMode('menu')}
+              onClick={() => {
+                releaseSessionMount(sessionMountKeyFor(gameKey));
+                setCurrentMode('menu');
+              }}
             >
               ← Back to Menu
             </button>

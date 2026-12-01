@@ -1,0 +1,69 @@
+{
+  "version": "4f.4",
+  "status": "awaiting-browser-capture",
+  "compareAgainst": "phase4f1-browser-baseline.json",
+  "engineMode": "session",
+  "notes": "Do not overwrite phase4f1-browser-baseline.json. Capture with the same CDP rAF sampling method, viewport, and comparable physical scenarios (idle aim, full-rack break, soft cut).",
+  "environment": {
+    "hardware": null,
+    "os": null,
+    "browser": null,
+    "refreshHz": null,
+    "viewport": null,
+    "build": null,
+    "commit": null,
+    "capturedAt": null,
+    "url": null,
+    "discipline": null,
+    "measurementMethod": "requestAnimationFrame delta sampling via CDP Runtime.evaluate (match 4F.1)"
+  },
+  "scenarios": {
+    "idleAiming": {
+      "medianFrameMs": null,
+      "p95FrameMs": null,
+      "meanFrameMs": null,
+      "longFramesOver33": null,
+      "longFramesOver50": null,
+      "sampleFrames": null,
+      "durationApproxSec": null
+    },
+    "fullRackBreak": {
+      "medianFrameMs": null,
+      "p95FrameMs": null,
+      "meanFrameMs": null,
+      "longFramesOver33": null,
+      "longFramesOver50": null,
+      "shotDurationMs": null,
+      "sampleFrames": null,
+      "powerPercent": null,
+      "notes": null
+    },
+    "softCut": {
+      "medianFrameMs": null,
+      "p95FrameMs": null,
+      "meanFrameMs": null,
+      "longFramesOver33": null,
+      "longFramesOver50": null,
+      "shotDurationMs": null,
+      "sampleFrames": null,
+      "powerPercent": null,
+      "notes": null
+    },
+    "repeatedInitDispose": {
+      "runs": 0,
+      "notes": "Leave/re-enter or remount ×5 under session engine; record hung rAF / duplicate owners."
+    },
+    "reactRenders": {
+      "idleAiming": null,
+      "fullRackBreak": null,
+      "projectionTicksDuringBreak": null,
+      "notes": null
+    }
+  },
+  "deltasVsLegacy": {
+    "idleMedianMs": null,
+    "breakMedianMs": null,
+    "breakDurationMs": null,
+    "assessment": null
+  }
+}

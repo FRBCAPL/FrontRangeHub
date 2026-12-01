@@ -157,6 +157,34 @@ describe('Phase 3C eight-ball evaluateShot (shipping summaries)', () => {
     assert.ok(outcomes.some((o) => o.type === OUTCOME_TYPES.EVENT && o.event?.type === 'group-assigned'));
   });
 
+  it('open-table play without stamped legal ids does not wrong-ball foul (session path)', () => {
+    // GameSession settle historically passed null legalObjectIdsAtStrokeStart.
+    const state = rules.createInitialState({ phase: 'play', shooter: 1 });
+    const before = physical().table.balls;
+    const balls = before.map((b) => (
+      b.id === 5
+        ? { ...b, pocketed: true, wasPocketedBeforeShot: false, pocketedPocket: 'top-right' }
+        : b
+    ));
+    const outcomes = rules.evaluateShot(state, physical({
+      table: { balls },
+      firstBallHitId: 5,
+      contactMade: true,
+      railAfterContact: true
+    }), {
+      isBreakShot: false,
+      call: { ballId: 5, pocketId: 'top-right' }
+      // intentionally omit legalObjectIdsAtStrokeStart
+    });
+    assert.equal(
+      outcomes.some((o) => o.type === OUTCOME_TYPES.FOUL && o.code === 'wrong_ball_first'),
+      false
+    );
+    const plan = planApplyOutcomes(state, outcomes);
+    assert.equal(plan.ok, true);
+    assert.equal(plan.nextRulesState.eight.groups[1], GROUP_SOLIDS);
+  });
+
   it('wrong ball first fouls with BIH', () => {
     const state = rules.createInitialState({
       phase: 'play',
@@ -281,6 +309,28 @@ describe('Phase 3C eight-ball evaluateShot (shipping summaries)', () => {
     assert.equal(plan.ok, true);
     assert.equal(plan.nextRulesState.phase, 'play');
     assert.equal(plan.nextRulesState.shooter, 2);
+  });
+
+  it('legal break that pockets stripes keeps table open (no group assign)', () => {
+    const state = rules.createInitialState({ phase: 'break', shooter: 1 });
+    const balls = physical().table.balls.map((b) => (
+      (b.id === 9 || b.id === 11)
+        ? { ...b, pocketed: true, wasPocketedBeforeShot: false, pocketedPocket: 'top-left' }
+        : b
+    ));
+    const outcomes = evaluateEightBallShot(state, physical({
+      table: { balls },
+      objectCushionIds: [1, 2, 3, 4],
+      firstBallHitId: 1
+    }), { isBreakShot: true });
+    assert.ok(!outcomes.some((o) => o.type === OUTCOME_TYPES.EVENT && o.event?.type === 'group-assigned'));
+    assert.ok(outcomes.some((o) => o.type === OUTCOME_TYPES.CONTINUE_SHOOTER));
+    const plan = planApplyOutcomes(state, outcomes);
+    assert.equal(plan.ok, true);
+    assert.equal(plan.nextRulesState.phase, 'play');
+    assert.equal(plan.nextRulesState.shooter, 1);
+    assert.equal(tableIsOpen(plan.nextRulesState.eight.groups), true);
+    assert.equal(plan.nextRulesState.pushOut?.available, false);
   });
 
   it('illegal break requests re-rack choice without ball in hand (CSI 2-3-3)', () => {

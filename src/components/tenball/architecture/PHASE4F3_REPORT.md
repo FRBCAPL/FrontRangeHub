@@ -1,8 +1,8 @@
 # Phase 4F.3 — Experimental Gameplay Cutover
 
-**Status:** Complete — awaiting operator review (stop; do not start 4F.4/4F.5)  
-**Date:** 2026-11-30  
-**Suite:** **333 / 333** pass (`npm run test:play-pool`)  
+**Status:** **Accepted** (operator smoke 2026-11-30 → 2026-12-01) — proceed to **4F.4**  
+**Date:** 2026-11-30 (impl) / 2026-12-01 (operator accept)  
+**Suite:** **340 / 340** pass (`npm run test:play-pool`)  
 **Default authority:** **Legacy** `SimplePoolGame` (unchanged for ordinary users)  
 **Experimental authority:** `GameSession` when admin enables **Experimental session engine** and starts a **new** match
 
@@ -81,15 +81,18 @@ SimplePoolGame sessionEngine={true|false}   // fixed for this gameKey remount
 - `session/host/sessionAuthorityGuards.js`
 - `session/host/SessionEngineBadge.jsx`
 - `session/host/index.js`
+- `session/host/sessionMatchRegistry.js` (HMR / remount reattach)
 - `architecture/tests/session.phase4f3.test.js`
 - `architecture/PHASE4F3_REPORT.md` (this file)
 
-### Modified
+### Modified (post-tag operator fixes included)
 
 - `admin/playPoolAdminStore.js`, `PlayPoolAdminSettings.jsx`
-- `TenBallTutorial.jsx` (latch + props)
-- `SimplePoolGame.jsx` (session mode guards + shoot/BIH/decision routing + badge)
+- `TenBallTutorial.jsx` (latch + props + mount key)
+- `SimplePoolGame.jsx` (session mode + shoot/BIH/decision + scoreboard + spin reset + AI telegraph host)
+- `session/adapters/aiPlayerAdapter.js` (aim telegraph before stroke)
 - `session/index.js`, `architecture/tests/run-phase1.mjs`
+- Vite / AutoSync hardening for mid-match remount crashes (playtest stability)
 - Architecture docs (`PLAY_POOL_ARCHITECTURE.md`, `STATE_OWNERSHIP.md`, `PHASE4F_CUTOVER_PROPOSAL.md`)
 
 ### Removed
@@ -115,6 +118,12 @@ SimplePoolGame sessionEngine={true|false}   // fixed for this gameKey remount
 | Flag on + new 9-ball match | `data-engine=session`, `lifecycle=rack_active` |
 | Lock → Shoot → Strike | Settled back to `rack_active` (~6.5 s) |
 | Admin badge | Hidden when not `canAdmin` (by design); `data-engine` still set |
+| Mid-match white-screen / home kick | Root cause: FrontRangePoolHub-AutoSync stash/pop + Vite full reload — AutoSync disabled for playtest; Vite HMR/watch hardened; session mount registry reattaches |
+| Aim lines after break | Fixed — gameplay owns `isAnimating`; `setShowAimLine` on settle |
+| Open-table 8-ball false fouls | Fixed — derive `legalObjectBallIds` when stroke-start ids missing |
+| Computer aim lines vs planned ball | Fixed — AI adapter telegraphs plan to host aim UI before stroke |
+| Scoreboard not advancing | Fixed — `onGameTerminal` → `recordWin` / parent `onGameEnd` |
+| Spin carrying across shots | Fixed — session `handleShoot` clears english after intent commit |
 
 Harness path `#/play-pool/bridge-harness` remains available for isolated bridge debugging.
 
@@ -125,83 +134,60 @@ Harness path `#/play-pool/bridge-harness` remains available for isolated bridge 
 | Concern | Status |
 | --- | --- |
 | Canvas table/balls | Synced from render projection |
-| Aim / lock / meter / power / english | Existing host UI → session intent |
+| Aim / lock / meter / power / english | Existing host UI → session intent; english resets after stroke |
 | TipManager / foul splash | `applyPresentationPlan` → `offerTableTip` / `showSplash` |
 | Decision cards | Flags from pending decision + `resolveDecision` |
 | BIH drag commit | `human.placeCue` (strict overlap) |
-| AI think delay | Adapter `thinkDelayMs` + bridge presentation gate |
-| Splash-chain timing | Partial — uses existing `showSplash`; full multi-step splash parity needs 4F.4 feel testing |
-| Aim-assistance feel | Host aim UX preserved; verify vs legacy in 4F.4 |
-| Match scores / play-again | Wired via terminal presentation + existing prompts — **operator must validate** race formats |
-| Illegal-break options | Host UI still present; session resolve paths partially wired — **report for 4F.4** |
+| AI think delay + aim telegraph | Adapter plans early, telegraphs aim/power/call, then commits |
+| Splash-chain timing | Partial — uses existing `showSplash`; full multi-step splash parity → 4F.4 |
+| Aim-assistance feel | Host aim UX preserved; compare vs legacy in 4F.4 |
+| Match scores / play-again | Wired via terminal presentation + `recordWin` / parent scores |
+| Illegal-break options | Host UI present; option-id alignment → 4F.4 |
 | Audio | No direct audio APIs in host (unchanged) |
 
 ---
 
-## 8. Known limitations (honest — not silent omissions)
+## 8. Known limitations (honest — carry into 4F.4)
 
 1. **Admin badge** only when `canAdmin`; non-admin testers use `data-engine` / `__playPoolEngineMode`.
-2. **AI aim telegraph** — session AI may not mirror host aim/power UI before the stroke (adapter fires commands directly).
-3. **Illegal-break / some decision option strings** may need 4F.4 alignment with exact session decision option ids.
-4. **Match score parent sync** on session game-win is lighter than legacy `recordWin` path — validate races in 4F.4.
-5. **Performance comparison** vs legacy baseline is explicitly deferred to **4F.4**.
+2. **Illegal-break / some decision option strings** may need alignment with exact session decision option ids.
+3. **Performance comparison** vs legacy browser baseline is the primary **4F.4** gate.
+4. **Race-format clinch / next-game** paths need deeper operator pass than single-game smoke.
+5. **Splash ordering / coaching feel** vs legacy still subjective in 4F.4.
 6. Embedded-browser baseline caveats remain (small viewport, Electron Chromium).
 
 ---
 
 ## 9. Automated tests
 
-- Baseline preserved and extended: **333** pass / **0** fail.
-- New: engine default-off, latch session, four disciplines runtime, human session shot, dual-authority guards, presentation helpers.
+- Suite at accept: **340** pass / **0** fail (`npm run test:play-pool`).
+- Includes: engine default-off, latch session, four disciplines runtime, human session shot, dual-authority guards, presentation helpers, game-terminal routing.
 
 ---
 
-## 10. Phase 4F.4 operator acceptance checklist
+## 10. Operator acceptance (4F.3 gate)
 
-Use **same machine/browser/viewport** as baseline when possible. Compare session vs legacy.
+Operator completed **one full game each** under experimental session engine:
 
-### Setup
+| Discipline | Played | Notes |
+| --- | --- | --- |
+| 8-ball | Yes | Open-table foul false-positive fixed during smoke |
+| 9-ball | Yes | Aim lines / settle OK |
+| 10-ball | Yes | |
+| One Pocket | Yes | |
 
-- [ ] Record browser, OS, refresh rate, viewport, build (`dev` vs `dist`), commit SHA
-- [ ] Confirm legacy baseline JSON still present
-- [ ] Admin: enable experimental engine; confirm badge (as admin)
-- [ ] Admin: disable; new match; confirm `data-engine=legacy`
+Post-smoke fixes verified by operator before accept: **aim lines**, **spin reset**. Scoreboard + AI telegraph fixed in the same experimental window.
 
-### Per discipline (8 / 9 / 10 / One Pocket)
-
-- [ ] Human vs human — break + ordinary shot
-- [ ] Human vs computer — AI stroke after tip/splash clear
-- [ ] Legal + illegal BIH placement feedback
-- [ ] Representative foul tip + splash
-- [ ] Pending decisions (push-out / illegal table / illegal break / One Pocket pockets)
-- [ ] Game complete + play-again / next game
-- [ ] Match race clinch (if not single game)
-
-### Authority / safety
-
-- [ ] With session match: DevTools — no unexpected `blocked legacy authority` spam during normal play
-- [ ] Flip admin flag mid-match — engine must **not** change until remount
-- [ ] Reset match after disabling flag → legacy
-- [ ] Remount / leave / re-enter — no stuck rAF / duplicate owners
-
-### Performance (session vs legacy)
-
-- [ ] Idle aiming median / p95
-- [ ] Full-rack break median / p95 / duration / long frames >33 / >50
-- [ ] Soft cut
-- [ ] Subjective feel: aim, assistance, timing meter, spin
-- [ ] No noticeable degradation vs 16.7 / 16.8 ms legacy reference
-
-### Coaching
-
-- [ ] TipManager tips still appear when lesson mode on
-- [ ] Foul explanations readable
-- [ ] Splash ordering acceptable
-
-**Do not** enable experimental as production default. **Do not** delete legacy host in 4F.4.
+**4F.3 gate decision:** **Accept** — experimental cutover is live and playable. Do **not** change production default. Enter **4F.4** validation & performance (see `PHASE4F4_REPORT.md`).
 
 ---
 
-## 11. Restrictions respected
+## 11. Phase 4F.4 operator acceptance checklist
 
-No default-on · no legacy removal · no mid-match switch · no dual settle · no physics retune · no AI redesign · no UI redesign · no CSI “fixes” · no multiplayer/Supabase · no Straight/Bank Pool · no Phase 5 · no auto 4F.4/4F.5.
+Moved to **`PHASE4F4_REPORT.md`** (authoritative for validation). Section retained historically in earlier revisions; do not use this file as the live checklist.
+
+---
+
+## 12. Restrictions respected
+
+No default-on · no legacy removal · no mid-match switch · no dual settle · no physics retune · no AI redesign · no UI redesign · no CSI “fixes” · no multiplayer/Supabase · no Straight/Bank Pool · no Phase 5 · no auto 4F.5.

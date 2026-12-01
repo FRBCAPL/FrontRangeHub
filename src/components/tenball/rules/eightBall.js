@@ -77,13 +77,28 @@ export function evaluateEightBallShot(state, physical, ctx = {}) {
   const call = ctx.call || state.call || { ballId: null, pocketId: null };
   const cushionCount = (physical.objectCushionIds || []).length;
 
+  // Session settle often omits legalObjectIdsAtStrokeStart. If null, classifyFoul
+  // treats every first contact as wrong_ball_first — including open-table shots.
+  // Derive from groups + pre-shot live balls when the host/session did not stamp ids.
+  let legalObjectIdsAtStrokeStart = ctx.legalObjectIdsAtStrokeStart
+    || state.eight?.legalIdsAtStrokeStart
+    || null;
+  if (!Array.isArray(legalObjectIdsAtStrokeStart)) {
+    const startBalls = balls.map((b) => ({
+      ...b,
+      pocketed: Boolean(b.wasPocketedBeforeShot),
+      visible: !b.wasPocketedBeforeShot
+    }));
+    legalObjectIdsAtStrokeStart = legalObjectBallIds(startBalls, groups, shooter, {
+      isBreak: phase === 'break'
+    });
+  }
+
   const foulInput = foulInputFromPhysical(physical, {
     ...ctx,
     disciplineFamily: 'eightball',
     isBreakShot: phase === 'break',
-    legalObjectIdsAtStrokeStart: ctx.legalObjectIdsAtStrokeStart
-      || state.eight?.legalIdsAtStrokeStart
-      || null
+    legalObjectIdsAtStrokeStart
   }, { phase, balls });
   const foulCode = classifyFoul(foulInput);
 
@@ -206,7 +221,20 @@ export function evaluateEightBallShot(state, physical, ctx = {}) {
 
   const outcomes = [];
   if (phase === 'break') {
+    // CSI / shipping: balls pocketed on the break stay down, but the table stays
+    // OPEN — groups are assigned only on a later open-table play shot.
     outcomes.push(patchState({ phase: 'play' }));
+    if (pocketedIds.length === 0) {
+      outcomes.push(switchShooter(incoming));
+    } else {
+      outcomes.push(continueShooter());
+    }
+    outcomes.push(rulesEvent({
+      type: 'break-legal-eight',
+      pocketedIds,
+      open: true
+    }));
+    return outcomes;
   }
 
   const groupsBefore = groups;
@@ -242,14 +270,6 @@ export function evaluateEightBallShot(state, physical, ctx = {}) {
   } else {
     outcomes.push(continueShooter());
     outcomes.push(rulesEvent({ type: 'continue-eight', pocketedIds }));
-  }
-
-  if (phase === 'break') {
-    outcomes.push(rulesEvent({
-      type: 'break-legal-eight',
-      pocketedIds,
-      open: true
-    }));
   }
 
   return outcomes;

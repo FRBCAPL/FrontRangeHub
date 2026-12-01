@@ -70,6 +70,56 @@ function arcadeTvAliasBuildPlugin() {
   }
 }
 
+/**
+ * Play Pool mid-match killer: Vite full-reloads the browser when plain .js
+ * under tenball "changes" (often phantom Windows/polling touches). That is the
+ * white screen → homepage. Block those reloads entirely. Real edits to those
+ * files need a manual browser refresh.
+ */
+function blockTenballFullReloadsPlugin() {
+  const hashByFile = new Map()
+  const hashText = (text) => {
+    let h = 2166136261
+    for (let i = 0; i < text.length; i += 1) {
+      h ^= text.charCodeAt(i)
+      h = Math.imul(h, 16777619)
+    }
+    return h >>> 0
+  }
+  return {
+    name: 'block-tenball-full-reloads',
+    async handleHotUpdate(ctx) {
+      const file = String(ctx.file || '').replace(/\\/g, '/')
+      if (!file.includes('/components/tenball/') && !file.includes('/components/TenBallTutorial.')) {
+        return undefined
+      }
+      const isUiHot =
+        /\.(jsx|tsx)$/.test(file) || file.includes('.module.css') || file.endsWith('.css')
+      let source = ''
+      try {
+        source = await ctx.read()
+      } catch {
+        return isUiHot ? undefined : []
+      }
+      const next = hashText(source)
+      const prev = hashByFile.get(file)
+      hashByFile.set(file, next)
+      // Phantom touch: same bytes → never reload.
+      if (prev !== undefined && prev === next) {
+        console.log('[vite] blocked phantom Play Pool reload:', path.basename(file))
+        return []
+      }
+      // Plain .js under tenball always forces a FULL page reload in Vite.
+      // That wipes live matches — refuse it. Manual refresh picks up real edits.
+      if (!isUiHot) {
+        console.log('[vite] blocked Play Pool full-reload (manual refresh if you edited this):', path.basename(file))
+        return []
+      }
+      return undefined
+    }
+  }
+}
+
 /** Static subapps must serve public subfolder index, not the React SPA. */
 function staticSubappIndexPlugin() {
   const apps = ['arcade-kiosk-lite', 'arcade-tv', 'arcade-events', 'arcade-player', 'dues-tracker']
@@ -100,7 +150,13 @@ function staticSubappIndexPlugin() {
 // https://vitejs.dev/config/
 export default defineConfig({
   root: __dirname,
-  plugins: [react(), copyPdfWorkerPlugin(), staticSubappIndexPlugin(), arcadeTvAliasBuildPlugin()],
+  plugins: [
+    react(),
+    blockTenballFullReloadsPlugin(),
+    copyPdfWorkerPlugin(),
+    staticSubappIndexPlugin(),
+    arcadeTvAliasBuildPlugin()
+  ],
   resolve: {
     alias: {
       '@shared': sharedDir,
@@ -131,10 +187,12 @@ export default defineConfig({
     fs: {
       allow: [repoRoot]
     },
-    watch: {
-      // Helps detect changes to shared/ (outside FrontEnd root) on Windows
-      usePolling: true
-    },
+    // CRITICAL — Play Pool white-screen fix:
+    // Something on this machine rewrites tenball/vite files about every 10 minutes.
+    // Any Vite file-watch reaction (HMR or full reload) blanks the browser mid-match.
+    // Disable watching entirely; restart `npm run dev` + hard-refresh to pick up edits.
+    hmr: false,
+    watch: null,
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:3080',

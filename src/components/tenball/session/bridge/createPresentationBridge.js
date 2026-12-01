@@ -46,11 +46,23 @@ export function createPresentationBridge({
   let lastGameplayVersion = -1;
   let presentationGateUntil = 0;
   let aiBlockedReason = null;
+  // Mutable so React remounts / HMR can reattach without a new session.
+  const handlers = {
+    onPresentation,
+    onGameplay,
+    onRender
+  };
 
   const myGen = () => generation;
 
   function assertLive() {
     if (disposed) throw new Error('presentation-bridge-disposed');
+  }
+
+  function setHandlers(next = {}) {
+    if ('onPresentation' in next) handlers.onPresentation = next.onPresentation;
+    if ('onGameplay' in next) handlers.onGameplay = next.onGameplay;
+    if ('onRender' in next) handlers.onRender = next.onRender;
   }
 
   function getRender() {
@@ -68,9 +80,9 @@ export function createPresentationBridge({
     if (!force && snap.stateVersion === lastGameplayVersion) return;
     lastGameplayVersion = snap.stateVersion;
     const proj = createGameplayProjection(snap);
-    if (typeof onGameplay === 'function') {
+    if (typeof handlers.onGameplay === 'function') {
       try {
-        onGameplay(proj);
+        handlers.onGameplay(proj);
       } catch {
         /* isolate */
       }
@@ -86,9 +98,9 @@ export function createPresentationBridge({
     getRenderProjection: getRender,
     onFrame: (proj) => {
       if (disposed) return;
-      if (typeof onRender === 'function') {
+      if (typeof handlers.onRender === 'function') {
         try {
-          onRender(proj);
+          handlers.onRender(proj);
         } catch {
           /* isolate */
         }
@@ -108,9 +120,9 @@ export function createPresentationBridge({
       const key = presentationKey({ seq: mapped.seq }, plan);
       if (seenPresentationKeys.has(key)) continue;
       seenPresentationKeys.add(key);
-      if (typeof onPresentation === 'function') {
+      if (typeof handlers.onPresentation === 'function') {
         try {
-          onPresentation(Object.freeze({ ...plan, eventType: mapped.eventType, seq: mapped.seq }));
+          handlers.onPresentation(Object.freeze({ ...plan, eventType: mapped.eventType, seq: mapped.seq }));
         } catch {
           /* isolate */
         }
@@ -260,6 +272,7 @@ export function createPresentationBridge({
     version: PRESENTATION_BRIDGE_VERSION,
     productionWiring: 'isolated-until-4f3',
     sessionId: session.getSnapshot().sessionId,
+    setHandlers,
     getRenderProjection: getRender,
     getGameplayProjection: getGameplay,
     previewCuePlacement: previewBih,

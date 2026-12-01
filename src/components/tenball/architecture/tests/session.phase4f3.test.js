@@ -11,13 +11,22 @@ import {
   describeExperimentalEngineControl,
   EXPERIMENTAL_ENGINE_VERSION
 } from '../../session/experimentalEngine.js';
-import { createSessionMatchRuntime } from '../../session/host/createSessionMatchRuntime.js';
+import {
+  createSessionMatchRuntime,
+  acquireSessionMount,
+  releaseSessionMount,
+  hasSessionMount,
+  _resetSessionMountRegistryForTests
+} from '../../session/host/createSessionMatchRuntime.js';
 import {
   blockLegacyAuthority,
   resetLegacyAuthorityHits,
   readLegacyAuthorityHits
 } from '../../session/host/sessionAuthorityGuards.js';
-import { buildHostViewPatch } from '../../session/host/syncHostViewFromSession.js';
+import {
+  buildHostViewPatch,
+  mapPendingDecisionToHostFlags
+} from '../../session/host/syncHostViewFromSession.js';
 import { applyPresentationPlan } from '../../session/host/applyPresentationPlan.js';
 import { SESSION_LIFECYCLE } from '../../session/contracts.js';
 
@@ -116,6 +125,55 @@ describe('Phase 4F.3 — session match runtime', () => {
   });
 });
 
+describe('Phase 4F.3 — session mount registry (HMR reattach)', () => {
+  it('reattaches the same runtime and only starts once', () => {
+    _resetSessionMountRegistryForTests();
+    const key = 'test-pp-match-0';
+    let factoryCalls = 0;
+    const a = acquireSessionMount(key, () => {
+      factoryCalls += 1;
+      return createSessionMatchRuntime({
+        discipline: 'onepocket',
+        vsComputer: false,
+        breakerSeat: 1,
+        autoStartMatch: true
+      });
+    });
+    assert.equal(a.created, true);
+    assert.equal(factoryCalls, 1);
+    const sessionId = a.runtime.getSnapshot().sessionId;
+    const life = a.runtime.getSnapshot().lifecycle;
+
+    const b = acquireSessionMount(key, () => {
+      factoryCalls += 1;
+      return createSessionMatchRuntime({
+        discipline: 'onepocket',
+        vsComputer: false,
+        breakerSeat: 1,
+        autoStartMatch: true
+      });
+    });
+    assert.equal(b.created, false);
+    assert.equal(factoryCalls, 1);
+    assert.equal(b.runtime, a.runtime);
+    assert.equal(b.runtime.getSnapshot().sessionId, sessionId);
+    assert.equal(b.runtime.getSnapshot().lifecycle, life);
+    assert.equal(hasSessionMount(key), true);
+
+    let gameplayHits = 0;
+    b.runtime.attachPresentation({
+      onGameplay: () => { gameplayHits += 1; },
+      onRender: () => {},
+      onPresentation: () => {}
+    });
+    assert.ok(gameplayHits >= 1, 'reattach pushes current gameplay');
+
+    releaseSessionMount(key);
+    assert.equal(hasSessionMount(key), false);
+    assert.equal(a.runtime.isDisposed(), true);
+  });
+});
+
 describe('Phase 4F.3 — dual authority guards', () => {
   it('records blocked legacy calls', () => {
     resetLegacyAuthorityHits();
@@ -127,18 +185,54 @@ describe('Phase 4F.3 — dual authority guards', () => {
 });
 
 describe('Phase 4F.3 — host view + presentation helpers', () => {
-  it('buildHostViewPatch marks flight as animating', () => {
+  it('buildHostViewPatch does not let flight render own isAnimating', () => {
     const patch = buildHostViewPatch({
       renderProj: {
         cueBall: { x: 1, y: 2, vx: 3, vy: 4 },
         balls: [{ id: 1, x: 10, y: 10 }],
         source: 'flight'
       },
-      prev: {}
+      prev: { isAnimating: false }
     });
-    assert.equal(patch.isAnimating, true);
+    // Render frames update balls only — gameplay lifecycle owns isAnimating.
+    assert.equal(patch.isAnimating, undefined);
     assert.equal(patch.cueBall.x, 1);
     assert.equal(patch.balls.length, 1);
+  });
+
+  it('buildHostViewPatch does not force animating on table render (aim lines)', () => {
+    const patch = buildHostViewPatch({
+      renderProj: {
+        cueBall: { x: 100, y: 150, vx: 0, vy: 0 },
+        balls: [{ id: 1, x: 200, y: 150 }],
+        source: 'table'
+      },
+      prev: { isAnimating: false }
+    });
+    assert.equal(patch.isAnimating, undefined);
+    assert.equal(patch.cueBall.x, 100);
+  });
+
+  it('gameplay rack_active clears animating so aim UI can show', () => {
+    const patch = buildHostViewPatch({
+      gameplayProj: {
+        lifecycle: 'rack_active',
+        phase: 'break',
+        shooter: 1,
+        ballInHand: false
+      },
+      prev: { isAnimating: true }
+    });
+    assert.equal(patch.isAnimating, false);
+  });
+
+  it('mapPendingDecisionToHostFlags does not treat choose-pocket as illegal-break', () => {
+    const pocket = mapPendingDecisionToHostFlags({ kind: 'choose-pocket' });
+    assert.equal(pocket.showIllegalBreakOption, false);
+    assert.equal(pocket.showPocketChoice, true);
+    const eight = mapPendingDecisionToHostFlags({ kind: 'illegal-break-rerack' });
+    assert.equal(eight.showIllegalBreakOption, true);
+    assert.equal(eight.showPocketChoice, false);
   });
 
   it('applyPresentationPlan routes foul tips', () => {
@@ -158,5 +252,24 @@ describe('Phase 4F.3 — host view + presentation helpers', () => {
     );
     assert.equal(tips[0].id, 'scratch');
     assert.equal(splashes[0].tone, 'foul');
+  });
+
+  it('applyPresentationPlan routes game-terminal winner for scoreboard', () => {
+    const terminals = [];
+    applyPresentationPlan(
+      {
+        kind: 'game-terminal',
+        winner: 1,
+        reason: 'money-ball',
+        tip: 'money-ball'
+      },
+      {
+        onGameTerminal: (plan) => terminals.push(plan),
+        showSplash: () => {}
+      }
+    );
+    assert.equal(terminals.length, 1);
+    assert.equal(terminals[0].winner, 1);
+    assert.equal(terminals[0].kind, 'game-terminal');
   });
 });

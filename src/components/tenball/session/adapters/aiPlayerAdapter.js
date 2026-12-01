@@ -27,6 +27,7 @@ import { SESSION_LIFECYCLE, SESSION_EVENT_TYPES } from '../contracts.js';
  * @param {number} [args.decisionDelayMs=700]
  * @param {(ms: number, fn: Function) => any} [args.scheduler]  injectable for tests
  * @param {(id: any) => void} [args.cancelScheduled]
+ * @param {(plan: object) => void} [args.onTelegraph]  host aim UI before stroke
  */
 export function createAiPlayerAdapter({
   session,
@@ -35,7 +36,8 @@ export function createAiPlayerAdapter({
   thinkDelayMs = 700,
   decisionDelayMs = 700,
   scheduler = defaultScheduler,
-  cancelScheduled = defaultCancel
+  cancelScheduled = defaultCancel,
+  onTelegraph = null
 } = {}) {
   if (!session || typeof session.dispatch !== 'function') {
     throw new Error('createAiPlayerAdapter requires a session');
@@ -49,8 +51,14 @@ export function createAiPlayerAdapter({
   let autoPlay = false;
   let pendingTimer = null;
   let actionSeq = 0;
+  /** Prevents PLACE_CUE/SET_CALL mid-execute from re-arming another AI think. */
+  let executing = false;
   /** @type {object|null} */
   let epoch = null;
+  /** @type {object|null} plan shown on aim lines; reused at commit so UI matches stroke */
+  let pendingPlan = null;
+  /** @type {((plan: object) => void)|null} */
+  let telegraphHandler = typeof onTelegraph === 'function' ? onTelegraph : null;
   const unsubs = [];
 
   const ctx = () => trustedContext({ actorId: playerId, adapter: 'ai' });
@@ -81,8 +89,30 @@ export function createAiPlayerAdapter({
       cancelScheduled(pendingTimer);
       pendingTimer = null;
     }
+    // 'reschedule' keeps pendingPlan so schedulePlannedShot can re-bind the same think window.
+    if (reason !== 'reschedule') {
+      pendingPlan = null;
+    }
     actionSeq += 1;
     return reason;
+  }
+
+  function notifyTelegraph(plan) {
+    if (!plan || typeof telegraphHandler !== 'function') return;
+    try {
+      telegraphHandler({
+        aimAngle: plan.aimAngle,
+        power: plan.power,
+        english: plan.english ?? 0,
+        englishDirection: plan.englishDirection ?? 90,
+        calledBall: plan.calledBall ?? null,
+        calledPocket: plan.calledPocket ?? null,
+        pushOut: Boolean(plan.pushOut),
+        cue: plan.cue || null
+      });
+    } catch {
+      /* presentation isolation */
+    }
   }
 
   function schedule(delayMs, expectedEpoch, fn) {
@@ -161,8 +191,10 @@ export function createAiPlayerAdapter({
   /**
    * Plan + submit intent + begin shot (after think delay when scheduled).
    * Synchronous path used by schedule callback and tests.
+   * @param {object} expectedEpoch
+   * @param {object} [planOverride]  same plan already telegraphed to host aim UI
    */
-  function executeShotNow(expectedEpoch) {
+  function executeShotNow(expectedEpoch, planOverride = null) {
     const snap = session.getSnapshot();
     if (!epochMatches(snap, expectedEpoch)) {
       return { ok: false, reason: 'stale-ai-action', errors: ['epoch-mismatch'] };
@@ -175,52 +207,75 @@ export function createAiPlayerAdapter({
       return { ok: false, reason: 'wrong-turn', errors: ['not-ai-turn'] };
     }
 
-    const plan = planComputerShot(buildPlanArgs(snap));
-    if (plan?.cue && (snap.table?.cueBall?.ballInHand || snap.rules?.phase === 'break')) {
-      const placed = dispatch(COMMAND_TYPES.PLACE_CUE, {
-        x: plan.cue.x,
-        y: plan.cue.y,
-        region: snap.table?.cueBall?.region
-          || (snap.rules?.phase === 'break' ? 'kitchen' : 'anywhere')
-      }, expectedEpoch);
-      if (!placed.ok) {
-        // Continue with current cue position if placement rejected
-      } else {
+    executing = true;
+    try {
+      const plan = planOverride || pendingPlan || planComputerShot(buildPlanArgs(snap));
+      pendingPlan = null;
+      if (!plan) {
+        return { ok: false, reason: 'no-plan', errors: ['planComputerShot'] };
+      }
+      // Keep aim chrome aligned even if host subscribed after schedule.
+      notifyTelegraph(plan);
+
+      if (plan.cue && (snap.table?.cueBall?.ballInHand || snap.rules?.phase === 'break')) {
+        const placed = dispatch(COMMAND_TYPES.PLACE_CUE, {
+          x: plan.cue.x,
+          y: plan.cue.y,
+          region: snap.table?.cueBall?.region
+            || (snap.rules?.phase === 'break' ? 'kitchen' : 'anywhere')
+        }, expectedEpoch);
+        if (!placed.ok) {
+          // Continue with current cue position if placement rejected
+        } else {
+          expectedEpoch = captureEpoch();
+        }
+      }
+
+      if (plan.calledBall != null || plan.calledPocket != null) {
+        dispatch(COMMAND_TYPES.SET_CALL, {
+          ballId: plan.calledBall ?? null,
+          pocketId: plan.calledPocket ?? null
+        }, expectedEpoch);
         expectedEpoch = captureEpoch();
       }
-    }
 
-    if (plan?.calledBall != null || plan?.calledPocket != null) {
-      dispatch(COMMAND_TYPES.SET_CALL, {
-        ballId: plan.calledBall ?? null,
-        pocketId: plan.calledPocket ?? null
-      }, expectedEpoch);
+      const intent = {
+        // Planner aim error already baked into aimAngle.
+        // Computer strike jitter comes from trusted players[].controller === 'computer'.
+        angle: plan.aimAngle,
+        power: plan.power,
+        english: plan.english ?? 0,
+        englishDirection: plan.englishDirection ?? 90,
+        timingOffset: 0,
+        call: {
+          ballId: plan.calledBall ?? null,
+          pocketId: plan.calledPocket ?? null
+        },
+        isPushOut: Boolean(plan.pushOut)
+      };
+      const submitted = dispatch(COMMAND_TYPES.SUBMIT_SHOT_INTENT, intent, expectedEpoch);
+      if (!submitted.ok) return submitted;
       expectedEpoch = captureEpoch();
+      const began = dispatch(COMMAND_TYPES.BEGIN_SHOT, {}, expectedEpoch);
+      if (began.ok && typeof session.runPhysicsUntilRest === 'function') {
+        // Isolated harness convenience — production 4F uses presentation rAF stepping
+        session.runPhysicsUntilRest();
+      }
+      return began;
+    } finally {
+      executing = false;
     }
+  }
 
-    const intent = {
-      // Planner aim error already baked into aimAngle.
-      // Computer strike jitter comes from trusted players[].controller === 'computer'.
-      angle: plan.aimAngle,
-      power: plan.power,
-      english: plan.english ?? 0,
-      englishDirection: plan.englishDirection ?? 90,
-      timingOffset: 0,
-      call: {
-        ballId: plan.calledBall ?? null,
-        pocketId: plan.calledPocket ?? null
-      },
-      isPushOut: Boolean(plan.pushOut)
-    };
-    const submitted = dispatch(COMMAND_TYPES.SUBMIT_SHOT_INTENT, intent, expectedEpoch);
-    if (!submitted.ok) return submitted;
-    expectedEpoch = captureEpoch();
-    const began = dispatch(COMMAND_TYPES.BEGIN_SHOT, {}, expectedEpoch);
-    if (began.ok && typeof session.runPhysicsUntilRest === 'function') {
-      // Isolated harness convenience — production 4F uses presentation rAF stepping
-      session.runPhysicsUntilRest();
-    }
-    return began;
+  /** Plan immediately, show aim lines, then commit after think delay. */
+  function schedulePlannedShot(snap) {
+    const expected = captureEpoch(snap);
+    const plan = planComputerShot(buildPlanArgs(snap));
+    if (!plan) return;
+    epoch = expected;
+    pendingPlan = plan;
+    notifyTelegraph(plan);
+    schedule(thinkDelayMs, expected, () => executeShotNow(expected, plan));
   }
 
   function executeDecisionNow(expectedEpoch) {
@@ -276,7 +331,7 @@ export function createAiPlayerAdapter({
   }
 
   function considerAutoPlay() {
-    if (!autoPlay || disposed || !enabled) return;
+    if (!autoPlay || disposed || !enabled || executing) return;
     const snap = session.getSnapshot();
     if (snap.lifecycle === SESSION_LIFECYCLE.MATCH_COMPLETE
       || snap.lifecycle === SESSION_LIFECYCLE.CLOSED
@@ -302,13 +357,17 @@ export function createAiPlayerAdapter({
       && isAiTurn(snap)
       && !snap.pendingDecision
     ) {
-      const expected = captureEpoch(snap);
-      epoch = expected;
-      schedule(thinkDelayMs, expected, () => executeShotNow(expected));
+      // Already thinking on this epoch — keep telegraphed aim; don't re-plan.
+      if (pendingTimer != null && pendingPlan && epochMatches(snap, epoch)) {
+        return;
+      }
+      schedulePlannedShot(snap);
     }
   }
 
   function onEvent(ev) {
+    // Mid-execute PLACE_CUE/SET_CALL must not cancel the stroke we are committing.
+    if (executing) return;
     // Any authoritative change invalidates in-flight AI work
     cancelPending(`event:${ev.type}`);
     if (
@@ -343,6 +402,10 @@ export function createAiPlayerAdapter({
       if (autoPlay) considerAutoPlay();
       else cancelPending('autoplay-off');
     },
+    /** Host aim-line telegraph (reattach-safe for HMR remounts). */
+    setOnTelegraph: (fn) => {
+      telegraphHandler = typeof fn === 'function' ? fn : null;
+    },
     cancelPending: () => cancelPending('manual'),
     /** Test/harness: run AI shot immediately if epoch still valid */
     playShotNow: () => {
@@ -358,6 +421,7 @@ export function createAiPlayerAdapter({
     dispose: () => {
       disposed = true;
       autoPlay = false;
+      telegraphHandler = null;
       cancelPending('dispose');
       while (unsubs.length) {
         try {

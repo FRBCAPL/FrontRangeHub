@@ -1,15 +1,22 @@
 /**
  * Phase 4F.3 — mount one session runtime for a SimplePoolGame instance.
+ * With mountKey, Vite HMR / React remounts reattach instead of starting a new rack.
  */
 import { useEffect, useRef } from 'react';
-import { createSessionMatchRuntime } from './createSessionMatchRuntime.js';
+import {
+  createSessionMatchRuntime,
+  acquireSessionMount,
+  releaseSessionMount
+} from './createSessionMatchRuntime.js';
 import { applyPresentationPlan } from './applyPresentationPlan.js';
+
 import { buildHostViewPatch } from './syncHostViewFromSession.js';
 import { resetLegacyAuthorityHits } from './sessionAuthorityGuards.js';
 
 /**
  * @param {object} args
  * @param {boolean} args.enabled
+ * @param {string|null} [args.mountKey]  stable id for HMR-safe reattach; omit = dispose on unmount
  * @param {string} args.discipline
  * @param {boolean} args.vsComputer
  * @param {object} [args.matchFormat]
@@ -20,6 +27,7 @@ import { resetLegacyAuthorityHits } from './sessionAuthorityGuards.js';
  */
 export function useSessionEngineHost({
   enabled,
+  mountKey = null,
   discipline,
   vsComputer,
   matchFormat,
@@ -32,8 +40,10 @@ export function useSessionEngineHost({
   const hostRef = useRef(getPresentationHost);
   const namesRef = useRef(names);
   const matchFormatRef = useRef(matchFormat);
+  const configRef = useRef({ discipline, vsComputer, breakerSeat });
   namesRef.current = names;
   matchFormatRef.current = matchFormat;
+  configRef.current = { discipline, vsComputer, breakerSeat };
 
   useEffect(() => {
     hostRef.current = getPresentationHost;
@@ -44,23 +54,20 @@ export function useSessionEngineHost({
       runtimeRef.current = null;
       return undefined;
     }
-    resetLegacyAuthorityHits();
+
     let cancelled = false;
-    const runtime = createSessionMatchRuntime({
-      discipline,
-      vsComputer,
-      matchFormat: matchFormatRef.current,
-      breakerSeat,
-      names: namesRef.current || {},
-      onRender: (proj) => {
+    const cfg = configRef.current;
+
+    const bindHandlers = (runtime) => {
+      const onRender = (proj) => {
         if (cancelled || !proj) return;
+        // Ball positions only — never touch isAnimating (aim UI depends on it).
         setGameState((prev) => ({
           ...prev,
-          ...buildHostViewPatch({ renderProj: proj, prev }),
-          isAnimating: true
+          ...buildHostViewPatch({ renderProj: proj, prev })
         }));
-      },
-      onGameplay: (proj) => {
+      };
+      const onGameplay = (proj) => {
         if (cancelled || !proj) return;
         setGameState((prev) => ({
           ...prev,
@@ -74,49 +81,116 @@ export function useSessionEngineHost({
             /* presentation isolation */
           }
         }
-      },
-      onPresentation: (plan) => {
+      };
+      const onPresentation = (plan) => {
         if (cancelled) return;
         const host = typeof hostRef.current === 'function' ? hostRef.current() : {};
         applyPresentationPlan(plan, host || {});
+      };
+      const onAiTelegraph = (plan) => {
+        if (cancelled || !plan) return;
+        const host = typeof hostRef.current === 'function' ? hostRef.current() : null;
+        if (host && typeof host.onAiTelegraph === 'function') {
+          try {
+            host.onAiTelegraph(plan);
+          } catch {
+            /* presentation isolation */
+          }
+        }
+      };
+      if (typeof runtime.attachPresentation === 'function') {
+        runtime.attachPresentation({ onGameplay, onRender, onPresentation, onAiTelegraph });
       }
-    });
-    runtimeRef.current = runtime;
+    };
 
-    // Seed table from authoritative session snapshot (skip legacy createRack).
-    const snap = runtime.getSnapshot();
-    const table = snap.table || {};
-    setGameState((prev) => ({
-      ...prev,
-      balls: (table.balls || []).map((b) => ({ ...b })),
-      cueBall: {
-        ...(prev.cueBall || {}),
-        ...(table.cueBall || {}),
-        vx: 0,
-        vy: 0,
-        visible: true,
-        isMoving: false
-      },
-      isAnimating: false,
-      currentPlayer: snap.rules?.shooter || breakerSeat || 1,
-      gamePhase: snap.rules?.phase || 'break',
-      ballInHand: Boolean(table.cueBall?.ballInHand),
-      scratchOccurred: table.cueBall?.region === 'kitchen'
-    }));
+    const seedHostFromSnapshot = (runtime) => {
+      const snap = runtime.getSnapshot();
+      const table = snap.table || {};
+      setGameState((prev) => ({
+        ...prev,
+        balls: (table.balls || []).map((b) => ({ ...b })),
+        cueBall: {
+          ...(prev.cueBall || {}),
+          ...(table.cueBall || {}),
+          vx: 0,
+          vy: 0,
+          visible: true,
+          isMoving: false
+        },
+        isAnimating: false,
+        currentPlayer: snap.rules?.shooter || cfg.breakerSeat || 1,
+        gamePhase: snap.rules?.phase || 'break',
+        ballInHand: Boolean(table.cueBall?.ballInHand),
+        scratchOccurred: table.cueBall?.region === 'kitchen'
+      }));
+    };
+
+    let runtime;
+    let created = true;
+
+    if (mountKey) {
+      const acquired = acquireSessionMount(mountKey, () => {
+        resetLegacyAuthorityHits();
+        return createSessionMatchRuntime({
+          discipline: cfg.discipline,
+          vsComputer: cfg.vsComputer,
+          matchFormat: matchFormatRef.current,
+          breakerSeat: cfg.breakerSeat,
+          names: namesRef.current || {},
+          autoStartMatch: true
+        });
+      });
+      runtime = acquired.runtime;
+      created = acquired.created;
+      if (!created && typeof console !== 'undefined' && console.info) {
+        console.info('[play-pool] reattached session mount', mountKey);
+      }
+    } else {
+      resetLegacyAuthorityHits();
+      runtime = createSessionMatchRuntime({
+        discipline: cfg.discipline,
+        vsComputer: cfg.vsComputer,
+        matchFormat: matchFormatRef.current,
+        breakerSeat: cfg.breakerSeat,
+        names: namesRef.current || {},
+        autoStartMatch: true
+      });
+    }
+
+    bindHandlers(runtime);
+    runtimeRef.current = runtime;
+    seedHostFromSnapshot(runtime);
 
     return () => {
       cancelled = true;
-      runtime.dispose();
+      // Soft detach so HMR remounts can reacquire the same GameSession.
+      if (typeof runtime.attachPresentation === 'function') {
+        runtime.attachPresentation({
+          onGameplay: null,
+          onRender: null,
+          onPresentation: null,
+          onAiTelegraph: null
+        });
+      }
       if (runtimeRef.current === runtime) runtimeRef.current = null;
+      // Without a mountKey, dispose on unmount (standalone / tests).
+      if (!mountKey) {
+        try {
+          runtime.dispose();
+        } catch {
+          /* ignore */
+        }
+      }
     };
   }, [
     enabled,
-    discipline,
-    vsComputer,
-    breakerSeat,
-    // matchFormat / names: identity from parent; stringify would remount too often
+    mountKey,
+    // Config is read via refs at create-time only; remounts reattach by mountKey.
     setGameState
   ]);
 
   return runtimeRef;
 }
+
+/** Intentional end of a latched match (leave / new flip / cancel). */
+export { releaseSessionMount };

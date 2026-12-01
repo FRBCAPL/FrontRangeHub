@@ -1,9 +1,9 @@
 # Phase 4F Production Cutover Proposal
 
-**Status:** Architecturally **approved**. **4F.1–4F.3 complete** — stop; await 4F.4 operator acceptance.  
-**Date:** 2026-11-30  
-**Prerequisite:** Phase 4F.2 gate + browser baseline  
-**Baseline tests:** **333** pass at 4F.3 (see `PHASE4F3_REPORT.md`)  
+**Status:** Architecturally **approved**. **4F.1–4F.3 accepted** — **4F.4 in progress (not accepted)**. Do not start 4F.5 until signed.  
+**Date:** 2026-11-30 (proposal) / 2026-12-01 (4F.4 engineering)  
+**Prerequisite:** Phase 4F.2 gate + browser baseline + 4F.3 operator accept  
+**Baseline tests:** **363** pass mid–4F.4 (see `PHASE4F3_REPORT.md`, `PHASE4F4_REPORT.md`)  
 **Host:** `SimplePoolGame.jsx` — default live authority; session via admin experimental flag  
 **Session:** policies + adapters + bridge + `session/host/` (4F.3 experimental)
 
@@ -401,25 +401,23 @@ If a shipping behavior cannot be preserved inside these boundaries, **stop and o
 | `PHASE4F1_REPORT.md` … `PHASE4F5_REPORT.md` | Per subphase completion |
 | Update `PLAY_POOL_ARCHITECTURE.md`, `STATE_OWNERSHIP.md` | Each accepted subphase |
 | Git tags `play-pool-arch-phase4f1` … `phase4f5` / `-accepted` | Per gate |
-| Extend `MANUAL_SMOKE_TESTS.md` with §4F.4 checklist | Before 4F.4 |
+| Extend `MANUAL_SMOKE_TESTS.md` with §4F.4 checklist | Covered by `PHASE4F4_REPORT.md` checklist |
 
 ---
 
-## 10. Updated 4F.2 proposal (next gate)
+## 10. Subphase status (live)
 
-**4F.2 — React presentation bridge (isolated)**  
-- Snapshot/event → tips/splash/foulPresentation; canvas lightweight projection  
-- Aim/meter/BIH **preview** feedback for strict placement (no production authority change)  
-- Lifecycle dispose / StrictMode safety  
-- **Does not** wire Play Pool experimental switch (that is 4F.3)  
-- Host remains default authority  
-
-**Acceptance (draft):** bridge tests; coaching event map; no dual settle; suite green; production path unchanged.
+| Subphase | Status | Report |
+| --- | --- | --- |
+| 4F.1 | Accepted | `PHASE4F1_REPORT.md` |
+| 4F.2 | Accepted | `PHASE4F2_REPORT.md` |
+| 4F.3 | **Accepted** | `PHASE4F3_REPORT.md` |
+| 4F.4 | **In progress** | `PHASE4F4_REPORT.md` |
+| 4F.5 | Blocked | — |
 
 ---
 
 ## 11. Stop
 
-**4F.2 complete.** Do not implement 4F.3+ without explicit authorization.  
-**4F.3 prereq:** actual browser performance baseline (see `PHASE4F1_BROWSER_BASELINE.md`).  
-See `PHASE4F2_REPORT.md`.
+**4F.4 in progress.** Do **not** implement 4F.5 (legacy removal / default-on) without explicit written approval after the 4F.4 checklist + perf gate.  
+Production default remains **legacy**. Experimental session engine remains **opt-in**.

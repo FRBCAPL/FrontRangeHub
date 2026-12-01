@@ -69,8 +69,9 @@ export function legalObjectBallIds(balls, groups, player, { isBreak = false } = 
 }
 
 /**
- * After a legal (non-foul) shot on an open table, assign groups from the first
- * group ball pocketed this shot. 8-ball alone never assigns.
+ * After a legal (non-foul) **play** shot on an open table, assign groups from
+ * the first group ball pocketed this shot. 8-ball alone never assigns.
+ * Break shots must not call this — the table stays open after the break.
  */
 export function assignGroupsFromShot(groups, pocketedIds, shooter) {
   if (!tableIsOpen(groups)) return groups;

@@ -12,6 +12,55 @@ import { SHIPPING_LOCAL_PROFILE } from '../shotPolicyBoundary.js';
 import { COMMAND_TYPES, createCommandEnvelope, SESSION_LIFECYCLE } from '../contracts.js';
 
 export const SESSION_MATCH_RUNTIME_VERSION = '4f.3';
+export const SESSION_MATCH_REGISTRY_VERSION = '4f.3';
+
+/** @type {Map<string, { runtime: object }>} */
+const mounts = new Map();
+
+/**
+ * Keep one runtime alive across React remounts (HMR / App refresh).
+ * @param {string} mountKey
+ * @param {() => object} factory
+ * @returns {{ runtime: object, created: boolean }}
+ */
+export function acquireSessionMount(mountKey, factory) {
+  if (!mountKey) {
+    throw new Error('acquireSessionMount requires mountKey');
+  }
+  const existing = mounts.get(mountKey);
+  if (existing?.runtime && !existing.runtime.isDisposed?.()) {
+    return { runtime: existing.runtime, created: false };
+  }
+  const runtime = factory();
+  mounts.set(mountKey, { runtime });
+  return { runtime, created: true };
+}
+
+/** Intentional end of a match mount (leave / cancel / new flip). */
+export function releaseSessionMount(mountKey) {
+  if (!mountKey) return false;
+  const existing = mounts.get(mountKey);
+  if (!existing) return false;
+  mounts.delete(mountKey);
+  try {
+    existing.runtime?.dispose?.();
+  } catch {
+    /* ignore */
+  }
+  return true;
+}
+
+export function hasSessionMount(mountKey) {
+  const existing = mounts.get(mountKey);
+  return Boolean(existing?.runtime && !existing.runtime.isDisposed?.());
+}
+
+/** Test helper */
+export function _resetSessionMountRegistryForTests() {
+  for (const key of [...mounts.keys()]) {
+    releaseSessionMount(key);
+  }
+}
 
 /**
  * @param {object} args
@@ -112,6 +161,29 @@ export function createSessionMatchRuntime({
     return human;
   }
 
+  function attachPresentation(handlers = {}) {
+    if (disposed) return;
+    if (typeof bridge.setHandlers === 'function') {
+      bridge.setHandlers(handlers);
+    }
+    if (ai && typeof ai.setOnTelegraph === 'function') {
+      ai.setOnTelegraph(
+        typeof handlers.onAiTelegraph === 'function' ? handlers.onAiTelegraph : null
+      );
+    }
+    // Push current authority into the newly mounted React shell.
+    if (typeof handlers.onGameplay === 'function') {
+      try {
+        handlers.onGameplay(bridge.getGameplayProjection());
+      } catch { /* isolate */ }
+    }
+    if (typeof handlers.onRender === 'function') {
+      try {
+        handlers.onRender(bridge.getRenderProjection());
+      } catch { /* isolate */ }
+    }
+  }
+
   function dispose() {
     if (disposed) return;
     disposed = true;
@@ -146,6 +218,7 @@ export function createSessionMatchRuntime({
     bridge,
     startMatch,
     humanForSeat,
+    attachPresentation,
     isStarted: () => started,
     isDisposed: () => disposed,
     dispose,
