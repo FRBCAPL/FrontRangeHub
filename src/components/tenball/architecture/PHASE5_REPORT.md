@@ -1,9 +1,9 @@
 # Phase 5 — Reproducibility and Versioning
 
-**Status:** **Complete**  
+**Status:** **Accepted** (operator final review 2026-12-01 — narrow tuple/outcome confirmations closed)  
 **Authorized by:** Operator (2026-12-01) — full A–F with clarifications (independent RNG streams, resolved-strike recording, breaker via match RNG)  
 **Prerequisite:** Phase 4F.5 Accepted (`PHASE4F5_REPORT.md`)  
-**Phase 6:** **Not authorized** — stop here
+**Phase 6:** Proposal only (`PHASE6_PROPOSAL.md`) — **do not implement until authorized**
 
 ---
 
@@ -58,15 +58,20 @@ Exposed via `session.getReproducibilityTuple()` / snapshot `reproducibility`:
 | --- | --- |
 | `rng.version` / `algorithm` / `streams` | `SESSION_RNG_VERSION` (`5.0`), `mulberry32` |
 | `physics` | `PHYSICS_ENGINE_VERSION` |
+| `tableConfig` | `TABLE_CONFIG_VERSION` |
+| `rackGeneration` | `RACK_GENERATION_VERSION` |
 | `shotExecution` | `SHOT_EXECUTION_VERSION` |
 | `shotPolicyBoundary` / `shippingLocalPolicy` / profile | existing policy constants |
 | `tablePlacement` | `TABLE_PLACEMENT_VERSION` |
+| `settleShot` (rules settle) | `SETTLE_SHOT_VERSION` |
+| `decisionSettlement` | `DECISION_SETTLEMENT_VERSION` |
+| `matchLifecycle` | `MATCH_LIFECYCLE_VERSION` |
 | `sessionContract` | `SESSION_CONTRACT_VERSION` |
 | `matchSeed` / `discipline` | session auth |
 
 Compatibility: same tuple + same seed + same resolved inputs → same gameplay hashes **within** the supported JS runtime. Cross-engine / cross-CPU float parity is **not** claimed.
 
-Gameplay hashing uses `hashTableState` (cue + balls). Presentation state, wall-clock timestamps, and ephemeral command IDs are excluded from equivalence checks.
+**Physical** equivalence uses `hashTableState` (cue + balls). **Gameplay** equivalence (Phase 5 close-out) also asserts lifecycle, shooter, rules state version, foul/settlement fields, match wins, and pending decision kind/toPlayer across identical seeded runs. Presentation state, wall-clock timestamps, and ephemeral command IDs are excluded.
 
 ---
 
@@ -74,10 +79,19 @@ Gameplay hashing uses `hashTableState` (cue + balls). Presentation state, wall-c
 
 | Check | Result |
 | --- | --- |
-| `npm run test:play-pool` | **424 / 424** pass (prior baseline 407 + Phase 5 suite + retained Phase 4 coverage) |
-| Focused Phase 5 tests | `session.phase5.test.js` — streams, racks (4 disciplines), resolved-strike repro, AI seed, match tuple / coin sides |
+| `npm run test:play-pool` | **425 / 425** pass (close-out +1 rules/match outcome test) |
+| Focused Phase 5 tests | streams, racks (4 disciplines), resolved-strike repro, **rules/match outcome parity**, AI seed, tuple coverage, match/coin |
+| Session vs headless stepping | `claimAnimationOwner` + `stepPhysicsFrame` N ≡ `runPhysicsUntilRest` (table **and** rules/match fields) |
 | `npm run build` | **OK** (Vite production, ~49s) |
 | Browser smoke `:5173` `#/play-pool` | Coin flip → Play 10-Ball; `data-engine=session`; canvas + Lock aim; HUD shows SESSION |
+
+### Final-review confirmations (2026-12-01)
+
+| Ask | Finding |
+| --- | --- |
+| Tuple covers rules / rack / table config / match lifecycle | **Was partial** → narrowly added `settleShot`, `decisionSettlement`, `matchLifecycle`, `rackGeneration`, `tableConfig` |
+| Tests verify rules/match outcomes beyond table hash | **Was missing** → added seeded dual-run gameplay outcome assertion |
+| Browser/session stepping parity (not only headless) | **Already covered** via animation-owner `stepPhysicsFrame` path (same API as presentation rAF); extended to assert rules/match fields |
 
 ### Test hardening (non-gameplay)
 
@@ -135,4 +149,4 @@ Prior Phase 4 tags remain valid for rollback before reproducibility work.
 
 ## 7. Stop
 
-Phase 5 complete. **Do not begin Phase 6** (serialization / restoration / replay) until explicitly authorized.
+Phase 5 **Accepted**. Phase 6 proposal is planning-only (`PHASE6_PROPOSAL.md`). **Do not implement Phase 6 until explicitly authorized.**

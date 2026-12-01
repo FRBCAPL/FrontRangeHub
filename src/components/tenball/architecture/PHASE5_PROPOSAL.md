@@ -1,10 +1,10 @@
 # Phase 5 Proposal — Reproducibility and Versioning
 
-**Status:** **Implemented** — see `PHASE5_REPORT.md` (authorized + completed 2026-12-01)  
+**Status:** **Accepted** — see `PHASE5_REPORT.md` (authorized + completed + final review 2026-12-01)  
 **Prerequisite:** Phase 4 complete (`PHASE4F5_REPORT.md`)  
 **Preserve:** regression baseline (+ Phase 5 tests), historical fixtures/docs, Git checkpoints, current gameplay / physics / rules / AI / controls / coaching  
 **Out of scope:** Multiplayer · persistence · replay UI · Straight Pool · redesign · physics retune · CSI “fixes”  
-**Phase 6:** Not authorized — stop after Phase 5
+**Phase 6:** Proposal only (`PHASE6_PROPOSAL.md`) — not authorized for implementation
 
 ---
 

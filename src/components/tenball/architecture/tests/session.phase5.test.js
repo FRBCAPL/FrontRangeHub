@@ -81,8 +81,15 @@ describe('Phase 5 — RNG streams', () => {
     assert.equal(t.phase, '5');
     assert.equal(t.rng.version, SESSION_RNG_VERSION);
     assert.ok(t.physics);
+    assert.ok(t.tableConfig);
+    assert.ok(t.rackGeneration);
     assert.ok(t.shotExecution);
     assert.ok(t.shippingLocalPolicy);
+    assert.ok(t.settleShot);
+    assert.ok(t.decisionSettlement);
+    assert.ok(t.matchLifecycle);
+    assert.ok(t.tablePlacement);
+    assert.ok(t.sessionContract);
     assert.equal(t.matchSeed, SEED);
   });
 });
@@ -181,6 +188,7 @@ describe('Phase 5 — resolved-strike physical reproduction', () => {
     dispatch(a, COMMAND_TYPES.START_MATCH, { breakerSeat: 1 });
     dispatch(a, COMMAND_TYPES.SUBMIT_SHOT_INTENT, intent, 'p1');
     dispatch(a, COMMAND_TYPES.BEGIN_SHOT, {}, 'p1');
+    // Presentation path: bridge claims animation owner and steps frames (same API as browser rAF).
     a.claimAnimationOwner('test-a');
     let frames = 0;
     while (a.getLifecycle() === SESSION_LIFECYCLE.SHOT_IN_FLIGHT && frames < 20000) {
@@ -188,7 +196,8 @@ describe('Phase 5 — resolved-strike physical reproduction', () => {
       frames += 1;
     }
     a.releaseAnimationOwner('test-a');
-    const hashA = a.getSnapshot().lastPhysicalResult?.tableHash;
+    const snapA = a.getSnapshot();
+    const hashA = snapA.lastPhysicalResult?.tableHash;
 
     const b = mk();
     dispatch(b, COMMAND_TYPES.START_MATCH, { breakerSeat: 1 });
@@ -196,9 +205,60 @@ describe('Phase 5 — resolved-strike physical reproduction', () => {
     dispatch(b, COMMAND_TYPES.BEGIN_SHOT, {}, 'p1');
     const ran = b.runPhysicsUntilRest();
     assert.equal(ran.ok, true);
-    const hashB = b.getSnapshot().lastPhysicalResult?.tableHash;
+    const snapB = b.getSnapshot();
+    const hashB = snapB.lastPhysicalResult?.tableHash;
     assert.equal(hashA, hashB);
+    assert.equal(snapA.lifecycle, snapB.lifecycle);
+    assert.equal(snapA.rules?.shooter, snapB.rules?.shooter);
+    assert.equal(snapA.rules?.stateVersion, snapB.rules?.stateVersion);
+    assert.deepEqual(snapA.match?.wins || null, snapB.match?.wins || null);
+    assert.equal(snapA.pendingDecision?.kind || null, snapB.pendingDecision?.kind || null);
     assert.ok(frames > 0);
+  });
+});
+
+describe('Phase 5 — seeded rules and match outcomes', () => {
+  it('identical seed + intents → same table, scores, fouls, decisions, progression', () => {
+    const intent = {
+      angle: 0.12,
+      power: 0.62,
+      english: 0,
+      englishDirection: 90,
+      timingOffset: 0,
+      call: { ballId: 1, pocketId: 'top-right' },
+      isPushOut: false
+    };
+    const run = () => {
+      const session = createGameSession({
+        discipline: 'tenball',
+        matchSeed: `${SEED}-rules`,
+        policyProfile: SHIPPING_LOCAL_PROFILE,
+        players: [
+          { id: 'p1', seat: 1, controller: 'human' },
+          { id: 'p2', seat: 2, controller: 'human' }
+        ]
+      });
+      assert.equal(dispatch(session, COMMAND_TYPES.START_MATCH, { breakerSeat: 1 }).ok, true);
+      assert.equal(dispatch(session, COMMAND_TYPES.SUBMIT_SHOT_INTENT, intent, 'p1').ok, true);
+      assert.equal(dispatch(session, COMMAND_TYPES.BEGIN_SHOT, {}, 'p1').ok, true);
+      assert.equal(session.runPhysicsUntilRest().ok, true);
+      const snap = session.getSnapshot();
+      return {
+        tableHash: snap.lastPhysicalResult?.tableHash || tableHash(snap.table),
+        lifecycle: snap.lifecycle,
+        shooter: snap.rules?.shooter ?? null,
+        rulesStateVersion: snap.rules?.stateVersion ?? null,
+        foul: snap.rules?.foul ?? snap.lastSettlement?.foul ?? null,
+        scores: {
+          p1: snap.rules?.scores?.[1] ?? snap.match?.wins?.[1] ?? 0,
+          p2: snap.rules?.scores?.[2] ?? snap.match?.wins?.[2] ?? 0
+        },
+        wins: snap.match?.wins ? { ...snap.match.wins } : null,
+        pendingDecisionKind: snap.pendingDecision?.kind ?? null,
+        pendingDecisionTo: snap.pendingDecision?.toPlayer ?? null
+      };
+    };
+    assert.deepEqual(run(), run());
   });
 });
 

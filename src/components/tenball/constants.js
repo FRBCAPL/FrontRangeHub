@@ -1,5 +1,8 @@
 // Shared gameplay/table constants for the ten-ball component
 
+/** Bump when table geometry / pocket / kitchen layout constants change. */
+export const TABLE_CONFIG_VERSION = '5.0';
+
 export const TABLE_WIDTH = 600;
 export const TABLE_HEIGHT = 300;
 

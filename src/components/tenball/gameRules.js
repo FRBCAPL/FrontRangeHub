@@ -1,5 +1,8 @@
 import { BALL_SIZE, TABLE_WIDTH, TABLE_HEIGHT } from './constants.js';
 
+/** Bump when rack layout, shuffle, or spot-jitter behavior changes. */
+export const RACK_GENERATION_VERSION = '5.0';
+
 export const GAME_TEN = 'tenball';
 export const GAME_NINE = 'nineball';
 export const GAME_EIGHT = 'eightball';

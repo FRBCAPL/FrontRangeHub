@@ -1,14 +1,14 @@
 {
-  "measuredAt": "2026-12-01T21:01:54.892Z",
+  "measuredAt": "2026-12-01T21:09:33.174Z",
   "kind": "actual",
   "discipline": "nineball",
-  "wallClockMs": 209.6,
-  "physicsFrames": 257,
-  "rulesEvalMs": 0.24,
-  "prepareMs": 0.711,
-  "placementMs": 0.124,
-  "commitMs": 2.458,
-  "totalSettleMs": 3.8,
+  "wallClockMs": 167.52,
+  "physicsFrames": 270,
+  "rulesEvalMs": 0.154,
+  "prepareMs": 0.215,
+  "placementMs": 0.107,
+  "commitMs": 2.166,
+  "totalSettleMs": 2.732,
   "notes": [
     "Actual wall-clock on development machine",
     "Includes physical simulation + rules settle + commit"

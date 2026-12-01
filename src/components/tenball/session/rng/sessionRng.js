@@ -7,6 +7,8 @@
  */
 
 import { PHYSICS_ENGINE_VERSION } from '../../engine/poolPhysics.js';
+import { TABLE_CONFIG_VERSION } from '../../constants.js';
+import { RACK_GENERATION_VERSION } from '../../gameRules.js';
 import { SHOT_EXECUTION_VERSION } from '../shotExecution.js';
 import {
   SHOT_POLICY_BOUNDARY_VERSION,
@@ -15,6 +17,9 @@ import {
 import { SHIPPING_LOCAL_POLICY_VERSION } from '../shippingLocalPolicy.js';
 import { SESSION_CONTRACT_VERSION } from '../contracts.js';
 import { TABLE_PLACEMENT_VERSION } from '../tablePlacement.js';
+import { SETTLE_SHOT_VERSION } from '../settleShot.js';
+import { DECISION_SETTLEMENT_VERSION } from '../decisionSettlement.js';
+import { MATCH_LIFECYCLE_VERSION } from '../matchLifecycle.js';
 
 export const SESSION_RNG_VERSION = '5.0';
 export const SESSION_RNG_ALGORITHM = 'mulberry32';
@@ -128,11 +133,16 @@ export function describeReproducibilityTuple(extra = {}) {
       streams: [...STREAM_IDS]
     },
     physics: PHYSICS_ENGINE_VERSION,
+    tableConfig: TABLE_CONFIG_VERSION,
+    rackGeneration: RACK_GENERATION_VERSION,
     shotExecution: SHOT_EXECUTION_VERSION,
     shotPolicyBoundary: SHOT_POLICY_BOUNDARY_VERSION,
     shippingLocalPolicy: SHIPPING_LOCAL_POLICY_VERSION,
     shippingLocalProfile: SHIPPING_LOCAL_PROFILE,
     tablePlacement: TABLE_PLACEMENT_VERSION,
+    settleShot: SETTLE_SHOT_VERSION,
+    decisionSettlement: DECISION_SETTLEMENT_VERSION,
+    matchLifecycle: MATCH_LIFECYCLE_VERSION,
     sessionContract: SESSION_CONTRACT_VERSION,
     ...extra
   };
