@@ -7,6 +7,7 @@ export const GAME_TEN = 'tenball';
 export const GAME_NINE = 'nineball';
 export const GAME_EIGHT = 'eightball';
 export const GAME_ONE_POCKET = 'onepocket';
+export const GAME_STRAIGHT = 'straightpool';
 
 const TEN_RULES = {
   id: GAME_TEN,
@@ -67,10 +68,28 @@ const ONE_POCKET_RULES = {
   raceToBalls: 8
 };
 
+const STRAIGHT_RULES = {
+  id: GAME_STRAIGHT,
+  label: 'Straight Pool (14.1 Continuous)',
+  moneyBall: null,
+  ballIds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  // CSI §6: call shot, continuous points, no push-out; successive fouls ≠ game loss.
+  callShot: true,
+  callEight: false,
+  winOnBreak: false,
+  pushOut: false,
+  groups: false,
+  onePocket: false,
+  straightPool: true,
+  threeFoulRule: true,
+  defaultPointsToWin: 25
+};
+
 export function getGameRules(gameType = GAME_TEN) {
   if (gameType === GAME_NINE) return NINE_RULES;
   if (gameType === GAME_EIGHT) return EIGHT_RULES;
   if (gameType === GAME_ONE_POCKET) return ONE_POCKET_RULES;
+  if (gameType === GAME_STRAIGHT) return STRAIGHT_RULES;
   return TEN_RULES;
 }
 
@@ -239,6 +258,65 @@ export function createOnePocketRack(random) {
 }
 
 /**
+ * CSI 6-2 opening rack: apex on foot spot; rear corners 1 (breaker's right) and 5 (left);
+ * remaining balls random. Breaker faces +x → right = larger y.
+ */
+export function createStraightPoolRack(random) {
+  const rackApexX = TABLE_WIDTH * 0.75;
+  const rackApexY = TABLE_HEIGHT / 2;
+  const s = BALL_SIZE * 0.95;
+  const spots = [];
+  for (let row = 0; row < 5; row += 1) {
+    for (let col = 0; col <= row; col += 1) {
+      spots.push({
+        x: rackApexX + row * s,
+        y: rackApexY - row * BALL_SIZE * 0.48 + col * BALL_SIZE * 0.95
+      });
+    }
+  }
+  // Back corners: index 10 = breaker left (5), index 14 = breaker right (1).
+  const leftBack = spots[10];
+  const rightBack = spots[14];
+  const remainingIds = shuffle([2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], random);
+  const remainingSpots = spots.filter((_, index) => ![10, 14].includes(index));
+  const balls = [
+    ballAt(5, leftBack.x, leftBack.y, random),
+    ballAt(1, rightBack.x, rightBack.y, random)
+  ];
+  remainingIds.forEach((id, index) => {
+    const position = remainingSpots[index];
+    balls.push(ballAt(id, position.x, position.y, random));
+  });
+  return balls;
+}
+
+/**
+ * CSI 6-8 subsequent rack: 14 balls, apex (foot spot) vacant, all random.
+ * @param {number[]} ids  exactly 14 object ball ids
+ */
+export function createStraightPoolSubsequentRack(ids, random) {
+  const list = [...(ids || [])];
+  if (list.length !== 14) {
+    throw new Error(`subsequent-rack-expects-14-got-${list.length}`);
+  }
+  const rackApexX = TABLE_WIDTH * 0.75;
+  const rackApexY = TABLE_HEIGHT / 2;
+  const s = BALL_SIZE * 0.95;
+  const spots = [];
+  for (let row = 0; row < 5; row += 1) {
+    for (let col = 0; col <= row; col += 1) {
+      spots.push({
+        x: rackApexX + row * s,
+        y: rackApexY - row * BALL_SIZE * 0.48 + col * BALL_SIZE * 0.95
+      });
+    }
+  }
+  const bodySpots = spots.slice(1); // apex vacant
+  const shuffled = shuffle(list, random);
+  return shuffled.map((id, index) => ballAt(id, bodySpots[index].x, bodySpots[index].y, random));
+}
+
+/**
  * @param {string} [gameType]
  * @param {{ random?: () => number }} [opts]
  */
@@ -247,6 +325,7 @@ export function createRack(gameType = GAME_TEN, opts = {}) {
   if (gameType === GAME_NINE) return createNineBallRack(random);
   if (gameType === GAME_EIGHT) return createEightBallRack(random);
   if (gameType === GAME_ONE_POCKET) return createOnePocketRack(random);
+  if (gameType === GAME_STRAIGHT) return createStraightPoolRack(random);
   return createTenBallRack(random);
 }
 

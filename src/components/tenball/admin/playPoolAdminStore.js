@@ -10,6 +10,7 @@ import {
   GAME_EIGHT,
   GAME_NINE,
   GAME_ONE_POCKET,
+  GAME_STRAIGHT,
   GAME_TEN
 } from '../gameRules';
 
@@ -21,7 +22,8 @@ export const DEFAULT_PLAY_POOL_ADMIN_SETTINGS = {
     [GAME_EIGHT]: true,
     [GAME_NINE]: true,
     [GAME_TEN]: true,
-    [GAME_ONE_POCKET]: true
+    [GAME_ONE_POCKET]: true,
+    [GAME_STRAIGHT]: true
   },
   /** Timing-meter ease (1 = baseline; higher = easier). */
   skillLevel: 1,
@@ -33,7 +35,7 @@ export const DEFAULT_PLAY_POOL_ADMIN_SETTINGS = {
   notes: ''
 };
 
-const MODE_KEYS = [GAME_EIGHT, GAME_NINE, GAME_TEN, GAME_ONE_POCKET];
+const MODE_KEYS = [GAME_EIGHT, GAME_NINE, GAME_TEN, GAME_ONE_POCKET, GAME_STRAIGHT];
 
 function clampSkill(value) {
   const n = Number(value);

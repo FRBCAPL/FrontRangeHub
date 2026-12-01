@@ -186,8 +186,8 @@ function forceChoosePocketDecision() {
 
 describe('Phase 4F.4 — decision option catalog', () => {
   it('catalog version and kinds are frozen', () => {
-    assert.equal(DECISION_OPTION_CATALOG_VERSION, '4f.4');
-    assert.equal(DECISION_OPTION_CATALOG.length, 4);
+    assert.equal(DECISION_OPTION_CATALOG_VERSION, '7.0');
+    assert.equal(DECISION_OPTION_CATALOG.length, 6);
     for (const entry of DECISION_OPTION_CATALOG) {
       assert.ok(entry.kind);
       assert.ok(Array.isArray(entry.options) && entry.options.length >= 2);

@@ -275,6 +275,20 @@ div[class*="gameModeSelector"],
   background: rgba(102, 187, 106, 0.12);
 }
 
+.straightBundle {
+  border-color: #ab47bc;
+  box-shadow: 0 2px 8px #ab47bc22;
+}
+
+.straightBundle .launcherStack {
+  border-top-color: rgba(171, 71, 188, 0.3);
+}
+
+.straightBundle .modeCard.straightCard:hover,
+.straightBundle .modeCard.straightPlayCard:hover {
+  background: rgba(171, 71, 188, 0.12);
+}
+
 .recommendedBadge {
   background: #42a5f5;
   color: white;

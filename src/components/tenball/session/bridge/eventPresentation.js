@@ -52,11 +52,21 @@ export function mapEventToPresentation({ event, snapshot, names = {} }) {
           repeat: true
         }));
       } else if (outcome.type === 'warning' || outcome.code === 'three_foul_warning') {
+        const isStraightPool = snapshot?.discipline === 'straightpool';
         plans.push(Object.freeze({
           kind: 'warning',
           tipId: 'three-foul-warning',
-          tip: 'Warning: two consecutive fouls — a third loses the game.',
+          tip: isStraightPool
+            ? 'Warning: two consecutive fouls — a third costs an additional 15 points and a re-rack.'
+            : 'Warning: two consecutive fouls — a third loses the game.',
           repeat: true
+        }));
+      } else if (outcome.type === 'event' && outcome.event?.type === 'stalemate-watch') {
+        plans.push(Object.freeze({
+          kind: 'warning',
+          tipId: 'straight-stalemate-watch',
+          tip: 'No scoring progress for several innings — a stalemate re-rack may be called.',
+          repeat: false
         }));
       } else if (outcome.type === 'score' || outcome.type === 'continue') {
         /* scoring HUD updates via gameplay projection — optional tip omitted */
@@ -133,6 +143,7 @@ export function mapEventToPresentation({ event, snapshot, names = {} }) {
 function disciplineFamily(discipline) {
   if (discipline === 'eightball') return 'eightball';
   if (discipline === 'onepocket') return 'onepocket';
+  if (discipline === 'straightpool') return 'straightpool';
   return 'rotation';
 }
 

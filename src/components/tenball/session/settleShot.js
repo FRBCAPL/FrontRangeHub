@@ -25,6 +25,8 @@ export function buildShotEvalContext({ rules, preShotContext, physical, ctxOverr
   const base = {
     isBreakShot: phase === 'break',
     isPushOutStroke: Boolean(intent.isPushOut) || Boolean(preRules?.pushOut?.pending),
+    // Straight Pool explicit safety declaration — flows from SUBMIT_SHOT_INTENT payload.
+    safetyCalled: Boolean(intent.safetyCalled),
     call: structuredCloneSafe(call),
     lowestIdAtStrokeStart,
     legalObjectIdsAtStrokeStart: preRules?.eight?.legalIdsAtStrokeStart

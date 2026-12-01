@@ -5,7 +5,7 @@
 
 export const RULES_CONTRACT_VERSION = '3a.1';
 
-/** @typedef {'nineball'|'tenball'|'eightball'|'onepocket'|'straight'|'bank'} DisciplineId */
+/** @typedef {'nineball'|'tenball'|'eightball'|'onepocket'|'straightpool'|'straight'|'bank'} DisciplineId */
 /** @typedef {'break'|'play'} RulesPhase */
 /** @typedef {1|2} PlayerId */
 
@@ -14,6 +14,7 @@ export const DISCIPLINE_IDS = Object.freeze([
   'tenball',
   'eightball',
   'onepocket',
+  'straightpool',
   'straight',
   'bank'
 ]);
@@ -25,7 +26,9 @@ export const FOUL_CODES = Object.freeze({
   NO_CONTACT: 'no_contact',
   NO_RAIL_CONTACT: 'no_rail_contact',
   BREAK_CUSHION_FIRST: 'break_cushion_first',
-  BREAK_INSUFFICIENT_CUSHIONS: 'break_insufficient_cushions'
+  BREAK_INSUFFICIENT_CUSHIONS: 'break_insufficient_cushions',
+  OPENING_BREAK_VIOLATION: 'opening_break_violation',
+  DELIBERATE: 'deliberate_foul'
 });
 
 export const OUTCOME_TYPES = Object.freeze({
@@ -52,12 +55,16 @@ export const DECISION_KINDS = Object.freeze({
   /** CSI 2-3-3: opponent chooses who breaks after illegal 8-ball break (not BIH). */
   ILLEGAL_BREAK_RERACK: 'illegal-break-rerack',
   CHOOSE_POCKET: 'choose-pocket',
+  /** CSI 6-4 / 6-6: accept table or require full re-rack + repeat opening break. */
+  OPENING_BREAK_VIOLATION: 'opening-break-violation',
+  /** CSI 6-17 deliberate foul opponent options. */
+  DELIBERATE_FOUL_CHOICE: 'deliberate-foul-choice',
   GENERIC: 'generic'
 });
 
 /**
  * Discipline family used by shared foul classification (not full discipline id).
- * @typedef {'rotation'|'eightball'|'onepocket'} DisciplineFamily
+ * @typedef {'rotation'|'eightball'|'onepocket'|'straightpool'} DisciplineFamily
  */
 
 /**
@@ -79,6 +86,7 @@ export const DECISION_KINDS = Object.freeze({
  * @property {boolean} railAfterContact
  * @property {number[]} objectCushionIds
  * @property {boolean} cueCushionBeforeContact
+ * @property {boolean} [cueRailAfterContact]  cue cushion after first object contact (14.1 opening break)
  * @property {object[]} events
  * @property {object} table
  */
@@ -145,6 +153,7 @@ export function createPhysicalShotResult(partial = {}) {
       ? [...partial.objectCushionIds]
       : [],
     cueCushionBeforeContact: Boolean(partial.cueCushionBeforeContact),
+    cueRailAfterContact: Boolean(partial.cueRailAfterContact),
     events: Array.isArray(partial.events) ? partial.events.map((e) => ({ ...e })) : [],
     table: partial.table && typeof partial.table === 'object'
       ? structuredCloneSafe(partial.table)

@@ -6,6 +6,8 @@ import {
   NINEBALL_TUTORIAL_STEPS,
   ONE_POCKET_BREAK_OPENING_TIP,
   ONE_POCKET_TUTORIAL_STEPS,
+  STRAIGHT_POOL_BREAK_OPENING_TIP,
+  STRAIGHT_POOL_TUTORIAL_STEPS,
   TUTORIAL_STEPS
 } from './tutorialGuide';
 import { HOW_TO_PLAY_TOPIC } from './howToPlayGuide';
@@ -14,6 +16,7 @@ const step = (title) => TUTORIAL_STEPS.find((item) => item.title === title);
 const nineStep = (title) => NINEBALL_TUTORIAL_STEPS.find((item) => item.title === title);
 const eightStep = (title) => EIGHTBALL_TUTORIAL_STEPS.find((item) => item.title === title);
 const oneStep = (title) => ONE_POCKET_TUTORIAL_STEPS.find((item) => item.title === title);
+const spStep = (title) => STRAIGHT_POOL_TUTORIAL_STEPS.find((item) => item.title === title);
 
 export { HOW_TO_PLAY_TOPIC };
 
@@ -166,5 +169,46 @@ export const EIGHT_LEARN_TOPICS = [
     label: 'Winning the Game',
     steps: [eightStep('Ready to Play!')],
     moreTips: ['Clear your group, call the 8 and the pocket, then pocket it legally to win.']
+  }
+];
+
+export const STRAIGHT_POOL_LEARN_TOPICS = [
+  {
+    id: 'sp-rules',
+    label: 'Straight Pool Overview',
+    steps: [spStep('Welcome to Straight Pool (14.1)!')]
+  },
+  {
+    id: 'sp-break',
+    label: 'Opening Break Requirement',
+    steps: [spStep('The Opening Break')],
+    moreTips: [STRAIGHT_POOL_BREAK_OPENING_TIP]
+  },
+  {
+    id: 'sp-call',
+    label: 'Call Shot & Safety',
+    steps: [spStep('Call Shot'), spStep('Declaring a Safety')]
+  },
+  {
+    id: 'sp-fouls',
+    label: 'Fouls and Three-Foul Rule',
+    steps: [spStep('Fouls and Penalties')],
+    moreTips: [
+      'Standard foul: −1 point; incoming player has ball in hand behind the head string.',
+      'Opening break violation: −2 points; opponent may accept or require a re-rack.',
+      'Deliberate foul: −16 points; opponent gets choice of play options.',
+      'Third consecutive foul: −1 (foul) + −15 (additional) + full re-rack + new opening break.'
+    ]
+  },
+  {
+    id: 'sp-rack',
+    label: 'Subsequent Racks & Break Ball',
+    steps: [spStep('Rack Continuation'), spStep('Strategy: Break-Ball Preservation')]
+  },
+  {
+    id: 'sp-win',
+    label: 'Winning the Game',
+    steps: [spStep('Ready to Play!')],
+    moreTips: ['Reach the agreed points target first. Scores can go negative — but you can always come back!']
   }
 ];

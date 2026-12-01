@@ -21,7 +21,7 @@ import {
   DECISION_KINDS,
   requestChoosePocketDecision
 } from './rules/index.js';
-import { createRack, getGameRules, spotMoneyBall, GAME_TEN, GAME_NINE, GAME_EIGHT, GAME_ONE_POCKET } from './gameRules';
+import { createRack, getGameRules, spotMoneyBall, GAME_TEN, GAME_NINE, GAME_EIGHT, GAME_ONE_POCKET, GAME_STRAIGHT } from './gameRules';
 import { getPlayPoolAdminSettings } from './admin/playPoolAdminStore';
 import usePlayPoolPageVisitTracker from './visits/usePlayPoolPageVisitTracker';
 import { HOST_DECISION_ACTION_OPTIONS } from './session/host/decisionOptionCatalog.js';
@@ -280,15 +280,18 @@ const SimplePoolGame = ({
   const winOnBreak = rules.winOnBreak;
   const allowPushOut = rules.pushOut !== false;
   const threeFoulRule = rules.threeFoulRule !== false;
+  const isStraightPool = gameType === GAME_STRAIGHT || rules.id === 'straightpool';
   const isEight = gameType === GAME_EIGHT || rules.groups;
   const isOnePocket = gameType === GAME_ONE_POCKET || !!rules.onePocket;
-  const isRotation = !isEight && !isOnePocket;
-  const isRulesDriven = isRotation || isEight || isOnePocket;
+  const isRotation = !isEight && !isOnePocket && !isStraightPool;
+  const isRulesDriven = isRotation || isEight || isOnePocket || isStraightPool;
   const rulesDisciplineId = isEight
     ? 'eightball'
     : isOnePocket
       ? 'onepocket'
-      : (gameType === GAME_NINE ? 'nineball' : 'tenball');
+      : isStraightPool
+        ? 'straightpool'
+        : (gameType === GAME_NINE ? 'nineball' : 'tenball');
   const rotationDisciplineId = rulesDisciplineId;
   const sessionPresentationHostRef = useRef({});
   /** Session flight paint — canvas updates without React setState per rAF. */
@@ -564,6 +567,17 @@ const SimplePoolGame = ({
   const [consecutiveFouls, setConsecutiveFouls] = useState({ 1: 0, 2: 0 }); // Consecutive fouls per player
   // CSI three-foul: player must be warned after two before a third can lose the game.
   const threeFoulWarnedRef = useRef({ 1: false, 2: false });
+  // Straight Pool (14.1) session HUD state
+  const [straightPoolScores, setStraightPoolScores] = useState({ 1: 0, 2: 0 });
+  const [straightCurrentRun, setStraightCurrentRun] = useState(0);
+  const [straightHighRun, setStraightHighRun] = useState({ 1: 0, 2: 0 });
+  const [straightPointsToWin, setStraightPointsToWin] = useState(
+    isStraightPool ? (matchFormat?.pointsToWin ?? 25) : null
+  );
+  // Explicit safety intent (Straight Pool call safety on this shot)
+  const [safetyIntent, setSafetyIntent] = useState(false);
+  const safetyIntentRef = useRef(false);
+  safetyIntentRef.current = safetyIntent;
   const [foulType, setFoulType] = useState(null); // Type of foul committed
   // Sticky foul reason so break/shot rulings stay readable after the splash.
   const [lastFoulNotice, setLastFoulNotice] = useState(null);
@@ -619,6 +633,8 @@ const SimplePoolGame = ({
   const [illegallyPocketedBalls, setIllegallyPocketedBalls] = useState([]); // Track illegally pocketed balls
   const [showIllegalPocketOption, setShowIllegalPocketOption] = useState(false); // Show opponent option modal
   const [showIllegalBreakOption, setShowIllegalBreakOption] = useState(false); // CSI 8-ball illegal break re-rack choice
+  const [showOpeningBreakViolation, setShowOpeningBreakViolation] = useState(false); // Straight Pool CSI 6-4/6-6
+  const [showDeliberateFoulChoice, setShowDeliberateFoulChoice] = useState(false); // Straight Pool CSI 6-17
   const tableTipForShot = useRef(null);
 
   const offerTableTip = useCallback((key, text, options = {}) => {
@@ -669,6 +685,8 @@ const SimplePoolGame = ({
       setShowIllegalPocketOption(flags.showIllegalPocketOption);
       setShowIllegalBreakOption(flags.showIllegalBreakOption && isEight);
       if (flags.showPocketChoice) setShowPocketChoice(true);
+      setShowOpeningBreakViolation(Boolean(flags.showOpeningBreakViolation) && isStraightPool);
+      setShowDeliberateFoulChoice(Boolean(flags.showDeliberateFoulChoice) && isStraightPool);
     },
     onGameTerminal: (plan) => {
       const winner = Number(
@@ -773,6 +791,8 @@ const SimplePoolGame = ({
       setShowPushOutDecision(flags.showPushOutDecision);
       setShowIllegalPocketOption(flags.showIllegalPocketOption);
       setShowIllegalBreakOption(flags.showIllegalBreakOption && isEight);
+      setShowOpeningBreakViolation(Boolean(flags.showOpeningBreakViolation) && isStraightPool);
+      setShowDeliberateFoulChoice(Boolean(flags.showDeliberateFoulChoice) && isStraightPool);
       if (flags.showPocketChoice) setShowPocketChoice(true);
       else if (!proj?.pendingDecision) setShowPocketChoice(false);
       // After a shot settles, restore aim chrome (session shoot path skips legacy reset).
@@ -849,6 +869,24 @@ const SimplePoolGame = ({
             setHeldIllegalIds(held);
           }
           onePocketInningScoredRef.current = Boolean(op.inningScored);
+        }
+      }
+      // Straight Pool scoring HUD (live from gameplay projection)
+      if (isStraightPool) {
+        // Rules-level scores are the authoritative points (can be negative)
+        if (proj?.scores) {
+          setStraightPoolScores({ 1: proj.scores[1] ?? 0, 2: proj.scores[2] ?? 0 });
+        }
+        // straight bag for run / highRun / pointsToWin
+        if (proj?.straight) {
+          const sp = proj.straight;
+          setStraightCurrentRun(sp.currentRun ?? 0);
+          setStraightHighRun({ 1: sp.highRun?.[1] ?? 0, 2: sp.highRun?.[2] ?? 0 });
+          if (sp.pointsToWin != null) setStraightPointsToWin(sp.pointsToWin);
+        }
+        if (proj?.consecutiveFouls) {
+          const cf = proj.consecutiveFouls;
+          setConsecutiveFouls({ 1: cf[1] || 0, 2: cf[2] || 0 });
         }
       }
     },
@@ -1698,7 +1736,9 @@ const SimplePoolGame = ({
           english,
           englishDirection,
           call: mustCall ? { ballId: shootBall, pocketId: shootPocket } : undefined,
-          pushOut: Boolean(isPushOut)
+          pushOut: Boolean(isPushOut),
+          // Straight Pool: explicit safety declaration resets after each shot.
+          ...(isStraightPool && safetyIntentRef.current ? { safetyCalled: true } : {})
         });
         if (!result?.ok) {
           // eslint-disable-next-line no-console
@@ -1720,6 +1760,11 @@ const SimplePoolGame = ({
       setFirstContactDetected(false);
       setShotProcessed(false);
       setShotPlayer(gameState.currentPlayer);
+      // Reset safety intent after each shot (Straight Pool)
+      if (isStraightPool) {
+        setSafetyIntent(false);
+        safetyIntentRef.current = false;
+      }
       // Spin already went into the session intent — clear control for the next stroke.
       setEnglish(0);
       setEnglishDirection(0);
@@ -1738,10 +1783,12 @@ const SimplePoolGame = ({
     action();
   }, []);
   useEffect(() => {
-    if (showPushOutDecision || showIllegalPocketOption || showIllegalBreakOption) {
+    if (showPushOutDecision || showIllegalPocketOption || showIllegalBreakOption
+      || showOpeningBreakViolation || showDeliberateFoulChoice) {
       decisionLock.current = false;
     }
-  }, [showPushOutDecision, showIllegalPocketOption, showIllegalBreakOption]);
+  }, [showPushOutDecision, showIllegalPocketOption, showIllegalBreakOption,
+    showOpeningBreakViolation, showDeliberateFoulChoice]);
 
   const acceptPushOut = useCallback(() => {
     pushOutPendingRef.current = false;
@@ -3229,6 +3276,23 @@ const SimplePoolGame = ({
               {isPushOut ? 'Push out on' : 'Push out?'}
             </button>
           )}
+          {isStraightPool && isPlay(gameState.gamePhase) && !tableLocked && !computerTurn && (
+            <button
+              type="button"
+              className={safetyIntent ? styles.pushOutChipOn : styles.pushOutChip}
+              onClick={() => setSafetyIntent((on) => !on)}
+              title={safetyIntent
+                ? 'Safety declared — click to cancel'
+                : 'Declare a safety on this shot (CSI 6-11)'}
+            >
+              {safetyIntent ? 'Safety on' : 'Safety?'}
+            </button>
+          )}
+          {isStraightPool && straightCurrentRun > 0 && (
+            <span className={styles.pushOutChip} style={{ cursor: 'default', background: 'rgba(140,80,220,0.18)', borderColor: 'rgba(140,80,220,0.5)', color: '#c084fc' }}>
+              Run: {straightCurrentRun}
+            </span>
+          )}
           </>
         )}
       </div>
@@ -3276,6 +3340,19 @@ const SimplePoolGame = ({
                     <span className={styles.sessionGames} title="Balls scored this game">
                       {pocketScores[id] || 0}/{ONE_POCKET_RACE}
                       {(owedBalls[id] || 0) > 0 ? ` (−${owedBalls[id]} owed)` : ''}
+                    </span>
+                  </div>
+                )}
+                {isStraightPool && (
+                  <div className={styles.groupRow}>
+                    <span className={`${styles.groupBadge} ${styles.groupBadgeOpen}`}>
+                      {straightPoolScores[id] ?? 0} pts
+                      {straightPointsToWin != null
+                        ? ` / ${straightPointsToWin}`
+                        : ''}
+                    </span>
+                    <span className={styles.sessionGames} title="High run this session">
+                      HR: {straightHighRun[id] ?? 0}
                     </span>
                   </div>
                 )}
@@ -3671,6 +3748,119 @@ const SimplePoolGame = ({
                     </div>
                   </>
                 )}
+            </TableDecisionCard>
+          )}
+          {showOpeningBreakViolation && (
+            <TableDecisionCard>
+              <h3>Opening Break Violation</h3>
+              {vsComputer && gameState.currentPlayer === 2 ? (
+                <p>Computer is deciding…</p>
+              ) : (
+                <>
+                  <p>
+                    The opening break requirement was not met (CSI 6-4/6-6). The incoming player
+                    may accept the table or require a full re-rack and a new opening break.
+                  </p>
+                  <div className={styles.pushOutButtons}>
+                    <button
+                      type="button"
+                      className={styles.acceptButton}
+                      onPointerUp={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        takeDecision(() => {
+                          const runtime = sessionRuntimeRef.current;
+                          const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+                          adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.acceptOpeningBreakTable);
+                          setShowOpeningBreakViolation(false);
+                        });
+                      }}
+                    >
+                      Accept table
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.declineButton}
+                      onPointerUp={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        takeDecision(() => {
+                          const runtime = sessionRuntimeRef.current;
+                          const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+                          adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.requireOpeningBreakRerack);
+                          setShowOpeningBreakViolation(false);
+                        });
+                      }}
+                    >
+                      Require re-rack
+                    </button>
+                  </div>
+                </>
+              )}
+            </TableDecisionCard>
+          )}
+          {showDeliberateFoulChoice && (
+            <TableDecisionCard>
+              <h3>Deliberate Foul — Your Choice</h3>
+              {vsComputer && gameState.currentPlayer === 2 ? (
+                <p>Computer is deciding…</p>
+              ) : (
+                <>
+                  <p>
+                    Deliberate foul committed (CSI 6-17). −16 points. Choose how to continue:
+                  </p>
+                  <div className={styles.pushOutButtons}>
+                    <button
+                      type="button"
+                      className={styles.acceptButton}
+                      onPointerUp={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        takeDecision(() => {
+                          const runtime = sessionRuntimeRef.current;
+                          const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+                          adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.acceptDeliberateFoulTable);
+                          setShowDeliberateFoulChoice(false);
+                        });
+                      }}
+                    >
+                      Accept table
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.declineButton}
+                      onPointerUp={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        takeDecision(() => {
+                          const runtime = sessionRuntimeRef.current;
+                          const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+                          adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.deliberateFoulKitchenBIH);
+                          setShowDeliberateFoulChoice(false);
+                        });
+                      }}
+                    >
+                      Kitchen ball in hand
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.declineButton}
+                      onPointerUp={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        takeDecision(() => {
+                          const runtime = sessionRuntimeRef.current;
+                          const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+                          adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.deliberateFoulRerack);
+                          setShowDeliberateFoulChoice(false);
+                        });
+                      }}
+                    >
+                      Require re-rack
+                    </button>
+                  </div>
+                </>
+              )}
             </TableDecisionCard>
           )}
           {showIllegalBreakOption && (

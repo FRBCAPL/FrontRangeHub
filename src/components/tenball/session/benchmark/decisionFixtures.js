@@ -19,7 +19,9 @@ export const DECISION_OPTION_LABELS = Object.freeze({
   'incoming-breaks': 'I break the re-rack',
   'original-breaks': 'Original breaker breaks again',
   'bottom-left': 'Bottom-left foot pocket',
-  'bottom-right': 'Bottom-right foot pocket'
+  'bottom-right': 'Bottom-right foot pocket',
+  'require-rerack': 'Require re-rack',
+  'kitchen-bih': 'Ball in hand behind the head string'
 });
 
 function hostCtx() {
@@ -169,6 +171,94 @@ export function raiseDecisionFixture(kind) {
       flags: mapPendingDecisionToHostFlags(pending),
       entry,
       errors: push.errors
+    };
+  }
+
+  if (kind === 'opening-break-violation') {
+    const session = createLocalPlaySession({
+      discipline: 'straightpool',
+      matchFormat: { type: 'single', length: 1, breakRule: 'alternate', pointsToWin: 25 },
+      players: [
+        { id: 'p1', seat: 1, controller: 'human' },
+        { id: 'p2', seat: 2, controller: 'human' }
+      ]
+    });
+    start(session, 1);
+    const harness = attachTestHarness(session);
+    const balls = eightBalls();
+    const injected = harness.injectPhysicalAndSettle({
+      physical: {
+        contactMade: true,
+        firstBallHitId: 1,
+        railAfterContact: false,
+        cueRailAfterContact: false,
+        objectCushionIds: [1],
+        pocketed: [],
+        table: { cueBall: { visible: true, x: 200, y: 150 }, balls }
+      },
+      ctx: { isBreakShot: true, call: { ballId: null, pocketId: null } }
+    });
+    const pending = session.getSnapshot().pendingDecision;
+    return {
+      ok: injected.ok && pending?.kind === kind,
+      session,
+      harness,
+      pending,
+      flags: mapPendingDecisionToHostFlags(pending),
+      entry,
+      errors: injected.errors
+    };
+  }
+
+  if (kind === 'deliberate-foul-choice') {
+    const session = createLocalPlaySession({
+      discipline: 'straightpool',
+      matchFormat: { type: 'single', length: 1, breakRule: 'alternate', pointsToWin: 25 },
+      players: [
+        { id: 'p1', seat: 1, controller: 'human' },
+        { id: 'p2', seat: 2, controller: 'human' }
+      ]
+    });
+    start(session, 1);
+    const harness = attachTestHarness(session);
+    // Clear opening-break requirement with a legal cushion break first.
+    const balls = eightBalls();
+    harness.injectPhysicalAndSettle({
+      physical: {
+        contactMade: true,
+        firstBallHitId: 1,
+        railAfterContact: true,
+        cueRailAfterContact: true,
+        objectCushionIds: [1, 2],
+        pocketed: [],
+        table: { cueBall: { visible: true, x: 220, y: 150 }, balls }
+      },
+      ctx: { isBreakShot: true, call: { ballId: null, pocketId: null } }
+    });
+    const injected = harness.injectPhysicalAndSettle({
+      physical: {
+        contactMade: true,
+        firstBallHitId: 1,
+        railAfterContact: true,
+        objectCushionIds: [1],
+        pocketed: [],
+        table: { cueBall: { visible: true, x: 240, y: 150 }, balls }
+      },
+      ctx: {
+        isBreakShot: false,
+        deliberateFoul: true,
+        call: { ballId: 1, pocketId: 'top-left' }
+      }
+    });
+    const pending = session.getSnapshot().pendingDecision;
+    return {
+      ok: injected.ok && pending?.kind === kind,
+      session,
+      harness,
+      pending,
+      flags: mapPendingDecisionToHostFlags(pending),
+      entry,
+      errors: injected.errors
     };
   }
 

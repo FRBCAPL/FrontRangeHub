@@ -177,6 +177,10 @@ export function finalizeFlightResult(flight) {
     }
   }
 
+  const cueRailAfterContact = flight.events.some(
+    (e) => e.type === 'cushion' && (e.ballId === 'cue' || e.ballId === 'cueball')
+  );
+
   const physical = createPhysicalShotResult({
     physicsEngineVersion: flight.physicsEngineVersion || PHYSICS_ENGINE_VERSION,
     subSteps: flight.subSteps,
@@ -188,6 +192,7 @@ export function finalizeFlightResult(flight) {
     railAfterContact: flight.railContact,
     objectCushionIds: [...flight.objectCushionIds],
     cueCushionBeforeContact: flight.cueRailBeforeContact,
+    cueRailAfterContact,
     events: flight.events.map((e) => structuredCloneSafe(e)),
     table: {
       cueBall: normalizeCue(flight.cueBall),

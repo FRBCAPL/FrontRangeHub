@@ -63,7 +63,7 @@ import {
   SESSION_RNG_VERSION
 } from './rng/sessionRng.js';
 
-const SHIPPING = new Set(['nineball', 'tenball', 'eightball', 'onepocket']);
+const SHIPPING = new Set(['nineball', 'tenball', 'eightball', 'onepocket', 'straightpool']);
 
 /**
  * @param {object} config
@@ -589,12 +589,17 @@ export function createGameSession(config = {}) {
   } = {}) {
     const priorScores = auth.rules?.scores;
     const nextGen = (auth.table?.tableRackGeneration || 0) + 1;
+    // For Straight Pool, carry pointsToWin from matchFormat into the rules initial state.
+    const straightPoolInit = discipline === 'straightpool' && auth.matchFormat?.pointsToWin != null
+      ? { pointsToWin: auth.matchFormat.pointsToWin }
+      : {};
     auth.rules = rulesMod.createInitialState({
       phase: 'break',
       shooter: breakerSeat,
       scores: resetScores || !priorScores
         ? { 1: 0, 2: 0 }
-        : structuredCloneSafe(priorScores)
+        : structuredCloneSafe(priorScores),
+      ...straightPoolInit
     });
 
     // One Pocket: require CHOOSE_POCKET before break (authoritative decision).

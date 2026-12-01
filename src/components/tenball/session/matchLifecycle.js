@@ -27,7 +27,15 @@ export function normalizeMatchFormat(raw = null) {
   const breakRule = ['winner', 'alternate', 'loser'].includes(base.breakRule)
     ? base.breakRule
     : 'alternate';
-  return { type, length, breakRule };
+  const result = { type, length, breakRule };
+  // Straight Pool: preserve pointsToWin if provided.
+  if (base.pointsToWin != null) {
+    const pts = Number(base.pointsToWin);
+    if (Number.isInteger(pts) && pts >= 1 && pts <= 10000) {
+      result.pointsToWin = pts;
+    }
+  }
+  return result;
 }
 
 export function describeMatchFormat(format) {

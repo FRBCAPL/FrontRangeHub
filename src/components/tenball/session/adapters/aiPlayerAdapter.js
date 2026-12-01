@@ -181,6 +181,11 @@ export function createAiPlayerAdapter({
         snap.rules?.eight?.groups || { 1: null, 2: null },
         snap.rules?.shooter || seat
       );
+    } else if (snap.discipline === 'straightpool') {
+      // Straight Pool: any object ball is legal — pass all live object ball ids.
+      legalBallIds = balls
+        .filter((b) => b.visible && !b.pocketed && typeof b.id === 'number')
+        .map((b) => b.id);
     }
     const targetPocketId = snap.rules?.onePocket?.targets?.[snap.rules?.shooter] || null;
     const random = typeof session.getRngStream === 'function'
@@ -317,6 +322,12 @@ export function createAiPlayerAdapter({
     } else if (pending.kind === 'illegal-break-rerack') {
       // Shipping: takeIllegalBreakMyself → incoming-breaks
       option = 'incoming-breaks';
+    } else if (pending.kind === 'opening-break-violation') {
+      // Straight Pool AI: CSI 6-4/6-6 — accept-table (simpler than risking repeated re-rack).
+      option = pending.options.includes('accept-table') ? 'accept-table' : pending.options[0];
+    } else if (pending.kind === 'deliberate-foul-choice') {
+      // Straight Pool AI: CSI 6-17 — prefer accept-table (least disruptive).
+      option = pending.options.includes('accept-table') ? 'accept-table' : pending.options[0];
     } else if (
       pending.kind === 'push-out-accept-return'
       || pending.kind === 'illegal-pocket-accept'

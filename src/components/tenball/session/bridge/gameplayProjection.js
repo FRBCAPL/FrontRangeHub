@@ -31,6 +31,9 @@ export function createGameplayProjection(snapshot) {
     onePocket: rules.onePocket
       ? Object.freeze(structuredCloneSafe(rules.onePocket))
       : null,
+    straight: rules.straight
+      ? Object.freeze(structuredCloneSafe(rules.straight))
+      : null,
     pendingDecision: snapshot.pendingDecision
       ? Object.freeze(structuredCloneSafe(snapshot.pendingDecision))
       : null,

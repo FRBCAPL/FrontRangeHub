@@ -45,6 +45,7 @@ export function breakRuleLabel(breakRule) {
 
 export function matchLabel(match) {
   const breakBit = match?.breakRule ? ` · ${breakRuleLabel(match.breakRule)}` : '';
+  if (match?.pointsToWin != null) return `Race to ${match.pointsToWin} pts${breakBit}`;
   if (!match || match.type === 'single') return `Single game${breakBit}`;
   if (match.type === 'race') return `Race to ${match.length}${breakBit}`;
   if (match.type === 'bestof') return `Best of ${match.length}${breakBit}`;

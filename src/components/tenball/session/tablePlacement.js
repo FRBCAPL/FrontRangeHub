@@ -15,8 +15,12 @@ import {
 import { spotMoneyBall } from '../gameRules.js';
 import { spotObjectBalls } from '../onePocketLogic.js';
 import { createInitialPhysicalTable, clonePhysicalTable, normalizeCue } from './physicalTable.js';
+import {
+  applyStraightSubsequentRack,
+  applyStraightOpeningRerack
+} from './straightPoolPlacement.js';
 
-export const TABLE_PLACEMENT_VERSION = '4c.1';
+export const TABLE_PLACEMENT_VERSION = '4c.2';
 
 /**
  * Apply a validated table patch to a post-physics table (pure).
@@ -39,6 +43,22 @@ export function applyTablePlacement({ table, tablePatch, discipline, random }) {
   }
 
   if (tablePatch.rerack) {
+    const reason = tablePatch.rerackReason || '';
+    if (discipline === 'straightpool' && reason === 'subsequent-14') {
+      const placed = applyStraightSubsequentRack({ table, random });
+      if (!placed.ok) return { ok: false, errors: placed.errors, notes: [...notes, ...(placed.notes || [])] };
+      return { ok: true, table: placed.table, notes: [...notes, ...placed.notes] };
+    }
+    if (discipline === 'straightpool' && (
+      reason === 'opening-break-violation'
+      || reason === 'three-successive-fouls'
+      || reason === 'stalemate'
+      || reason === 'deliberate-foul'
+    )) {
+      const placed = applyStraightOpeningRerack({ table, random });
+      if (!placed.ok) return { ok: false, errors: placed.errors, notes: [...notes, ...(placed.notes || [])] };
+      return { ok: true, table: placed.table, notes: [...notes, ...placed.notes] };
+    }
     const gen = (table.tableRackGeneration || 0) + 1;
     notes.push('rerack-applied');
     return {

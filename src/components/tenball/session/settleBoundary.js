@@ -76,13 +76,17 @@ export function mergeTablePatch(base, tableHints) {
   const patch = {
     spotIds: [...(base.spotIds || [])],
     rerack: Boolean(base.rerack),
+    rerackReason: base.rerackReason || null,
     cuePlacement: base.cuePlacement ? { ...base.cuePlacement } : null
   };
   for (const h of tableHints || []) {
     if (h.kind === 'spot-balls' && Array.isArray(h.ids)) {
       patch.spotIds.push(...h.ids);
     }
-    if (h.kind === 'rerack') patch.rerack = true;
+    if (h.kind === 'rerack') {
+      patch.rerack = true;
+      if (h.reason) patch.rerackReason = h.reason;
+    }
     if (h.kind === 'ball-in-hand-placement' || h.kind === 'ball-in-hand') {
       patch.cuePlacement = {
         player: h.player,
@@ -100,12 +104,15 @@ export function mergeTablePatch(base, tableHints) {
  */
 export function deriveTablePatchFromOutcomes(outcomes) {
   /** @type {TablePatchProposal} */
-  const patch = { spotIds: [], rerack: false, cuePlacement: null };
+  const patch = { spotIds: [], rerack: false, rerackReason: null, cuePlacement: null };
   for (const o of outcomes || []) {
     if (o.type === 'spot-balls' && Array.isArray(o.ids)) {
       patch.spotIds.push(...o.ids);
     }
-    if (o.type === 'rerack') patch.rerack = true;
+    if (o.type === 'rerack') {
+      patch.rerack = true;
+      patch.rerackReason = o.reason || patch.rerackReason;
+    }
     if (o.type === 'ball-in-hand') {
       patch.cuePlacement = {
         player: o.player,

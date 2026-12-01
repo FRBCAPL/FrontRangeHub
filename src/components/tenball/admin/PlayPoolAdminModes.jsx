@@ -3,6 +3,7 @@ import {
   GAME_EIGHT,
   GAME_NINE,
   GAME_ONE_POCKET,
+  GAME_STRAIGHT,
   GAME_TEN
 } from '../gameRules';
 import { setPlayPoolAdminSettings } from './playPoolAdminStore';
@@ -12,7 +13,8 @@ const MODE_ROWS = [
   { id: GAME_EIGHT, label: '8-Ball', hint: 'Solids & stripes' },
   { id: GAME_NINE, label: '9-Ball', hint: 'Diamond rack · no call shot' },
   { id: GAME_TEN, label: '10-Ball', hint: 'Recommended · CSI call shot' },
-  { id: GAME_ONE_POCKET, label: 'One Pocket', hint: 'Foot corners · race to 8' }
+  { id: GAME_ONE_POCKET, label: 'One Pocket', hint: 'Foot corners · race to 8' },
+  { id: GAME_STRAIGHT, label: 'Straight Pool (14.1)', hint: 'Continuous points · race to N' }
 ];
 
 export default function PlayPoolAdminModes({ settings }) {

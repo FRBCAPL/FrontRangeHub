@@ -36,6 +36,14 @@ export function buildFoulInstruction({
 }) {
   const isEight = family === 'eightball';
   const isOnePocket = family === 'onepocket';
+  const isStraightPool = family === 'straightpool';
+
+  // Straight Pool-specific foul messages
+  if (isStraightPool) {
+    return buildStraightPoolFoulInstruction({
+      foulCode, fouledName, incomingName, threeFoulWarnNow
+    });
+  }
   const ballNote = isEight
     ? (onEight
       ? ' The 8-ball is the ball to hit.'
@@ -135,6 +143,61 @@ export function buildFoulInstruction({
         ? `${incomingName} — ball in hand behind the head string`
         : `${incomingName} has ball in hand`)
       : `${incomingName}'s shot`
+  };
+}
+
+/**
+ * Straight Pool-specific foul instructions (CSI §6).
+ */
+function buildStraightPoolFoulInstruction({ foulCode, fouledName, incomingName, threeFoulWarnNow = false }) {
+  const warn = threeFoulWarnNow
+    ? ` Warning: two consecutive fouls — a third costs an extra 15 points.`
+    : '';
+  if (foulCode === 'opening_break_violation') {
+    return {
+      foulReason: 'Opening break requirement not met',
+      foulTip: `Opening break violation (−2). ${incomingName} may accept table or require a re-rack.${warn}`,
+      tipId: 'sp-opening-break-violation',
+      headline: 'Opening break violation',
+      splashPrimary: 'Opening break violation',
+      handLine: `${incomingName} chooses`
+    };
+  }
+  if (foulCode === 'deliberate_foul') {
+    return {
+      foulReason: 'Deliberate foul',
+      foulTip: `Deliberate foul (−16). ${incomingName} may accept table, take kitchen BIH, or require a re-rack.`,
+      tipId: 'sp-deliberate-foul',
+      headline: 'Deliberate foul',
+      splashPrimary: 'Deliberate foul',
+      handLine: `${incomingName} chooses`
+    };
+  }
+  if (foulCode === 'scratch') {
+    return {
+      foulReason: 'Scratch (−1)',
+      foulTip: `Scratch (−1). ${incomingName} has ball in hand behind the head string.${warn}`,
+      tipId: 'sp-scratch',
+      headline: 'Scratch',
+      splashPrimary: 'Scratch',
+      handLine: `${incomingName} — kitchen ball in hand`
+    };
+  }
+  // Generic straight pool foul (−1, successive count)
+  const reasonMap = {
+    no_contact: 'No ball contact',
+    no_rail_contact: 'No rail after contact',
+    wrong_ball_first: 'Wrong ball hit',
+    break_cushion_first: 'Cue hit rail before rack'
+  };
+  const reason = reasonMap[foulCode] || 'Foul';
+  return {
+    foulReason: reason,
+    foulTip: `${reason} (−1). ${incomingName} has ball in hand behind the head string.${warn}`,
+    tipId: `sp-foul-${foulCode}`,
+    headline: 'Foul',
+    splashPrimary: reason,
+    handLine: `${incomingName} — kitchen ball in hand`
   };
 }
 

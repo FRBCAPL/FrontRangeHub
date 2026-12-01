@@ -7,11 +7,12 @@ import {
   HOW_TO_PLAY_TOPIC,
   LEARN_TOPICS,
   NINE_LEARN_TOPICS,
-  ONE_POCKET_LEARN_TOPICS
+  ONE_POCKET_LEARN_TOPICS,
+  STRAIGHT_POOL_LEARN_TOPICS
 } from './learnTopics';
 import LearnTopicModal from './LearnTopicModal';
 import usePlayPoolAdminSettings from './admin/usePlayPoolAdminSettings';
-import { GAME_EIGHT, GAME_NINE, GAME_ONE_POCKET, GAME_TEN } from './gameRules';
+import { GAME_EIGHT, GAME_NINE, GAME_ONE_POCKET, GAME_STRAIGHT, GAME_TEN } from './gameRules';
 import tenBallImg from '../../assets/tenball.svg';
 import nineBallImg from '../../assets/ball9.svg';
 import eightBallImg from '../../assets/8ball.svg';
@@ -20,12 +21,13 @@ import onePocketImg from '../../assets/ball8.svg';
 const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false }) => {
   const [openTopicId, setOpenTopicId] = useState(null);
   const adminSettings = usePlayPoolAdminSettings();
-  const allTopics = [HOW_TO_PLAY_TOPIC, ...LEARN_TOPICS, ...NINE_LEARN_TOPICS, ...EIGHT_LEARN_TOPICS, ...ONE_POCKET_LEARN_TOPICS];
+  const allTopics = [HOW_TO_PLAY_TOPIC, ...LEARN_TOPICS, ...NINE_LEARN_TOPICS, ...EIGHT_LEARN_TOPICS, ...ONE_POCKET_LEARN_TOPICS, ...STRAIGHT_POOL_LEARN_TOPICS];
   const openTopic = allTopics.find((topic) => topic.id === openTopicId) || null;
   const showEight = adminSettings.modes?.[GAME_EIGHT] !== false;
   const showNine = adminSettings.modes?.[GAME_NINE] !== false;
   const showTen = adminSettings.modes?.[GAME_TEN] !== false;
   const showOnePocket = adminSettings.modes?.[GAME_ONE_POCKET] !== false;
+  const showStraight = adminSettings.modes?.[GAME_STRAIGHT] !== false;
 
   const tenTutorial = {
     id: 'tutorial',
@@ -82,6 +84,20 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
     description: 'Match vs computer or a friend.',
     icon: FaPlay,
     color: '#2e7d32'
+  };
+  const straightTutorial = {
+    id: 'straightpool-tutorial',
+    title: 'Straight Pool Tutorial',
+    description: 'CSI 14.1 Continuous rules & tips.',
+    icon: FaGraduationCap,
+    color: '#8e44ad'
+  };
+  const straightPlay = {
+    id: 'straightpool-play',
+    title: 'Play Straight Pool (14.1)',
+    description: 'Race to points vs computer or a friend.',
+    icon: FaPlay,
+    color: '#6c3483'
   };
 
   const renderLauncher = (mode, className) => {
@@ -238,6 +254,33 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
             <div className={styles.launcherStack}>
               {renderLauncher(onePocketTutorial, `${styles.modeCard} ${styles.onePocketCard}`)}
               {renderLauncher(onePocketPlay, `${styles.modeCard} ${styles.onePocketPlayCard}`)}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showStraight && (
+        <div className={`${styles.bundlesRow} ${styles.bundlesRowSecondary}`}>
+          <div className={`${styles.tutorialBundle} ${styles.straightBundle}`}>
+            <div className={styles.tutorialIntro}>
+              <h3>Straight Pool (14.1)</h3>
+              <p>Call shot · continuous points · race to N</p>
+            </div>
+            <div className={styles.whatYoullLearn}>
+              <h3>What You'll Learn</h3>
+              <ul>
+                {STRAIGHT_POOL_LEARN_TOPICS.map((topic) => (
+                  <li key={topic.id}>
+                    <button type="button" onClick={() => setOpenTopicId(topic.id)}>
+                      {topic.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className={styles.launcherStack}>
+              {renderLauncher(straightTutorial, `${styles.modeCard} ${styles.straightCard}`)}
+              {renderLauncher(straightPlay, `${styles.modeCard} ${styles.straightPlayCard}`)}
             </div>
           </div>
         </div>

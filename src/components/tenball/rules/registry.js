@@ -5,12 +5,14 @@ import nineBallRules from './nineBall.js';
 import tenBallRules from './tenBall.js';
 import eightBallRules from './eightBall.js';
 import onePocketRules from './onePocket.js';
+import straightPoolRules from './straightPool.js';
 
 const REGISTRY = Object.freeze({
   nineball: nineBallRules,
   tenball: tenBallRules,
   eightball: eightBallRules,
-  onepocket: onePocketRules
+  onepocket: onePocketRules,
+  straightpool: straightPoolRules
 });
 
 /**

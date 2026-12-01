@@ -5,7 +5,8 @@ const DISCIPLINE_LABEL = {
   tenball: '10-Ball',
   nineball: '9-Ball',
   eightball: '8-Ball',
-  onepocket: 'One Pocket'
+  onepocket: 'One Pocket',
+  straightpool: 'Straight Pool (14.1)'
 };
 
 function formatMatch(format) {

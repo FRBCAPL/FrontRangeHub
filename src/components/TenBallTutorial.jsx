@@ -7,10 +7,10 @@ import PlayerSetupModal from './tenball/PlayerSetupModal';
 import CoinFlipBreak from './tenball/CoinFlipBreak';
 import { DEFAULT_MATCH } from './tenball/matchFormat';
 import TipManager from './tenball/TipManager';
-import { EIGHTBALL_TUTORIAL_STEPS, NINEBALL_TUTORIAL_STEPS, ONE_POCKET_TUTORIAL_STEPS, TUTORIAL_STEPS } from './tenball/tutorialGuide';
+import { EIGHTBALL_TUTORIAL_STEPS, NINEBALL_TUTORIAL_STEPS, ONE_POCKET_TUTORIAL_STEPS, STRAIGHT_POOL_TUTORIAL_STEPS, TUTORIAL_STEPS } from './tenball/tutorialGuide';
 import { HOW_TO_PLAY_TOPIC } from './tenball/learnTopics';
 import LearnTopicModal from './tenball/LearnTopicModal';
-import { GAME_EIGHT, GAME_NINE, GAME_ONE_POCKET, GAME_TEN, getGameRules } from './tenball/gameRules';
+import { GAME_EIGHT, GAME_NINE, GAME_ONE_POCKET, GAME_STRAIGHT, GAME_TEN, getGameRules } from './tenball/gameRules';
 import { getPlayPoolAdminSettings } from './tenball/admin/playPoolAdminStore';
 import usePlayPoolAdminSettings from './tenball/admin/usePlayPoolAdminSettings';
 import usePlayPoolPageVisitTracker from './tenball/visits/usePlayPoolPageVisitTracker';
@@ -93,7 +93,9 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
       ? EIGHTBALL_TUTORIAL_STEPS
       : gameType === GAME_ONE_POCKET
         ? ONE_POCKET_TUTORIAL_STEPS
-        : TUTORIAL_STEPS;
+        : gameType === GAME_STRAIGHT
+          ? STRAIGHT_POOL_TUTORIAL_STEPS
+          : TUTORIAL_STEPS;
   const [gameState, setGameState] = useState({
     player1Score: 0,
     player2Score: 0,
@@ -148,6 +150,13 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
       if (!startFresh()) return;
       setGameType(GAME_ONE_POCKET);
       setLessonOn(mode === 'onepocket-tutorial');
+      setSetupOpen(true);
+      return;
+    }
+    if (mode === 'straightpool-tutorial' || mode === 'straightpool-play') {
+      if (!startFresh()) return;
+      setGameType(GAME_STRAIGHT);
+      setLessonOn(mode === 'straightpool-tutorial');
       setSetupOpen(true);
     }
   };
@@ -558,6 +567,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
           initialNames={playerNames}
           initialVsComputer={vsComputer}
           initialMatch={match}
+          discipline={gameType}
           title={currentMode === 'menu' ? `New ${rules.label} match` : 'Edit match'}
           confirmLabel={currentMode === 'menu' ? 'Start' : 'Save'}
           onConfirm={confirmSetup}

@@ -21,7 +21,7 @@ import { FOUL_CODES, structuredCloneSafe } from '../contracts.js';
  * @property {Array<{id:number, pocketed?:boolean, wasPocketedBeforeShot?:boolean, pocketedPocket?:string|null}>} balls
  * @property {number|null} [lowestBallId]
  * @property {number[]|null} [legalObjectIds]
- * @property {'rotation'|'eightball'|'onepocket'} disciplineFamily
+ * @property {'rotation'|'eightball'|'onepocket'|'straightpool'} disciplineFamily
  * @property {string|null} [shooterTargetPocket]
  */
 
@@ -58,6 +58,8 @@ export function classifyFoul(input) {
     foulDetected = FOUL_CODES.SCRATCH;
   }
 
+  const isStraight = snap.disciplineFamily === 'straightpool';
+
   if (snap.phase === 'break' && !foulDetected) {
     const ballsPocketedThisShot = snap.balls.filter(
       (ball) => ball.pocketed && !ball.wasPocketedBeforeShot
@@ -70,7 +72,9 @@ export function classifyFoul(input) {
       && myPocket
       && ballsPocketedThisShot.some((ball) => ball.pocketedPocket === myPocket);
 
-    if (isOnePocket) {
+    if (isStraight) {
+      // CSI 6-3 opening break is adjudicated in straightPool.js — not rotation 4-cushion.
+    } else if (isOnePocket) {
       if (!snap.firstBallHitId && !snap.contactMade) {
         foulDetected = FOUL_CODES.NO_CONTACT;
       } else if (!scoredOwnOnBreak && !snap.railAfterContact && cushionsHit < 1) {
@@ -90,7 +94,7 @@ export function classifyFoul(input) {
   const isOnePocket = snap.disciplineFamily === 'onepocket';
   const isEight = snap.disciplineFamily === 'eightball';
 
-  if (!foulDetected && snap.firstBallHitId && snap.phase !== 'break' && !isOnePocket) {
+  if (!foulDetected && snap.firstBallHitId && snap.phase !== 'break' && !isOnePocket && !isStraight) {
     if (isEight) {
       if (!Array.isArray(snap.legalObjectIds) || !snap.legalObjectIds.includes(snap.firstBallHitId)) {
         foulDetected = FOUL_CODES.WRONG_BALL_FIRST;

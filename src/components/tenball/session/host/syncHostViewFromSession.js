@@ -74,6 +74,9 @@ export function mapPendingDecisionToHostFlags(pending) {
     // Exact 8-ball CSI kind only — never match One Pocket choose-pocket.
     showIllegalBreakOption: kind === 'illegal-break-rerack',
     showPocketChoice: kind === 'choose-pocket',
+    // Straight Pool decisions
+    showOpeningBreakViolation: kind === 'opening-break-violation',
+    showDeliberateFoulChoice: kind === 'deliberate-foul-choice',
     pendingDecision: pending
   };
 }

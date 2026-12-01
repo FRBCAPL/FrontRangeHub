@@ -3,15 +3,15 @@
   "posEpsilon": 0.0001,
   "extractedVersion": "2a.0.1",
   "phase1Source": "play-pool-arch-phase1-accepted",
-  "recordedAt": "2026-12-01T21:35:39.708Z",
+  "recordedAt": "2026-12-01T22:02:11.232Z",
   "scenarios": [
     {
       "id": "straight-in-free",
       "hashMatch": true,
       "frames": 353,
       "maxPosDelta": 0,
-      "msPhase1": 37.662,
-      "msExtracted": 57.798,
+      "msPhase1": 35.923,
+      "msExtracted": 45.493,
       "pocketed": [],
       "firstBallHit": null,
       "scratch": false
@@ -21,8 +21,8 @@
       "hashMatch": true,
       "frames": 9,
       "maxPosDelta": 0,
-      "msPhase1": 5.052,
-      "msExtracted": 2.698,
+      "msPhase1": 2.854,
+      "msExtracted": 3.02,
       "pocketed": [
         1
       ],
@@ -34,8 +34,8 @@
       "hashMatch": true,
       "frames": 218,
       "maxPosDelta": 0,
-      "msPhase1": 33.674,
-      "msExtracted": 22.893,
+      "msPhase1": 52.543,
+      "msExtracted": 33.624,
       "pocketed": [
         3
       ],
@@ -47,8 +47,8 @@
       "hashMatch": true,
       "frames": 330,
       "maxPosDelta": 0,
-      "msPhase1": 74.408,
-      "msExtracted": 45.618,
+      "msPhase1": 50.387,
+      "msExtracted": 72.674,
       "pocketed": [],
       "firstBallHit": 2,
       "scratch": false
@@ -58,8 +58,8 @@
       "hashMatch": true,
       "frames": 322,
       "maxPosDelta": 0,
-      "msPhase1": 51.522,
-      "msExtracted": 131.978,
+      "msPhase1": 60.724,
+      "msExtracted": 67.458,
       "pocketed": [],
       "firstBallHit": 4,
       "scratch": false
@@ -69,8 +69,8 @@
       "hashMatch": true,
       "frames": 322,
       "maxPosDelta": 0,
-      "msPhase1": 60.19,
-      "msExtracted": 97.408,
+      "msPhase1": 52.064,
+      "msExtracted": 102.259,
       "pocketed": [],
       "firstBallHit": 5,
       "scratch": false
@@ -80,8 +80,8 @@
       "hashMatch": true,
       "frames": 327,
       "maxPosDelta": 0,
-      "msPhase1": 157.408,
-      "msExtracted": 66.314,
+      "msPhase1": 67.947,
+      "msExtracted": 44.522,
       "pocketed": [],
       "firstBallHit": 6,
       "scratch": false
@@ -91,8 +91,8 @@
       "hashMatch": true,
       "frames": 331,
       "maxPosDelta": 0,
-      "msPhase1": 106.322,
-      "msExtracted": 48.29,
+      "msPhase1": 103.602,
+      "msExtracted": 56.378,
       "pocketed": [],
       "firstBallHit": 7,
       "scratch": false
@@ -102,8 +102,8 @@
       "hashMatch": true,
       "frames": 288,
       "maxPosDelta": 0,
-      "msPhase1": 35.511,
-      "msExtracted": 20.867,
+      "msPhase1": 34.356,
+      "msExtracted": 18.772,
       "pocketed": [
         9
       ],
@@ -115,8 +115,8 @@
       "hashMatch": true,
       "frames": 139,
       "maxPosDelta": 0,
-      "msPhase1": 51.823,
-      "msExtracted": 19.899,
+      "msPhase1": 31.682,
+      "msExtracted": 33.455,
       "pocketed": [],
       "firstBallHit": null,
       "scratch": false
@@ -126,8 +126,8 @@
       "hashMatch": true,
       "frames": 302,
       "maxPosDelta": 0,
-      "msPhase1": 325.484,
-      "msExtracted": 198.535,
+      "msPhase1": 132.567,
+      "msExtracted": 104.485,
       "pocketed": [
         2
       ],
@@ -139,8 +139,8 @@
       "hashMatch": true,
       "frames": 296,
       "maxPosDelta": 0,
-      "msPhase1": 26.005,
-      "msExtracted": 67.443,
+      "msPhase1": 42.038,
+      "msExtracted": 33.05,
       "pocketed": [],
       "firstBallHit": 11,
       "scratch": false
@@ -150,8 +150,8 @@
       "hashMatch": true,
       "frames": 297,
       "maxPosDelta": 0,
-      "msPhase1": 58.345,
-      "msExtracted": 68.472,
+      "msPhase1": 62.265,
+      "msExtracted": 76.455,
       "pocketed": [],
       "firstBallHit": null,
       "scratch": false
@@ -161,8 +161,8 @@
       "hashMatch": true,
       "frames": 280,
       "maxPosDelta": 0,
-      "msPhase1": 509.003,
-      "msExtracted": 447.21,
+      "msPhase1": 360.656,
+      "msExtracted": 325.993,
       "pocketed": [
         11
       ],

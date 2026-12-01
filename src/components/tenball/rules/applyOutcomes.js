@@ -149,7 +149,7 @@ export function applyOutcomes(state, outcomes) {
       }
       case OUTCOME_TYPES.RERACK: {
         presentationHints.push({ kind: o.type, reason: o.reason });
-        tableHints.push({ kind: 'rerack', reason: o.reason });
+        tableHints.push({ kind: 'rerack', reason: o.reason || '' });
         break;
       }
       case OUTCOME_TYPES.EVENT: {

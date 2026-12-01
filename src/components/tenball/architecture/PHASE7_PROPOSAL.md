@@ -1,9 +1,11 @@
 # Phase 7 Proposal — Straight Pool (14.1 Continuous)
 
-**Status:** Proposal only — **do not implement until explicitly approved**  
+**Status:** **Authorized & implemented** — see `PHASE7_REPORT.md`  
 **Prerequisite:** Phase 6 Accepted (`PHASE6_REPORT.md`)  
-**Preserve:** 437+ regression baseline; four shipping disciplines; GameSession sole authority; physics / AI / coaching patterns; save/resume/replay  
+**Preserve:** **442** regression baseline (Phase 6 final); four shipping disciplines; GameSession sole authority; physics / AI / coaching patterns; save/resume/replay  
 **Out of scope:** Multiplayer · ranked · cloud · separate engines · redesign of existing games
+
+**Operator clarifications (2026-12-01):** casual default **25** points; presets 25/50/75/100/150 + custom; negative scores; local H2H + vs computer; full save/resume/replay; CSI §6 authoritative (`official_rules_of_csi__08122025.pdf`).
 
 ---
 

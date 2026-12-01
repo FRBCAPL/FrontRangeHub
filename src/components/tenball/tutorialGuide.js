@@ -1,3 +1,5 @@
+export const STRAIGHT_POOL_BREAK_OPENING_TIP = 'Break from the kitchen. Call a ball and a pocket. Meet the opening requirement: pocket the called ball OR have the cue ball contact the rack and either a ball is pocketed or the cue ball contacts a cushion after the break.';
+
 export const BREAK_OPENING_TIP = 'Break from the kitchen. Hit the 1-ball first, and either pocket a ball or drive four balls to a rail.';
 
 export const NINE_BREAK_OPENING_TIP = 'Break from the kitchen. Hit the 1-ball first, and either pocket a ball or drive four object balls to a rail.';
@@ -165,5 +167,48 @@ export const EIGHTBALL_TUTORIAL_STEPS = [
     title: 'Ready to Play!',
     content: 'You know the CSI 8-Ball basics. Take a group, clear it, then call and pocket the 8 legally.',
     proTip: 'Leave yourself a simple look at the 8 after your last group ball.'
+  }
+];
+
+export const STRAIGHT_POOL_TUTORIAL_STEPS = [
+  {
+    title: 'Welcome to Straight Pool (14.1)!',
+    content: 'Straight Pool is a call-shot game where you score one point for each ball you legally pocket. Any ball is legal on any shot. You play to a target score — first to reach that number wins!',
+    proTip: 'Rack after rack, the score keeps climbing. Build long runs!'
+  },
+  {
+    title: 'The Opening Break',
+    content: 'Break from the kitchen. Call a ball and a pocket. You must pocket the called ball OR have the cue contact the rack and then contact a cushion or pocket a ball. Missing the requirement costs −2 points and the opponent may accept the table or require a re-rack.',
+    proTip: 'Many pros use a "safe" opening break: tap the rack lightly and leave the cue near a cushion.'
+  },
+  {
+    title: 'Call Shot',
+    content: 'On every shot, call the ball and the pocket. Obvious straight-ins fill in automatically. For banks, kicks, or combinations, tap the pocket. If the called ball does not go in the called pocket, any pocketed balls are spotted and your inning ends.',
+    proTip: 'You may also play a safety instead of calling a scoring shot.'
+  },
+  {
+    title: 'Fouls and Penalties',
+    content: 'Standard fouls cost −1 point and give the incoming player ball in hand behind the head string. Three consecutive fouls cost an additional −15 and require a full re-rack with an opening break. A scratch is always a foul.',
+    proTip: 'After two fouls you get a warning. Avoid a third — the extra penalty stings.'
+  },
+  {
+    title: 'Declaring a Safety',
+    content: 'You may play a safety instead of a scoring shot. Tap the "Safety?" button before shooting. Any balls you pocket on a safety are spotted. Your inning ends and the consecutive foul count is cleared.',
+    proTip: 'A well-played safety can lock your opponent into a tough shot.'
+  },
+  {
+    title: 'Rack Continuation',
+    content: 'When only one ball remains (plus the cue ball), the 14 pocketed balls are re-racked. You continue shooting. If you pocketed the 15th ball, you break the new rack as well.',
+    proTip: 'Leave a "break ball" near the foot of the table so the new rack is easy to open.'
+  },
+  {
+    title: 'Strategy: Break-Ball Preservation',
+    content: 'As you clear balls, try to keep one object ball near the foot spot. That ball becomes your bridge ball — after the last ball falls, the 14 go back in the rack and your bridge ball opens the new rack for you.',
+    proTip: 'Pro players plan three balls ahead: the shot, the shape, and the break ball.'
+  },
+  {
+    title: 'Ready to Play!',
+    content: 'You know Straight Pool basics. Build your run, play smart safeties, and preserve a break ball. First to the target score wins!',
+    proTip: 'Focus on position, not just pocketing — a long run starts with a plan.'
   }
 ];
