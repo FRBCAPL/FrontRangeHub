@@ -98,7 +98,7 @@ Operator still performs normal gameplay save / refresh / resume / replay checks.
 | --- | --- | --- |
 | FrontEnd | Tag `play-pool-arch-phase6-start` | `a578e2e81` |
 | FrontEnd | Implementation close | `8dfc5276b` |
-| FrontEnd | Tag `play-pool-arch-phase6-accepted` | *(final-review commit)* |
+| FrontEnd | Tag `play-pool-arch-phase6-accepted` | 4866d708b |
 | Root | Phase 6 close | see final-review bump |
 
 ---
