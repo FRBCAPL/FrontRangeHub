@@ -263,9 +263,10 @@ No default-on · no legacy host deletion · no mid-match engine switch · no dua
 
 - Tag `play-pool-arch-phase4f3` → `937379f271f86450783a94940ac3a8071381af56` (**unchanged**)  
 - Tag `play-pool-arch-phase4f2-accepted` → `1a9201c776982af5135b96c1f072fc797e1ccb19` (**unchanged**)  
+- FrontEnd this checkpoint: `004f8f16a` — `fix(play-pool): 4F.4 remove per-frame snapshot/React thrash in flight`  
 - Prior FrontEnd checkpoint: `c42455e83` / docs `ab882cdfd`  
 - Prior root: `a674bbef` → FrontEnd `ab882cdfd`  
-- This pass FrontEnd / root SHAs: recorded in follow-up commit messages after this report update  
+- Root this pass: see monorepo commit bumping FrontEnd to `004f8f16a`
 
 ---
 
