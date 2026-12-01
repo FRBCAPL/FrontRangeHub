@@ -235,6 +235,7 @@ No default-on · no legacy host deletion · no mid-match engine switch · no dua
 | Root monorepo | AutoSync script + FrontEnd submodule pointer; **exclude** unrelated Legends CSS |
 | Tags | Existing acceptance tags unchanged |
 
-- FrontEnd: `61de1fdcd` (`61de1fdcdfc83a776d62d81f0777d1fd3bbeaa8f`) — `feat(play-pool): 4F.4 engineering — decisions, absolute wins, regressions`  
-- Root: `f4c9d071` (`f4c9d07150fd4ac276a8e689ce7b5561c0daa198`) — submodule pointer + AutoSync harden  
+- FrontEnd engineering: `61de1fdcd` — `feat(play-pool): 4F.4 engineering — decisions, absolute wins, regressions`  
+- FrontEnd docs SHA note: `7295b953c` (HEAD)  
+- Root AutoSync + submodule: `f4c9d071` then `35169d5e` (HEAD, points at `7295b953c`)  
 - Tag `play-pool-arch-phase4f3` unchanged (still points at prior 4F.3 cutover commit)
