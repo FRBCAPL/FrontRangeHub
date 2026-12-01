@@ -140,8 +140,9 @@ Compatibility: same tuple + same seed + same resolved inputs → same gameplay h
 | Repo | Ref | SHA |
 | --- | --- | --- |
 | FrontEnd | Tag `play-pool-arch-phase5-start` | `8e8752bae` |
-| FrontEnd | Tag `play-pool-arch-phase5-accepted` | `ad1cdfe0a` |
-| Root | Phase 5 close (`FrontEnd` @ `0120ddf79`) | `727141175` |
+| FrontEnd | Tag `play-pool-arch-phase5-accepted` (final review) | `7977c1fc9` |
+| FrontEnd | Implementation close (pre-final-review) | `ad1cdfe0a` |
+| Root | Phase 5 accepted (`FrontEnd` @ `7977c1fc9`) | `c60f712e9` |
 
 Prior Phase 4 tags remain valid for rollback before reproducibility work.
 
