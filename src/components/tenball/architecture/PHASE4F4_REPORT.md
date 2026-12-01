@@ -4,8 +4,8 @@
 **Kickoff:** 2026-12-01  
 **Prerequisite:** Phase 4F.3 **Accepted** (`PHASE4F3_REPORT.md`)  
 **Default authority:** still **Legacy** (no production default change)  
-**Suite:** **376 / 376** pass (`npm run test:play-pool`)  
-**New coverage:** `session.phase4f4.test.js` + `session.phase4f4.perf.test.js`  
+**Suite:** **385 / 385** pass (`npm run test:play-pool`)  
+**New coverage:** `session.phase4f4.test.js` + `session.phase4f4.perf.test.js` + `session.phase4f4.render.test.js`  
 **Browser baseline (preserve):** `fixtures/phase4f1-browser-baseline.json`  
 — idle median **16.7 ms** · break median **16.8 ms** · break p95 **33.5 ms** · break duration **~6.8 s** · frames >50 ms **7**  
 **Session browser capture:** `fixtures/phase4f4-browser-session.json` (post-integration-fix Phase A)  
@@ -29,10 +29,10 @@ Prove experimental `GameSession` feel + correctness across all four shipping dis
 
 | ID | Issue | Priority | Status |
 | --- | --- | --- | --- |
-| F4-1 | Comparative browser performance (legacy vs session) | **High** | Bottlenecks found + integration fixes; Phase A post-fix sample improved; 5-run Chrome / soft-cut still open |
-| F4-2 | Decision-option parity (exhaustive matrix) | **High** | Deterministic fixtures + host uses `HOST_DECISION_ACTION_OPTIONS` |
-| F4-3 | Race / best-of progression + score sync | **High** | Absolute `match.wins` projection verified (no parent increment in session) |
-| F4-4 | Splash-chain presentation parity | **Medium** | Gate timings wired (foul 3000 / win 5000); AI waits; multi-step clinch chain still host-owned |
+| F4-1 | Comparative browser performance (legacy vs session) | **High** | Fixes + render-correctness suite landed; Phase A sample improved; **5-run Chrome / soft-cut still open** |
+| F4-2 | Decision-option parity (exhaustive matrix) | **High** | Node/catalog complete; **live decision-card click-through still open** |
+| F4-3 | Race / best-of progression + score sync | **High** | Absolute wins + Node race/best-of; play-again Yes→flip observed; rematch still open |
+| F4-4 | Splash-chain presentation parity | **Medium** | Gate timings + AI wait; clinch chain host-owned; copy parity still open |
 | F4-5 | AutoSync re-enablement | **Low** (optional) | Deferred — acceptable |
 | F4-6 | Remount / white-screen root-cause verification | **High** | Dev root cause documented; **dist preview lifecycle exercised** |
 
@@ -170,7 +170,20 @@ Preserve `phase4f1-browser-baseline.json` (do **not** overwrite). Boundaries: `p
 | Soft cut | documented | *not captured* | Still open |
 | 5-run matched Chrome series | — | *pending* | Prefer standalone Chrome |
 
-**Assessment:** Prior 9.2s / p95=50 sample mixed physics with settle→overlay and paid for per-frame snapshot clones + React thrash. After narrow integration fixes, a Phase A session break sample is **comparable or better** than the legacy baseline on this machine/browser — still a **single** embedded-Chromium sample. No physics retune. Soft-cut + ≥5 Chrome runs still required before operator feel acceptance.
+**Assessment:** Prior 9.2s / p95=50 sample mixed physics with settle→overlay and paid for per-frame snapshot clones + React thrash. After narrow integration fixes, a Phase A session break sample is **comparable or better** than the legacy baseline on this machine/browser — still a **single** embedded-Chromium sample. No physics retune. Soft-cut + ≥5 Chrome runs still required before operator feel acceptance. Long multi-run CDP automation in the IDE browser aborted; do not treat that as a product defect.
+
+### Rendering correctness (post-optimization safeguards)
+
+| Check | Status |
+| --- | --- |
+| No full `getSnapshot` on normal physics hot path | Automated (`session.phase4f4.perf.test.js`) |
+| Flight path skips React setState (`onFlightRender`) | Automated (`session.phase4f4.render.test.js`) |
+| Settle clears flight paint; `isAnimating` false (aim restore) | Automated |
+| Exactly one animation owner; rogue steppers rejected | Automated |
+| One `onFrame` per drained tick | Automated |
+| Render projection frozen (no mutable authority leak) | Automated |
+| Dispose releases animation owner | Automated |
+| Engine latch at match start (`latchEngineModeForNewMatch`) | Automated + browser: mid-match admin flip left `data-engine=session` |
 
 ---
 
@@ -193,7 +206,7 @@ Preserve `phase4f1-browser-baseline.json` (do **not** overwrite). Boundaries: `p
 
 - [x] Admin enable experimental; new match → `data-engine=session`
 - [x] Admin disable; new match → `data-engine=legacy` (dist preview)
-- [ ] Flip flag mid-match — engine unchanged until remount
+- [x] Flip flag mid-match — engine unchanged until remount (dist preview latch check)
 - [x] Leave / re-enter — no white screen (dist preview)
 
 ### Per discipline
@@ -206,8 +219,10 @@ Preserve `phase4f1-browser-baseline.json` (do **not** overwrite). Boundaries: `p
 | BIH legal/illegal | [ ] | [ ] | [ ] | [ ] |
 | Foul tip + splash | [ ] | [ ] | [ ] | [ ] |
 | Decisions (push-out / illegal / break / pocket) | [ ] | [ ] | [ ] | [ ] |
-| Play-again / next game | [ ] | [ ] | [ ] | [ ] |
+| Play-again / next game | [ ] | partial* | [ ] | [ ] |
 | Race clinch | [ ] | [ ] | [ ] | [ ] |
+
+\*9-ball: “Another game?” → Yes returned to coin flip (not full rematch/race acceptance).
 
 ### Feel / coaching / mobile — deferred to operator after engineering pass
 
@@ -263,10 +278,9 @@ No default-on · no legacy host deletion · no mid-match engine switch · no dua
 
 - Tag `play-pool-arch-phase4f3` → `937379f271f86450783a94940ac3a8071381af56` (**unchanged**)  
 - Tag `play-pool-arch-phase4f2-accepted` → `1a9201c776982af5135b96c1f072fc797e1ccb19` (**unchanged**)  
-- FrontEnd this checkpoint: `004f8f16a` — `fix(play-pool): 4F.4 remove per-frame snapshot/React thrash in flight`  
-- Prior FrontEnd checkpoint: `c42455e83` / docs `ab882cdfd`  
-- Prior root: `a674bbef` → FrontEnd `ab882cdfd`  
-- Root this pass: see monorepo commit bumping FrontEnd to `004f8f16a`
+- FrontEnd perf fix: `004f8f16a` — docs `d37baaa2c`  
+- Root prior: `4c72468f` → FrontEnd `d37baaa2c`  
+- This pass (render suite + report): recorded in follow-up commits  
 
 ---
 
@@ -274,13 +288,13 @@ No default-on · no legacy host deletion · no mid-match engine switch · no dua
 
 | ID | Resolution |
 | --- | --- |
-| F4-1 | Bottlenecks identified; integration fixes landed; Phase A post-fix sample improved; soft-cut + 5-run Chrome pending |
-| F4-2 | Catalog + Node/static wiring complete; **live browser decision click-through still open** |
-| F4-3 | Absolute score ownership confirmed; mid-match latch / play-again browser still open |
+| F4-1 | Fixes + render-correctness suite; Phase A sample improved; **5-run Chrome / soft-cut / legacy Phase A rebaseline still open** |
+| F4-2 | Catalog + Node complete; **live decision-card click-through still open** |
+| F4-3 | Absolute wins; mid-match latch verified in browser; play-again Yes→flip observed; rematch/race browser still open |
 | F4-4 | Gate timings + AI wait; clinch chain host-owned; copy parity pending |
 | F4-5 | Deferred (acceptable) |
 | F4-6 | Dist lifecycle pass; AutoSync/Vite = dev-only |
 
-**Suite:** 376 / 376  
+**Suite:** 385 / 385  
 **4F.4 accepted?** No  
 **4F.5 authorized?** No  
