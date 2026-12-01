@@ -127,8 +127,10 @@ Stop after F. No persistence format, no network, no Straight Pool.
 | --- | --- | --- |
 | FrontEnd | Tag `play-pool-arch-phase4f5-pre-legacy-removal` | `9f0b150d7` |
 | FrontEnd | Tag `play-pool-arch-phase4f5-accepted` | `a49c465e5` |
-| FrontEnd | HEAD (docs SHA record) | `0eb893882` |
-| Root monorepo | Phase 4 close bump (`FrontEnd` → `0eb893882`) | `247f36884` |
+| FrontEnd | Phase 4 close HEAD (report SHA record) | `0eb893882` |
+| Root | Phase 4 close (`FrontEnd` @ `0eb893882`) | `247f36884` |
+| FrontEnd | This proposal doc | `095bbc321` |
+| Root | After proposal bump (`FrontEnd` @ `095bbc321`) | `c7f5002b1` |
 
 Suite at close: **407 / 407**. Comparative multi-run Chrome legacy-vs-session perf: **accepted limitation**.
 
