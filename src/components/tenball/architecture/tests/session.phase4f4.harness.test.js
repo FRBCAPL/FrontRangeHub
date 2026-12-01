@@ -123,9 +123,15 @@ describe('Phase 4F.4 — coaching / presentation parity (static)', () => {
     const src = readFileSync(join(here, '..', '..', 'SimplePoolGame.jsx'), 'utf8');
     assert.match(src, /splashDuration\s*=\s*\(tone\)\s*=>\s*\(tone\s*===\s*'win'\s*\?\s*5000\s*:\s*3000\)/);
     assert.match(src, /offerTableTip\(/);
-    assert.match(src, /instr\.foulTip/);
     assert.match(src, /queuePlayAgain/);
     assert.match(src, /HOST_DECISION_ACTION_OPTIONS/);
+    // Foul tip copy is owned by session presentation (legacy host settle removed in 4F.5).
+    const presentation = readFileSync(
+      join(here, '..', '..', 'session', 'bridge', 'eventPresentation.js'),
+      'utf8'
+    );
+    assert.match(presentation, /instr\.foulTip/);
+    assert.match(presentation, /buildFoulInstruction/);
   });
 
   it('session runtime waits AI on presentation gate', () => {

@@ -65,8 +65,7 @@ export { validateCuePlacement, CUE_PLACEMENT_VERSION } from './cuePlacementRules
 export { createEventBus } from './events.js';
 
 /**
- * Adapters (Phase 4E) — production wiring is opt-in via experimentalSessionEngine (4F.3).
- * Default Play Pool path remains SimplePoolGame legacy authority.
+ * Adapters (Phase 4E) — production Play Pool path is GameSession (4F.5 step 2).
  */
 export {
   createLocalPlaySession,
@@ -77,7 +76,7 @@ export {
 } from './adapters/index.js';
 
 /**
- * Presentation bridge (Phase 4F.2) — mounted for experimental session matches (4F.3).
+ * Presentation bridge (Phase 4F.2) — mounted for all Play Pool matches (4F.5).
  */
 export {
   createPresentationBridge,

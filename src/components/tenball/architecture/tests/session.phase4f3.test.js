@@ -4,7 +4,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ENGINE_MODE_LEGACY,
   ENGINE_MODE_SESSION,
   latchEngineModeForNewMatch,
   isExperimentalSessionEngineEnabled,
@@ -31,27 +30,27 @@ import { applyPresentationPlan } from '../../session/host/applyPresentationPlan.
 import { mapEventToPresentation } from '../../session/bridge/eventPresentation.js';
 import { SESSION_EVENT_TYPES, SESSION_LIFECYCLE } from '../../session/contracts.js';
 
-describe('Phase 4F.3 — engine selection (updated 4F.5 default-on)', () => {
-  it('defaults on (session); explicit false selects legacy rollback', () => {
+describe('Phase 4F.3 — engine selection (updated 4F.5 step 2: session sole)', () => {
+  it('always selects session (legacy selection removed)', () => {
     assert.equal(isExperimentalSessionEngineEnabled({}), true);
-    assert.equal(isExperimentalSessionEngineEnabled({ experimentalSessionEngine: false }), false);
+    assert.equal(isExperimentalSessionEngineEnabled({ experimentalSessionEngine: false }), true);
     assert.equal(latchEngineModeForNewMatch({}), ENGINE_MODE_SESSION);
   });
 
-  it('latches session mode when enabled (default path)', () => {
+  it('latches session mode', () => {
     assert.equal(
       latchEngineModeForNewMatch({ experimentalSessionEngine: true }),
       ENGINE_MODE_SESSION
     );
   });
 
-  it('documents enable/disable paths', () => {
+  it('documents sole-engine control surface', () => {
     const d = describeExperimentalEngineControl();
     assert.equal(d.version, EXPERIMENTAL_ENGINE_VERSION);
     assert.equal(d.default, ENGINE_MODE_SESSION);
     assert.equal(d.midMatchSwitch, false);
-    assert.equal(d.legacyCodeRetained, true);
-    assert.match(d.enablePath, /Admin/i);
+    assert.equal(d.legacyCodeRetained, false);
+    assert.equal(d.soleEngine, ENGINE_MODE_SESSION);
   });
 });
 

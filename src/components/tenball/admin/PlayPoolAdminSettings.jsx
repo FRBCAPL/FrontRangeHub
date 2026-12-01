@@ -23,15 +23,6 @@ export default function PlayPoolAdminSettings({ settings }) {
     setStatus('Default opponent saved for new matches.');
   };
 
-  const saveExperimentalEngine = (checked) => {
-    setPlayPoolAdminSettings({ experimentalSessionEngine: checked });
-    setStatus(
-      checked
-        ? 'Session engine ON (production default) for the next new match.'
-        : 'Legacy rollback ON — new matches use the legacy engine. Re-enable session when ready.'
-    );
-  };
-
   const resetAll = () => {
     if (!window.confirm('Reset all Play Pool admin settings on this device?')) return;
     resetPlayPoolAdminSettings();
@@ -56,24 +47,6 @@ export default function PlayPoolAdminSettings({ settings }) {
           type="checkbox"
           checked={settings.defaultVsComputer !== false}
           onChange={(event) => saveDefaultOpponent(event.target.checked)}
-        />
-      </label>
-
-      <label className={styles.row}>
-        <span className={styles.rowLabel}>
-          <strong>Session engine (production default)</strong>
-          <span>
-            GameSession is the default for new matches. Uncheck to use the temporary legacy
-            rollback engine. Applies only when starting a new match — never mid-match.
-            Legacy code is retained until a later 4F.5 cleanup step.
-          </span>
-        </span>
-        <input
-          className={styles.toggle}
-          type="checkbox"
-          data-testid="admin-experimental-session-engine"
-          checked={settings.experimentalSessionEngine !== false}
-          onChange={(event) => saveExperimentalEngine(event.target.checked)}
         />
       </label>
 

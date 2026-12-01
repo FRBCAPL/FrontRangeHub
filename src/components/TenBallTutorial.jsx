@@ -15,10 +15,6 @@ import { getPlayPoolAdminSettings } from './tenball/admin/playPoolAdminStore';
 import usePlayPoolAdminSettings from './tenball/admin/usePlayPoolAdminSettings';
 import usePlayPoolPageVisitTracker from './tenball/visits/usePlayPoolPageVisitTracker';
 import { playPoolSessionView } from './tenball/visits/playPoolVisitPages';
-import {
-  ENGINE_MODE_LEGACY,
-  latchEngineModeForNewMatch
-} from './tenball/session/experimentalEngine.js';
 import { releaseSessionMount } from './tenball/session/host/createSessionMatchRuntime.js';
 import styles from './tenball/TenBallTutorial.module.css';
 
@@ -31,8 +27,6 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   const [currentMode, setCurrentMode] = useState('menu'); // menu, tutorial, game
   const [gameType, setGameType] = useState(GAME_TEN);
   const [lessonOn, setLessonOn] = useState(true);
-  /** Latched at match start — ignores mid-match admin toggles. */
-  const [latchedEngineMode, setLatchedEngineMode] = useState(ENGINE_MODE_LEGACY);
   usePlayPoolPageVisitTracker(
     playPoolSessionView({
       gameType,
@@ -117,8 +111,6 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
     const startNew = pendingMatchStartRef.current || currentMode === 'menu';
     // Drop the previous latched session before remounting under a new gameKey.
     releaseSessionMount(sessionMountKeyFor(gameKey));
-    // Engine selection is fixed for this remount only (4F.3 — no mid-match switch).
-    setLatchedEngineMode(latchEngineModeForNewMatch(getPlayPoolAdminSettings()));
     setOpeningBreaker(breaker);
     setFlipOpen(false);
     setPendingMatchStart(false);
@@ -165,18 +157,8 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
     }
   };
 
-  /** Legacy path only — increments a presentation tally from a winner seat. */
-  const handleGameEnd = (winner) => {
-    setGameState((prev) => ({
-      ...prev,
-      gamePhase: 'end',
-      player1Score: winner === 1 ? prev.player1Score + 1 : prev.player1Score,
-      player2Score: winner === 2 ? prev.player2Score + 1 : prev.player2Score
-    }));
-  };
-
   /**
-   * Session path — project absolute GameSession.match.wins into the parent HUD.
+   * Project absolute GameSession.match.wins into the parent HUD.
    * Never independently awards a win (safe under remount / duplicate terminal events).
    */
   const handleMatchWins = useCallback((wins) => {
@@ -259,13 +241,10 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
               key={gameKey}
               gameType={gameType}
               initialBreaker={openingBreaker}
-              sessionEngine={latchedEngineMode === 'session'}
-              sessionMountKey={
-                latchedEngineMode === 'session' ? sessionMountKeyFor(gameKey) : null
-              }
+              sessionEngine
+              sessionMountKey={sessionMountKeyFor(gameKey)}
               showEngineBadge={Boolean(canAdmin)}
-              onGameEnd={latchedEngineMode === 'session' ? undefined : handleGameEnd}
-              onMatchWins={latchedEngineMode === 'session' ? handleMatchWins : undefined}
+              onMatchWins={handleMatchWins}
               playerNames={playerNames}
               vsComputer={vsComputer}
               matchScores={{ 1: gameState.player1Score, 2: gameState.player2Score }}

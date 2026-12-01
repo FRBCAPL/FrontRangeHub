@@ -9,15 +9,12 @@ import ShotTimingMeter from './ShotTimingMeter';
 import { readMutedTipSeats, writeMutedTipSeats } from './TipManager';
 import { DEFAULT_MATCH, leadingWinner, matchLabel, matchWinLine, matchWonLabel, nextBreaker } from './matchFormat';
 import { nextGameAfterVotes } from './playAgain';
-import { planComputerShot, computerTakesTheTable } from './computerOpponent';
-import { PHASES, isBreak, isPlay, nextPhaseAfterShot, canShowPushOut } from './turnStateMachine';
+import { PHASES, isBreak, isPlay, canShowPushOut } from './turnStateMachine';
 import {
   getDisciplineRules,
   planApplyOutcomes,
   planAuthorizedDecision,
   buildRotationEvalInput,
-  commitRotationPlan,
-  createSettlementFault,
   isSettlementLocked,
   settlementFaultTip,
   buildFoulInstruction,
@@ -218,8 +215,6 @@ import {
       RAIL_FRICTION,
       CUSHION_BOUNCE,
       MAX_SHOT_SPEED,
-      SHOT_ANGLE_JITTER,
-      SHOT_POWER_JITTER,
       englishFromControl,
       applyRailEnglish,
       applyHitEnglish,
@@ -227,14 +222,11 @@ import {
       MAX_SPIN,
 } from './constants.js';
 import {
-  LIVE_SUBSTEPS,
   resolveEqualBallHit,
   isInPocket as physicsIsInPocket,
-  getPocketId as physicsGetPocketId,
-  simulateFrame
+  getPocketId as physicsGetPocketId
 } from './engine/poolPhysics.js';
 import { useSessionEngineHost } from './session/host/useSessionEngineHost.js';
-import { blockLegacyAuthority } from './session/host/sessionAuthorityGuards.js';
 import SessionEngineBadge from './session/host/SessionEngineBadge.jsx';
 import { mapPendingDecisionToHostFlags } from './session/host/syncHostViewFromSession.js';
 
@@ -260,8 +252,8 @@ const SimplePoolGame = ({
   menuSlot = null,
   gameType = GAME_TEN,
   initialBreaker = 1,
-  /** Phase 4F.3 — latched at match start; default false preserves legacy. */
-  sessionEngine = false,
+  /** Session is the sole gameplay engine (4F.5 step 2). */
+  sessionEngine = true,
   /** Stable key so Vite HMR remounts reattach the same GameSession. */
   sessionMountKey = null,
   /** Admin-only HUD badge so operators can tell engines apart. */
@@ -270,7 +262,8 @@ const SimplePoolGame = ({
   const location = useLocation();
   // Only the standalone /simple-pool route; TenBallTutorial tracks its own sessions.
   usePlayPoolPageVisitTracker(location.pathname === '/simple-pool' ? 'simple' : false);
-  const sessionMode = Boolean(sessionEngine);
+  const sessionMode = true; // GameSession sole authority (4F.5 step 2)
+  void sessionEngine;
   const rules = getGameRules(gameType);
   const moneyBall = rules.moneyBall;
   const callShot = rules.callShot;
@@ -434,8 +427,8 @@ const SimplePoolGame = ({
   window.__tenballTipAllow = !mutedTipSeats.has(tipSeat);
 
   const sessionRuntimeRef = useSessionEngineHost({
-    enabled: sessionMode,
-    mountKey: sessionMode ? (sessionMountKey || null) : null,
+    enabled: true,
+    mountKey: sessionMountKey || null,
     discipline: rulesDisciplineId,
     vsComputer,
     matchFormat: match,
@@ -450,8 +443,8 @@ const SimplePoolGame = ({
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
-    window.__playPoolEngineMode = sessionMode ? 'session' : 'legacy';
-    window.__playPoolSessionRuntime = sessionMode ? () => sessionRuntimeRef.current : null;
+    window.__playPoolEngineMode = 'session';
+    window.__playPoolSessionRuntime = () => sessionRuntimeRef.current;
     /** Measurement-only Phase A busy probe (integration benchmark). Not authority. */
     window.__playPoolIsPhysicsActive = () => {
       if (sessionMode) {
@@ -463,7 +456,7 @@ const SimplePoolGame = ({
       return Boolean(gameStateRef.current?.isAnimating);
     };
     return () => {
-      if (window.__playPoolEngineMode === (sessionMode ? 'session' : 'legacy')) {
+      if (window.__playPoolEngineMode === 'session') {
         window.__playPoolEngineMode = null;
         window.__playPoolSessionRuntime = null;
       }
@@ -1643,564 +1636,8 @@ const SimplePoolGame = ({
   
   const initializeBalls = useCallback(() => createRack(gameType), [gameType]);
   
-  // Main animation loop — physics via headless engine (Phase 2A); settle/rules stay here.
-  // Phase 4F.3 session mode: bridge scheduler owns stepping — never dual-simulate.
-  const animateBalls = useCallback(() => {
-    if (sessionMode) {
-      blockLegacyAuthority('animateBalls');
-      return;
-    }
-    function step() {
-      let pocketedThisFrame = [];
-      let shotEndedInFoul = false;
+  // Legacy animateBalls / host settle removed (4F.5 step 2) — session bridge owns physics.
 
-      const frame = simulateFrame(gameState.cueBall, gameState.balls, {
-        subSteps: LIVE_SUBSTEPS,
-        // Preserve prior React-closure semantics for rail-after-contact gating.
-        contactMade,
-        firstContactDetected,
-        firstBallHit,
-        railContact,
-        cueRailBeforeContact: cueRailBeforeContactRef.current
-      });
-
-      pocketedThisFrame = frame.pocketedIds;
-
-      if (frame.contactMade) contactMadeRef.current = true;
-      // Host applies break-only cue-rail-before-contact (engine is discipline-agnostic).
-      if (frame.cueRailBeforeContact && gameState.gamePhase === 'break') {
-        cueRailBeforeContactRef.current = true;
-      }
-      if (frame.railContact) {
-        setRailContact(true);
-      }
-
-      frame.events.forEach((ev) => {
-        if (ev.type === 'first-contact') {
-          debugLog('First contact made with ball:', ev.ballId);
-          setFirstBallHit(ev.ballId);
-          setContactMade(true);
-          setFirstContactDetected(true);
-        }
-        if (ev.type === 'object-cushion' && gameState.gamePhase === 'break') {
-          if (ev.ballId !== 'cue' && !breakCushionBallsRef.current.has(ev.ballId)) {
-            breakCushionBallsRef.current.add(ev.ballId);
-            setObjectBallsHitCushions(breakCushionBallsRef.current.size);
-          }
-        }
-      });
-
-      // Check if all balls stopped
-      const allStopped = frame.allStopped;
-
-      // Phase 3E: all four disciplines settle via rules (single path). Legacy host settle removed.
-      let rotationSettledThisFrame = false;
-      if (
-        allStopped
-        && isRulesDriven
-        && !shotProcessed
-        && !foulHandled
-        && !isSettlementLocked(settlementFault)
-        && shotPlayer != null
-        && shotPlayer === gameState.currentPlayer
-      ) {
-        const settlePush = isRotation && (isPushOut || pushOutPendingRef.current);
-        const settleBreak = Boolean(isBreakShot);
-        const settlePlay = !settlePush && !settleBreak && !isBreak(gameState.gamePhase);
-        if (settlePush || settleBreak || settlePlay) {
-          rotationSettledThisFrame = true;
-          setShotProcessed(true);
-          setIsPushOut(false);
-          pushOutPendingRef.current = false;
-          if (settleBreak) setIsBreakShot(false);
-          setCalledBall(null);
-          setCalledPocket(null);
-          setCallCleared(false);
-
-          const mod = getDisciplineRules(rulesDisciplineId);
-          const prior = rulesStateRef.current || mod.createInitialState({
-            shooter: shotPlayer,
-            phase: settleBreak ? 'break' : 'play'
-          });
-          prior.shooter = shotPlayer;
-          if (settleBreak) prior.phase = 'break';
-          if (isEight) {
-            prior.eight = {
-              ...(prior.eight || { groups: { 1: null, 2: null } }),
-              groups: playerGroupsRef.current || prior.eight?.groups || { 1: null, 2: null },
-              legalIdsAtStrokeStart: legalIdsAtShotStartRef.current
-            };
-          }
-          if (isOnePocket) {
-            prior.onePocket = {
-              ...(prior.onePocket || {}),
-              targets: targetPocketsRef.current || prior.onePocket?.targets || { 1: null, 2: null },
-              owed: owedBallsRef.current || prior.onePocket?.owed || { 1: 0, 2: 0 },
-              scoredIds: scoredBallIdsRef.current || prior.onePocket?.scoredIds || { 1: [], 2: [] },
-              heldIllegalIds: heldIllegalIdsRef.current || prior.onePocket?.heldIllegalIds || [],
-              inningScored: Boolean(onePocketInningScoredRef.current)
-            };
-            prior.scores = {
-              1: pocketScoresRef.current?.[1] || 0,
-              2: pocketScoresRef.current?.[2] || 0
-            };
-          }
-
-          const lowest = lowestNumberedBall || getLowestNumberedBall();
-          const { physical, ctx } = buildRotationEvalInput({
-            rulesState: prior,
-            cueVisible: gameState.cueBall.visible,
-            balls: gameState.balls,
-            firstBallHitId: firstBallHit,
-            contactMade,
-            railAfterContact: railContact,
-            objectCushionIds: [...breakCushionBallsRef.current],
-            cueCushionBeforeContact: cueRailBeforeContactRef.current,
-            isBreakShot: settleBreak,
-            isPushOutStroke: settlePush,
-            lowestIdAtStrokeStart: lowest ? lowest.id : null,
-            call: {
-              ballId: shotCallRef.current?.ball ?? calledBall,
-              pocketId: shotCallRef.current?.pocket ?? calledPocket
-            },
-            moneyBall,
-            callShot,
-            winOnBreak,
-            allowPushOut,
-            threeFoulRule,
-            legalObjectIdsAtStrokeStart: isEight ? legalIdsAtShotStartRef.current : null
-          });
-          if (isEight) ctx.disciplineFamily = 'eightball';
-          if (isOnePocket) {
-            ctx.disciplineFamily = 'onepocket';
-            ctx.shooterTargetPocket = targetPocketsRef.current?.[shotPlayer] || null;
-            ctx.threeFoulRule = threeFoulRule;
-          }
-
-          const outcomes = mod.evaluateShot(prior, physical, ctx);
-          const plan = planApplyOutcomes(prior, outcomes);
-          if (!plan.ok) {
-            debugLog('Rules plan rejected', plan.errors);
-            const fault = createSettlementFault({
-              errors: plan.errors,
-              notes: plan.notes,
-              rulesStateBefore: prior,
-              physical,
-              shotContext: ctx,
-              outcomes,
-              disciplineId: rulesDisciplineId
-            });
-            setSettlementFault(fault);
-            if (typeof window !== 'undefined') {
-              window.__playPoolLastSettlementFault = fault;
-            }
-            offerTableTip('rules-error', settlementFaultTip(fault), { repeat: true });
-            setAimLocked(false);
-            setGameState((prev) => ({ ...prev, isAnimating: false }));
-          } else {
-            setSettlementFault(null);
-
-
-          let gameWonThisRotation = false;
-          if (sessionMode) {
-            blockLegacyAuthority('commitRotationPlan');
-            setGameState((prev) => ({ ...prev, isAnimating: false }));
-            return;
-          }
-          commitRotationPlan(plan, {
-            onRulesState: (next) => { rulesStateRef.current = next; },
-            spotObjectBalls: (ids) => {
-              if (!ids?.length) return;
-              setGameState((prev) => ({
-                ...prev,
-                balls: isOnePocket
-                  ? spotOnePocketBalls(prev.balls, ids, FOOT_SPOT_X, FOOT_SPOT_Y, BALL_RADIUS)
-                  : ids.reduce(
-                    (balls, id) => spotMoneyBall(balls, id, FOOT_SPOT_X, FOOT_SPOT_Y),
-                    prev.balls
-                  )
-              }));
-            },
-            applyBallInHand: (player, region) => {
-              setGameState((prev) => ({
-                ...prev,
-                ballInHand: true,
-                scratchOccurred: region === 'kitchen',
-                currentPlayer: player,
-                cueBall: {
-                  ...prev.cueBall,
-                  visible: true,
-                  x: 100,
-                  y: 150,
-                  vx: 0,
-                  vy: 0
-                }
-              }));
-            },
-            syncShooter: (player) => {
-              setGameState((prev) => ({ ...prev, currentPlayer: player, isAnimating: false }));
-            },
-            syncPhase: (phase) => {
-              setGameState((prev) => ({ ...prev, gamePhase: phase }));
-            },
-            syncConsecutiveFouls: (cf) => setConsecutiveFouls({ ...cf }),
-            syncThreeFoulWarned: (w) => { threeFoulWarnedRef.current = { ...w }; },
-            syncPushOutAvailable: (avail) => {
-              setPushOutAvailable(Boolean(avail));
-              if (!avail) setIsPushOut(false);
-            },
-            syncEightGroups: (groups) => {
-              setPlayerGroups(groups);
-              playerGroupsRef.current = groups;
-            },
-            syncOnePocket: (bag, scores) => {
-              if (!bag) return;
-              const nextScores = {
-                1: scores?.[1] || 0,
-                2: scores?.[2] || 0
-              };
-              const nextOwed = { 1: bag.owed?.[1] || 0, 2: bag.owed?.[2] || 0 };
-              const nextIds = {
-                1: [...(bag.scoredIds?.[1] || [])],
-                2: [...(bag.scoredIds?.[2] || [])]
-              };
-              const nextTargets = {
-                1: bag.targets?.[1] ?? null,
-                2: bag.targets?.[2] ?? null
-              };
-              const nextHeld = [...(bag.heldIllegalIds || [])];
-              pocketScoresRef.current = nextScores;
-              owedBallsRef.current = nextOwed;
-              scoredBallIdsRef.current = nextIds;
-              targetPocketsRef.current = nextTargets;
-              heldIllegalIdsRef.current = nextHeld;
-              onePocketInningScoredRef.current = Boolean(bag.inningScored);
-              setPocketScores(nextScores);
-              setOwedBalls(nextOwed);
-              setScoredBallIds(nextIds);
-              setTargetPockets(nextTargets);
-              setHeldIllegalIds(nextHeld);
-            },
-            openPendingDecision: (pending) => {
-              if (pending.kind === DECISION_KINDS.PUSH_OUT_ACCEPT_RETURN) {
-                setShowPushOutDecision(true);
-              } else if (pending.kind === DECISION_KINDS.CHOOSE_POCKET) {
-                setShowPocketChoice(true);
-              } else if (pending.kind === DECISION_KINDS.ILLEGAL_BREAK_RERACK) {
-                setShowIllegalBreakOption(true);
-                setGameState((prev) => ({
-                  ...prev,
-                  isAnimating: false,
-                  ballInHand: false,
-                  scratchOccurred: false
-                }));
-                offerTableTip(
-                  'illegal-break',
-                  `Illegal break — need a pocketed ball or four object balls to a rail. ${otherName(shotPlayer)} chooses: take the break, or make ${nameFor(shotPlayer)} break again. No ball in hand.`,
-                  { repeat: true }
-                );
-                showSplash('Illegal break', 'foul', {
-                  text: 'No ball in hand — re-rack required',
-                  tone: 'foulReason',
-                  next: { text: `${otherName(shotPlayer)} chooses who breaks`, tone: 'turn' }
-                });
-                setLastFoulNotice({
-                  player: shotPlayer,
-                  short: 'Illegal break',
-                  detail: 'Opponent chooses who breaks the re-rack (CSI). No ball in hand.',
-                  headline: 'Illegal break'
-                });
-              } else if (pending.kind === DECISION_KINDS.ILLEGAL_POCKET_ACCEPT) {
-                const ids = pending.payload?.balls || [];
-                setIllegallyPocketedBalls(
-                  gameState.balls.filter((b) => ids.includes(b.id) && b.pocketed && !b.wasPocketedBeforeShot)
-                );
-                setShowIllegalPocketOption(true);
-                setGameState((prev) => ({ ...prev, isAnimating: false }));
-                const missed = ids.join(' and ');
-                offerTableTip(
-                  'illegal-call',
-                  `The ${missed}-ball went in, but that was not the called shot. ${otherName(shotPlayer)} can accept the table or make ${nameFor(shotPlayer)} shoot again.`
-                );
-              }
-            },
-            clearPendingDecisionUi: () => {
-              setShowPushOutDecision(false);
-              setShowIllegalPocketOption(false);
-              setShowIllegalBreakOption(false);
-            },
-            presentFoul: (hint) => {
-              shotEndedInFoul = true;
-              setFoulHandled(true);
-              setFoulType(hint.code);
-              // CSI 2-3-3: illegal break presentation owned by openPendingDecision (no BIH).
-              if (hint?.detail?.illegalBreak) return;
-              const nextBall = lowestBallOnTable(gameState.balls);
-              const group = playerGroupsRef.current?.[shotPlayer];
-              const instr = buildFoulInstruction({
-                foulCode: hint.code,
-                family: isOnePocket ? 'onepocket' : (isEight ? 'eightball' : 'rotation'),
-                fouledPlayer: shotPlayer,
-                fouledName: nameFor(shotPlayer),
-                incomingName: otherName(shotPlayer),
-                nextBallId: nextBall,
-                threeFoulLoss: false,
-                threeFoulWarnNow: false,
-                allowPushOutAfterBreakFoul: allowPushOut && (
-                  settleBreak || String(hint.code || '').startsWith('break_')
-                ),
-                tableOpen: tableIsOpen(playerGroupsRef.current),
-                onEight: isOnEight(gameState.balls, playerGroupsRef.current, shotPlayer),
-                shooterGroup: group,
-                illegalBreak: Boolean(hint?.detail?.illegalBreak)
-              });
-              offerTableTip(instr.tipId, instr.foulTip, { repeat: true });
-              showSplash(instr.splashPrimary, 'foul', {
-                text: instr.foulReason,
-                tone: 'foulReason',
-                next: { text: instr.handLine, tone: 'turn' }
-              });
-              setLastFoulNotice({
-                player: shotPlayer,
-                short: instr.splashPrimary,
-                detail: instr.foulTip,
-                headline: instr.headline
-              });
-            },
-            presentWarning: (hint) => {
-              offerTableTip(
-                'three-foul-warning',
-                `Warning: two consecutive fouls — a third loses the game.`,
-                { repeat: true }
-              );
-              void hint;
-            },
-            endRackWin: (winner, reason) => {
-              gameWonThisRotation = true;
-              const eightLossTips = {
-                'early-eight': 'The 8-ball went down early.',
-                'eight-with-last-group': 'The 8-ball went down with the last ball of the group.',
-                'scratch-on-eight': 'The 8-ball was pocketed on a scratch.',
-                'foul-on-eight': 'The 8-ball was pocketed on a foul.',
-                'wrong-pocket': 'The 8-ball went in the wrong pocket.',
-                'no-call': 'The 8-ball pocket was not called.'
-              };
-              let tip;
-              if (reason === 'three-foul') {
-                tip = `That is three fouls in a row. ${nameFor(winner === 1 ? 2 : 1)} loses. ${nameFor(winner)} wins the game.`;
-              } else if (reason === 'money-ball') {
-                tip = callShot
-                  ? `The ${moneyBall}-ball is down in the called pocket. ${nameFor(winner)} wins the game.`
-                  : `The ${moneyBall}-ball is down. ${nameFor(winner)} wins the game.`;
-              } else if (reason === 'eight-ball') {
-                tip = `The 8-ball is down in the called pocket. ${nameFor(winner)} wins the game.`;
-              } else if (reason === 'one-pocket-race') {
-                tip = `${nameFor(winner)} scored ${ONE_POCKET_RACE}. ${nameFor(winner)} wins the game.`;
-              } else if (eightLossTips[reason]) {
-                tip = `${eightLossTips[reason]} ${nameFor(winner)} wins the game.`;
-              } else {
-                tip = `${nameFor(winner)} wins the game.`;
-              }
-              if (rackWinRecordedRef.current) return;
-              rackWinRecordedRef.current = true;
-              suppressTurnSplash.current = true;
-              const { clinched, format } = recordWinRef.current(winner);
-              gameOverRef.current = true;
-              setLastRackWinner(winner);
-              setLastWinReason(tip);
-              setSessionOver(false);
-              setComputerArmed(false);
-              computerBusy.current = false;
-              setPushOutAvailable(false);
-              setShowPushOutOffer(false);
-              setIsPushOut(false);
-              setPlayerGroups({ 1: null, 2: null });
-              playerGroupsRef.current = { 1: null, 2: null };
-              if (isOnePocket) {
-                resetOnePocketRackStats();
-                targetPocketsRef.current = { 1: null, 2: null };
-                setTargetPockets({ 1: null, 2: null });
-              }
-              offerTableTip('game-won', tip);
-              showSplash(
-                `${nameFor(winner)} wins`,
-                'win',
-                clinched && format.type !== 'single'
-                  ? { text: matchWinLine(nameFor(winner), format), tone: 'win' }
-                  : undefined
-              );
-              if (clinched || (format.type || 'single') === 'single') {
-                queuePlayAgain(splashChainMs('win', ...(format.type !== 'single' && clinched ? ['win'] : [])));
-              }
-              if (!clinched) {
-                setTimeout(() => {
-                  const breaker = nextBreaker({
-                    breakRule: matchRef.current?.breakRule || 'alternate',
-                    lastBreaker: lastBreakerRef.current,
-                    winner
-                  });
-                  lastBreakerRef.current = breaker;
-                  rackWinRecordedRef.current = false;
-                  rulesStateRef.current = getDisciplineRules(rulesDisciplineId).createInitialState({
-                    shooter: breaker,
-                    phase: 'break'
-                  });
-                  setSettlementFault(null);
-                  setGameState((prev) => ({
-                    ...prev,
-                    balls: initializeBalls(),
-                    cueBall: { x: 100, y: 150, originalX: 100, originalY: 150, vx: 0, vy: 0, visible: true, isMoving: false },
-                    isAnimating: false,
-                    currentPlayer: breaker,
-                    gamePhase: 'break',
-                    ballInHand: false,
-                    scratchOccurred: false
-                  }));
-                  setShowAimLine(true);
-                  setConsecutiveFouls({ 1: 0, 2: 0 });
-                  threeFoulWarnedRef.current = { 1: false, 2: false };
-                  setPushOutAvailable(false);
-                  setIsPushOut(false);
-                  setFirstShotAfterBreak(false);
-                  setCalledBall(null);
-                  setCalledPocket(null);
-                  setCallCleared(false);
-                  setPlayerGroups({ 1: null, 2: null });
-                  playerGroupsRef.current = { 1: null, 2: null };
-                  if (isOnePocket) {
-                    resetOnePocketRackStats();
-                    targetPocketsRef.current = { 1: null, 2: null };
-                    setTargetPockets({ 1: null, 2: null });
-                    setShowPocketChoice(true);
-                  }
-                  gameOverRef.current = false;
-                  setTurnCue((cue) => cue + 1);
-                }, splashChainMs('win'));
-              }
-            },
-            presentEvent: (event) => {
-              if (event?.type === 'break-legal' && allowPushOut) {
-                const nextBall = lowestBallOnTable(gameState.balls);
-                const pushOutPlayer = (event.pocketedIds || []).length === 0
-                  ? otherName(shotPlayer)
-                  : nameFor(shotPlayer);
-                offerTableTip(
-                  'break-done',
-                  nextBall
-                    ? (callShot
-                      ? `The break is legal. ${pushOutPlayer} can push out. The ${nextBall}-ball is the ball to hit. A straight-in fills the pocket; call a bank, kick, or combination.`
-                      : `The break is legal. ${pushOutPlayer} can push out. The ${nextBall}-ball is the ball to hit first.`)
-                    : (callShot
-                      ? `The break is legal. ${pushOutPlayer} can push out. A straight-in fills the pocket; call a bank, kick, or combination.`
-                      : `The break is legal. ${pushOutPlayer} can push out. Hit the lowest numbered ball first.`)
-                );
-              } else if (event?.type === 'break-legal-eight') {
-                const cont = (event.pocketedIds || []).length > 0;
-                offerTableTip(
-                  'break-done',
-                  cont
-                    ? `The break is legal. ${nameFor(shotPlayer)} continues. Table is open — solids or stripes.`
-                    : `The break is legal. ${otherName(shotPlayer)} shoots. Table is open — solids or stripes.`
-                );
-              } else if (event?.type === 'miss') {
-                const nextBall = lowestBallOnTable(gameState.balls);
-                offerTableTip(
-                  'miss',
-                  nextBall
-                    ? (callShot
-                      ? `Nothing fell. The ${nextBall}-ball is still first. ${otherName(shotPlayer)} aims next. A straight-in fills the pocket; a bank, kick, or combination has to be called.`
-                      : `Nothing fell. The ${nextBall}-ball is still first. ${otherName(shotPlayer)} aims next.`)
-                    : `Nothing fell. ${otherName(shotPlayer)} shoots next.`
-                );
-              } else if (event?.type === 'miss-eight') {
-                offerTableTip(
-                  'miss',
-                  event.tableOpen
-                    ? `Nothing fell. ${otherName(shotPlayer)} shoots next. Table is open.`
-                    : `No ${groupLabel(event.shooterGroup).toLowerCase()} fell. ${otherName(shotPlayer)} shoots next.`
-                );
-              } else if (event?.type === 'group-assigned') {
-                offerTableTip(
-                  'group-assigned',
-                  `${nameFor(shotPlayer)} is ${event.shooterLabel}. ${otherName(shotPlayer)} is ${event.otherLabel}.`
-                );
-              } else if (event?.type === 'illegal-call-eight') {
-                const missed = (event.balls || []).join(' and ');
-                offerTableTip(
-                  'illegal-call',
-                  `That was not the called shot (${missed}). ${otherName(shotPlayer)} shoots next.`
-                );
-              } else if (event?.type === 'push-out-complete') {
-                setShowPushOutDecision(true);
-              } else if (event?.type === 'one-pocket-continue' || event?.type === 'break-continue-one-pocket') {
-                offerTableTip(
-                  event.type === 'break-continue-one-pocket' ? 'break-done' : 'one-pocket-continue',
-                  event.type === 'break-continue-one-pocket'
-                    ? `Legal break — ball in your pocket. ${nameFor(shotPlayer)} continues.`
-                    : `Ball counts. ${nameFor(shotPlayer)} continues — ${event.score || ''} to ${ONE_POCKET_RACE}.`,
-                  { repeat: true }
-                );
-              } else if (event?.type === 'miss-one-pocket' || event?.type === 'break-done-one-pocket') {
-                offerTableTip(
-                  event.type === 'break-done-one-pocket' ? 'break-done' : 'miss',
-                  event.type === 'break-done-one-pocket'
-                    ? `Legal break. ${otherName(shotPlayer)} shoots.`
-                    : (event.forShooterCount === 0
-                      ? `Nothing in the target pocket. ${otherName(shotPlayer)} shoots.`
-                      : `${otherName(shotPlayer)} shoots.`)
-                );
-              } else if (event?.type === 'pocket-chosen') {
-                offerTableTip(
-                  'pocket-chosen',
-                  `${nameFor(event.breaker)} takes the ${String(event.breakerLabel || '').toLowerCase()}. ${otherName(event.breaker)} takes the ${String(event.otherLabel || '').toLowerCase()}.`
-                );
-              }
-            },
-            presentPushOutOffer: () => setPushOutAvailable(true),
-            markShotSettled: () => {
-              setGameState((prev) => ({ ...prev, isAnimating: false }));
-            }
-          });
-          void gameWonThisRotation;
-          }
-        }
-      }
-
-      // Phase 3E: obsolete dual-path host settle removed. When rules-driven settle ran above,
-      // rotationSettledThisFrame is true. Shipping disciplines are always rules-driven.
-      if (
-        allStopped
-        && !rotationSettledThisFrame
-        && !shotProcessed
-        && !foulHandled
-        && shotPlayer != null
-        && shotPlayer === gameState.currentPlayer
-      ) {
-        debugLog('Unexpected non-rules settle path — shipping games must use evaluateShot');
-      }
-
-      // Host animating flag + phase advance. Rules syncPhase owns break→play when settled.
-      const wasBreakPhase = isBreak(gameState.gamePhase);
-      debugLog('Step function - wasBreakPhase:', wasBreakPhase, 'allStopped:', allStopped, 'gamePhase:', gameState.gamePhase);
-
-      setGameState((prev) => ({
-        ...prev,
-        isAnimating: !allStopped,
-        gamePhase: nextPhaseAfterShot(prev.gamePhase, allStopped)
-      }));
-
-      // Phase 3E: push-out availability is owned by rules (pushOutOffer / clearPushOutOffer),
-      // not shouldEnablePushOut on the host.
-
-      // Continue animation if any balls moving
-      if (!allStopped) {
-        animationFrame.current = requestAnimationFrame(step);
-      }
-    }
-
-    animationFrame.current = requestAnimationFrame(step);
-  }, [sessionMode, gameState, isInPocket, resolveBallCollision, firstBallHit, isPushOut, pushOutResult, foulHandled, shotPlayer, shotProcessed, isBreakShot, offerTableTip, showIllegalPocketOption, moneyBall, callShot, winOnBreak, initializeBalls, isEight, isOnePocket, isRotation, isRulesDriven, rulesDisciplineId, rotationDisciplineId, allowPushOut, threeFoulRule, calledBall, calledPocket, resetOnePocketRackStats, lowestNumberedBall, getLowestNumberedBall, contactMade, railContact, showSplash, nameFor, otherName, queuePlayAgain, settlementFault]);
-  
   const handleShoot = useCallback((timingOffset = null) => {
     if (
       gameOverRef.current
@@ -2279,140 +1716,6 @@ const SimplePoolGame = ({
       setGameState((prev) => ({ ...prev, isAnimating: true }));
       return;
     }
-    
-    // Execute shot — humans use the timing meter; computer keeps a tight stroke.
-    const computerShooting = vsComputer && gameState.currentPlayer === 2;
-    let strikeAngle;
-    let strikePower;
-    if (computerShooting) {
-      const jitter = 0.15;
-      strikeAngle = aimAngle + (Math.random() - 0.5) * SHOT_ANGLE_JITTER * jitter;
-      strikePower = power * (1 + (Math.random() - 0.5) * SHOT_POWER_JITTER * jitter);
-    } else {
-      const t = typeof timingOffset === 'number' ? Math.max(-1, Math.min(1, timingOffset)) : 0;
-      const err = Math.abs(t);
-      const side = t === 0 ? 1 : Math.sign(t);
-      if (err < 1e-6) {
-        // Dead center of the green zone — exact stroke as aimed.
-        strikeAngle = aimAngle;
-        strikePower = power;
-      } else if (err <= 0.1) {
-        // Anywhere else in green: still a very good hit, tiny directional drift only.
-        const aimScale = err * 0.55;
-        strikeAngle = aimAngle + side * SHOT_ANGLE_JITTER * aimScale;
-        strikePower = power * (1 + t * SHOT_POWER_JITTER * 0.2);
-      } else {
-        // Outside the green zone — real miss scales with how far they were.
-        const aimScale = 0.55 + (err - 0.1) * 2.4;
-        strikeAngle = aimAngle
-          + side * SHOT_ANGLE_JITTER * aimScale
-          + (Math.random() - 0.5) * SHOT_ANGLE_JITTER * 0.35;
-        strikePower = power * (
-          1
-          + t * SHOT_POWER_JITTER * 1.5
-          + (Math.random() - 0.5) * SHOT_POWER_JITTER * 0.45
-        );
-      }
-    }
-    const speed = Math.max(0.05, strikePower) * MAX_SHOT_SPEED;
-    
-    // English is relative to the shot: up the cue ball is follow, down is draw, sides are english.
-    // Computer plans can set english/direction before arming; humans use the spin control.
-    const shotEnglish = englishFromControl(english, englishDirection);
-    
-    // Reset foul detection states for new shot
-    setFirstBallHit(null);
-    setRailContact(false);
-    setFoulType(null);
-    setLastFoulNotice(null);
-    setFoulHandled(false);
-    setContactMade(false);
-    setFirstContactDetected(false);
-    setShotProcessed(false); // Reset shot processed flag
-    setShotPlayer(gameState.currentPlayer); // Track which player is taking this shot
-    shotCallRef.current = (!mustCall || isBreak(gameState.gamePhase) || isPushOut)
-      ? { ball: null, pocket: null }
-      : { ball: shootBall, pocket: shootPocket };
-    breakCushionBallsRef.current = new Set();
-    cueRailBeforeContactRef.current = false;
-    contactMadeRef.current = false;
-    setObjectBallsHitCushions(0); // Reset object balls hit cushions counter
-    
-    // Store the lowest numbered ball at the start of the shot for foul detection
-    const visibleBalls = gameState.balls.filter(ball => ball.visible && !ball.pocketed);
-    const lowestBallAtStart = visibleBalls.length > 0 ? visibleBalls.reduce((lowest, ball) => ball.id < lowest.id ? ball : lowest) : null;
-    setLowestNumberedBall(lowestBallAtStart);
-    legalIdsAtShotStartRef.current = isEight
-      ? legalObjectBallIds(gameState.balls, playerGroupsRef.current, gameState.currentPlayer, {
-          isBreak: isBreak(gameState.gamePhase)
-        })
-      : [];
-    
-    // Mark all currently pocketed balls as "pocketed before this shot"
-    setGameState(prev => ({
-      ...prev,
-      balls: prev.balls.map(ball => ({
-        ...ball,
-        wasPocketedBeforeShot: ball.pocketed
-      }))
-    }));
-    
-    setGameState(prev => ({
-      ...prev,
-      cueBall: {
-        ...prev.cueBall,
-        vx: Math.cos(strikeAngle) * speed,
-        vy: Math.sin(strikeAngle) * speed,
-        isMoving: true,
-        spinX: 0,
-        spinY: 0,
-        spinFollow: shotEnglish.follow,
-        spinSide: shotEnglish.side
-      },
-      isAnimating: true,
-      ballInHand: false, // End ball-in-hand mode when taking a shot
-      scratchOccurred: false, // Kitchen BIH ends with this shot
-      gamePhase: prev.gamePhase // Don't change phase here - let animation step handle it
-    }));
-    
-    // Mark this as a break shot
-    if (isBreak(gameState.gamePhase)) {
-      setIsBreakShot(true);
-    }
-    
-    // Reset aiming state and auto-unlock for next shot. Spin was copied onto this shot already.
-    setEnglish(0);
-    setEnglishDirection(0);
-    setAimLocked(false);
-    setShowAimLine(true); // Show aim line again for next shot
-    setHighlightedPocket(null);
-    
-    // Handle push out result — ref makes the settle-frame handoff reliable.
-    if (isPushOut) {
-      pushOutPendingRef.current = true;
-      setPushOutResult({
-        ballsPocketed: gameState.balls.filter(ball => ball.pocketed).length,
-        cueBallPosition: { x: gameState.cueBall.x, y: gameState.cueBall.y },
-        player: gameState.currentPlayer
-      });
-    } else {
-      pushOutPendingRef.current = false;
-    }
-    
-    // Don't reset the called ball yet - wait until after foul detection
-    // Don't reset isPushOut yet - wait until after foul detection
-
-    // Disable push out after first shot after break (but not on the break shot itself)
-    if (pushOutAvailable && !firstShotAfterBreak && gameState.gamePhase !== 'break') {
-      setFirstShotAfterBreak(true);
-      setPushOutAvailable(false);
-    }
-    
-    // Also disable push out if it was used in this shot
-    if (isPushOut) {
-      setPushOutAvailable(false);
-      setFirstShotAfterBreak(true);
-    }
   }, [callShot, gameState.isAnimating, aimLocked, showPushOutOffer, gameState.cueBall, power, aimAngle, english, englishDirection, isPushOut, calledBall, calledPocket, gameState.gamePhase, pushOutAvailable, firstShotAfterBreak, vsComputer, gameState.currentPlayer, isEight, confirmEightCallFromAim, peekEightCallFromAim, settlementFault, sessionMode, sessionRuntimeRef]);
 
   const decisionLock = useRef(false);
@@ -2434,43 +1737,10 @@ const SimplePoolGame = ({
     setAimLocked(false);
     setShowAimLine(true);
     setTurnCue((cue) => cue + 1);
-    if (sessionMode) {
-      const runtime = sessionRuntimeRef.current;
-      const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
-      adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.acceptPushOut);
-      return;
-    }
-    if (isRotation && rulesStateRef.current?.pendingDecision) {
-      const pending = rulesStateRef.current.pendingDecision;
-      const mod = getDisciplineRules(rotationDisciplineId);
-      const plan = planAuthorizedDecision(
-        rulesStateRef.current,
-        {
-          type: 'resolveDecision',
-          decisionId: pending.id,
-          actorId: pending.toPlayer,
-          option: HOST_DECISION_ACTION_OPTIONS.acceptPushOut,
-          expectedStateVersion: rulesStateRef.current.stateVersion
-        },
-        (decision) => mod.applyDecision(rulesStateRef.current, decision)
-      );
-      if (plan.ok) {
-        rulesStateRef.current = plan.nextRulesState;
-        setGameState((prev) => ({
-          ...prev,
-          currentPlayer: plan.nextRulesState.shooter,
-          isAnimating: false
-        }));
-        return;
-      }
-      debugLog('Push-out accept rejected', plan.errors);
-    }
-    setGameState((prev) => ({
-      ...prev,
-      currentPlayer: prev.currentPlayer === 1 ? 2 : 1,
-      isAnimating: false
-    }));
-  }, [isRotation, rotationDisciplineId, sessionMode, sessionRuntimeRef, gameState.currentPlayer]);
+    const runtime = sessionRuntimeRef.current;
+    const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+    adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.acceptPushOut);
+  }, [sessionRuntimeRef, gameState.currentPlayer]);
 
   const declinePushOut = useCallback(() => {
     pushOutPendingRef.current = false;
@@ -2479,201 +1749,34 @@ const SimplePoolGame = ({
     setAimLocked(false);
     setShowAimLine(true);
     setTurnCue((cue) => cue + 1);
-    if (sessionMode) {
-      const runtime = sessionRuntimeRef.current;
-      const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
-      adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.declinePushOut);
-      return;
-    }
-    if (isRotation && rulesStateRef.current?.pendingDecision) {
-      const pending = rulesStateRef.current.pendingDecision;
-      const mod = getDisciplineRules(rotationDisciplineId);
-      const plan = planAuthorizedDecision(
-        rulesStateRef.current,
-        {
-          type: 'resolveDecision',
-          decisionId: pending.id,
-          actorId: pending.toPlayer,
-          option: HOST_DECISION_ACTION_OPTIONS.declinePushOut,
-          expectedStateVersion: rulesStateRef.current.stateVersion
-        },
-        (decision) => mod.applyDecision(rulesStateRef.current, decision)
-      );
-      if (plan.ok) {
-        rulesStateRef.current = plan.nextRulesState;
-        setGameState((prev) => ({
-          ...prev,
-          currentPlayer: plan.nextRulesState.shooter,
-          isAnimating: false
-        }));
-      }
-    }
-  }, [isRotation, rotationDisciplineId, sessionMode, sessionRuntimeRef, gameState.currentPlayer]);
+    const runtime = sessionRuntimeRef.current;
+    const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+    adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.declinePushOut);
+  }, [sessionRuntimeRef, gameState.currentPlayer]);
 
   const acceptIllegalTable = useCallback(() => {
-    const spotMoney = illegallyPocketedBalls.some((ball) => ball.id === moneyBall);
     setShowIllegalPocketOption(false);
     setIllegallyPocketedBalls([]);
-    if (sessionMode) {
-      const runtime = sessionRuntimeRef.current;
-      const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
-      adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.acceptIllegalTable);
-      return;
-    }
-    if (isRotation && rulesStateRef.current?.pendingDecision) {
-      const pending = rulesStateRef.current.pendingDecision;
-      const mod = getDisciplineRules(rotationDisciplineId);
-      const plan = planAuthorizedDecision(
-        rulesStateRef.current,
-        {
-          type: 'resolveDecision',
-          decisionId: pending.id,
-          actorId: pending.toPlayer,
-          option: HOST_DECISION_ACTION_OPTIONS.acceptIllegalTable,
-          expectedStateVersion: rulesStateRef.current.stateVersion
-        },
-        (decision) => mod.applyDecision(rulesStateRef.current, {
-          ...decision,
-          payload: { balls: pending.payload?.balls || [] }
-        })
-      );
-      if (plan.ok) {
-        rulesStateRef.current = plan.nextRulesState;
-        setGameState((prev) => ({
-          ...prev,
-          currentPlayer: plan.nextRulesState.shooter,
-          balls: spotMoney ? spotMoneyBall(prev.balls, moneyBall, FOOT_SPOT_X, FOOT_SPOT_Y) : prev.balls
-        }));
-        return;
-      }
-    }
-    setGameState((prev) => ({
-      ...prev,
-      currentPlayer: prev.currentPlayer === 1 ? 2 : 1,
-      balls: spotMoney ? spotMoneyBall(prev.balls, moneyBall, FOOT_SPOT_X, FOOT_SPOT_Y) : prev.balls
-    }));
-  }, [illegallyPocketedBalls, moneyBall, isRotation, rotationDisciplineId]);
+    const runtime = sessionRuntimeRef.current;
+    const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+    adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.acceptIllegalTable);
+  }, [sessionRuntimeRef, gameState.currentPlayer]);
 
   const requireReshot = useCallback(() => {
-    const spotMoney = illegallyPocketedBalls.some((ball) => ball.id === moneyBall);
     setShowIllegalPocketOption(false);
     setIllegallyPocketedBalls([]);
-    if (sessionMode) {
-      const runtime = sessionRuntimeRef.current;
-      const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
-      adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.requireReshot);
-      return;
-    }
-    if (isRotation && rulesStateRef.current?.pendingDecision) {
-      const pending = rulesStateRef.current.pendingDecision;
-      const mod = getDisciplineRules(rotationDisciplineId);
-      const plan = planAuthorizedDecision(
-        rulesStateRef.current,
-        {
-          type: 'resolveDecision',
-          decisionId: pending.id,
-          actorId: pending.toPlayer,
-          option: HOST_DECISION_ACTION_OPTIONS.requireReshot,
-          expectedStateVersion: rulesStateRef.current.stateVersion
-        },
-        (decision) => mod.applyDecision(rulesStateRef.current, {
-          ...decision,
-          payload: { balls: pending.payload?.balls || [] }
-        })
-      );
-      if (plan.ok) {
-        rulesStateRef.current = plan.nextRulesState;
-        if (spotMoney) {
-          setGameState((prev) => ({
-            ...prev,
-            balls: spotMoneyBall(prev.balls, moneyBall, FOOT_SPOT_X, FOOT_SPOT_Y)
-          }));
-        }
-        return;
-      }
-    }
-    if (!spotMoney) return;
-    setGameState((prev) => ({
-      ...prev,
-      balls: spotMoneyBall(prev.balls, moneyBall, FOOT_SPOT_X, FOOT_SPOT_Y)
-    }));
-  }, [illegallyPocketedBalls, moneyBall, isRotation, rotationDisciplineId]);
+    const runtime = sessionRuntimeRef.current;
+    const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+    adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.requireReshot);
+  }, [sessionRuntimeRef, gameState.currentPlayer]);
 
   const resolveIllegalBreak = useCallback((choice) => {
     setShowIllegalBreakOption(false);
-    // Session mode: illegal-break re-rack is a session decision, never a host rack wipe.
-    if (sessionMode) {
-      const runtime = sessionRuntimeRef.current;
-      const adapter = runtime?.humanForSeat?.(gameState.currentPlayer === 1 ? 2 : 1)
-        || runtime?.human;
-      adapter?.resolveDecision?.(choice);
-      return;
-    }
-    const pending = rulesStateRef.current?.pendingDecision;
-    // Never fall through to startFreshRack for unrelated disciplines (e.g. One Pocket).
-    if (!isEight || !pending || pending.kind !== DECISION_KINDS.ILLEGAL_BREAK_RERACK) {
-      // eslint-disable-next-line no-console
-      console.warn('[play-pool] ignore illegal-break resolve — no pending 8-ball re-rack', {
-        isEight,
-        kind: pending?.kind || null
-      });
-      return;
-    }
-    const mod = getDisciplineRules('eightball');
-    const plan = planAuthorizedDecision(
-      rulesStateRef.current,
-      {
-        type: 'resolveDecision',
-        decisionId: pending.id,
-        actorId: pending.toPlayer,
-        option: choice,
-        expectedStateVersion: rulesStateRef.current.stateVersion
-      },
-      (decision) => mod.applyDecision(rulesStateRef.current, {
-        ...decision,
-        payload: { ...(pending.payload || {}) }
-      })
-    );
-    if (!plan.ok) {
-      debugLog('Illegal break decision rejected', plan.errors);
-      offerTableTip('rules-error', `Could not apply break choice (${(plan.errors || []).join(', ')}).`);
-      return;
-    }
-    rulesStateRef.current = plan.nextRulesState;
-    const breaker = plan.nextRulesState.shooter;
-    lastBreakerRef.current = breaker;
-    setPlayerGroups({ 1: null, 2: null });
-    playerGroupsRef.current = { 1: null, 2: null };
-    setGameState((prev) => ({
-      ...prev,
-      balls: initializeBalls(),
-      cueBall: {
-        x: 100, y: 150, originalX: 100, originalY: 150,
-        vx: 0, vy: 0, visible: true, isMoving: false, rotation: 0, rotationSpeed: 0
-      },
-      isAnimating: false,
-      gamePhase: 'break',
-      ballInHand: false,
-      scratchOccurred: false,
-      currentPlayer: breaker
-    }));
-    setShowAimLine(true);
-    setAimLocked(false);
-    setCalledBall(null);
-    setCalledPocket(null);
-    setCallCleared(false);
-    setFoulHandled(false);
-    setShotProcessed(false);
-    setShotPlayer(null);
-    setIsBreakShot(false);
-    setTurnCue((cue) => cue + 1);
-    offerTableTip(
-      'illegal-break-resolved',
-      choice === HOST_DECISION_ACTION_OPTIONS.takeIllegalBreakMyself
-        ? `${nameFor(breaker)} takes the break after the illegal break.`
-        : `${nameFor(breaker)} breaks again after the illegal break.`
-    );
-  }, [isEight, initializeBalls, nameFor, offerTableTip, sessionMode, sessionRuntimeRef, gameState.currentPlayer]);
+    const runtime = sessionRuntimeRef.current;
+    const adapter = runtime?.humanForSeat?.(gameState.currentPlayer === 1 ? 2 : 1)
+      || runtime?.human;
+    adapter?.resolveDecision?.(choice);
+  }, [sessionRuntimeRef, gameState.currentPlayer]);
 
   const takeIllegalBreakMyself = useCallback(() => {
     resolveIllegalBreak(HOST_DECISION_ACTION_OPTIONS.takeIllegalBreakMyself);
@@ -2715,170 +1818,8 @@ const SimplePoolGame = ({
     return () => window.removeEventListener('tableTipVisibility', onTipVisibility);
   }, []);
 
-  useEffect(() => {
-    // Session mode: AI adapter owns computer strokes (no legacy handleShoot arming).
-    if (sessionMode) return undefined;
-    if (!computerArmed || !vsComputer) return undefined;
-    if (tipOpenRef.current || tipBlockingComputer || splashOpenRef.current || turnSplash) return undefined;
-    const timer = setTimeout(() => {
-      setComputerArmed(false);
-      handleShoot();
-    }, 700);
-    return () => clearTimeout(timer);
-  }, [sessionMode, computerArmed, vsComputer, handleShoot, tipBlockingComputer, turnSplash]);
-
-  useEffect(() => {
-    if (sessionMode) {
-      computerBusy.current = false;
-      setComputerArmed(false);
-      return undefined;
-    }
-    if (!vsComputer) {
-      computerBusy.current = false;
-      setComputerArmed(false);
-      return undefined;
-    }
-    if (gameState.isAnimating) return undefined;
-
-    if (
-      showPushOutDecision
-      || showIllegalPocketOption
-      || showIllegalBreakOption
-      || showPushOutOffer
-      || showPocketChoice
-    ) return undefined;
-    if (tipOpenRef.current || tipBlockingComputer || splashOpenRef.current || turnSplash) return undefined;
-
-    if (gameOverRef.current || gameState.currentPlayer !== 2 || computerBusy.current || computerArmed) return undefined;
-    const legalBallIds = isEight
-      ? legalObjectBallIds(gameState.balls, playerGroupsRef.current, 2, {
-          isBreak: isBreak(gameState.gamePhase)
-        })
-      : null;
-    const plan = planComputerShot({
-      cue: gameState.cueBall,
-      balls: gameState.balls,
-      ballInHand: gameState.ballInHand,
-      kitchenBallInHand: Boolean(gameState.scratchOccurred),
-      isBreakShot: isBreak(gameState.gamePhase),
-      pushOutAvailable: allowPushOut && pushOutAvailable,
-      legalBallIds,
-      targetPocketId: isOnePocket ? (targetPocketsRef.current?.[2] || null) : null
-    });
-    if (!plan) return undefined;
-    computerBusy.current = true;
-    if (plan.cue) {
-      setGameState((prev) => ({
-        ...prev,
-        cueBall: { ...prev.cueBall, x: plan.cue.x, y: plan.cue.y, vx: 0, vy: 0 }
-      }));
-    }
-    setAimAngle(plan.aimAngle);
-    setPower(plan.power);
-    setEnglish(plan.english || 0);
-    setEnglishDirection(plan.englishDirection || 0);
-    holdEmptyCallRef.current = false;
-    setCallCleared(false);
-    setCalledBall(plan.calledBall);
-    setCalledPocket(plan.calledPocket);
-    setIsPushOut(plan.pushOut);
-    setAimLocked(true);
-    setComputerArmed(true);
-    return undefined;
-  }, [
-    vsComputer,
-    gameState.isAnimating,
-    gameState.currentPlayer,
-    gameState.cueBall,
-    gameState.balls,
-    gameState.ballInHand,
-    gameState.gamePhase,
-    showPushOutDecision,
-    showIllegalPocketOption,
-    showIllegalBreakOption,
-    showPushOutOffer,
-    showPocketChoice,
-    tipBlockingComputer,
-    turnSplash,
-    illegallyPocketedBalls,
-    pushOutAvailable,
-    computerArmed,
-    shotPlayer,
-    acceptPushOut,
-    declinePushOut,
-    acceptIllegalTable,
-    requireReshot
-  ]);
-
-  useEffect(() => {
-    // Session AI adapter owns computer decisions; host must not auto-rerack.
-    if (sessionMode) return undefined;
-    if (!vsComputer || shotPlayer !== 1) return undefined;
-    if (!showPushOutDecision && !showIllegalPocketOption && !showIllegalBreakOption) return undefined;
-    const cue = gameState.cueBall;
-    const balls = gameState.balls;
-    const spotMoney = illegallyPocketedBalls.some((ball) => ball.id === moneyBall);
-    const decidingPush = showPushOutDecision;
-    // 8-ball only — never treat One Pocket / rotation UI as an illegal-break re-rack.
-    const decidingIllegalBreak = Boolean(showIllegalBreakOption && isEight);
-    const timer = setTimeout(() => {
-      if (decidingIllegalBreak) {
-        takeIllegalBreakMyself();
-        window.dispatchEvent(new CustomEvent('tableTip', {
-          detail: {
-            key: `cpu-choice-${Date.now()}`,
-            text: `${nameFor(2)} takes the break after the illegal break.`
-          }
-        }));
-        return;
-      }
-      const legalBallIds = isEight
-        ? legalObjectBallIds(balls, playerGroupsRef.current, 2, {
-            isBreak: false
-          })
-        : null;
-      const takeIt = computerTakesTheTable(cue, balls, {
-        spotMoney: decidingPush ? false : spotMoney,
-        moneyBall,
-        legalBallIds
-      });
-      if (decidingPush) {
-        if (takeIt) acceptPushOut();
-        else declinePushOut();
-      } else if (takeIt) {
-        acceptIllegalTable();
-      } else {
-        requireReshot();
-      }
-      window.dispatchEvent(new CustomEvent('tableTip', {
-        detail: {
-          key: `cpu-choice-${Date.now()}`,
-          text: decidingPush
-            ? (takeIt ? `${nameFor(2)} takes the table.` : `${nameFor(2)} gives the shot back to ${nameFor(1)}.`)
-            : (takeIt ? `${nameFor(2)} accepts the table.` : `${nameFor(2)} requires a re-shot.`)
-        }
-      }));
-    }, 700);
-    return () => clearTimeout(timer);
-  }, [
-    sessionMode,
-    vsComputer,
-    shotPlayer,
-    showPushOutDecision,
-    showIllegalPocketOption,
-    showIllegalBreakOption,
-    acceptPushOut,
-    declinePushOut,
-    acceptIllegalTable,
-    requireReshot,
-    takeIllegalBreakMyself,
-    gameState.cueBall,
-    gameState.balls,
-    illegallyPocketedBalls,
-    moneyBall,
-    isEight,
-    nameFor
-  ]);
+  // Legacy computer arming / host AI planning / auto-decision timers removed (4F.5 step 2).
+  // Session AI adapter owns computer strokes and decisions.
 
   const handlePointerDown = useCallback((e) => {
     if (vsComputer && gameState.currentPlayer === 2) return;
@@ -3152,30 +2093,8 @@ const SimplePoolGame = ({
     getDefaultAimAngle
   ]);
   
-  // Initialize game (legacy rack only — session runtime seeds the table).
-  useEffect(() => {
-    if (sessionMode) return undefined;
-    setGameState(prev => ({
-      ...prev,
-      balls: initializeBalls()
-    }));
-    return undefined;
-  }, [initializeBalls, sessionMode]);
-  
-  // Physics animation loop (legacy only — session bridge owns rAF stepping).
-  useEffect(() => {
-    if (sessionMode) return undefined;
-    if (!gameState.isAnimating) return undefined;
-    
-    animateBalls();
-    
-    return () => {
-      if (animationFrame.current) {
-        cancelAnimationFrame(animationFrame.current);
-      }
-    };
-  }, [sessionMode, gameState.isAnimating, animateBalls]);
-  
+  // Legacy rack seed + host rAF physics loop removed (4F.5 step 2).
+
   useEffect(() => {
     const onKey = (event) => {
       if (vsComputer && gameState.currentPlayer === 2) return;
@@ -4185,9 +3104,9 @@ const SimplePoolGame = ({
   );
 
   return (
-    <div className={styles.simplePoolGame} data-engine={sessionMode ? 'session' : 'legacy'}>
+    <div className={styles.simplePoolGame} data-engine="session">
       <SessionEngineBadge
-        engineMode={sessionMode ? 'session' : 'legacy'}
+        engineMode="session"
         visible={Boolean(showEngineBadge)}
       />
       {/* Aiming Instructions moved above the table */}

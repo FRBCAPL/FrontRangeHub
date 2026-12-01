@@ -1,16 +1,16 @@
 # Play Pool — Architecture Source of Truth
 
-**Status:** Phase **4F.3 complete** (experimental session cutover; default still legacy). **4F.4+ not authorized.**  
-**Last updated:** 2026-11-30  
-**Checkpoints:** `…` → `phase4f2-accepted` → `phase4f3`  
-**Host:** `SimplePoolGame.jsx` — **default production authority**; session when admin experimental flag latched  
-**Session:** policies + adapters + bridge + `session/host/` runtime (opt-in per match)  
-**Run tests:** `npm run test:play-pool` from `FrontEnd/` (**333** pass at 4F.3)  
+**Status:** Phase **4 complete** (4F.5 step 2 — GameSession sole authority; legacy retired). **Phase 5 not authorized.**  
+**Last updated:** 2026-12-01  
+**Checkpoints:** `…` → `phase4f4-accepted` → `phase4f5-pre-legacy-removal` → `phase4f5-accepted`  
+**Host:** `SimplePoolGame.jsx` — presentation / interaction only  
+**Session:** GameSession + policies + adapters + bridge + `session/host/` — **sole gameplay authority**  
+**Run tests:** `npm run test:play-pool` from `FrontEnd/`  
 **Engine / rules:** frozen SoTs — session orchestrates, does not replace  
-**Reports:** `PHASE4F3_REPORT.md`, `PHASE4F2_GATE_RESULTS.md`, `PHASE4F_CUTOVER_PROPOSAL.md`  
-**Baseline:** `fixtures/phase4f1-browser-baseline.json` (preserve for 4F.4)  
-**Next:** Operator **4F.4** validation — do not default-on or delete legacy  
-**Dual authority:** forbidden — never settle one live game with both host and session
+**Reports:** `PHASE4F5_REPORT.md` (close-out), prior `PHASE4F*.md` historical  
+**Baseline:** `fixtures/phase4f1-browser-baseline.json` (preserved; comparative multi-run Chrome incomplete — accepted limitation)  
+**Next:** Phase **5** only when explicitly authorized (reproducibility / versioning)  
+**Dual authority:** removed — legacy host settle deleted
 
 This document is the permanent reference for Play Pool architecture. Future agents must follow it and must not invent a competing stack or skip phase gates.
 
@@ -118,8 +118,10 @@ GameSession controller (commands in → events + snapshots out)
 | **4D** | Decisions, game/match lifecycle | **ACCEPTED** |
 | **4E** | Human + AI command adapters (isolated) | **ACCEPTED** |
 | **4F.1** | Shipping-local policy, BIH, fault, browser baseline proc | **ACCEPTED** |
-| **4F.2** | Isolated React presentation bridge | **COMPLETE** — awaiting review |
-| **4F.3–4F.5** | Experimental → validate → default-on/cleanup | **Not authorized** |
+| **4F.2** | Isolated React presentation bridge | **ACCEPTED** |
+| **4F.3** | Experimental session host cutover | **ACCEPTED** |
+| **4F.4** | Cross-discipline validation | **ACCEPTED** |
+| **4F.5** | Default-on + permanent legacy removal | **ACCEPTED** — Phase 4 closed |
 | **5** | Reproducible sim + versioning + authority RNG | Approval required |
 | **6** | Serialization, restore, replay | Approval required |
 | **7** | Straight Pool | Expansion |

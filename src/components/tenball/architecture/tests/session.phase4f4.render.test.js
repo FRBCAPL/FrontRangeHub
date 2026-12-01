@@ -19,7 +19,6 @@ import {
 } from '../../session/contracts.js';
 import {
   latchEngineModeForNewMatch,
-  ENGINE_MODE_LEGACY,
   ENGINE_MODE_SESSION
 } from '../../session/experimentalEngine.js';
 
@@ -268,25 +267,23 @@ describe('Phase 4F.4 — flight paint contract (no React thrash)', () => {
   });
 });
 
-describe('Phase 4F.4 — engine latch mid-match', () => {
-  it('latchEngineModeForNewMatch freezes selection at match start', () => {
+describe('Phase 4F.4 — engine latch (updated 4F.5 step 2: always session)', () => {
+  it('latchEngineModeForNewMatch always returns session', () => {
     assert.equal(
       latchEngineModeForNewMatch({ experimentalSessionEngine: true }),
       ENGINE_MODE_SESSION
     );
     assert.equal(
       latchEngineModeForNewMatch({ experimentalSessionEngine: false }),
-      ENGINE_MODE_LEGACY
+      ENGINE_MODE_SESSION
     );
   });
 
-  it('admin flag flip does not rewrite an already-latched mode value', () => {
+  it('legacy admin flag cannot select a second engine', () => {
     const latched = latchEngineModeForNewMatch({ experimentalSessionEngine: true });
     const adminNow = { experimentalSessionEngine: false };
     assert.equal(latched, ENGINE_MODE_SESSION);
-    assert.equal(latchEngineModeForNewMatch(adminNow), ENGINE_MODE_LEGACY);
-    // Existing match keeps `latched`; only a new finishFlip remount would re-latch.
-    assert.notEqual(latched, latchEngineModeForNewMatch(adminNow));
+    assert.equal(latchEngineModeForNewMatch(adminNow), ENGINE_MODE_SESSION);
   });
 });
 
