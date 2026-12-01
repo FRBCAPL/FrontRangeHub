@@ -288,6 +288,10 @@ const SimplePoolGame = ({
       : (gameType === GAME_NINE ? 'nineball' : 'tenball');
   const rotationDisciplineId = rulesDisciplineId;
   const sessionPresentationHostRef = useRef({});
+  /** Session flight paint — canvas updates without React setState per rAF. */
+  const flightPaintRef = useRef(null);
+  const gameStateRef = useRef(null);
+  const drawRef = useRef(null);
   const getSessionPresentationHost = useCallback(
     () => sessionPresentationHostRef.current || {},
     []
@@ -306,13 +310,14 @@ const SimplePoolGame = ({
   const lastBreakerRef = useRef(initialBreaker === 2 ? 2 : 1);
   const [gameState, setGameState] = useState({
     balls: [],
-    cueBall: { x: 100, y: 150, originalX: 100, originalY: 150, vx: 0, vy: 0, visible: true, isMoving: false, rotation: 0, rotationSpeed: 0, spinX: 0, spinY: 0 },
+    cueBall: { x: 100, y: 150, originalX: 100, originalY: 150, vx: 0, vy: 0, visible: true, isMoving: false, rotation: 0, spinSpeed: 0, spinX: 0, spinY: 0 },
     isAnimating: false,
     currentPlayer: initialBreaker === 2 ? 2 : 1,
     gamePhase: PHASES.BREAK,
     ballInHand: false,
     scratchOccurred: false
   });
+  gameStateRef.current = gameState;
   
   // Ball-in-hand dragging state
   const [isDraggingCueBall, setIsDraggingCueBall] = useState(false);
@@ -612,6 +617,32 @@ const SimplePoolGame = ({
       if (text) showSplash(text, tone || 'foul');
     },
     setFoulNotice: (notice) => setLastFoulNotice(notice),
+    /**
+     * High-frequency flight frames: paint canvas from projection without React setState.
+     * @returns {true} when handled (skip React ball patch)
+     */
+    onFlightRender: (proj) => {
+      if (!sessionMode || !proj) return false;
+      const prevCue = gameStateRef.current?.cueBall || {};
+      flightPaintRef.current = {
+        cueBall: proj.cueBall
+          ? {
+            ...prevCue,
+            ...proj.cueBall,
+            vx: proj.cueBall.vx ?? 0,
+            vy: proj.cueBall.vy ?? 0,
+            visible: proj.cueBall.visible !== false,
+            isMoving: Boolean(proj.cueBall.isMoving)
+          }
+          : prevCue,
+        balls: Array.isArray(proj.balls) ? proj.balls.map((b) => ({ ...b })) : (gameStateRef.current?.balls || [])
+      };
+      drawRef.current?.();
+      return true;
+    },
+    clearFlightRender: () => {
+      flightPaintRef.current = null;
+    },
     onDecision: (decision) => {
       const flags = mapPendingDecisionToHostFlags(decision);
       setShowPushOutDecision(flags.showPushOutDecision);
@@ -3125,6 +3156,17 @@ const SimplePoolGame = ({
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+
+    // Session flight paint overlays ball positions without waiting on React state.
+    const baseState = gameStateRef.current || gameState;
+    const flight = flightPaintRef.current;
+    const gameState = flight
+      ? {
+        ...baseState,
+        cueBall: flight.cueBall || baseState.cueBall,
+        balls: flight.balls || baseState.balls
+      }
+      : baseState;
     
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
@@ -3685,11 +3727,16 @@ const SimplePoolGame = ({
       // Ensure globalAlpha is reset to full opacity at the end of drawing
       ctx.globalAlpha = 1.0;
      }, [gameState, showAimLine, aimAngle, ballImages, power, highlightedPocket, aimLocked, predictAllBallTrajectories, calledBall, calledPocket, pocketPositions, pushOutAvailable, isPushOut, getLowestNumberedBall, isOnePocket, targetPockets]);
+
+  drawRef.current = draw;
   
   // Redraw whenever the draw closure changes (includes full gameState for session
   // projection updates). Narrow deps previously skipped post-shot aim-line paints.
+  // Flight frames paint via drawRef directly and skip React setState.
   useEffect(() => {
+    if (flightPaintRef.current) return undefined;
     draw();
+    return undefined;
   }, [draw]);
 
   useEffect(() => {

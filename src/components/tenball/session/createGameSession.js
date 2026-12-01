@@ -1138,11 +1138,14 @@ export function createGameSession(config = {}) {
     if (stepped.allStopped) {
       return completeFlightSuccess(auth.activeFlight);
     }
+    // Hot path: never immutableClone the full session on every rAF frame.
+    // Callers that need authority use getSnapshot() / getLifecycle() explicitly.
     return {
       ok: true,
       allStopped: false,
       frameIndex: auth.activeFlight.frameIndex,
-      snapshot: getSnapshot()
+      lifecycle: auth.lifecycle,
+      ...(opts.includeSnapshot ? { snapshot: getSnapshot() } : {})
     };
   }
 
@@ -1321,6 +1324,8 @@ export function createGameSession(config = {}) {
   return {
     dispatch,
     getSnapshot,
+    /** Lightweight lifecycle read — no clone / serialize walk. */
+    getLifecycle: () => auth.lifecycle,
     subscribe: bus.subscribe,
     /** Physics scheduling (server/local) — not player command envelopes */
     stepPhysicsFrame,

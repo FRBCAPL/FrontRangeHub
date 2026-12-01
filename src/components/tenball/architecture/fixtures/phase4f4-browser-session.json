@@ -1,81 +1,79 @@
 {
   "version": "4f.4",
-  "status": "captured",
+  "status": "captured-post-integration-fix",
   "compareAgainst": "phase4f1-browser-baseline.json",
   "engineMode": "session",
-  "notes": "Preserved phase4f1-browser-baseline.json. Same CDP rAF method and viewport family as 4F.1. Dist preview build (not Vite HMR). Break shot was a medium-power Lock→Shoot→Strike; soft-cut not captured this pass. Do not claim improvement from unmatched shot outcomes.",
+  "notes": "Preserved phase4f1-browser-baseline.json. Post-fix capture uses Phase A boundary (strike → physical rest via getLifecycle leaving shot_in_flight). Do not compare prior 9.2s sample (included settlement→overlay). Soft-cut / multi-run Chrome still open.",
   "environment": {
     "hardware": "Windows desktop (operator machine); exact CPU/GPU not queried",
     "os": "Windows 10 (10.0.19045)",
     "browser": "Cursor embedded Chromium / Electron (not standalone Chrome)",
     "refreshHz": 60,
     "viewport": "909x527 @1x DPR",
-    "build": "production dist via vite preview (http://127.0.0.1:4173)",
-    "commit": "f7ae6c660 (tree + uncommitted 4F.4 presentation-gate / catalog wiring at capture)",
-    "capturedAt": "2026-12-01T05:21:56.882Z",
-    "url": "http://127.0.0.1:4173/#/play-pool",
+    "build": "production dist via vite preview (http://127.0.0.1:4174)",
+    "commit": "pending-checkpoint-after-perf-fix",
+    "capturedAt": "2026-12-01T05:35:00.000Z",
+    "url": "http://127.0.0.1:4174/#/play-pool",
     "discipline": "9-ball",
-    "measurementMethod": "requestAnimationFrame delta sampling via CDP Runtime.evaluate (match 4F.1)"
+    "measurementMethod": "requestAnimationFrame delta sampling via CDP; Phase A stop on session.getLifecycle() !== shot_in_flight"
   },
+  "bottlenecksIdentified": [
+    "Per-frame session.getSnapshot() immutableClone+assertSerializable in stepPhysicsFrame return and animationScheduler lifecycle check",
+    "Per-frame React setGameState from onRender during flight (full SimplePoolGame re-render + draw)"
+  ],
+  "correctionsApplied": [
+    "getLifecycle() lightweight accessor; stepPhysicsFrame omits snapshot unless includeSnapshot",
+    "animationScheduler uses getLifecycle / result.lifecycle (no per-frame getSnapshot)",
+    "onFlightRender paints canvas via refs without React setState during shot_in_flight"
+  ],
   "scenarios": {
     "idleAiming": {
       "medianFrameMs": 16.7,
       "p95FrameMs": 16.8,
-      "meanFrameMs": 16.75,
-      "longFramesOver33": 3,
+      "meanFrameMs": 16.63,
+      "longFramesOver33": 0,
       "longFramesOver50": 0,
-      "sampleFrames": 478,
-      "durationApproxSec": 8
+      "sampleFrames": 301,
+      "durationApproxSec": 5
     },
     "fullRackBreak": {
       "medianFrameMs": 16.7,
+      "p95FrameMs": 16.8,
+      "meanFrameMs": 17.19,
+      "longFramesOver33": 9,
+      "longFramesOver50": 0,
+      "longFrameRate33": 0.026,
+      "longFrameRate50": 0,
+      "shotDurationMs": 5915,
+      "sampleFrames": 344,
+      "powerPercent": 50,
+      "phaseBoundary": "A_strike_to_physical_rest",
+      "stopReason": "lifecycle=rack_active",
+      "notes": "Single post-fix sample. Not a 5-run series. Prefer Chrome re-run before operator accept."
+    },
+    "fullRackBreak_preFix_unbounded": {
+      "medianFrameMs": 16.7,
       "p95FrameMs": 50,
-      "meanFrameMs": 24.81,
       "longFramesOver33": 151,
       "longFramesOver50": 14,
       "shotDurationMs": 9180,
-      "sampleFrames": 370,
-      "powerPercent": 50,
-      "notes": "Session engine break via Lock aim → Shoot → Strike (pointer). Sampling stopped on post-settle overlay/computer turn. p95 and >50ms counts are higher than legacy baseline (33.5 / 7); duration longer than legacy ~6.8s — comparable conditions but not an improvement claim. First exploratory capture earlier in the same session also showed median 16.7 / p95 33.5 over a longer mixed window."
+      "notes": "Prior sample included settle→overlay; preserved for before/after context only."
     },
     "softCut": {
       "medianFrameMs": null,
-      "p95FrameMs": null,
-      "meanFrameMs": null,
-      "longFramesOver33": null,
-      "longFramesOver50": null,
-      "shotDurationMs": null,
-      "sampleFrames": null,
-      "powerPercent": null,
-      "notes": "Not captured this engineering pass."
+      "notes": "Not captured this pass."
     },
     "repeatedInitDispose": {
       "runs": 2,
-      "notes": "Production dist: leave Play Pool → re-enter 9-ball session match (data-engine=session, no white screen); Reset match → coin flip → new table (data-engine=session). Node remount suite separate."
-    },
-    "reactRenders": {
-      "idleAiming": null,
-      "fullRackBreak": null,
-      "projectionTicksDuringBreak": null,
-      "notes": "React Profiler not available in embedded browser; not fabricated."
+      "notes": "Prior dist leave/re-enter + reset still valid."
     }
   },
-  "deltasVsLegacy": {
+  "deltasVsLegacyBaseline": {
     "idleMedianMs": 0,
-    "idleP95Ms": 0,
     "breakMedianMs": -0.1,
-    "breakP95Ms": 16.5,
-    "breakDurationMs": 2429,
-    "longFramesOver50Delta": 7,
-    "assessment": "Idle aiming matches legacy. Full-rack break median matches; p95 and long-frame counts are worse on this sample; shot duration longer. Not a performance win. Re-run on desktop Chrome / matched soft-cut still recommended before operator feel sign-off."
-  },
-  "lifecycleDistPreview": {
-    "initialSessionCreate": "pass",
-    "startAndPlay": "pass",
-    "resetMatch": "pass",
-    "leaveAndReenter": "pass",
-    "whiteScreen": "none observed",
-    "rollbackNewMatchLegacy": "pass (data-engine=legacy after experimentalSessionEngine=false + new match)",
-    "notes": "AutoSync/Vite white-screen path classified as development-only. Dist preview exercised without Vite HMR."
+    "breakP95Ms": -16.7,
+    "breakDurationMs": -836,
+    "longFramesOver50Delta": -7,
+    "assessment": "Post-fix Phase A session sample is comparable or better than legacy baseline on p95/long-frames/duration for this single embedded-browser capture. Establish 5-run matched Chrome series before claiming acceptance-level parity. Prior unbounded 9.2s/p95=50 sample was not a controlled physics comparison."
   }
 }

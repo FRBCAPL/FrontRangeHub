@@ -30,6 +30,14 @@ export function createAnimationScheduler({
   let frames = 0;
   const stepOwnerId = ownerId || `anim_${Math.random().toString(36).slice(2, 10)}`;
 
+  function readLifecycle() {
+    if (typeof session.getLifecycle === 'function') {
+      return session.getLifecycle();
+    }
+    // Fallback for older session shapes — avoid on the hot path when getLifecycle exists.
+    return session.getSnapshot?.()?.lifecycle;
+  }
+
   function tick() {
     handle = null;
     if (disposed || !running) return;
@@ -43,8 +51,8 @@ export function createAnimationScheduler({
       }
     }
     if (disposed || !running) return;
-    if (result?.allStopped || result?.ok === false
-      || session.getSnapshot()?.lifecycle !== 'shot_in_flight') {
+    const life = result?.lifecycle || readLifecycle();
+    if (result?.allStopped || result?.ok === false || life !== 'shot_in_flight') {
       running = false;
       return;
     }
@@ -59,8 +67,7 @@ export function createAnimationScheduler({
   function start() {
     if (disposed) return { ok: false, reason: 'disposed' };
     if (running) return { ok: false, reason: 'already-running' };
-    const snap = session.getSnapshot();
-    if (snap.lifecycle !== 'shot_in_flight') {
+    if (readLifecycle() !== 'shot_in_flight') {
       return { ok: false, reason: 'not-in-flight' };
     }
     if (typeof session.claimAnimationOwner === 'function') {

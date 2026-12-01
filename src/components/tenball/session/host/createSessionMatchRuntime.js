@@ -234,6 +234,8 @@ export function createSessionMatchRuntime({
     isDisposed: () => disposed,
     dispose,
     getSnapshot: () => session.getSnapshot(),
+    getLifecycle: () => session.getLifecycle?.() ?? session.getSnapshot()?.lifecycle,
+    getRenderProjection: () => bridge.getRenderProjection(),
     getAnimationOwnerId: () => session.getAnimationOwnerId?.() ?? null
   };
 }

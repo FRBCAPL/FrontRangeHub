@@ -61,7 +61,16 @@ export function useSessionEngineHost({
     const bindHandlers = (runtime) => {
       const onRender = (proj) => {
         if (cancelled || !proj) return;
-        // Ball positions only — never touch isAnimating (aim UI depends on it).
+        // Prefer canvas-only flight paint (no React tree) during shot_in_flight.
+        const host = typeof hostRef.current === 'function' ? hostRef.current() : null;
+        if (host && typeof host.onFlightRender === 'function') {
+          try {
+            if (host.onFlightRender(proj) === true) return;
+          } catch {
+            /* fall through to React patch */
+          }
+        }
+        // Fallback: ball positions only — never touch isAnimating (aim UI depends on it).
         setGameState((prev) => ({
           ...prev,
           ...buildHostViewPatch({ renderProj: proj, prev })
@@ -69,11 +78,26 @@ export function useSessionEngineHost({
       };
       const onGameplay = (proj) => {
         if (cancelled || !proj) return;
+        const host = typeof hostRef.current === 'function' ? hostRef.current() : null;
+        // Leaving flight: clear canvas-only paint so React owns the settled table.
+        if (host && typeof host.clearFlightRender === 'function') {
+          try {
+            host.clearFlightRender();
+          } catch {
+            /* isolate */
+          }
+        }
+        // Merge settled table from lightweight render read when available.
+        let renderProj = null;
+        try {
+          renderProj = runtime.getRenderProjection?.() || null;
+        } catch {
+          renderProj = null;
+        }
         setGameState((prev) => ({
           ...prev,
-          ...buildHostViewPatch({ gameplayProj: proj, prev })
+          ...buildHostViewPatch({ renderProj, gameplayProj: proj, prev })
         }));
-        const host = typeof hostRef.current === 'function' ? hostRef.current() : null;
         if (host && typeof host.onGameplayProjection === 'function') {
           try {
             host.onGameplayProjection(proj);

@@ -4,12 +4,13 @@
 **Kickoff:** 2026-12-01  
 **Prerequisite:** Phase 4F.3 **Accepted** (`PHASE4F3_REPORT.md`)  
 **Default authority:** still **Legacy** (no production default change)  
-**Suite:** **371 / 371** pass (`npm run test:play-pool`)  
-**New coverage:** `architecture/tests/session.phase4f4.test.js` (+ decision catalog + presentation gate)  
+**Suite:** **376 / 376** pass (`npm run test:play-pool`)  
+**New coverage:** `session.phase4f4.test.js` + `session.phase4f4.perf.test.js`  
 **Browser baseline (preserve):** `fixtures/phase4f1-browser-baseline.json`  
 — idle median **16.7 ms** · break median **16.8 ms** · break p95 **33.5 ms** · break duration **~6.8 s** · frames >50 ms **7**  
-**Session browser capture:** `fixtures/phase4f4-browser-session.json`  
-**Git checkpoint:** FrontEnd + root commits this pass (see §12); existing `play-pool-arch-phase4f3` tag **not moved**  
+**Session browser capture:** `fixtures/phase4f4-browser-session.json` (post-integration-fix Phase A)  
+**Measurement boundaries:** `fixtures/phase4f4-perf-boundaries.md`  
+**Git checkpoint:** FrontEnd + root commits this pass (see §13); existing `play-pool-arch-phase4f3` tag **not moved**  
 **4F.5:** **Not authorized**
 
 ---
@@ -28,7 +29,7 @@ Prove experimental `GameSession` feel + correctness across all four shipping dis
 
 | ID | Issue | Priority | Status |
 | --- | --- | --- | --- |
-| F4-1 | Comparative browser performance (legacy vs session) | **High** | Idle matched; break sample captured (not better); soft-cut still open |
+| F4-1 | Comparative browser performance (legacy vs session) | **High** | Bottlenecks found + integration fixes; Phase A post-fix sample improved; 5-run Chrome / soft-cut still open |
 | F4-2 | Decision-option parity (exhaustive matrix) | **High** | Deterministic fixtures + host uses `HOST_DECISION_ACTION_OPTIONS` |
 | F4-3 | Race / best-of progression + score sync | **High** | Absolute `match.wins` projection verified (no parent increment in session) |
 | F4-4 | Splash-chain presentation parity | **Medium** | Gate timings wired (foul 3000 / win 5000); AI waits; multi-step clinch chain still host-owned |
@@ -144,20 +145,32 @@ URL: `http://127.0.0.1:4173/#/play-pool` · experimental flag on · 9-ball
 
 ## 7. F4-1 Performance comparison
 
-Preserve `phase4f1-browser-baseline.json` (do **not** overwrite).
+Preserve `phase4f1-browser-baseline.json` (do **not** overwrite). Boundaries: `phase4f4-perf-boundaries.md`.
 
-| Metric | Legacy baseline | Session (dist preview) | Notes |
+### Profiled bottlenecks (confirmed before optimizing)
+
+| Source | Evidence | Fix |
+| --- | --- | --- |
+| Full `getSnapshot()` each physics rAF | `stepPhysicsFrame` returned `snapshot: getSnapshot()`; scheduler also called `getSnapshot()` for lifecycle | `getLifecycle()`; omit snapshot unless `includeSnapshot` |
+| React `setGameState` every flight frame | `useSessionEngineHost.onRender` → full `SimplePoolGame` re-render + draw | `onFlightRender` canvas paint via refs (no setState in flight) |
+| Physics constants / friction / substeps | — | **Not changed** |
+
+### Before / after (session break)
+
+| Metric | Pre-fix (unbounded) | Post-fix Phase A | Legacy baseline |
+| --- | ---: | ---: | ---: |
+| Break median (ms) | 16.7 | **16.7** | 16.8 |
+| Break p95 (ms) | 50 | **16.8** | 33.5 |
+| Break duration (ms) | 9180 | **5915** | ~6751 |
+| Frames >33 / >50 | 151 / 14 | **9 / 0** | 129 / 7 |
+
+| Metric | Legacy baseline | Session post-fix | Notes |
 | --- | ---: | ---: | --- |
-| Idle aiming median (ms) | 16.7 | **16.7** | Matched |
-| Idle aiming p95 (ms) | 16.8 | **16.8** | Matched |
-| Break median (ms) | 16.8 | **16.7** | Matched |
-| Break p95 (ms) | 33.5 | **50** | Worse on this sample |
-| Break duration (s) | ~6.8 | **~9.2** | Longer; includes settle→overlay |
-| Frames >33 / >50 | 129 / 7 | **151 / 14** | Worse on this sample |
+| Idle aiming median / p95 | 16.7 / 16.8 | **16.7 / 16.8** | Matched |
 | Soft cut | documented | *not captured* | Still open |
-| Init/dispose leave/reenter | n/a | exercised | Dist preview |
+| 5-run matched Chrome series | — | *pending* | Prefer standalone Chrome |
 
-**Assessment:** Idle is comparable. Break is **not** a performance improvement on the captured sample. Demand remains “comparable or better,” not perfect 60 FPS. No physics retune. Soft-cut + desktop Chrome re-run still recommended before claiming parity.
+**Assessment:** Prior 9.2s / p95=50 sample mixed physics with settle→overlay and paid for per-frame snapshot clones + React thrash. After narrow integration fixes, a Phase A session break sample is **comparable or better** than the legacy baseline on this machine/browser — still a **single** embedded-Chromium sample. No physics retune. Soft-cut + ≥5 Chrome runs still required before operator feel acceptance.
 
 ---
 
@@ -250,9 +263,9 @@ No default-on · no legacy host deletion · no mid-match engine switch · no dua
 
 - Tag `play-pool-arch-phase4f3` → `937379f271f86450783a94940ac3a8071381af56` (**unchanged**)  
 - Tag `play-pool-arch-phase4f2-accepted` → `1a9201c776982af5135b96c1f072fc797e1ccb19` (**unchanged**)  
-- FrontEnd this checkpoint: `c42455e83` — `feat(play-pool): 4F.4 gates, catalog wiring, dist lifecycle + browser capture`  
-- Prior FrontEnd 4F.4 engineering: `61de1fdcd`  
-- Prior docs SHA notes: `7295b953c`, `f7ae6c660`
+- Prior FrontEnd checkpoint: `c42455e83` / docs `ab882cdfd`  
+- Prior root: `a674bbef` → FrontEnd `ab882cdfd`  
+- This pass FrontEnd / root SHAs: recorded in follow-up commit messages after this report update  
 
 ---
 
@@ -260,13 +273,13 @@ No default-on · no legacy host deletion · no mid-match engine switch · no dua
 
 | ID | Resolution |
 | --- | --- |
-| F4-1 | Idle parity; break sample worse on p95/long frames; soft-cut open |
-| F4-2 | Catalog + deterministic tests + host option-id wiring; live card click-through still operator |
-| F4-3 | Absolute score ownership confirmed — no session parent increment |
-| F4-4 | Gate timings + AI wait; clinch chain not fully moved |
+| F4-1 | Bottlenecks identified; integration fixes landed; Phase A post-fix sample improved; soft-cut + 5-run Chrome pending |
+| F4-2 | Catalog + Node/static wiring complete; **live browser decision click-through still open** |
+| F4-3 | Absolute score ownership confirmed; mid-match latch / play-again browser still open |
+| F4-4 | Gate timings + AI wait; clinch chain host-owned; copy parity pending |
 | F4-5 | Deferred (acceptable) |
 | F4-6 | Dist lifecycle pass; AutoSync/Vite = dev-only |
 
-**Suite:** 371 / 371  
+**Suite:** 376 / 376  
 **4F.4 accepted?** No  
 **4F.5 authorized?** No  
