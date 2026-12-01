@@ -1,13 +1,13 @@
 {
-  "capturedAt": "2026-12-01T03:58:29.790Z",
+  "capturedAt": "2026-12-01T05:20:23.840Z",
   "node": "v20.14.0",
   "platform": "win32 x64",
   "physicsEngineVersion": "2a.0.0",
   "discipline": "eightball",
   "shot": "full-rack-break-ish",
-  "frames": 271,
-  "sessionReportedElapsedMs": 156.4303,
-  "wallClockMs": 161.22919999999976,
+  "frames": 272,
+  "sessionReportedElapsedMs": 225.88509999999997,
+  "wallClockMs": 228.20150000000012,
   "notes": [
     "Actual measurement on this machine — not an estimate",
     "Orchestration includes session finalize + immutable snapshot clone",

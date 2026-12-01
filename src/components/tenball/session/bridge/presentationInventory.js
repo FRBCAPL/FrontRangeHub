@@ -38,7 +38,7 @@ export function describePresentationInventory() {
       },
       {
         concern: 'Exact multi-splash sequencing timing from shipping splashChainMs',
-        note: 'Plans ordered; timing delays are presentation-owned (gate ms configurable later)'
+        note: '4F.4: presentationGate.js matches foul=3000 / win=5000; AI setCanAct waits on bridge.canAiAct. Multi-step clinch splash chains still presentation-owned in host queuePlayAgain.'
       },
       {
         concern: 'Aim-assist pocket magnet feel',

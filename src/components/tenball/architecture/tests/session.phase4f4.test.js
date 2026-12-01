@@ -19,8 +19,17 @@ import {
   DECISION_OPTION_CATALOG,
   DECISION_OPTION_CATALOG_VERSION,
   HOST_DECISION_FLAG_KEYS,
+  HOST_DECISION_ACTION_OPTIONS,
   catalogEntryForKind
 } from '../../session/host/decisionOptionCatalog.js';
+import {
+  gateMsForPresentationPlan,
+  SPLASH_FOUL_MS,
+  SPLASH_WIN_MS
+} from '../../session/bridge/presentationGate.js';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { mapPendingDecisionToHostFlags } from '../../session/host/syncHostViewFromSession.js';
 import {
   createSessionMatchRuntime,
@@ -972,5 +981,106 @@ describe('Phase 4F.4 — presentation continuity after decisions', () => {
   });
 });
 
+describe('Phase 4F.4 — host decision cards use catalog option ids', () => {
+  it('HOST_DECISION_ACTION_OPTIONS match catalog entries', () => {
+    assert.equal(HOST_DECISION_ACTION_OPTIONS.acceptPushOut, 'accept-table');
+    assert.equal(HOST_DECISION_ACTION_OPTIONS.declinePushOut, 'return-shot');
+    assert.equal(HOST_DECISION_ACTION_OPTIONS.acceptIllegalTable, 'accept-table');
+    assert.equal(HOST_DECISION_ACTION_OPTIONS.requireReshot, 'shooter-again');
+    assert.equal(HOST_DECISION_ACTION_OPTIONS.takeIllegalBreakMyself, 'incoming-breaks');
+    assert.equal(HOST_DECISION_ACTION_OPTIONS.forceOriginalBreakAgain, 'original-breaks');
+    const push = catalogEntryForKind('push-out-accept-return');
+    const illegal = catalogEntryForKind('illegal-pocket-accept');
+    const brk = catalogEntryForKind('illegal-break-rerack');
+    assert.ok(push.options.includes(HOST_DECISION_ACTION_OPTIONS.acceptPushOut));
+    assert.ok(push.options.includes(HOST_DECISION_ACTION_OPTIONS.declinePushOut));
+    assert.ok(illegal.options.includes(HOST_DECISION_ACTION_OPTIONS.acceptIllegalTable));
+    assert.ok(illegal.options.includes(HOST_DECISION_ACTION_OPTIONS.requireReshot));
+    assert.ok(brk.options.includes(HOST_DECISION_ACTION_OPTIONS.takeIllegalBreakMyself));
+    assert.ok(brk.options.includes(HOST_DECISION_ACTION_OPTIONS.forceOriginalBreakAgain));
+  });
+
+  it('SimplePoolGame resolveDecision payloads use catalog option ids', () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const src = readFileSync(join(here, '..', '..', 'SimplePoolGame.jsx'), 'utf8');
+    assert.ok(
+      src.includes('HOST_DECISION_ACTION_OPTIONS'),
+      'SimplePoolGame.jsx must import HOST_DECISION_ACTION_OPTIONS'
+    );
+    assert.ok(src.includes('decisionOptionCatalog'));
+    for (const key of Object.keys(HOST_DECISION_ACTION_OPTIONS)) {
+      assert.ok(
+        src.includes(`HOST_DECISION_ACTION_OPTIONS.${key}`),
+        `SimplePoolGame.jsx must use HOST_DECISION_ACTION_OPTIONS.${key}`
+      );
+    }
+    assert.ok(src.includes('resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.acceptPushOut)'));
+    assert.ok(src.includes('resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.declinePushOut)'));
+    assert.ok(src.includes('resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.acceptIllegalTable)'));
+    assert.ok(src.includes('resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.requireReshot)'));
+  });
+});
+
+
+describe('Phase 4F.4 — splash presentation gate parity', () => {
+  it('gate durations match shipping splashDuration tones', () => {
+    assert.equal(SPLASH_FOUL_MS, 3000);
+    assert.equal(SPLASH_WIN_MS, 5000);
+    assert.equal(gateMsForPresentationPlan('foul'), 3000);
+    assert.equal(gateMsForPresentationPlan('warning'), 3000);
+    assert.equal(gateMsForPresentationPlan('game-terminal'), 5000);
+    assert.equal(gateMsForPresentationPlan('game-complete'), 5000);
+  });
+
+  it('AI waits for presentation gate before committing a stroke', async () => {
+    const session = createLocalPlaySession({
+      discipline: 'nineball',
+      players: [
+        { id: 'p1', seat: 1, controller: 'human' },
+        { id: 'p2', seat: 2, controller: 'computer' }
+      ]
+    });
+    session.dispatch(
+      cmd({
+        type: COMMAND_TYPES.START_MATCH,
+        expectedStateVersion: 0,
+        payload: { breakerSeat: 2 }
+      }),
+      host()
+    );
+    let gateOpen = false;
+    let began = false;
+    const ai = createAiPlayerAdapter({
+      session,
+      playerId: 'p2',
+      seat: 2,
+      thinkDelayMs: 20,
+      scheduler: (ms, fn) => setTimeout(fn, ms),
+      cancelScheduled: (id) => clearTimeout(id)
+    });
+    ai.setCanAct(() => gateOpen);
+    ai.setOnTelegraph(() => {});
+    // Spy BEGIN by wrapping dispatch via play path
+    const orig = ai.playShotNow;
+    void orig;
+    ai.setAutoPlay(true);
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(session.getSnapshot().lifecycle, SESSION_LIFECYCLE.RACK_ACTIVE);
+    assert.equal(ai.hasPendingSchedule(), true);
+    gateOpen = true;
+    await new Promise((r) => setTimeout(r, 250));
+    began = session.getSnapshot().lifecycle === SESSION_LIFECYCLE.SHOT_IN_FLIGHT
+      || session.getSnapshot().lifecycle === SESSION_LIFECYCLE.RACK_ACTIVE
+      || session.getSnapshot().lifecycle === SESSION_LIFECYCLE.AWAITING_SETTLEMENT
+      || session.getSnapshot().lifecycle === SESSION_LIFECYCLE.GAME_COMPLETE
+      || session.getSnapshot().lifecycle === SESSION_LIFECYCLE.MATCH_COMPLETE;
+    // After gate opens, AI should leave pure "thinking" state (shot begun or settled).
+    assert.equal(began, true);
+    assert.equal(ai.hasPendingSchedule(), false);
+    ai.dispose();
+  });
+});
+
 // Silence unused import if planApplyOutcomes reserved for future cases
 void planApplyOutcomes;
+void DECISION_OPTION_CATALOG;

@@ -1,14 +1,16 @@
 # Phase 4F.4 — Cross-Discipline Validation & Performance
 
-**Status:** **In progress — not accepted**  
+**Status:** **In progress — not accepted** (engineering validation continuing; stop at operator gate)  
 **Kickoff:** 2026-12-01  
 **Prerequisite:** Phase 4F.3 **Accepted** (`PHASE4F3_REPORT.md`)  
 **Default authority:** still **Legacy** (no production default change)  
-**Suite:** **367 / 367** pass (`npm run test:play-pool`)  
-**New coverage:** `architecture/tests/session.phase4f4.test.js` (+ decision catalog)  
+**Suite:** **371 / 371** pass (`npm run test:play-pool`)  
+**New coverage:** `architecture/tests/session.phase4f4.test.js` (+ decision catalog + presentation gate)  
 **Browser baseline (preserve):** `fixtures/phase4f1-browser-baseline.json`  
 — idle median **16.7 ms** · break median **16.8 ms** · break p95 **33.5 ms** · break duration **~6.8 s** · frames >50 ms **7**  
-**Git checkpoint:** FrontEnd commit created this pass (see §12); existing `play-pool-arch-phase4f3` tag **not moved**
+**Session browser capture:** `fixtures/phase4f4-browser-session.json`  
+**Git checkpoint:** FrontEnd + root commits this pass (see §12); existing `play-pool-arch-phase4f3` tag **not moved**  
+**4F.5:** **Not authorized**
 
 ---
 
@@ -26,12 +28,12 @@ Prove experimental `GameSession` feel + correctness across all four shipping dis
 
 | ID | Issue | Priority | Status |
 | --- | --- | --- | --- |
-| F4-1 | Comparative browser performance (legacy vs session) | **High** | Pending browser capture |
-| F4-2 | Decision-option parity (exhaustive matrix) | **High** | Deterministic illegal-pocket + three-foul session tests landed; browser card wiring still to verify |
-| F4-3 | Race / best-of progression + score sync | **High** | Absolute `match.wins` projection via `onMatchWins` (no parent increment in session mode) |
-| F4-4 | Splash-chain presentation parity | **Medium** | Open |
-| F4-5 | AutoSync re-enablement | **Low** (optional) | Deferred — must not close lifecycle by re-enabling alone |
-| F4-6 | Remount / white-screen root-cause verification | **High** | Root cause narrowed; Node remount suite landed; production nav still needs operator/browser proof |
+| F4-1 | Comparative browser performance (legacy vs session) | **High** | Idle matched; break sample captured (not better); soft-cut still open |
+| F4-2 | Decision-option parity (exhaustive matrix) | **High** | Deterministic fixtures + host uses `HOST_DECISION_ACTION_OPTIONS` |
+| F4-3 | Race / best-of progression + score sync | **High** | Absolute `match.wins` projection verified (no parent increment in session) |
+| F4-4 | Splash-chain presentation parity | **Medium** | Gate timings wired (foul 3000 / win 5000); AI waits; multi-step clinch chain still host-owned |
+| F4-5 | AutoSync re-enablement | **Low** (optional) | Deferred — acceptable |
+| F4-6 | Remount / white-screen root-cause verification | **High** | Dev root cause documented; **dist preview lifecycle exercised** |
 
 ---
 
@@ -43,15 +45,11 @@ Prove experimental `GameSession` feel + correctness across all four shipping dis
 | One game — 9-ball | Passed | Operator smoke |
 | One game — 10-ball | Passed | Operator smoke |
 | One game — One Pocket | Passed | Operator smoke |
-| Open-table foul regression | Fixed + regression test | **Shipping-behavior restoration** (derive `legalObjectBallIds` when stroke-start ids omitted) |
-| Aim-line regression | Fixed + projection tests | **Shipping-behavior restoration** (gameplay owns `isAnimating`) |
-| Computer aim telegraph | Fixed + adapter test | **Shipping-behavior restoration** (legacy computer armed aim UI before stroke) |
-| Scoreboard advancement | Fixed → absolute projection | **Shipping-behavior restoration** — session mode projects `GameSession.match.wins` via `onMatchWins`; legacy still uses incremental `onGameEnd` |
-| Spin / english reset | Fixed | **Shipping-behavior restoration** (session shoot path clears control after intent, matching legacy) |
-| Session mount registry | Fixed | **Dev + remount reliability** (HMR/reattach); not a playing-rule change |
-| Automated tests | 340 → **363+** | Additive 4F.4 coverage |
+| Open-table foul / aim / telegraph / spin | Fixed + tests | Shipping-behavior restoration |
+| Scoreboard | Absolute projection | Session: `onMatchWins`; legacy: incremental `onGameEnd` |
+| Automated tests | 340 → **371** | Additive 4F.4 coverage |
 
-No silent playing-rule changes. Approved intentional improvements from earlier decisions (BIH strict overlap, etc.) unchanged.
+No silent playing-rule changes.
 
 ---
 
@@ -59,7 +57,7 @@ No silent playing-rule changes. Approved intentional improvements from earlier d
 
 ### Catalog (single source)
 
-`session/host/decisionOptionCatalog.js` — kinds, option ids, host flags:
+`session/host/decisionOptionCatalog.js` — kinds, option ids, host flags, **`HOST_DECISION_ACTION_OPTIONS`**.
 
 | Kind | Options | Host flag | Disciplines |
 | --- | --- | --- | --- |
@@ -71,106 +69,119 @@ No silent playing-rule changes. Approved intentional improvements from earlier d
 ### Automated matrix (`session.phase4f4.test.js`)
 
 - [x] Host flags mutually exclusive per kind  
-- [x] Choose-pocket: every valid option → rack continues; unauthorized / invalid / stale / duplicate rejected  
-- [x] Illegal-break: every valid option → re-rack, no win awarded; wrong actor / unknown option rejected  
-- [x] Push-out: every valid option when decision raised → rack continues  
-- [x] Human adapter `resolveDecision` with catalog ids  
-- [x] AI adapter choose-pocket does not leave game stuck  
-- [x] Illegal-pocket-accept: both options every run (deterministic fixture) + reject unauthorized/invalid/duplicate  
+- [x] Choose-pocket / illegal-break / push-out — every valid option + reject unauthorized / invalid / stale / duplicate  
+- [x] Illegal-pocket-accept: **both** options every run (deterministic fixture)  
 - [x] Three-foul warning + third-foul terminal via session settle  
-- [ ] Browser decision cards use catalog option ids (UI wiring check)  
-- [ ] Presentation splash/tip copy parity per decision (ties F4-4)
+- [x] Human + AI decision resolution paths  
+- [x] **Browser decision cards:** `SimplePoolGame` imports and uses `HOST_DECISION_ACTION_OPTIONS` for all resolveDecision option ids (static source regression)  
+- [ ] Live in-browser click-through of every card under dist (operator / remaining engineering)  
+- [ ] Presentation splash/tip **copy** parity per decision (ties F4-4)
 
 ---
 
-## 4. F4-3 Match lifecycle / score sync
+## 4. F4-3 Match score ownership
+
+**Architecture (verified in code):**
+
+| Path | Behavior |
+| --- | --- |
+| `GameSession.match.wins` | Sole authoritative match score |
+| Session → `SimplePoolGame.applyAuthoritativeWins` | Absolute wins object |
+| Session → `TenBallTutorial.handleMatchWins` | Projects absolute `{1,2}` into HUD; **never increments** |
+| Legacy → `recordWin` / `handleGameEnd` | Incremental tally preserved when `sessionEngine` false |
+| Duplicate absolute apply | Idempotent (`authoritativeWinsRef` + parent equality guard) |
 
 | Check | Status |
 | --- | --- |
 | Session `match.wins` increments exactly once per game terminal | Automated |
-| `START_NEXT_GAME` preserves prior wins (no double-count) | Automated |
-| Best-of / race clinch path rejects further gameplay when complete | Automated (partial) |
-| Session mode: absolute wins → parent HUD (`onMatchWins`) | Implemented — no independent increment |
-| Session mode: duplicate absolute apply is idempotent | Automated helper + host `authoritativeWinsRef` |
-| Legacy mode: incremental `onGameEnd` / `recordWin` preserved | Preserved when `sessionEngine` false |
-| Single / race / best-of formats | Covered in 4D + 4F.4; operator race play still required |
+| `START_NEXT_GAME` preserves prior wins | Automated |
+| Best-of / race clinch rejects further gameplay when complete | Automated (partial) |
+| Remount / duplicate terminal cannot diverge scores | Automated helper + absolute projection |
 | Play-again / rematch UX | Operator checklist |
-
-**Rule:** In session mode, `GameSession.match.wins` is the sole match-score authority. React and `TenBallTutorial` only display projected absolute values.
 
 ---
 
-## 5. F4-6 Remount / white-screen root cause
+## 5. F4-4 Splash-chain / presentation gate
 
-### Findings (engineering)
+| Item | Status |
+| --- | --- |
+| `presentationGate.js` foul=3000 / win=5000 | Implemented + tested |
+| Bridge extends gate for foul / warning / terminal plans | Implemented |
+| AI `setCanAct` waits on `bridge.canAiAct` | Wired in `createSessionMatchRuntime` |
+| TipManager / instructional explanations | Preserved (not simplified) |
+| Multi-step clinch splash chains | Still presentation-owned in host `queuePlayAgain` — not fully sessionized |
+
+---
+
+## 6. F4-6 Remount / white-screen
+
+### Classification
 
 | Cause | Role | Production risk |
 | --- | --- | --- |
-| **FrontRangePoolHub-AutoSync** stash/pop while Vite watches `FrontEnd` | Triggered full reloads mid-match during playtest | **Dev/ops only** — not present in static `dist` deploy |
-| **Vite full page reload / HMR** on module graph changes | Remounted React; without registry restarted rack → white screen / home | **Dev only** — production build has no Vite HMR |
-| **React remount** (StrictMode / parent key) | Mitigated by `acquireSessionMount` reattach | Must keep working in production leave/re-enter |
-| Stale AI timers | Adapter epoch + dispose cancel | Covered by dispose tests |
-| Session init/dispose leaks | Mount map + `dispose()` | Automated ×5 init/dispose |
+| **FrontRangePoolHub-AutoSync** stash/pop while Vite watches `FrontEnd` | Mid-match full reloads in playtest | **Dev/ops only** |
+| **Vite HMR / full reload** | Remount without registry → white screen | **Dev only** |
+| React remount / leave-reenter | Mitigated by `acquireSessionMount` | Exercised on **dist preview** |
+| Stale AI / dispose | Epoch + cancel | Automated |
 
-**Conclusion so far:** The catastrophic mid-match white-screen seen in playtest is **primarily a development-environment coupling** (AutoSync + Vite reload), not proof of a production GameSession authority bug. Disabling AutoSync is a valid **validation workaround**, not a lifecycle root-cause closure.
+**AutoSync may remain disabled** during validation (F4-5 deferred).
 
-**Still required before accept:**
+### Production `dist` preview results (this pass)
 
-- [ ] Leave Play Pool → re-enter (production-like nav) under session flag  
-- [ ] Reset match / new flip under session  
-- [ ] Production `dist` build: start → play → leave → re-enter  
-- [ ] Confirm no stuck rAF / duplicate animation owners after remount  
-- AutoSync may stay disabled during validation — do **not** re-enable merely to check a box (F4-5).
+URL: `http://127.0.0.1:4173/#/play-pool` · experimental flag on · 9-ball
 
-### Automated remount suite
-
-- [x] acquire → release → re-init new session id  
-- [x] reattach same runtime without factory restart  
-- [x] dispose cancels AI schedule  
-- [x] repeated init/dispose × 5  
+| Check | Result |
+| --- | --- |
+| Initial session create | Pass — `data-engine=session`, canvas visible |
+| Start and play (break) | Pass — no white screen |
+| Reset match | Pass — coin flip returns; new table |
+| Leave → re-enter Play Pool | Pass — new session match, no white screen |
+| Rollback: flag off + **new** match | Pass — `data-engine=legacy` |
+| Unexpected legacy authority under session flag | Not observed |
+| Node remount tests alone | **Not** treated as production acceptance |
 
 ---
 
-## 6. F4-1 Performance comparison
+## 7. F4-1 Performance comparison
 
-Preserve `phase4f1-browser-baseline.json` (do not overwrite).
+Preserve `phase4f1-browser-baseline.json` (do **not** overwrite).
 
-| Metric | Legacy baseline | Session | Notes |
+| Metric | Legacy baseline | Session (dist preview) | Notes |
 | --- | ---: | ---: | --- |
-| Idle aiming median (ms) | 16.7 | *pending* | Same machine/viewport method |
-| Idle aiming p95 (ms) | 16.8 | *pending* | |
-| Break median (ms) | 16.8 | *pending* | |
-| Break p95 (ms) | 33.5 | *pending* | |
-| Break duration (s) | ~6.8 | *pending* | |
-| Frames >33 / >50 | 129 / 7 | *pending* | |
-| Soft cut | documented | *pending* | |
-| React renders / projection ticks | n/a in baseline | *pending* | |
-| Init/dispose repeated | n/a | *pending* | |
+| Idle aiming median (ms) | 16.7 | **16.7** | Matched |
+| Idle aiming p95 (ms) | 16.8 | **16.8** | Matched |
+| Break median (ms) | 16.8 | **16.7** | Matched |
+| Break p95 (ms) | 33.5 | **50** | Worse on this sample |
+| Break duration (s) | ~6.8 | **~9.2** | Longer; includes settle→overlay |
+| Frames >33 / >50 | 129 / 7 | **151 / 14** | Worse on this sample |
+| Soft cut | documented | *not captured* | Still open |
+| Init/dispose leave/reenter | n/a | exercised | Dist preview |
 
-**Rules:** browser measurements only · matched scenarios · repeated samples · no Node substitute · no unmatched-shot inference.
+**Assessment:** Idle is comparable. Break is **not** a performance improvement on the captured sample. Demand remains “comparable or better,” not perfect 60 FPS. No physics retune. Soft-cut + desktop Chrome re-run still recommended before claiming parity.
 
 ---
 
-## 7. Operator environment
+## 8. Operator environment
 
 | Field | Value |
 | --- | --- |
-| Browser | |
-| OS | Windows 10 (dev machine) |
-| Build | `dev` (Vite) / later `dist` |
-| Commit / tree | Uncommitted 4F.3/4F.4 work atop prior tags |
-| Legacy baseline JSON | Present |
+| Browser | Cursor embedded Chromium / Electron |
+| OS | Windows 10 (10.0.19045) |
+| Build | `vite preview` production `dist` (+ prior Vite notes for AutoSync) |
+| Commit / tree | See §12 |
+| Legacy baseline JSON | Preserved |
+| Session capture JSON | Written this pass |
 
 ---
 
-## 8. Manual checklist (do not mark untested as passed)
+## 9. Manual checklist (do not mark untested as passed)
 
 ### Setup / rollback
 
 - [x] Admin enable experimental; new match → `data-engine=session`
-- [ ] Admin disable; Reset match / new match → `data-engine=legacy`
+- [x] Admin disable; new match → `data-engine=legacy` (dist preview)
 - [ ] Flip flag mid-match — engine unchanged until remount
-- [ ] Leave / re-enter / soft remount — no white screen (prod-like)
+- [x] Leave / re-enter — no white screen (dist preview)
 
 ### Per discipline
 
@@ -187,13 +198,11 @@ Preserve `phase4f1-browser-baseline.json` (do not overwrite).
 
 ### Feel / coaching / mobile — deferred to operator after engineering pass
 
-See §10.
-
 ---
 
-## 9. Remaining operator gameplay checks (after engineering)
+## 10. Remaining operator gameplay checks (after engineering)
 
-Provide to operator when F4-1/2/3/6 engineering is ready for sign-off (0/11):
+Provide when F4-1 soft-cut / remaining presentation items are ready (0/11 still for operator sign-off):
 
 1. Complete a multi-game race vs computer  
 2. Complete a human-versus-human game  
@@ -207,13 +216,15 @@ Provide to operator when F4-1/2/3/6 engineering is ready for sign-off (0/11):
 10. Leave and re-enter Play Pool  
 11. Disable experimental mode and verify legacy gameplay  
 
+**Preserve the four previously completed operator games.** Do not mark untested items passed.
+
 ---
 
-## 10. Acceptance (4F.4 gate) — not met
+## 11. Acceptance (4F.4 gate) — not met
 
 - [ ] Checklist signed (applicable rows)  
-- [ ] Perf deltas documented; no unexplained multi-frame stalls  
-- [ ] Rollback drill verified  
+- [ ] Perf deltas documented; soft-cut captured; no unexplained multi-frame stalls  
+- [x] Rollback drill verified (new match → legacy)  
 - [ ] Production-blocking integration defects resolved  
 - [ ] **Explicit written approval** to enter **4F.5**
 
@@ -221,21 +232,43 @@ Provide to operator when F4-1/2/3/6 engineering is ready for sign-off (0/11):
 
 ---
 
-## 11. Restrictions
+## 12. Restrictions
 
 No default-on · no legacy host deletion · no mid-match engine switch · no dual settle · no physics retune · no AI redesign · no UI redesign · no CSI “fixes” · no Phase 5.
 
 ---
 
-## 12. Git references (checkpoint)
+## 13. Git references (checkpoint)
 
 | Repo | Note |
 | --- | --- |
-| FrontEnd | Commit this engineering pass on `main` (ahead of origin); **do not move** `play-pool-arch-phase4f3` |
-| Root monorepo | AutoSync script + FrontEnd submodule pointer; **exclude** unrelated Legends CSS |
+| FrontEnd | Engineering commits on `main` (ahead of origin); **do not move** `play-pool-arch-phase4f3` |
+| Root monorepo | Submodule pointer only; **exclude** unrelated Legends CSS |
 | Tags | Existing acceptance tags unchanged |
 
-- FrontEnd engineering: `61de1fdcd` — `feat(play-pool): 4F.4 engineering — decisions, absolute wins, regressions`  
-- FrontEnd docs SHA note: `7295b953c` (HEAD)  
-- Root AutoSync + submodule: `f4c9d071` then `35169d5e` (HEAD, points at `7295b953c`)  
-- Tag `play-pool-arch-phase4f3` unchanged (still points at prior 4F.3 cutover commit)
+### Exact refs (pre-commit baseline of this write-up)
+
+- Tag `play-pool-arch-phase4f3` → `937379f271f86450783a94940ac3a8071381af56` (**unchanged**)  
+- Tag `play-pool-arch-phase4f2-accepted` → `1a9201c776982af5135b96c1f072fc797e1ccb19` (**unchanged**)  
+- Prior FrontEnd 4F.4 engineering: `61de1fdcd`  
+- Prior docs SHA notes: `7295b953c`, `f7ae6c660`  
+- Root prior: `7a50e633` (points at FrontEnd `f7ae6c660`)  
+
+*(Commit SHAs created after this report update are recorded in the follow-up checkpoint commit message / §13 amend note.)*
+
+---
+
+## 14. Engineering handoff summary (this pass)
+
+| ID | Resolution |
+| --- | --- |
+| F4-1 | Idle parity; break sample worse on p95/long frames; soft-cut open |
+| F4-2 | Catalog + deterministic tests + host option-id wiring; live card click-through still operator |
+| F4-3 | Absolute score ownership confirmed — no session parent increment |
+| F4-4 | Gate timings + AI wait; clinch chain not fully moved |
+| F4-5 | Deferred (acceptable) |
+| F4-6 | Dist lifecycle pass; AutoSync/Vite = dev-only |
+
+**Suite:** 371 / 371  
+**4F.4 accepted?** No  
+**4F.5 authorized?** No  

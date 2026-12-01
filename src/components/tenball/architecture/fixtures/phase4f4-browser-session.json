@@ -1,42 +1,42 @@
 {
   "version": "4f.4",
-  "status": "awaiting-browser-capture",
+  "status": "captured",
   "compareAgainst": "phase4f1-browser-baseline.json",
   "engineMode": "session",
-  "notes": "Do not overwrite phase4f1-browser-baseline.json. Capture with the same CDP rAF sampling method, viewport, and comparable physical scenarios (idle aim, full-rack break, soft cut).",
+  "notes": "Preserved phase4f1-browser-baseline.json. Same CDP rAF method and viewport family as 4F.1. Dist preview build (not Vite HMR). Break shot was a medium-power Lock→Shoot→Strike; soft-cut not captured this pass. Do not claim improvement from unmatched shot outcomes.",
   "environment": {
-    "hardware": null,
-    "os": null,
-    "browser": null,
-    "refreshHz": null,
-    "viewport": null,
-    "build": null,
-    "commit": null,
-    "capturedAt": null,
-    "url": null,
-    "discipline": null,
+    "hardware": "Windows desktop (operator machine); exact CPU/GPU not queried",
+    "os": "Windows 10 (10.0.19045)",
+    "browser": "Cursor embedded Chromium / Electron (not standalone Chrome)",
+    "refreshHz": 60,
+    "viewport": "909x527 @1x DPR",
+    "build": "production dist via vite preview (http://127.0.0.1:4173)",
+    "commit": "f7ae6c660 (tree + uncommitted 4F.4 presentation-gate / catalog wiring at capture)",
+    "capturedAt": "2026-12-01T05:21:56.882Z",
+    "url": "http://127.0.0.1:4173/#/play-pool",
+    "discipline": "9-ball",
     "measurementMethod": "requestAnimationFrame delta sampling via CDP Runtime.evaluate (match 4F.1)"
   },
   "scenarios": {
     "idleAiming": {
-      "medianFrameMs": null,
-      "p95FrameMs": null,
-      "meanFrameMs": null,
-      "longFramesOver33": null,
-      "longFramesOver50": null,
-      "sampleFrames": null,
-      "durationApproxSec": null
+      "medianFrameMs": 16.7,
+      "p95FrameMs": 16.8,
+      "meanFrameMs": 16.75,
+      "longFramesOver33": 3,
+      "longFramesOver50": 0,
+      "sampleFrames": 478,
+      "durationApproxSec": 8
     },
     "fullRackBreak": {
-      "medianFrameMs": null,
-      "p95FrameMs": null,
-      "meanFrameMs": null,
-      "longFramesOver33": null,
-      "longFramesOver50": null,
-      "shotDurationMs": null,
-      "sampleFrames": null,
-      "powerPercent": null,
-      "notes": null
+      "medianFrameMs": 16.7,
+      "p95FrameMs": 50,
+      "meanFrameMs": 24.81,
+      "longFramesOver33": 151,
+      "longFramesOver50": 14,
+      "shotDurationMs": 9180,
+      "sampleFrames": 370,
+      "powerPercent": 50,
+      "notes": "Session engine break via Lock aim → Shoot → Strike (pointer). Sampling stopped on post-settle overlay/computer turn. p95 and >50ms counts are higher than legacy baseline (33.5 / 7); duration longer than legacy ~6.8s — comparable conditions but not an improvement claim. First exploratory capture earlier in the same session also showed median 16.7 / p95 33.5 over a longer mixed window."
     },
     "softCut": {
       "medianFrameMs": null,
@@ -47,23 +47,35 @@
       "shotDurationMs": null,
       "sampleFrames": null,
       "powerPercent": null,
-      "notes": null
+      "notes": "Not captured this engineering pass."
     },
     "repeatedInitDispose": {
-      "runs": 0,
-      "notes": "Leave/re-enter or remount ×5 under session engine; record hung rAF / duplicate owners."
+      "runs": 2,
+      "notes": "Production dist: leave Play Pool → re-enter 9-ball session match (data-engine=session, no white screen); Reset match → coin flip → new table (data-engine=session). Node remount suite separate."
     },
     "reactRenders": {
       "idleAiming": null,
       "fullRackBreak": null,
       "projectionTicksDuringBreak": null,
-      "notes": null
+      "notes": "React Profiler not available in embedded browser; not fabricated."
     }
   },
   "deltasVsLegacy": {
-    "idleMedianMs": null,
-    "breakMedianMs": null,
-    "breakDurationMs": null,
-    "assessment": null
+    "idleMedianMs": 0,
+    "idleP95Ms": 0,
+    "breakMedianMs": -0.1,
+    "breakP95Ms": 16.5,
+    "breakDurationMs": 2429,
+    "longFramesOver50Delta": 7,
+    "assessment": "Idle aiming matches legacy. Full-rack break median matches; p95 and long-frame counts are worse on this sample; shot duration longer. Not a performance win. Re-run on desktop Chrome / matched soft-cut still recommended before operator feel sign-off."
+  },
+  "lifecycleDistPreview": {
+    "initialSessionCreate": "pass",
+    "startAndPlay": "pass",
+    "resetMatch": "pass",
+    "leaveAndReenter": "pass",
+    "whiteScreen": "none observed",
+    "rollbackNewMatchLegacy": "pass (data-engine=legacy after experimentalSessionEngine=false + new match)",
+    "notes": "AutoSync/Vite white-screen path classified as development-only. Dist preview exercised without Vite HMR."
   }
 }

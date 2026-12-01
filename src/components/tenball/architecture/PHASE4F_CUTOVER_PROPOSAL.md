@@ -3,7 +3,7 @@
 **Status:** Architecturally **approved**. **4F.1–4F.3 accepted** — **4F.4 in progress (not accepted)**. Do not start 4F.5 until signed.  
 **Date:** 2026-11-30 (proposal) / 2026-12-01 (4F.4 engineering)  
 **Prerequisite:** Phase 4F.2 gate + browser baseline + 4F.3 operator accept  
-**Baseline tests:** **363** pass mid–4F.4 (see `PHASE4F3_REPORT.md`, `PHASE4F4_REPORT.md`)  
+**Baseline tests:** **371** pass mid–4F.4 (see `PHASE4F3_REPORT.md`, `PHASE4F4_REPORT.md`)  
 **Host:** `SimplePoolGame.jsx` — default live authority; session via admin experimental flag  
 **Session:** policies + adapters + bridge + `session/host/` (4F.3 experimental)
 

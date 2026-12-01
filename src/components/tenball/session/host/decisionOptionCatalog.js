@@ -65,3 +65,16 @@ export const HOST_DECISION_FLAG_KEYS = Object.freeze([
   'showIllegalBreakOption',
   'showPocketChoice'
 ]);
+
+/**
+ * SimplePoolGame handler → session option id (must match resolveDecision payloads).
+ * Labels on buttons may differ; option ids are authoritative.
+ */
+export const HOST_DECISION_ACTION_OPTIONS = Object.freeze({
+  acceptPushOut: 'accept-table',
+  declinePushOut: 'return-shot',
+  acceptIllegalTable: 'accept-table',
+  requireReshot: 'shooter-again',
+  takeIllegalBreakMyself: 'incoming-breaks',
+  forceOriginalBreakAgain: 'original-breaks'
+});

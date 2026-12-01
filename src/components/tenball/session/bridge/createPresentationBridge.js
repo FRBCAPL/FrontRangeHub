@@ -9,6 +9,7 @@ import { createGameplayProjection } from './gameplayProjection.js';
 import { mapEventToPresentation } from './eventPresentation.js';
 import { previewCuePlacement } from './bihPreview.js';
 import { createAnimationScheduler } from './animationScheduler.js';
+import { gateMsForPresentationPlan } from './presentationGate.js';
 import { SESSION_EVENT_TYPES, SESSION_LIFECYCLE } from '../contracts.js';
 import { createCommandEnvelope, COMMAND_TYPES } from '../contracts.js';
 
@@ -127,10 +128,19 @@ export function createPresentationBridge({
           /* isolate */
         }
       }
-      // Gate AI while splash/tip would show (presentation delay — not rules).
-      if (plan.kind === 'foul' || plan.kind === 'warning' || plan.kind === 'game-terminal') {
-        presentationGateUntil = Date.now() + 800;
-        aiBlockedReason = plan.kind;
+      // Gate AI for the full shipping splash window (not a short placeholder).
+      if (
+        plan.kind === 'foul'
+        || plan.kind === 'warning'
+        || plan.kind === 'game-terminal'
+        || plan.kind === 'game-complete'
+        || plan.kind === 'match-complete'
+      ) {
+        const until = Date.now() + gateMsForPresentationPlan(plan.kind);
+        if (until > presentationGateUntil) {
+          presentationGateUntil = until;
+          aiBlockedReason = plan.kind;
+        }
       }
     }
   }

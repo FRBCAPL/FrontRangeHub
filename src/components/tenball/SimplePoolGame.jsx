@@ -27,6 +27,7 @@ import {
 import { createRack, getGameRules, spotMoneyBall, GAME_TEN, GAME_NINE, GAME_EIGHT, GAME_ONE_POCKET } from './gameRules';
 import { getPlayPoolAdminSettings } from './admin/playPoolAdminStore';
 import usePlayPoolPageVisitTracker from './visits/usePlayPoolPageVisitTracker';
+import { HOST_DECISION_ACTION_OPTIONS } from './session/host/decisionOptionCatalog.js';
 import {
   GROUP_SOLIDS,
   GROUP_STRIPES,
@@ -2346,7 +2347,7 @@ const SimplePoolGame = ({
     if (sessionMode) {
       const runtime = sessionRuntimeRef.current;
       const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
-      adapter?.resolveDecision?.('accept-table');
+      adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.acceptPushOut);
       return;
     }
     if (isRotation && rulesStateRef.current?.pendingDecision) {
@@ -2358,7 +2359,7 @@ const SimplePoolGame = ({
           type: 'resolveDecision',
           decisionId: pending.id,
           actorId: pending.toPlayer,
-          option: 'accept-table',
+          option: HOST_DECISION_ACTION_OPTIONS.acceptPushOut,
           expectedStateVersion: rulesStateRef.current.stateVersion
         },
         (decision) => mod.applyDecision(rulesStateRef.current, decision)
@@ -2391,7 +2392,7 @@ const SimplePoolGame = ({
     if (sessionMode) {
       const runtime = sessionRuntimeRef.current;
       const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
-      adapter?.resolveDecision?.('return-shot');
+      adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.declinePushOut);
       return;
     }
     if (isRotation && rulesStateRef.current?.pendingDecision) {
@@ -2403,7 +2404,7 @@ const SimplePoolGame = ({
           type: 'resolveDecision',
           decisionId: pending.id,
           actorId: pending.toPlayer,
-          option: 'return-shot',
+          option: HOST_DECISION_ACTION_OPTIONS.declinePushOut,
           expectedStateVersion: rulesStateRef.current.stateVersion
         },
         (decision) => mod.applyDecision(rulesStateRef.current, decision)
@@ -2426,7 +2427,7 @@ const SimplePoolGame = ({
     if (sessionMode) {
       const runtime = sessionRuntimeRef.current;
       const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
-      adapter?.resolveDecision?.('accept-table');
+      adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.acceptIllegalTable);
       return;
     }
     if (isRotation && rulesStateRef.current?.pendingDecision) {
@@ -2438,7 +2439,7 @@ const SimplePoolGame = ({
           type: 'resolveDecision',
           decisionId: pending.id,
           actorId: pending.toPlayer,
-          option: 'accept-table',
+          option: HOST_DECISION_ACTION_OPTIONS.acceptIllegalTable,
           expectedStateVersion: rulesStateRef.current.stateVersion
         },
         (decision) => mod.applyDecision(rulesStateRef.current, {
@@ -2470,7 +2471,7 @@ const SimplePoolGame = ({
     if (sessionMode) {
       const runtime = sessionRuntimeRef.current;
       const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
-      adapter?.resolveDecision?.('shooter-again');
+      adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.requireReshot);
       return;
     }
     if (isRotation && rulesStateRef.current?.pendingDecision) {
@@ -2482,7 +2483,7 @@ const SimplePoolGame = ({
           type: 'resolveDecision',
           decisionId: pending.id,
           actorId: pending.toPlayer,
-          option: 'shooter-again',
+          option: HOST_DECISION_ACTION_OPTIONS.requireReshot,
           expectedStateVersion: rulesStateRef.current.stateVersion
         },
         (decision) => mod.applyDecision(rulesStateRef.current, {
@@ -2578,18 +2579,18 @@ const SimplePoolGame = ({
     setTurnCue((cue) => cue + 1);
     offerTableTip(
       'illegal-break-resolved',
-      choice === 'incoming-breaks'
+      choice === HOST_DECISION_ACTION_OPTIONS.takeIllegalBreakMyself
         ? `${nameFor(breaker)} takes the break after the illegal break.`
         : `${nameFor(breaker)} breaks again after the illegal break.`
     );
   }, [isEight, initializeBalls, nameFor, offerTableTip, sessionMode, sessionRuntimeRef, gameState.currentPlayer]);
 
   const takeIllegalBreakMyself = useCallback(() => {
-    resolveIllegalBreak('incoming-breaks');
+    resolveIllegalBreak(HOST_DECISION_ACTION_OPTIONS.takeIllegalBreakMyself);
   }, [resolveIllegalBreak]);
 
   const forceOriginalBreakAgain = useCallback(() => {
-    resolveIllegalBreak('original-breaks');
+    resolveIllegalBreak(HOST_DECISION_ACTION_OPTIONS.forceOriginalBreakAgain);
   }, [resolveIllegalBreak]);
 
   useEffect(() => {

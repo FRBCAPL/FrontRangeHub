@@ -123,6 +123,17 @@ export function createSessionMatchRuntime({
     onPresentation
   });
 
+  // AI waits for foul/win splash windows (shipping splashDuration parity).
+  if (ai && typeof ai.setCanAct === 'function') {
+    ai.setCanAct(() => {
+      try {
+        return Boolean(bridge.canAiAct?.()?.ok);
+      } catch {
+        return true;
+      }
+    });
+  }
+
   let started = false;
   let disposed = false;
 

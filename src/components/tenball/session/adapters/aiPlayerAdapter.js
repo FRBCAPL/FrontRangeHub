@@ -59,6 +59,8 @@ export function createAiPlayerAdapter({
   let pendingPlan = null;
   /** @type {((plan: object) => void)|null} */
   let telegraphHandler = typeof onTelegraph === 'function' ? onTelegraph : null;
+  /** @type {(() => boolean)|null} presentation gate (splash still showing) */
+  let canAct = null;
   const unsubs = [];
 
   const ctx = () => trustedContext({ actorId: playerId, adapter: 'ai' });
@@ -118,17 +120,22 @@ export function createAiPlayerAdapter({
   function schedule(delayMs, expectedEpoch, fn) {
     cancelPending('reschedule');
     const mySeq = actionSeq;
-    const handle = scheduler(delayMs, () => {
+    const runWhenAllowed = () => {
       pendingTimer = null;
       if (disposed || !enabled || mySeq !== actionSeq) return;
       const snap = session.getSnapshot();
       if (!epochMatches(snap, expectedEpoch)) {
         return; // stale — silently drop
       }
+      // Wait out foul/win splash (presentation gate) without clearing pendingPlan.
+      if (typeof canAct === 'function' && !canAct()) {
+        pendingTimer = scheduler(150, runWhenAllowed);
+        return;
+      }
       fn(snap);
-    });
-    pendingTimer = handle;
-    return handle;
+    };
+    pendingTimer = scheduler(delayMs, runWhenAllowed);
+    return pendingTimer;
   }
 
   function isAiTurn(snap) {
@@ -405,6 +412,10 @@ export function createAiPlayerAdapter({
     /** Host aim-line telegraph (reattach-safe for HMR remounts). */
     setOnTelegraph: (fn) => {
       telegraphHandler = typeof fn === 'function' ? fn : null;
+    },
+    /** Presentation splash gate — return false while coaching splash should block AI. */
+    setCanAct: (fn) => {
+      canAct = typeof fn === 'function' ? fn : null;
     },
     cancelPending: () => cancelPending('manual'),
     /** Test/harness: run AI shot immediately if epoch still valid */
