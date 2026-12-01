@@ -316,7 +316,8 @@ No default-on · no legacy host deletion · no mid-match engine switch · no dua
 - Tag `play-pool-arch-phase4f2-accepted` → `1a9201c776982af5135b96c1f072fc797e1ccb19` (**unchanged**)  
 - FrontEnd prior: `455b3a425` / `ee05969dc`  
 - Root prior: `637cfc38` → FrontEnd `455b3a425`  
-- **This handoff:** FrontEnd + root SHAs recorded in commit messages after operator-handoff commit  
+- **FrontEnd this handoff:** `87fe531d3` — `docs(play-pool): 4F.4 operator handoff — harnesses, access gate, matched capture`  
+- **Root this handoff:** `a8d83830` → FrontEnd `87fe531d3` — `chore(play-pool): bump FrontEnd after 4F.4 operator handoff`  
 
 ---
 
