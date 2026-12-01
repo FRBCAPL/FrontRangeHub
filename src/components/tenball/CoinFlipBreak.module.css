@@ -86,6 +86,15 @@
   animation: flipTails 1.15s ease-in-out forwards;
 }
 
+/* Explicit settle poses — keep H/T matched to the announced result after the spin. */
+.landedHeads {
+  transform: rotateY(0deg);
+}
+
+.landedTails {
+  transform: rotateY(180deg);
+}
+
 @keyframes flipHeads {
   0% { transform: rotateY(0deg); }
   100% { transform: rotateY(1800deg); }

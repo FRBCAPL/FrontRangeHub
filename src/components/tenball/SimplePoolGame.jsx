@@ -172,6 +172,7 @@ const POWER_BARS = Array.from({ length: POWER_BAR_COUNT }, (_, fromBottom) => {
 
 // Import ball images
 import cueBall from '../../assets/cueball.svg';
+import { drawMeaslesCueBall } from './drawMeaslesCueBall.jsx'; // table cue measles (HMR via jsx)
 import tenBall from '../../assets/tenball.svg';
 import ball1 from '../../assets/ball1.svg';
 import ball2 from '../../assets/ball2.svg';
@@ -693,17 +694,62 @@ const SimplePoolGame = ({
           ? true
           : Boolean(leadingWinner(scoresNow, format));
         gameOverRef.current = true;
+        const winTip = plan?.tip || `${nameFor(winner)} wins`;
         setLastRackWinner(winner);
-        setLastWinReason(plan?.tip || plan?.reason || null);
+        setLastWinReason(winTip);
         setSessionOver(false);
         setComputerArmed(false);
         computerBusy.current = false;
+        tableTipForShot.current = null;
+        offerTableTip('game-won', winTip);
         if (clinched || (format.type || 'single') === 'single') {
           queuePlayAgain(splashChainMs(
             'win',
             ...(format.type !== 'single' && clinched ? ['win'] : [])
           ));
+          return;
         }
+        // Race / best-of: announce the rack, then start the next game (parity with legacy).
+        setTimeout(() => {
+          const breaker = nextBreaker({
+            breakRule: matchRef.current?.breakRule || 'alternate',
+            lastBreaker: lastBreakerRef.current,
+            winner
+          });
+          lastBreakerRef.current = breaker;
+          const runtime = sessionRuntimeRef.current;
+          const started = runtime?.bridge?.requestPlayAgainNextGame?.({ breakerSeat: breaker })
+            || runtime?.bridge?.applyCoinFlipBreaker?.(breaker);
+          if (!started?.ok) {
+            // eslint-disable-next-line no-console
+            console.warn('[play-pool][session-engine] START_NEXT_GAME failed', started);
+            return;
+          }
+          rackWinRecordedRef.current = false;
+          gameOverRef.current = false;
+          setSettlementFault(null);
+          setShowAimLine(true);
+          setAimLocked(false);
+          setTimingMeterOpen(false);
+          setCalledBall(null);
+          setCalledPocket(null);
+          setCallCleared(false);
+          setPushOutAvailable(false);
+          setIsPushOut(false);
+          setFirstShotAfterBreak(false);
+          setPlayerGroups({ 1: null, 2: null });
+          playerGroupsRef.current = { 1: null, 2: null };
+          setConsecutiveFouls({ 1: 0, 2: 0 });
+          threeFoulWarnedRef.current = { 1: false, 2: false };
+          if (isOnePocket) {
+            resetOnePocketRackStats();
+            setShowPocketChoice(true);
+          }
+          tableTipForShot.current = null;
+          setComputerArmed(false);
+          computerBusy.current = false;
+          setTurnCue((cue) => cue + 1);
+        }, splashChainMs('win'));
         return;
       }
       // Already recorded from game-terminal; game-complete only refreshes play-again for single.
@@ -3678,61 +3724,35 @@ const SimplePoolGame = ({
       ctx.restore();
     }
       
-      // Draw cue ball LAST (on top of everything, without measles effect)
+      // Draw cue ball LAST (measles texture).
       if (showAimLine && !gameState.isAnimating && gameState.cueBall.visible) {
         drawCueStick(ctx, gameState.cueBall, aimAngle, aimLocked);
       }
       if (gameState.cueBall.visible) {
         const ball = gameState.cueBall;
-        const imageSrc = ballImages.cue;
-        
-        if (!imageCache.current[imageSrc]) {
-          const img = new Image();
-          img.onload = () => {
-            imageCache.current[imageSrc] = img;
-            draw();
-          };
-          img.src = imageSrc;
-        } else {
-          const img = imageCache.current[imageSrc];
+        // Plain white cue (no red dots).
+        drawMeaslesCueBall(ctx, ball, BALL_RADIUS);
+
+        // Draw English indicator if spin is applied
+        if (english !== 0 && !gameState.isAnimating) {
           ctx.save();
-          
-          // Apply rotation transformation for cue ball
-          ctx.translate(ball.x, ball.y);
-          ctx.rotate(ball.rotation || 0);
-          
-          // Draw the cue ball with rotation
+          ctx.strokeStyle = english > 0 ? 'rgba(76, 175, 80, 0.8)' : 'rgba(244, 67, 54, 0.8)';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([5, 5]);
           ctx.beginPath();
-          ctx.arc(0, 0, BALL_RADIUS, 0, 2 * Math.PI);
-          ctx.clip();
-          ctx.drawImage(img, -BALL_RADIUS, -BALL_RADIUS, BALL_SIZE, BALL_SIZE);
-          
-          // Draw English indicator if spin is applied
-          if (english !== 0 && !gameState.isAnimating) {
-            ctx.restore();
-            ctx.save();
-            
-            // Draw spin indicator ring
-            ctx.strokeStyle = english > 0 ? 'rgba(76, 175, 80, 0.8)' : 'rgba(244, 67, 54, 0.8)';
-            ctx.lineWidth = 3;
-            ctx.setLineDash([5, 5]);
-            ctx.beginPath();
-            ctx.arc(ball.x, ball.y, BALL_RADIUS + 5, 0, 2 * Math.PI);
-            ctx.stroke();
-            
-            // Draw direction indicator
-            ctx.strokeStyle = english > 0 ? 'rgba(76, 175, 80, 0.9)' : 'rgba(244, 67, 54, 0.9)';
-            ctx.lineWidth = 2;
-            ctx.setLineDash([]);
-            ctx.beginPath();
-            ctx.moveTo(ball.x, ball.y);
-            ctx.lineTo(
-              ball.x + Math.cos(englishDirection * Math.PI / 180) * (BALL_RADIUS + 10),
-              ball.y + Math.sin(englishDirection * Math.PI / 180) * (BALL_RADIUS + 10)
-            );
-            ctx.stroke();
-          }
-          
+          ctx.arc(ball.x, ball.y, BALL_RADIUS + 5, 0, 2 * Math.PI);
+          ctx.stroke();
+
+          ctx.strokeStyle = english > 0 ? 'rgba(76, 175, 80, 0.9)' : 'rgba(244, 67, 54, 0.9)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(ball.x, ball.y);
+          ctx.lineTo(
+            ball.x + Math.cos(englishDirection * Math.PI / 180) * (BALL_RADIUS + 10),
+            ball.y + Math.sin(englishDirection * Math.PI / 180) * (BALL_RADIUS + 10)
+          );
+          ctx.stroke();
           ctx.restore();
         }
       }

@@ -28,7 +28,8 @@ import {
   mapPendingDecisionToHostFlags
 } from '../../session/host/syncHostViewFromSession.js';
 import { applyPresentationPlan } from '../../session/host/applyPresentationPlan.js';
-import { SESSION_LIFECYCLE } from '../../session/contracts.js';
+import { mapEventToPresentation } from '../../session/bridge/eventPresentation.js';
+import { SESSION_EVENT_TYPES, SESSION_LIFECYCLE } from '../../session/contracts.js';
 
 describe('Phase 4F.3 — engine selection (updated 4F.5 default-on)', () => {
   it('defaults on (session); explicit false selects legacy rollback', () => {
@@ -225,6 +226,71 @@ describe('Phase 4F.3 — host view + presentation helpers', () => {
       prev: { isAnimating: true }
     });
     assert.equal(patch.isAnimating, false);
+  });
+
+  it('break kitchen region does not sticky-set scratchOccurred after open play', () => {
+    const onBreak = buildHostViewPatch({
+      gameplayProj: {
+        lifecycle: 'rack_active',
+        phase: 'break',
+        shooter: 1,
+        ballInHand: false,
+        cueRegion: 'kitchen'
+      },
+      prev: { scratchOccurred: false }
+    });
+    assert.equal(onBreak.scratchOccurred, false);
+
+    const afterBreak = buildHostViewPatch({
+      gameplayProj: {
+        lifecycle: 'rack_active',
+        phase: 'play',
+        shooter: 1,
+        ballInHand: false,
+        cueRegion: null
+      },
+      prev: { scratchOccurred: true }
+    });
+    assert.equal(afterBreak.scratchOccurred, false);
+
+    const kitchenBih = buildHostViewPatch({
+      gameplayProj: {
+        lifecycle: 'rack_active',
+        phase: 'play',
+        shooter: 2,
+        ballInHand: true,
+        cueRegion: 'kitchen'
+      },
+      prev: { scratchOccurred: false }
+    });
+    assert.equal(kitchenBih.scratchOccurred, true);
+  });
+
+  it('game-terminal announces named winner; game-complete does not double-splash', () => {
+    const mapped = mapEventToPresentation({
+      event: {
+        type: SESSION_EVENT_TYPES.SETTLEMENT_COMMITTED,
+        seq: 1,
+        payload: { gameTerminal: { winner: 1, reason: 'money-ball' } }
+      },
+      snapshot: { match: { wins: { 1: 1, 2: 0 } }, discipline: 'nineball' },
+      names: { 1: 'Alex', 2: 'Sam' }
+    });
+    assert.equal(mapped.plans[0].kind, 'game-terminal');
+    assert.match(mapped.plans[0].tip, /Alex wins/);
+
+    const splashes = [];
+    applyPresentationPlan(
+      { kind: 'game-complete', tip: 'should-not-splash', winner: 1 },
+      { showSplash: (lines) => splashes.push(lines), onGameTerminal: () => {} }
+    );
+    assert.equal(splashes.length, 0);
+
+    applyPresentationPlan(
+      { kind: 'game-terminal', tip: 'Alex wins', winner: 1 },
+      { showSplash: (lines) => splashes.push(lines), onGameTerminal: () => {} }
+    );
+    assert.deepEqual(splashes[0], ['Alex wins']);
   });
 
   it('mapPendingDecisionToHostFlags does not treat choose-pocket as illegal-break', () => {

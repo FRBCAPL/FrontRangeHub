@@ -64,12 +64,17 @@ export function mapEventToPresentation({ event, snapshot, names = {} }) {
     }
     if (payload.gameTerminal) {
       const t = payload.gameTerminal;
+      const winSeat = t.winner === 1 || t.winner === 2 ? t.winner : null;
+      const winName = winSeat != null ? (names[winSeat] || `Player ${winSeat}`) : null;
       plans.push(Object.freeze({
         kind: 'game-terminal',
-        winner: t.winner ?? null,
+        winner: winSeat,
         reason: t.reason || t.kind || 'game-complete',
         tipId: 'game-won',
-        tip: t.reason || 'Game complete'
+        tip: winName ? `${winName} wins` : (t.reason || 'Game complete'),
+        wins: snapshot?.match?.wins
+          ? Object.freeze({ ...(snapshot.match.wins) })
+          : null
       }));
     }
   }
@@ -83,20 +88,25 @@ export function mapEventToPresentation({ event, snapshot, names = {} }) {
   }
 
   if (type === SESSION_EVENT_TYPES.GAME_COMPLETE) {
+    const term = payload.terminal || null;
     plans.push(Object.freeze({
       kind: 'game-complete',
       gameId: payload.gameId,
-      terminal: payload.terminal ? Object.freeze(structuredCloneSafe(payload.terminal)) : null,
+      winner: term?.winner ?? null,
+      terminal: term ? Object.freeze(structuredCloneSafe(term)) : null,
       wins: payload.wins ? Object.freeze({ ...payload.wins }) : null
     }));
   }
 
   if (type === SESSION_EVENT_TYPES.MATCH_COMPLETE) {
+    const winSeat = payload.winner === 1 || payload.winner === 2 ? payload.winner : null;
+    const winName = winSeat != null ? (names[winSeat] || `Player ${winSeat}`) : null;
     plans.push(Object.freeze({
       kind: 'match-complete',
       matchId: payload.matchId,
-      winner: payload.winner,
-      wins: payload.wins ? Object.freeze({ ...payload.wins }) : null
+      winner: winSeat,
+      wins: payload.wins ? Object.freeze({ ...payload.wins }) : null,
+      tip: winName ? `${winName} wins the match` : 'Match complete'
     }));
   }
 

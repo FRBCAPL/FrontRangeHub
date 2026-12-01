@@ -266,11 +266,20 @@ export function createAiPlayerAdapter({
       const began = dispatch(COMMAND_TYPES.BEGIN_SHOT, {}, expectedEpoch);
       if (began.ok && typeof session.runPhysicsUntilRest === 'function') {
         // Isolated harness convenience — production 4F uses presentation rAF stepping
+        // (runPhysicsUntilRest no-ops when an animation owner holds the flight).
         session.runPhysicsUntilRest();
       }
       return began;
     } finally {
       executing = false;
+      // Events during execute were ignored (executing gate). Re-arm if still our turn.
+      if (autoPlay) {
+        try {
+          considerAutoPlay();
+        } catch {
+          /* isolate */
+        }
+      }
     }
   }
 
@@ -375,20 +384,19 @@ export function createAiPlayerAdapter({
   function onEvent(ev) {
     // Mid-execute PLACE_CUE/SET_CALL must not cancel the stroke we are committing.
     if (executing) return;
-    // Any authoritative change invalidates in-flight AI work
-    cancelPending(`event:${ev.type}`);
+    // Bookkeeping / high-frequency ticks must not cancel an armed think window.
+    // COMMAND_ACCEPTED always follows the last STATE_COMMITTED for a dispatch
+    // (e.g. START_NEXT_GAME) — cancelling here left the computer idle on breaks.
     if (
-      ev.type === SESSION_EVENT_TYPES.STATE_COMMITTED
-      || ev.type === SESSION_EVENT_TYPES.LIFECYCLE_CHANGED
-      || ev.type === SESSION_EVENT_TYPES.DECISION_REQUIRED
-      || ev.type === SESSION_EVENT_TYPES.SETTLEMENT_COMMITTED
-      || ev.type === SESSION_EVENT_TYPES.GAME_COMPLETE
-      || ev.type === SESSION_EVENT_TYPES.MATCH_COMPLETE
-      || ev.type === SESSION_EVENT_TYPES.SIMULATION_FAULT
-      || ev.type === SESSION_EVENT_TYPES.SETTLEMENT_FAULT
+      ev.type === SESSION_EVENT_TYPES.COMMAND_ACCEPTED
+      || ev.type === SESSION_EVENT_TYPES.COMMAND_REJECTED
+      || ev.type === SESSION_EVENT_TYPES.PHYSICS_STEPPED
     ) {
-      if (autoPlay) considerAutoPlay();
+      return;
     }
+    // Authoritative change invalidates in-flight AI work; always re-arm when autoplay.
+    cancelPending(`event:${ev.type}`);
+    if (autoPlay) considerAutoPlay();
   }
 
   unsubs.push(session.subscribe(onEvent));

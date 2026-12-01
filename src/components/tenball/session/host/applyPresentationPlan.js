@@ -46,8 +46,13 @@ export function applyPresentationPlan(plan, host = {}) {
     if (typeof host.onGameTerminal === 'function') {
       host.onGameTerminal(plan);
     }
-    if (typeof host.showSplash === 'function') {
-      const line = plan.tip || plan.reason || 'Game complete';
+    // Announce on game-terminal (each rack) and match-complete (series clinch).
+    // Skip duplicate splash on bare game-complete — same rack already announced.
+    if (
+      typeof host.showSplash === 'function'
+      && (plan.kind === 'game-terminal' || plan.kind === 'match-complete')
+    ) {
+      const line = plan.tip || plan.reason || (plan.kind === 'match-complete' ? 'Match complete' : 'Game complete');
       host.showSplash([line], 'win');
     }
     return { ok: true, kind: plan.kind };

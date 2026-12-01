@@ -882,6 +882,7 @@
   cursor: grabbing;
 }
 
+/* Cue-tip hit marker on the spin dial (not measles). */
 .cueTip {
   position: absolute;
   z-index: 3;

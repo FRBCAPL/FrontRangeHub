@@ -813,6 +813,62 @@ describe('Phase 4F.4 — match wins authority (session SoT)', () => {
     assert.deepEqual(session.getSnapshot().match.wins, winsAfterGame1);
   });
 
+  it('AI arms computer break after START_NEXT_GAME (COMMAND_ACCEPTED must not cancel)', async () => {
+    const runtime = createSessionMatchRuntime({
+      discipline: 'nineball',
+      vsComputer: true,
+      matchFormat: { type: 'race', length: 3, breakRule: 'alternate' },
+      breakerSeat: 1,
+      autoStartMatch: true,
+      thinkDelayMs: 40
+    });
+    const session = runtime.session;
+    const harness = attachTestHarness(session);
+    leaveBreak(harness);
+    const balls = rotationBalls().map((b) => (
+      b.id === 9
+        ? {
+          ...b,
+          pocketed: true,
+          wasPocketedBeforeShot: false,
+          visible: false,
+          pocketedPocket: 'top-right'
+        }
+        : { ...b, pocketed: true, wasPocketedBeforeShot: true, visible: false }
+    ));
+    harness.injectPhysicalAndSettle({
+      physical: {
+        contactMade: true,
+        firstBallHitId: 9,
+        railAfterContact: true,
+        objectCushionIds: [9],
+        pocketed: [{ id: 9, pocketId: 'top-right' }],
+        table: { cueBall: { visible: true }, balls }
+      },
+      ctx: {
+        isBreakShot: false,
+        call: { ballId: 9, pocketId: 'top-right' },
+        lowestIdAtStrokeStart: 9
+      }
+    });
+    assert.equal(session.getSnapshot().lifecycle, SESSION_LIFECYCLE.GAME_COMPLETE);
+    // Expire win presentation gate so canAiAct allows the stroke.
+    await new Promise((r) => setTimeout(r, SPLASH_WIN_MS + 50));
+    const next = runtime.bridge.requestPlayAgainNextGame({ breakerSeat: 2 });
+    assert.equal(next.ok, true, JSON.stringify(next));
+    assert.equal(session.getSnapshot().rules.shooter, 2);
+    assert.equal(session.getSnapshot().rules.phase, 'break');
+    assert.equal(
+      runtime.ai.hasPendingSchedule(),
+      true,
+      'AI must keep think timer after START_NEXT_GAME COMMAND_ACCEPTED'
+    );
+    await new Promise((r) => setTimeout(r, 250));
+    const life = session.getSnapshot().lifecycle;
+    assert.notEqual(life, SESSION_LIFECYCLE.RACK_ACTIVE, `expected AI break stroke, got ${life}`);
+    runtime.dispose();
+  });
+
   it('best-of clinch rejects further START_NEXT_GAME', () => {
     const session = boot('nineball', { type: 'bestof', length: 3, breakRule: 'alternate' });
     const harness = attachTestHarness(session);

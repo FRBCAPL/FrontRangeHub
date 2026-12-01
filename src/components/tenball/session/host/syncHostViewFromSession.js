@@ -41,8 +41,12 @@ export function buildHostViewPatch({ renderProj = null, gameplayProj = null, pre
     if (gameplayProj.shooter != null) patch.currentPlayer = gameplayProj.shooter;
     patch.gamePhase = mapLifecycleToPhase(gameplayProj.lifecycle, gameplayProj.phase);
     patch.ballInHand = Boolean(gameplayProj.ballInHand);
-    if (gameplayProj.cueRegion === 'kitchen') patch.scratchOccurred = true;
-    if (gameplayProj.cueRegion === 'anywhere') patch.scratchOccurred = false;
+    // Kitchen outline / kitchen BIH drag: only true scratch kitchen BIH.
+    // Opening break also uses cueRegion=kitchen but is NOT a scratch — and after
+    // BEGIN_SHOT region clears to null, so we must not leave scratchOccurred sticky.
+    patch.scratchOccurred = Boolean(gameplayProj.ballInHand)
+      && gameplayProj.cueRegion === 'kitchen'
+      && gameplayProj.phase !== 'break';
   }
   return patch;
 }

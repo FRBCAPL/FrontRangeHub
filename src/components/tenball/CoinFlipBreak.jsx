@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import styles from './CoinFlipBreak.module.css';
 
 const seatName = (seat, name1, name2, vsComputer) => {
@@ -6,17 +6,38 @@ const seatName = (seat, name1, name2, vsComputer) => {
   return vsComputer ? 'Computer' : (name2?.trim() || 'Player 2');
 };
 
+/** Unbiased heads/tails (crypto when available). */
+function fairCoinSide() {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const buf = new Uint8Array(1);
+    crypto.getRandomValues(buf);
+    return (buf[0] & 1) === 0 ? 'heads' : 'tails';
+  }
+  return Math.random() < 0.5 ? 'heads' : 'tails';
+}
+
+/** Unbiased 50/50 seat pick. */
+function fairSeat() {
+  return fairCoinSide() === 'heads' ? 1 : 2;
+}
+
 const CoinFlipBreak = ({ name1, name2, vsComputer, onDone }) => {
   const [phase, setPhase] = useState('call'); // call | flipping | choose | done
   const [call, setCall] = useState(null);
   const [result, setResult] = useState(null);
   const [flipWinner, setFlipWinner] = useState(null);
   const [spinClass, setSpinClass] = useState('');
+  const [spinKey, setSpinKey] = useState(0);
   const finishedRef = useRef(false);
   const timersRef = useRef([]);
 
   const label1 = seatName(1, name1, name2, vsComputer);
   const label2 = seatName(2, name1, name2, vsComputer);
+
+  useEffect(() => () => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+  }, []);
 
   const later = (fn, ms) => {
     const id = window.setTimeout(fn, ms);
@@ -36,14 +57,19 @@ const CoinFlipBreak = ({ name1, name2, vsComputer, onDone }) => {
     if (phase !== 'call') return;
     setCall(chosen);
     setPhase('flipping');
-    const land = Math.random() < 0.5 ? 'heads' : 'tails';
+    const land = fairCoinSide();
+    // Force a fresh animation element even if the same side lands twice in a row.
+    setSpinKey((k) => k + 1);
     setSpinClass(land === 'heads' ? styles.spinHeads : styles.spinTails);
     later(() => {
       setResult(land);
+      // Lock the settled face so the final pose matches the announced side.
+      setSpinClass(land === 'heads' ? styles.landedHeads : styles.landedTails);
       const winner = land === chosen ? 1 : 2;
       setFlipWinner(winner);
       if (vsComputer && winner === 2) {
-        const breaker = Math.random() < 0.75 ? 2 : 1;
+        // Fair choice — previous 75% self-break felt stacked after a lost toss.
+        const breaker = fairSeat();
         setPhase('choose');
         later(() => finish(breaker), 700);
         return;
@@ -51,6 +77,10 @@ const CoinFlipBreak = ({ name1, name2, vsComputer, onDone }) => {
       setPhase('choose');
     }, 1200);
   };
+
+  const coinPose = result
+    ? (result === 'heads' ? styles.landedHeads : styles.landedTails)
+    : spinClass;
 
   return (
     <div className={styles.overlay}>
@@ -72,7 +102,7 @@ const CoinFlipBreak = ({ name1, name2, vsComputer, onDone }) => {
         </p>
 
         <div className={styles.coinStage}>
-          <div className={`${styles.coin} ${spinClass}`}>
+          <div key={spinKey} className={`${styles.coin} ${coinPose}`}>
             <div className={`${styles.face} ${styles.heads}`}>H</div>
             <div className={`${styles.face} ${styles.tails}`}>T</div>
           </div>

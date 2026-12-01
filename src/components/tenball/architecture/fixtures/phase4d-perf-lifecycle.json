@@ -1,12 +1,12 @@
 {
-  "measuredAt": "2026-12-01T05:39:04.916Z",
+  "measuredAt": "2026-12-01T07:49:39.626Z",
   "kind": "actual",
   "environment": "development-machine-node",
   "steps": {
-    "gameInitMs": 0.721,
-    "decisionResolutionMs": 1.328,
-    "gameCompletionMs": 2.167,
-    "matchProgressionMs": 0.882,
-    "totalWallMs": 11.872
+    "gameInitMs": 0.818,
+    "decisionResolutionMs": 1.436,
+    "gameCompletionMs": 2.092,
+    "matchProgressionMs": 1.892,
+    "totalWallMs": 13.045
   }
 }

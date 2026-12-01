@@ -145,7 +145,10 @@ export function useSessionEngineHost({
         currentPlayer: snap.rules?.shooter || cfg.breakerSeat || 1,
         gamePhase: snap.rules?.phase || 'break',
         ballInHand: Boolean(table.cueBall?.ballInHand),
-        scratchOccurred: table.cueBall?.region === 'kitchen'
+        // Break kitchen placement is not scratch BIH — see syncHostViewFromSession.
+        scratchOccurred: Boolean(table.cueBall?.ballInHand)
+          && table.cueBall?.region === 'kitchen'
+          && snap.rules?.phase !== 'break'
       }));
     };
 
