@@ -92,14 +92,31 @@ export function createGameSession(config = {}) {
   let animationOwnerId = null;
   let decisionGate = false;
 
-  const sessionId = config.sessionId || `sess_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-  const matchFormat = normalizeMatchFormat(config.matchFormat);
-  const matchSeed = config.matchSeed != null ? config.matchSeed : freshMatchSeed();
-  const rngBundle = createSessionRngBundle(matchSeed);
+  const restore = config.authorityRestore && typeof config.authorityRestore === 'object'
+    ? config.authorityRestore
+    : null;
+  const replayMode = config.replayMode === true;
+  const suppressAutosaveHooks = replayMode || config.suppressHistory === true;
+
+  const sessionId = restore?.sessionId
+    || config.sessionId
+    || `sess_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+  const matchFormat = normalizeMatchFormat(restore?.matchFormat || config.matchFormat);
+  const matchSeed = restore?.matchSeed != null
+    ? restore.matchSeed
+    : (config.matchSeed != null ? config.matchSeed : freshMatchSeed());
+  const rngBundle = createSessionRngBundle(matchSeed, {
+    drawCounts: restore?.rngDrawCounts || undefined
+  });
   /** Explicit policyRandom overrides strike stream (tests); otherwise strike stream. */
   const strikeRandom = typeof config.policyRandom === 'function'
     ? config.policyRandom
     : rngBundle.streams.strike;
+
+  /** Bounded in-memory authority history (Phase 6). */
+  const authorityHistory = Array.isArray(config.initialHistory)
+    ? config.initialHistory.slice()
+    : (Array.isArray(restore?.history) ? restore.history.slice() : []);
 
   const auth = {
     sessionId,
@@ -107,7 +124,7 @@ export function createGameSession(config = {}) {
     lifecycle: SESSION_LIFECYCLE.READY,
     stateVersion: 0,
     discipline,
-    players,
+    players: restore?.players ? normalizePlayers(restore.players) : players,
     systemActorIds: config.systemActorIds || ['system', 'host', 'test-harness'],
     matchFormat,
     match: createMatchState({
@@ -124,7 +141,8 @@ export function createGameSession(config = {}) {
        * Local human adapter / createLocalPlaySession must opt in explicitly.
        * Competitive adapters must not inherit restart privileges by accident.
        */
-      allowHostRestart: config.recoveryPolicy?.allowHostRestart === true,
+      allowHostRestart: config.recoveryPolicy?.allowHostRestart === true
+        || restore?.recoveryPolicy?.allowHostRestart === true,
       /** ACK fault never implies restart permission */
       ackGrantsRestart: false
     },
@@ -149,11 +167,12 @@ export function createGameSession(config = {}) {
      * Default remains local-deterministic for harness stability.
      * Production cutover (4F.3+) should pass policyProfile: 'shipping-local'.
      */
-    policyProfile: config.policyProfile || TEMPORARY_POLICY_PROFILE,
+    policyProfile: restore?.policyProfile || config.policyProfile || TEMPORARY_POLICY_PROFILE,
     /** Trusted construction only — never from player commands (D5). Strike stream by default. */
     policyRandom: strikeRandom,
     shippingPolicy: null,
-    lastResolvedStrike: null
+    lastResolvedStrike: null,
+    replayMode
   };
 
   if (auth.policyProfile === SHIPPING_LOCAL_PROFILE || auth.policyProfile === 'shipping-local') {
@@ -163,9 +182,63 @@ export function createGameSession(config = {}) {
     });
   }
 
+  function appendHistory(entry) {
+    if (suppressAutosaveHooks) return;
+    if (!entry || typeof entry !== 'object') return;
+    authorityHistory.push({
+      ...entry,
+      atStateVersion: auth.stateVersion,
+      t: Date.now()
+    });
+    if (authorityHistory.length > 400) {
+      authorityHistory.splice(0, authorityHistory.length - 400);
+    }
+  }
+
+  function applyAuthorityRestore(blob) {
+    const a = blob;
+    auth.lifecycle = a.lifecycle;
+    auth.stateVersion = Number(a.stateVersion) || 0;
+    auth.discipline = a.discipline || auth.discipline;
+    auth.players = normalizePlayers(a.players || auth.players);
+    auth.matchFormat = normalizeMatchFormat(a.matchFormat || auth.matchFormat);
+    auth.boundaries.match = describeMatchFormat(auth.matchFormat);
+    auth.match = structuredCloneSafe(a.match);
+    auth.match.matchFormat = auth.matchFormat;
+    auth.table = structuredCloneSafe(a.table);
+    auth.rules = structuredCloneSafe(a.rules);
+    auth.pendingShotIntent = a.pendingShotIntent
+      ? structuredCloneSafe(a.pendingShotIntent)
+      : null;
+    auth.lastResolvedStrike = a.lastResolvedStrike
+      ? structuredCloneSafe(a.lastResolvedStrike)
+      : null;
+    auth.lastPhysicalResult = a.lastPhysicalResult
+      ? structuredCloneSafe(a.lastPhysicalResult)
+      : null;
+    auth.activeFlight = null;
+    auth.settlementHandoff = null;
+    matchSeq = Number(a.match?.matchSeq) || matchSeq;
+    const ids = a.identitySets || {};
+    settledShotIds.clear();
+    (ids.settledShotIds || []).forEach((id) => settledShotIds.add(id));
+    resolvedDecisionIds.clear();
+    (ids.resolvedDecisionIds || []).forEach((id) => resolvedDecisionIds.add(id));
+    completedGameIds.clear();
+    (ids.completedGameIds || []).forEach((id) => completedGameIds.add(id));
+    completedMatchIds.clear();
+    (ids.completedMatchIds || []).forEach((id) => completedMatchIds.add(id));
+  }
+
+  if (restore) {
+    applyAuthorityRestore(restore);
+  }
+
   bus.emit(SESSION_EVENT_TYPES.SESSION_CREATED, {
     sessionId: auth.sessionId,
-    discipline
+    discipline,
+    restored: Boolean(restore),
+    replayMode
   });
 
   function getSnapshot() {
@@ -739,6 +812,11 @@ export function createGameSession(config = {}) {
       tableHashBefore: preShotContext.tableHash,
       seedRef: auth.lastResolvedStrike.seedRef
     });
+    appendHistory({
+      type: 'shot-began',
+      shotId,
+      resolvedStrike: structuredCloneSafe(auth.lastResolvedStrike)
+    });
     bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, { kind: 'shot-began', shotId });
     return { ok: true, events: ['shot-began'], shotId, resolvedStrike: auth.lastResolvedStrike };
   }
@@ -884,6 +962,12 @@ export function createGameSession(config = {}) {
         option: payload?.option ?? null,
         gameId: auth.match.gameId,
         outcomeTypes: (prepared.proposal.outcomes || []).map((o) => o.type)
+      });
+      appendHistory({
+        type: 'decision-resolved',
+        decisionId,
+        option: payload?.option ?? null,
+        gameId: auth.match.gameId
       });
       bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, {
         kind: 'decision',
@@ -1284,6 +1368,15 @@ export function createGameSession(config = {}) {
       gameTerminal: terminal ? structuredCloneSafe(terminal) : null,
       rulesSnapshot: structuredCloneSafe(auth.rules)
     });
+    appendHistory({
+      type: 'settlement-committed',
+      shotId: proposal.shotId,
+      gameId: auth.match.gameId,
+      tableHash: auth.lastPhysicalResult?.tableHash ?? null,
+      lifecycle: auth.lifecycle,
+      shooter: auth.rules?.shooter ?? null,
+      wins: structuredCloneSafe(auth.match?.wins)
+    });
     bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, {
       kind: 'settlement',
       shotId: proposal.shotId
@@ -1388,6 +1481,9 @@ export function createGameSession(config = {}) {
       policyProfile: auth.policyProfile,
       discipline: auth.discipline
     }),
+    /** Phase 6 — in-memory authority history (bounded). */
+    getAuthorityHistory: () => authorityHistory.map((e) => structuredCloneSafe(e)),
+    isReplaySession: () => Boolean(auth.replayMode),
     subscribe: bus.subscribe,
     /** Physics scheduling (server/local) — not player command envelopes */
     stepPhysicsFrame,
@@ -1448,6 +1544,14 @@ export function createGameSession(config = {}) {
       getActiveFlight: () => (auth.activeFlight
         ? { shotId: auth.activeFlight.shotId, frameIndex: auth.activeFlight.frameIndex }
         : null),
+      exportIdentitySets: () => ({
+        settledShotIds: [...settledShotIds],
+        resolvedDecisionIds: [...resolvedDecisionIds],
+        completedGameIds: [...completedGameIds],
+        completedMatchIds: [...completedMatchIds]
+      }),
+      exportMatchAuthority: () => structuredCloneSafe(auth.match),
+      appendHistory,
       /** Test-only: patch cue BIH / placementCommitted without a player command. */
       patchCueBall: (patch = {}) => {
         auth.table = {
@@ -1459,6 +1563,15 @@ export function createGameSession(config = {}) {
         };
         bumpVersion();
         return getSnapshot();
+      },
+      /** Replay-only: replace physical table for recorded-strike preview (no settle). */
+      replaceTableForReplay: (table) => {
+        if (!auth.replayMode) {
+          return { ok: false, reason: 'not-replay-session' };
+        }
+        auth.table = clonePhysicalTable(table);
+        bumpVersion();
+        return { ok: true, snapshot: getSnapshot() };
       }
     }
   };

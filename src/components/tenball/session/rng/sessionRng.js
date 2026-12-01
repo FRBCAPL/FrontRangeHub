@@ -82,9 +82,13 @@ export function deriveStreamSeed(matchSeed, streamId) {
 
 /**
  * @param {string|number} matchSeed
+ * @param {{ drawCounts?: Record<string, number> }} [opts] resume prior draw positions (Phase 6)
  */
-export function createSessionRngBundle(matchSeed) {
+export function createSessionRngBundle(matchSeed, opts = {}) {
   const seed = normalizeMatchSeed(matchSeed);
+  const resumeCounts = opts.drawCounts && typeof opts.drawCounts === 'object'
+    ? opts.drawCounts
+    : {};
   /** @type {Record<string, () => number>} */
   const streams = {};
   /** @type {Record<string, number>} */
@@ -93,6 +97,11 @@ export function createSessionRngBundle(matchSeed) {
     const id = STREAM_IDS[i];
     const raw = mulberry32(deriveStreamSeed(seed, id));
     drawCounts[id] = 0;
+    const advance = Math.max(0, Math.floor(Number(resumeCounts[id]) || 0));
+    for (let n = 0; n < advance; n += 1) {
+      raw();
+      drawCounts[id] += 1;
+    }
     streams[id] = () => {
       drawCounts[id] += 1;
       return raw();

@@ -258,6 +258,12 @@ const SimplePoolGame = ({
   sessionMountKey = null,
   /** Phase 5 — authoritative match seed (shared with coin-flip match stream). */
   matchSeed = null,
+  /** Phase 6 — resume from local authority checkpoint (skips coin flip / START_MATCH). */
+  resumeCheckpoint = null,
+  /** Phase 6 — isolated replay session (no AI / no autosave). */
+  replayMode = false,
+  /** Phase 6 — presentation metadata for autosave. */
+  getPresentationMeta = null,
   /** Admin-only HUD badge so operators can tell engines apart. */
   showEngineBadge = false
 }) => {
@@ -436,6 +442,9 @@ const SimplePoolGame = ({
     matchFormat: match,
     breakerSeat: initialBreaker === 2 ? 2 : 1,
     matchSeed,
+    resumeCheckpoint,
+    replayMode,
+    getPresentationMeta,
     names: {
       1: (playerNames[1] || '').trim() || 'Player 1',
       2: vsComputer ? 'Computer' : ((playerNames[2] || '').trim() || 'Player 2')

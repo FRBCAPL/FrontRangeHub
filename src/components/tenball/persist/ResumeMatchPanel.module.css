@@ -1,0 +1,96 @@
+.panel {
+  width: min(920px, 100%);
+  margin: 0 auto 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.card,
+.cardMuted {
+  border: 1px solid rgba(255, 214, 74, 0.45);
+  border-radius: 12px;
+  padding: 1rem 1.15rem;
+  background: rgba(8, 16, 28, 0.88);
+  color: #f5f7fa;
+}
+
+.cardMuted {
+  border-color: rgba(120, 160, 220, 0.35);
+}
+
+.kicker {
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #ffd54a;
+  margin-bottom: 0.35rem;
+}
+
+.meta {
+  font-size: 0.95rem;
+  opacity: 0.9;
+  margin-bottom: 0.75rem;
+}
+
+.scoreRow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 0.9rem;
+}
+
+.scoreBlock {
+  text-align: center;
+}
+
+.scoreValue {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.scoreName {
+  margin-top: 0.25rem;
+  opacity: 0.85;
+  font-size: 0.9rem;
+}
+
+.scoreMid {
+  font-size: 0.8rem;
+  opacity: 0.7;
+  text-align: center;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.primary,
+.secondary {
+  border-radius: 8px;
+  padding: 0.55rem 0.95rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.primary {
+  border: 1px solid #1e88e5;
+  background: #1e88e5;
+  color: #fff;
+}
+
+.secondary {
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: transparent;
+  color: #f5f7fa;
+}
+
+@media (max-width: 640px) {
+  .scoreValue {
+    font-size: 1.55rem;
+  }
+}

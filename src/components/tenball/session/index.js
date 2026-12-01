@@ -121,3 +121,29 @@ export {
   reproducePhysicalShot,
   SHOT_EXECUTION_VERSION
 } from './shotExecution.js';
+
+/**
+ * Phase 6 — serialization / restore / isolated replay
+ */
+export {
+  SESSION_SNAPSHOT_VERSION,
+  exportAuthorityCheckpoint,
+  validateAuthorityCheckpoint,
+  summarizeCheckpoint,
+  createSessionFromCheckpoint,
+  attachAutosave,
+  createIsolatedReplaySession,
+  verifyCheckpointHistoryPhysically,
+  previewRecordedStrikeOnReplaySession,
+  loadActiveMatchSave,
+  peekActiveMatchSummary,
+  saveActiveMatch,
+  autosaveActiveMatch,
+  clearActiveMatchSave,
+  loadReplayMatchSave,
+  peekReplayMatchSummary,
+  saveReplayMatch,
+  clearReplayMatchSave,
+  describeLocalPersistSupport,
+  isStableLifecycle
+} from './persist/index.js';

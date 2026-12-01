@@ -20,6 +20,14 @@ import {
   createSessionRngBundle,
   freshMatchSeed
 } from './tenball/session/rng/sessionRng.js';
+import {
+  peekActiveMatchSummary,
+  loadActiveMatchSave,
+  clearActiveMatchSave,
+  peekReplayMatchSummary,
+  loadReplayMatchSave
+} from './tenball/session/persist/index.js';
+import ResumeMatchPanel from './tenball/persist/ResumeMatchPanel.jsx';
 import styles from './tenball/TenBallTutorial.module.css';
 
 function sessionMountKeyFor(gameKey) {
@@ -53,8 +61,26 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   /** Phase 5 — one seed per flip/match; coin flip + session share derived streams. */
   const [matchSeed, setMatchSeed] = useState(() => freshMatchSeed());
   const matchRng = useMemo(() => createSessionRngBundle(matchSeed), [matchSeed]);
+  /** Phase 6 — resume / isolated replay. */
+  const [resumeCheckpoint, setResumeCheckpoint] = useState(null);
+  const [replayMode, setReplayMode] = useState(false);
+  const [saveSummaries, setSaveSummaries] = useState(() => ({
+    active: peekActiveMatchSummary(),
+    replay: peekReplayMatchSummary()
+  }));
   const pendingMatchStartRef = useRef(false);
   pendingMatchStartRef.current = pendingMatchStart;
+
+  const refreshSaveSummaries = useCallback(() => {
+    setSaveSummaries({
+      active: peekActiveMatchSummary(),
+      replay: peekReplayMatchSummary()
+    });
+  }, []);
+
+  useEffect(() => {
+    if (currentMode === 'menu') refreshSaveSummaries();
+  }, [currentMode, refreshSaveSummaries]);
 
   const openCoinFlip = useCallback(() => {
     setMatchSeed(freshMatchSeed());
@@ -82,29 +108,123 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   });
 
   const handleGameModeSelect = (mode) => {
+    const startFresh = () => {
+      setResumeCheckpoint(null);
+      setReplayMode(false);
+      const existing = peekActiveMatchSummary();
+      if (existing?.ok) {
+        const replace = window.confirm(
+          'You already have an unfinished saved match. Start a new match and replace that save?'
+        );
+        if (!replace) return false;
+        clearActiveMatchSave();
+        refreshSaveSummaries();
+      }
+      return true;
+    };
+
     if (mode === 'tutorial' || mode === 'play') {
+      if (!startFresh()) return;
       setGameType(GAME_TEN);
       setLessonOn(mode === 'tutorial');
       setSetupOpen(true);
       return;
     }
     if (mode === 'nine-tutorial' || mode === 'nine-play') {
+      if (!startFresh()) return;
       setGameType(GAME_NINE);
       setLessonOn(mode === 'nine-tutorial');
       setSetupOpen(true);
       return;
     }
     if (mode === 'eight-tutorial' || mode === 'eight-play') {
+      if (!startFresh()) return;
       setGameType(GAME_EIGHT);
       setLessonOn(mode === 'eight-tutorial');
       setSetupOpen(true);
       return;
     }
     if (mode === 'onepocket-tutorial' || mode === 'onepocket-play') {
+      if (!startFresh()) return;
       setGameType(GAME_ONE_POCKET);
       setLessonOn(mode === 'onepocket-tutorial');
       setSetupOpen(true);
     }
+  };
+
+  const continueSavedMatch = () => {
+    const loaded = loadActiveMatchSave();
+    if (!loaded.ok) {
+      window.alert(
+        loaded.reason === 'storage-unavailable'
+          ? 'Browser storage is unavailable, so the saved match cannot be opened.'
+          : 'The saved match could not be loaded. It may be corrupt or from an incompatible version.'
+      );
+      if (loaded.discardSuggested) clearActiveMatchSave();
+      refreshSaveSummaries();
+      return;
+    }
+    const cp = loaded.checkpoint;
+    const a = cp.authority;
+    const p = cp.presentation || {};
+    releaseSessionMount(sessionMountKeyFor(gameKey));
+    setResumeCheckpoint(cp);
+    setReplayMode(false);
+    setMatchSeed(a.matchSeed);
+    setGameType(a.discipline || GAME_TEN);
+    setVsComputer(p.vsComputer != null ? Boolean(p.vsComputer) : true);
+    setPlayerNames(p.playerNames || { 1: '', 2: '' });
+    setMatch(a.matchFormat || DEFAULT_MATCH);
+    setLessonOn(Boolean(p.lessonOn));
+    setOpeningBreaker(a.match?.lastBreaker || a.rules?.shooter || 1);
+    setGameState((prev) => ({
+      ...prev,
+      player1Score: Number(a.match?.wins?.[1]) || 0,
+      player2Score: Number(a.match?.wins?.[2]) || 0,
+      currentPlayer: a.rules?.shooter || 1,
+      gamePhase: a.rules?.phase || 'play'
+    }));
+    setGameKey((k) => k + 1);
+    setCurrentMode(p.lessonOn ? 'tutorial' : 'game');
+    setShowRules(false);
+  };
+
+  const discardSavedMatch = () => {
+    if (!window.confirm('Discard the unfinished saved match?')) return;
+    clearActiveMatchSave();
+    refreshSaveSummaries();
+  };
+
+  const replayLastMatch = () => {
+    const loaded = loadReplayMatchSave();
+    if (!loaded.ok) {
+      window.alert('No completed match is available to replay.');
+      refreshSaveSummaries();
+      return;
+    }
+    const cp = loaded.checkpoint;
+    const a = cp.authority;
+    const p = cp.presentation || {};
+    releaseSessionMount(sessionMountKeyFor(gameKey));
+    setResumeCheckpoint(cp);
+    setReplayMode(true);
+    setMatchSeed(a.matchSeed);
+    setGameType(a.discipline || GAME_TEN);
+    setVsComputer(p.vsComputer != null ? Boolean(p.vsComputer) : true);
+    setPlayerNames(p.playerNames || { 1: '', 2: '' });
+    setMatch(a.matchFormat || DEFAULT_MATCH);
+    setOpeningBreaker(a.match?.lastBreaker || 1);
+    setGameState((prev) => ({
+      ...prev,
+      player1Score: Number(a.match?.wins?.[1]) || 0,
+      player2Score: Number(a.match?.wins?.[2]) || 0,
+      currentPlayer: a.rules?.shooter || 1,
+      gamePhase: a.rules?.phase || 'play'
+    }));
+    setGameKey((k) => k + 1);
+    setCurrentMode('game');
+    setShowRules(false);
+    setLessonOn(false);
   };
 
   const confirmSetup = ({ names, vsComputer: computer, match: nextMatch }) => {
@@ -238,11 +358,20 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
     switch (currentMode) {
       case 'menu':
         return (
-          <GameModeSelector
-            onModeSelect={handleGameModeSelect}
-            fromLogin={fromLogin}
-            canAdmin={canAdmin}
-          />
+          <>
+            <ResumeMatchPanel
+              activeSummary={saveSummaries.active}
+              replaySummary={saveSummaries.replay}
+              onContinue={continueSavedMatch}
+              onDiscardActive={discardSavedMatch}
+              onReplay={replayLastMatch}
+            />
+            <GameModeSelector
+              onModeSelect={handleGameModeSelect}
+              fromLogin={fromLogin}
+              canAdmin={canAdmin}
+            />
+          </>
         );
 
       case 'tutorial':
@@ -256,6 +385,13 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
               sessionEngine
               sessionMountKey={sessionMountKeyFor(gameKey)}
               matchSeed={matchSeed}
+              resumeCheckpoint={resumeCheckpoint}
+              replayMode={replayMode}
+              getPresentationMeta={() => ({
+                playerNames,
+                vsComputer,
+                lessonOn
+              })}
               showEngineBadge={Boolean(canAdmin)}
               onMatchWins={handleMatchWins}
               playerNames={playerNames}
@@ -278,11 +414,14 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
               }}
               onLeaveMatch={() => {
                 releaseSessionMount(sessionMountKeyFor(gameKey));
+                setResumeCheckpoint(null);
+                setReplayMode(false);
                 setCurrentMode('menu');
                 setShowRules(false);
                 setSetupOpen(false);
                 setFlipOpen(false);
                 setPendingMatchStart(false);
+                refreshSaveSummaries();
               }}
               menuSlot={gameMenuSlot}
             />
@@ -291,10 +430,19 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
 
       default:
         return (
-          <GameModeSelector
-            onModeSelect={handleGameModeSelect}
-            canAdmin={canAdmin}
-          />
+          <>
+            <ResumeMatchPanel
+              activeSummary={saveSummaries.active}
+              replaySummary={saveSummaries.replay}
+              onContinue={continueSavedMatch}
+              onDiscardActive={discardSavedMatch}
+              onReplay={replayLastMatch}
+            />
+            <GameModeSelector
+              onModeSelect={handleGameModeSelect}
+              canAdmin={canAdmin}
+            />
+          </>
         );
     }
   };

@@ -1,9 +1,10 @@
 # Phase 6 Proposal — Serialization, Restoration and Replay
 
-**Status:** Proposal only — **do not implement until explicitly approved**  
+**Status:** **Implemented** — see `PHASE6_REPORT.md` (authorized 2026-12-01)  
 **Prerequisite:** Phase 5 Accepted (`PHASE5_REPORT.md`)  
 **Preserve:** current gameplay / physics / rules / AI / controls / coaching; Phase 5 reproducibility tuple + seeds  
-**Out of scope:** Multiplayer networking · Straight Pool · ranked / economy · physics retune · redesign
+**Out of scope:** Multiplayer networking · Straight Pool · ranked / economy · physics retune · redesign  
+**Phase 7:** Not authorized — stop after Phase 6
 
 ---
 
@@ -41,10 +42,12 @@ Phase 6 is product-facing (save / resume / replay) built on Phase 4–5 authorit
 - Append-only log of authoritative inputs (intents / resolved strikes / decisions / match commands) sufficient for replay.
 - Distinguish **checkpoint snapshot** (fast resume) from **event log** (replay / audit).
 
-### 6.5 Replay from recorded inputs
+### 6.5 Replay from recorded inputs (isolated session)
 - Headless (and optionally presentation-driven) replay: start from seed + initial state, re-apply recorded resolved strikes / decisions.
+- **Replay must never mutate the active live match.** Run replay in a separate, disposable GameSession (or equivalent isolated authority instance) loaded from history / checkpoint — not by rewinding the live session in place.
 - Physical shot replay uses recorded resolved strike (Phase 5) — no meter / AI / policy re-roll.
 - Full gameplay replay also requires rules + match progression from the log.
+- After replay ends, discard or park the replay session; the live match continues from its own authority unchanged.
 
 ### 6.6 Compatibility and failure handling
 - Reject or migrate incompatible `SESSION_SNAPSHOT_VERSION` / reproducibility tuple mismatches.

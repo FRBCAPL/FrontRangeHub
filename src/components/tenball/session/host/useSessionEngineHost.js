@@ -36,16 +36,35 @@ export function useSessionEngineHost({
   matchSeed = null,
   names,
   setGameState,
-  getPresentationHost
+  getPresentationHost,
+  resumeCheckpoint = null,
+  replayMode = false,
+  getPresentationMeta = null
 }) {
   const runtimeRef = useRef(null);
   const hostRef = useRef(getPresentationHost);
   const namesRef = useRef(names);
   const matchFormatRef = useRef(matchFormat);
-  const configRef = useRef({ discipline, vsComputer, breakerSeat, matchSeed });
+  const presentationMetaRef = useRef(getPresentationMeta);
+  const configRef = useRef({
+    discipline,
+    vsComputer,
+    breakerSeat,
+    matchSeed,
+    resumeCheckpoint,
+    replayMode
+  });
   namesRef.current = names;
   matchFormatRef.current = matchFormat;
-  configRef.current = { discipline, vsComputer, breakerSeat, matchSeed };
+  presentationMetaRef.current = getPresentationMeta;
+  configRef.current = {
+    discipline,
+    vsComputer,
+    breakerSeat,
+    matchSeed,
+    resumeCheckpoint,
+    replayMode
+  };
 
   useEffect(() => {
     hostRef.current = getPresentationHost;
@@ -157,18 +176,36 @@ export function useSessionEngineHost({
     let runtime;
     let created = true;
 
+    const runtimeArgs = {
+      discipline: cfg.discipline,
+      vsComputer: cfg.vsComputer,
+      matchFormat: matchFormatRef.current,
+      breakerSeat: cfg.breakerSeat,
+      matchSeed: cfg.matchSeed,
+      names: namesRef.current || {},
+      autoStartMatch: !cfg.resumeCheckpoint,
+      resumeCheckpoint: cfg.resumeCheckpoint || null,
+      replayMode: Boolean(cfg.replayMode),
+      getPresentation: () => {
+        if (typeof presentationMetaRef.current === 'function') {
+          try {
+            return presentationMetaRef.current() || {};
+          } catch {
+            return {};
+          }
+        }
+        return {
+          playerNames: namesRef.current || {},
+          vsComputer: Boolean(cfg.vsComputer)
+        };
+      },
+      enableAutosave: !cfg.replayMode
+    };
+
     if (mountKey) {
       const acquired = acquireSessionMount(mountKey, () => {
         resetLegacyAuthorityHits();
-        return createSessionMatchRuntime({
-          discipline: cfg.discipline,
-          vsComputer: cfg.vsComputer,
-          matchFormat: matchFormatRef.current,
-          breakerSeat: cfg.breakerSeat,
-          matchSeed: cfg.matchSeed,
-          names: namesRef.current || {},
-          autoStartMatch: true
-        });
+        return createSessionMatchRuntime(runtimeArgs);
       });
       runtime = acquired.runtime;
       created = acquired.created;
@@ -177,15 +214,7 @@ export function useSessionEngineHost({
       }
     } else {
       resetLegacyAuthorityHits();
-      runtime = createSessionMatchRuntime({
-        discipline: cfg.discipline,
-        vsComputer: cfg.vsComputer,
-        matchFormat: matchFormatRef.current,
-        breakerSeat: cfg.breakerSeat,
-        matchSeed: cfg.matchSeed,
-        names: namesRef.current || {},
-        autoStartMatch: true
-      });
+      runtime = createSessionMatchRuntime(runtimeArgs);
     }
 
     bindHandlers(runtime);

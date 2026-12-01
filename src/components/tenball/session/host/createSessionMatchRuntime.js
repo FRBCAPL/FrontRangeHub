@@ -10,6 +10,8 @@ import {
 import { createPresentationBridge } from '../bridge/index.js';
 import { SHIPPING_LOCAL_PROFILE } from '../shotPolicyBoundary.js';
 import { COMMAND_TYPES, createCommandEnvelope, SESSION_LIFECYCLE } from '../contracts.js';
+import { attachAutosave } from '../persist/attachAutosave.js';
+import { createSessionFromCheckpoint } from '../persist/hydrateSession.js';
 
 export const SESSION_MATCH_RUNTIME_VERSION = '4f.3';
 export const SESSION_MATCH_REGISTRY_VERSION = '4f.3';
@@ -85,28 +87,53 @@ export function createSessionMatchRuntime({
   onRender = null,
   onPresentation = null,
   autoStartMatch = true,
-  thinkDelayMs = 700
+  thinkDelayMs = 700,
+  /** Phase 6 — restore from validated checkpoint (skips START_MATCH). */
+  resumeCheckpoint = null,
+  /** Phase 6 — isolated replay session (no AI autoplay, no autosave). */
+  replayMode = false,
+  /** Presentation metadata for autosave (names / vsComputer / lessonOn). */
+  getPresentation = null,
+  enableAutosave = true
 } = {}) {
-  if (!discipline) throw new Error('createSessionMatchRuntime requires discipline');
+  if (!discipline && !resumeCheckpoint) {
+    throw new Error('createSessionMatchRuntime requires discipline');
+  }
 
   const players = [
     { id: 'p1', seat: 1, controller: 'human' },
     { id: 'p2', seat: 2, controller: vsComputer ? 'computer' : 'human' }
   ];
 
-  const session = createLocalPlaySession({
-    discipline,
-    players,
-    matchFormat: matchFormat || undefined,
-    policyProfile: SHIPPING_LOCAL_PROFILE,
-    ...(matchSeed != null ? { matchSeed } : {})
-  });
+  let session;
+  let restoredPresentation = null;
+  if (resumeCheckpoint) {
+    const hydrated = createSessionFromCheckpoint(resumeCheckpoint, {
+      replayMode: replayMode === true
+    });
+    if (!hydrated.ok) {
+      throw new Error(`resume-failed:${hydrated.reason || 'invalid-checkpoint'}`);
+    }
+    session = hydrated.session;
+    restoredPresentation = hydrated.presentation;
+    discipline = session.getSnapshot().discipline;
+  } else {
+    session = createLocalPlaySession({
+      discipline,
+      players,
+      matchFormat: matchFormat || undefined,
+      policyProfile: SHIPPING_LOCAL_PROFILE,
+      ...(matchSeed != null ? { matchSeed } : {}),
+      ...(replayMode ? { replayMode: true, suppressHistory: true } : {})
+    });
+  }
 
   const human = createHumanLocalAdapter({ session, playerId: 'p1', seat: 1 });
   const human2 = vsComputer
     ? null
     : createHumanLocalAdapter({ session, playerId: 'p2', seat: 2 });
-  const ai = vsComputer
+  // Never arm live AI during isolated replay.
+  const ai = (!replayMode && vsComputer)
     ? createAiPlayerAdapter({
       session,
       playerId: 'p2',
@@ -136,11 +163,27 @@ export function createSessionMatchRuntime({
     });
   }
 
-  let started = false;
+  let started = Boolean(resumeCheckpoint);
   let disposed = false;
+  const autosave = (!replayMode && enableAutosave !== false)
+    ? attachAutosave({
+      session,
+      getPresentation: typeof getPresentation === 'function'
+        ? getPresentation
+        : () => ({
+          playerNames: names,
+          vsComputer: Boolean(vsComputer),
+          ...(restoredPresentation || {})
+        }),
+      enabled: true
+    })
+    : null;
 
   function startMatch(seat = breakerSeat) {
     if (disposed) return { ok: false, reason: 'disposed' };
+    if (resumeCheckpoint) {
+      return { ok: true, already: true, restored: true, lifecycle: session.getLifecycle() };
+    }
     const snap = session.getSnapshot();
     if (snap.lifecycle !== SESSION_LIFECYCLE.READY
       && snap.lifecycle !== SESSION_LIFECYCLE.CLOSED
@@ -161,11 +204,17 @@ export function createSessionMatchRuntime({
     if (r.ok && ai && typeof ai.setAutoPlay === 'function') {
       ai.setAutoPlay(true);
     }
+    if (r.ok) {
+      try { autosave?.forceSave?.(); } catch { /* isolate */ }
+    }
     return r;
   }
 
-  if (autoStartMatch) {
+  if (autoStartMatch && !resumeCheckpoint) {
     startMatch(breakerSeat);
+  } else if (resumeCheckpoint && ai && typeof ai.setAutoPlay === 'function') {
+    // Safe re-arm after restore — AI waits on presentation gate / turn checks.
+    ai.setAutoPlay(true);
   }
 
   function humanForSeat(seat) {
@@ -207,6 +256,9 @@ export function createSessionMatchRuntime({
       if (ai && typeof ai.cancelPending === 'function') ai.cancelPending();
     } catch { /* ignore */ }
     try {
+      autosave?.dispose?.();
+    } catch { /* ignore */ }
+    try {
       bridge.dispose();
     } catch { /* ignore */ }
     try {
@@ -229,6 +281,10 @@ export function createSessionMatchRuntime({
     human2,
     ai,
     bridge,
+    autosave,
+    resumeCheckpoint: Boolean(resumeCheckpoint),
+    replayMode: Boolean(replayMode),
+    restoredPresentation,
     startMatch,
     humanForSeat,
     attachPresentation,
