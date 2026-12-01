@@ -91,7 +91,7 @@ Storage I/O remains **outside** GameSession authority.
 | --- | --- | --- |
 | FrontEnd | Tag `play-pool-arch-phase6-start` | `a578e2e81` |
 | FrontEnd | Tag `play-pool-arch-phase6-accepted` | 8dfc5276b |
-| Root | Phase 6 close (`FrontEnd` bump) | pending-root |
+| Root | Phase 6 close (`FrontEnd` bump) | be9109c69 |
 
 ---
 
