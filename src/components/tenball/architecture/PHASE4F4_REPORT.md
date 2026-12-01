@@ -278,9 +278,9 @@ No default-on · no legacy host deletion · no mid-match engine switch · no dua
 
 - Tag `play-pool-arch-phase4f3` → `937379f271f86450783a94940ac3a8071381af56` (**unchanged**)  
 - Tag `play-pool-arch-phase4f2-accepted` → `1a9201c776982af5135b96c1f072fc797e1ccb19` (**unchanged**)  
+- FrontEnd this checkpoint: `ee05969dc` — `test(play-pool): 4F.4 render-correctness suite + latch/report update`  
 - FrontEnd perf fix: `004f8f16a` — docs `d37baaa2c`  
-- Root prior: `4c72468f` → FrontEnd `d37baaa2c`  
-- This pass (render suite + report): recorded in follow-up commits  
+- Root prior: `4c72468f` → FrontEnd `d37baaa2c`
 
 ---
 
