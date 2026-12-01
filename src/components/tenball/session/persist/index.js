@@ -36,3 +36,5 @@ export {
   verifyCheckpointHistoryPhysically,
   previewRecordedStrikeOnReplaySession
 } from './replaySession.js';
+
+export { createShotReplayPlayer } from './shotReplayPlayer.js';

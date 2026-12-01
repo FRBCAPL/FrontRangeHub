@@ -229,6 +229,7 @@ import {
 import { useSessionEngineHost } from './session/host/useSessionEngineHost.js';
 import SessionEngineBadge from './session/host/SessionEngineBadge.jsx';
 import { mapPendingDecisionToHostFlags } from './session/host/syncHostViewFromSession.js';
+import ReplayControls from './persist/ReplayControls.jsx';
 
 function lowestBallOnTable(balls) {
   const visible = (balls || []).filter((ball) => ball.visible && !ball.pocketed && typeof ball.id === 'number');
@@ -3121,6 +3122,31 @@ const SimplePoolGame = ({
         engineMode="session"
         visible={Boolean(showEngineBadge)}
       />
+      {replayMode && (
+        <ReplayControls
+          getRuntime={() => sessionRuntimeRef.current}
+          onHud={({ balls, cueBall, wins, shooter }) => {
+            setGameState((prev) => ({
+              ...prev,
+              balls: Array.isArray(balls) ? balls.map((b) => ({ ...b })) : prev.balls,
+              cueBall: cueBall
+                ? {
+                  ...(prev.cueBall || {}),
+                  ...cueBall,
+                  vx: 0,
+                  vy: 0,
+                  isMoving: false
+                }
+                : prev.cueBall,
+              currentPlayer: shooter || prev.currentPlayer,
+              isAnimating: false
+            }));
+            if (wins && typeof onMatchWins === 'function') {
+              try { onMatchWins(wins); } catch { /* isolate */ }
+            }
+          }}
+        />
+      )}
       {/* Aiming Instructions moved above the table */}
       <div className={styles.aimingInstructions}>
         <div className={styles.instructions}>

@@ -12,6 +12,7 @@ import { SHIPPING_LOCAL_PROFILE } from '../shotPolicyBoundary.js';
 import { COMMAND_TYPES, createCommandEnvelope, SESSION_LIFECYCLE } from '../contracts.js';
 import { attachAutosave } from '../persist/attachAutosave.js';
 import { createSessionFromCheckpoint } from '../persist/hydrateSession.js';
+import { createShotReplayPlayer } from '../persist/shotReplayPlayer.js';
 
 export const SESSION_MATCH_RUNTIME_VERSION = '4f.3';
 export const SESSION_MATCH_REGISTRY_VERSION = '4f.3';
@@ -179,6 +180,14 @@ export function createSessionMatchRuntime({
     })
     : null;
 
+  /** Sequential recorded-shot playback (isolated). Null when no history shots. */
+  const shotReplay = (replayMode && resumeCheckpoint)
+    ? (() => {
+      const player = createShotReplayPlayer(resumeCheckpoint, { session });
+      return player.ok ? player : null;
+    })()
+    : null;
+
   function startMatch(seat = breakerSeat) {
     if (disposed) return { ok: false, reason: 'disposed' };
     if (resumeCheckpoint) {
@@ -282,6 +291,7 @@ export function createSessionMatchRuntime({
     ai,
     bridge,
     autosave,
+    shotReplay,
     resumeCheckpoint: Boolean(resumeCheckpoint),
     replayMode: Boolean(replayMode),
     restoredPresentation,

@@ -1,0 +1,55 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0.5rem auto 0.75rem;
+  padding: 0.55rem 0.8rem;
+  width: min(920px, 100%);
+  border: 1px solid rgba(120, 160, 220, 0.4);
+  border-radius: 10px;
+  background: rgba(8, 16, 28, 0.92);
+  color: #f5f7fa;
+}
+
+.label {
+  font-size: 0.9rem;
+  opacity: 0.95;
+}
+
+.actions {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.btn,
+.btnPrimary {
+  border-radius: 8px;
+  padding: 0.4rem 0.75rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.btn:disabled,
+.btnPrimary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn {
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: transparent;
+  color: #f5f7fa;
+}
+
+.btnPrimary {
+  border: 1px solid #1e88e5;
+  background: #1e88e5;
+  color: #fff;
+}
+
+.msg {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}

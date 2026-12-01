@@ -455,6 +455,13 @@ export function createGameSession(config = {}) {
       const pocketed = applyOpeningPocketChoice(payload.choosePocket);
       if (!pocketed.ok) return pocketed;
     }
+    appendHistory({
+      type: 'start-match',
+      matchId: auth.match.matchId,
+      gameId: auth.match.gameId,
+      breakerSeat: auth.match.lastBreaker,
+      wins: structuredCloneSafe(auth.match.wins)
+    });
     bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, {
       kind: 'start-match',
       matchId: auth.match.matchId

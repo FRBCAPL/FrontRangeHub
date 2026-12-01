@@ -127,6 +127,7 @@ export {
  */
 export {
   SESSION_SNAPSHOT_VERSION,
+  MAX_HISTORY_ENTRIES,
   exportAuthorityCheckpoint,
   validateAuthorityCheckpoint,
   summarizeCheckpoint,
@@ -135,6 +136,7 @@ export {
   createIsolatedReplaySession,
   verifyCheckpointHistoryPhysically,
   previewRecordedStrikeOnReplaySession,
+  createShotReplayPlayer,
   loadActiveMatchSave,
   peekActiveMatchSummary,
   saveActiveMatch,
