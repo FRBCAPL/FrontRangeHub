@@ -27,8 +27,9 @@ export const STRIKE_KIND = Object.freeze({
 /**
  * @param {object} [opts]
  * @param {() => number} [opts.random]  injectable RNG in [0,1); default Math.random
+ * @param {string|null} [opts.seedRef]  match/stream seed ref for reproducibility metadata
  */
-export function createShippingLocalPolicy({ random = Math.random } = {}) {
+export function createShippingLocalPolicy({ random = Math.random, seedRef = null } = {}) {
   if (typeof random !== 'function') {
     throw new Error('createShippingLocalPolicy requires random()');
   }
@@ -146,7 +147,7 @@ export function createShippingLocalPolicy({ random = Math.random } = {}) {
         resolvedPower: ap.strikePower,
         strikeKind: ap.strikeKind,
         randomSamplesUsed: ap.samplesUsed,
-        seedRef: null
+        seedRef: seedRef == null ? null : String(seedRef)
       }
     };
   }

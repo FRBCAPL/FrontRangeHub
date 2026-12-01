@@ -183,6 +183,9 @@ export function createAiPlayerAdapter({
       );
     }
     const targetPocketId = snap.rules?.onePocket?.targets?.[snap.rules?.shooter] || null;
+    const random = typeof session.getRngStream === 'function'
+      ? session.getRngStream('ai')
+      : Math.random;
     return {
       cue,
       balls,
@@ -191,7 +194,8 @@ export function createAiPlayerAdapter({
       isBreakShot: isBreak,
       pushOutAvailable: Boolean(snap.rules?.pushOut?.available),
       legalBallIds,
-      targetPocketId
+      targetPocketId,
+      random
     };
   }
 

@@ -6,8 +6,15 @@ const seatName = (seat, name1, name2, vsComputer) => {
   return vsComputer ? 'Computer' : (name2?.trim() || 'Player 2');
 };
 
-/** Unbiased heads/tails (crypto when available). */
-function fairCoinSide() {
+/**
+ * Unbiased heads/tails.
+ * When `random` is supplied (match RNG stream), use it for authoritative reproducibility.
+ * Otherwise crypto / Math.random for standalone presentation.
+ */
+function fairCoinSide(random) {
+  if (typeof random === 'function') {
+    return random() < 0.5 ? 'heads' : 'tails';
+  }
   if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
     const buf = new Uint8Array(1);
     crypto.getRandomValues(buf);
@@ -17,11 +24,11 @@ function fairCoinSide() {
 }
 
 /** Unbiased 50/50 seat pick. */
-function fairSeat() {
-  return fairCoinSide() === 'heads' ? 1 : 2;
+function fairSeat(random) {
+  return fairCoinSide(random) === 'heads' ? 1 : 2;
 }
 
-const CoinFlipBreak = ({ name1, name2, vsComputer, onDone }) => {
+const CoinFlipBreak = ({ name1, name2, vsComputer, onDone, random = null }) => {
   const [phase, setPhase] = useState('call'); // call | flipping | choose | done
   const [call, setCall] = useState(null);
   const [result, setResult] = useState(null);
@@ -57,7 +64,7 @@ const CoinFlipBreak = ({ name1, name2, vsComputer, onDone }) => {
     if (phase !== 'call') return;
     setCall(chosen);
     setPhase('flipping');
-    const land = fairCoinSide();
+    const land = fairCoinSide(random);
     // Force a fresh animation element even if the same side lands twice in a row.
     setSpinKey((k) => k + 1);
     setSpinClass(land === 'heads' ? styles.spinHeads : styles.spinTails);
@@ -69,7 +76,7 @@ const CoinFlipBreak = ({ name1, name2, vsComputer, onDone }) => {
       setFlipWinner(winner);
       if (vsComputer && winner === 2) {
         // Fair choice — previous 75% self-break felt stacked after a lost toss.
-        const breaker = fairSeat();
+        const breaker = fairSeat(random);
         setPhase('choose');
         later(() => finish(breaker), 700);
         return;

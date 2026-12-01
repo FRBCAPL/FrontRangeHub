@@ -1091,6 +1091,8 @@ describe('Phase 4F.4 — splash presentation gate parity', () => {
   it('AI waits for presentation gate before committing a stroke', async () => {
     const session = createLocalPlaySession({
       discipline: 'nineball',
+      // Fixed seed: outcome must not flake the gate assertion (AI may re-arm if it keeps the table).
+      matchSeed: 'phase4f4-presentation-gate',
       players: [
         { id: 'p1', seat: 1, controller: 'human' },
         { id: 'p2', seat: 2, controller: 'computer' }
@@ -1105,7 +1107,6 @@ describe('Phase 4F.4 — splash presentation gate parity', () => {
       host()
     );
     let gateOpen = false;
-    let began = false;
     const ai = createAiPlayerAdapter({
       session,
       playerId: 'p2',
@@ -1116,23 +1117,27 @@ describe('Phase 4F.4 — splash presentation gate parity', () => {
     });
     ai.setCanAct(() => gateOpen);
     ai.setOnTelegraph(() => {});
-    // Spy BEGIN by wrapping dispatch via play path
-    const orig = ai.playShotNow;
-    void orig;
+    const versionWhileGated = session.getSnapshot().stateVersion;
     ai.setAutoPlay(true);
     await new Promise((r) => setTimeout(r, 80));
     assert.equal(session.getSnapshot().lifecycle, SESSION_LIFECYCLE.RACK_ACTIVE);
     assert.equal(ai.hasPendingSchedule(), true);
+    // Gate closed: AI must not advance authority.
+    assert.equal(session.getSnapshot().stateVersion, versionWhileGated);
     gateOpen = true;
     await new Promise((r) => setTimeout(r, 250));
-    began = session.getSnapshot().lifecycle === SESSION_LIFECYCLE.SHOT_IN_FLIGHT
-      || session.getSnapshot().lifecycle === SESSION_LIFECYCLE.RACK_ACTIVE
-      || session.getSnapshot().lifecycle === SESSION_LIFECYCLE.AWAITING_SETTLEMENT
-      || session.getSnapshot().lifecycle === SESSION_LIFECYCLE.GAME_COMPLETE
-      || session.getSnapshot().lifecycle === SESSION_LIFECYCLE.MATCH_COMPLETE;
-    // After gate opens, AI should leave pure "thinking" state (shot begun or settled).
-    assert.equal(began, true);
-    assert.equal(ai.hasPendingSchedule(), false);
+    const snap = session.getSnapshot();
+    // After gate opens, AI must have committed a stroke (or finished settlement).
+    // Do not assert hasPendingSchedule()===false: keep-table legitimately re-arms think.
+    assert.ok(
+      snap.stateVersion > versionWhileGated
+        || Boolean(session.getLastResolvedStrike?.())
+        || snap.lifecycle === SESSION_LIFECYCLE.SHOT_IN_FLIGHT
+        || snap.lifecycle === SESSION_LIFECYCLE.AWAITING_SETTLEMENT
+        || snap.lifecycle === SESSION_LIFECYCLE.GAME_COMPLETE
+        || snap.lifecycle === SESSION_LIFECYCLE.MATCH_COMPLETE,
+      'AI should advance authority once the presentation gate opens'
+    );
     ai.dispose();
   });
 });

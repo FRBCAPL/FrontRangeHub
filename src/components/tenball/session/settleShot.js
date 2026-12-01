@@ -60,7 +60,8 @@ export function prepareAtomicSettlement({
   preShotContext,
   physicsTable,
   shotId,
-  ctxOverrides = null
+  ctxOverrides = null,
+  random = undefined
 }) {
   const timings = {
     rulesEvalMs: 0,
@@ -140,7 +141,8 @@ export function prepareAtomicSettlement({
   const placed = applyTablePlacement({
     table: physicsTable,
     tablePatch: prepared.proposal.tablePatch,
-    discipline
+    discipline,
+    random
   });
   timings.placementMs = performance.now() - tPlace0;
 

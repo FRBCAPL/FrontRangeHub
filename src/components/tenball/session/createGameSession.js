@@ -56,6 +56,12 @@ import {
   buildSimulationFault,
   capturePreShotContext
 } from './shotExecution.js';
+import {
+  createSessionRngBundle,
+  freshMatchSeed,
+  describeReproducibilityTuple,
+  SESSION_RNG_VERSION
+} from './rng/sessionRng.js';
 
 const SHIPPING = new Set(['nineball', 'tenball', 'eightball', 'onepocket']);
 
@@ -88,6 +94,12 @@ export function createGameSession(config = {}) {
 
   const sessionId = config.sessionId || `sess_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
   const matchFormat = normalizeMatchFormat(config.matchFormat);
+  const matchSeed = config.matchSeed != null ? config.matchSeed : freshMatchSeed();
+  const rngBundle = createSessionRngBundle(matchSeed);
+  /** Explicit policyRandom overrides strike stream (tests); otherwise strike stream. */
+  const strikeRandom = typeof config.policyRandom === 'function'
+    ? config.policyRandom
+    : rngBundle.streams.strike;
 
   const auth = {
     sessionId,
@@ -104,6 +116,8 @@ export function createGameSession(config = {}) {
       format: matchFormat,
       breakerSeat: 1
     }),
+    matchSeed: rngBundle.matchSeed,
+    rng: rngBundle,
     recoveryPolicy: {
       /**
        * Restrictive default (Phase 4E): false.
@@ -136,15 +150,17 @@ export function createGameSession(config = {}) {
      * Production cutover (4F.3+) should pass policyProfile: 'shipping-local'.
      */
     policyProfile: config.policyProfile || TEMPORARY_POLICY_PROFILE,
-    /** Trusted construction only — never from player commands (D5). */
-    policyRandom: typeof config.policyRandom === 'function'
-      ? config.policyRandom
-      : Math.random,
-    shippingPolicy: null
+    /** Trusted construction only — never from player commands (D5). Strike stream by default. */
+    policyRandom: strikeRandom,
+    shippingPolicy: null,
+    lastResolvedStrike: null
   };
 
   if (auth.policyProfile === SHIPPING_LOCAL_PROFILE || auth.policyProfile === 'shipping-local') {
-    auth.shippingPolicy = createShippingLocalPolicy({ random: auth.policyRandom });
+    auth.shippingPolicy = createShippingLocalPolicy({
+      random: auth.policyRandom,
+      seedRef: `${rngBundle.matchSeed}:strike`
+    });
   }
 
   bus.emit(SESSION_EVENT_TYPES.SESSION_CREATED, {
@@ -190,7 +206,18 @@ export function createGameSession(config = {}) {
       lastSettleTimings: auth.lastSettleTimings,
       settledShotCount: settledShotIds.size,
       boundaries: auth.boundaries,
-      policyProfile: auth.policyProfile
+      policyProfile: auth.policyProfile,
+      matchSeed: auth.matchSeed,
+      rngVersion: SESSION_RNG_VERSION,
+      reproducibility: describeReproducibilityTuple({
+        matchSeed: auth.matchSeed,
+        policyProfile: auth.policyProfile,
+        discipline: auth.discipline
+      }),
+      lastResolvedStrike: auth.lastResolvedStrike
+        ? structuredCloneSafe(auth.lastResolvedStrike)
+        : null,
+      rngDrawCounts: auth.rng ? { ...auth.rng.drawCounts } : null
     };
     assertSerializable(snap, 'session-snapshot');
     return immutableClone(snap);
@@ -504,7 +531,8 @@ export function createGameSession(config = {}) {
     }
 
     auth.table = createInitialPhysicalTable(discipline, {
-      tableRackGeneration: nextGen
+      tableRackGeneration: nextGen,
+      random: auth.rng?.streams?.rack
     });
     auth.pendingShotIntent = null;
     auth.activeFlight = null;
@@ -685,15 +713,34 @@ export function createGameSession(config = {}) {
     auth.activeFlight = started.flight;
     auth.lastPhysicalResult = null;
     auth.settlementHandoff = null;
+    // Record resolved strike for physical reproduction without re-running policy/AI/meter.
+    auth.lastResolvedStrike = {
+      shotId,
+      matchSeed: auth.matchSeed,
+      seedRef: resolved.strike?.seedRef ?? `${auth.matchSeed}:strike`,
+      tableHashBefore: preShotContext.tableHash,
+      tableBefore: structuredCloneSafe(auth.tableBeforeShot),
+      strike: structuredCloneSafe(resolved.strike),
+      intent: structuredCloneSafe(auth.pendingShotIntent),
+      policyProfile: auth.policyProfile,
+      reproducibility: describeReproducibilityTuple({
+        matchSeed: auth.matchSeed,
+        policyProfile: auth.policyProfile,
+        discipline: auth.discipline
+      })
+    };
     bumpVersion();
     setLifecycle(SESSION_LIFECYCLE.SHOT_IN_FLIGHT);
     bus.emit(SESSION_EVENT_TYPES.SHOT_BEGAN, {
       shotId,
       policyProfile: auth.policyProfile,
-      temporaryPolicy: auth.policyProfile === TEMPORARY_POLICY_PROFILE
+      temporaryPolicy: auth.policyProfile === TEMPORARY_POLICY_PROFILE,
+      resolvedStrike: structuredCloneSafe(resolved.strike),
+      tableHashBefore: preShotContext.tableHash,
+      seedRef: auth.lastResolvedStrike.seedRef
     });
     bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, { kind: 'shot-began', shotId });
-    return { ok: true, events: ['shot-began'], shotId };
+    return { ok: true, events: ['shot-began'], shotId, resolvedStrike: auth.lastResolvedStrike };
   }
 
   function placeCue(payload) {
@@ -802,7 +849,8 @@ export function createGameSession(config = {}) {
           payload
         },
         applyDecision: (state, decision) => rulesMod.applyDecision(state, decision),
-        resolutionId: decisionId
+        resolutionId: decisionId,
+        random: auth.rng?.streams?.rack
       });
       auth.lastDecisionTimings = prepared.timings || null;
       if (!prepared.ok) {
@@ -1027,7 +1075,8 @@ export function createGameSession(config = {}) {
         physical,
         preShotContext,
         physicsTable,
-        shotId
+        shotId,
+        random: auth.rng?.streams?.rack
       });
 
       if (!prepared.ok) {
@@ -1326,6 +1375,19 @@ export function createGameSession(config = {}) {
     getSnapshot,
     /** Lightweight lifecycle read — no clone / serialize walk. */
     getLifecycle: () => auth.lifecycle,
+    getMatchSeed: () => auth.matchSeed,
+    getRngStream: (streamId) => {
+      const fn = auth.rng?.streams?.[streamId];
+      return typeof fn === 'function' ? fn : Math.random;
+    },
+    getLastResolvedStrike: () => (
+      auth.lastResolvedStrike ? structuredCloneSafe(auth.lastResolvedStrike) : null
+    ),
+    getReproducibilityTuple: () => describeReproducibilityTuple({
+      matchSeed: auth.matchSeed,
+      policyProfile: auth.policyProfile,
+      discipline: auth.discipline
+    }),
     subscribe: bus.subscribe,
     /** Physics scheduling (server/local) — not player command envelopes */
     stepPhysicsFrame,

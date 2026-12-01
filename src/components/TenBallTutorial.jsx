@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 // Soft bump so Vite reloads Play Pool when cue draw changes (v7-plain-white).
 import SimplePoolGame from './tenball/SimplePoolGame';
 import TutorialRules from './tenball/TutorialRules';
@@ -16,6 +16,10 @@ import usePlayPoolAdminSettings from './tenball/admin/usePlayPoolAdminSettings';
 import usePlayPoolPageVisitTracker from './tenball/visits/usePlayPoolPageVisitTracker';
 import { playPoolSessionView } from './tenball/visits/playPoolVisitPages';
 import { releaseSessionMount } from './tenball/session/host/createSessionMatchRuntime.js';
+import {
+  createSessionRngBundle,
+  freshMatchSeed
+} from './tenball/session/rng/sessionRng.js';
 import styles from './tenball/TenBallTutorial.module.css';
 
 function sessionMountKeyFor(gameKey) {
@@ -46,8 +50,16 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   const [openingBreaker, setOpeningBreaker] = useState(1);
   const [gameKey, setGameKey] = useState(0);
   const [pendingMatchStart, setPendingMatchStart] = useState(false);
+  /** Phase 5 — one seed per flip/match; coin flip + session share derived streams. */
+  const [matchSeed, setMatchSeed] = useState(() => freshMatchSeed());
+  const matchRng = useMemo(() => createSessionRngBundle(matchSeed), [matchSeed]);
   const pendingMatchStartRef = useRef(false);
   pendingMatchStartRef.current = pendingMatchStart;
+
+  const openCoinFlip = useCallback(() => {
+    setMatchSeed(freshMatchSeed());
+    setFlipOpen(true);
+  }, []);
   const rules = getGameRules(gameType);
   const tutorialSteps = gameType === GAME_NINE
     ? NINEBALL_TUTORIAL_STEPS
@@ -102,7 +114,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
     setSetupOpen(false);
     if (currentMode === 'menu') {
       setPendingMatchStart(true);
-      setFlipOpen(true);
+      openCoinFlip();
       return;
     }
   };
@@ -243,6 +255,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
               initialBreaker={openingBreaker}
               sessionEngine
               sessionMountKey={sessionMountKeyFor(gameKey)}
+              matchSeed={matchSeed}
               showEngineBadge={Boolean(canAdmin)}
               onMatchWins={handleMatchWins}
               playerNames={playerNames}
@@ -256,7 +269,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
               }))}
               onRequestFirstBreak={() => {
                 setPendingMatchStart(false);
-                setFlipOpen(true);
+                openCoinFlip();
               }}
               onEditPlayers={() => setSetupOpen(true)}
               onContinue={({ names, vsComputer: computer }) => {
@@ -413,6 +426,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
           name1={playerNames[1]}
           name2={playerNames[2]}
           vsComputer={vsComputer}
+          random={matchRng.streams.match}
           onDone={finishFlip}
         />
       )}

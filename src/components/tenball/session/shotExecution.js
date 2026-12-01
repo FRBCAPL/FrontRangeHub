@@ -258,3 +258,43 @@ export function capturePreShotContext({
     table: clonePhysicalTable(table)
   };
 }
+
+/**
+ * Phase 5 — reproduce physical outcome from recorded table + resolved strike.
+ * Does not re-run timing meter, AI planner, or shot policy RNG.
+ * @param {object} args
+ * @param {object} args.table  pre-shot physical table
+ * @param {object} args.strike resolved strike (vx/vy/spins)
+ * @returns {{ ok: true, tableHashBefore: string, tableHashAfter: string, frames: number, table: object }
+ *   | { ok: false, errors: string[] }}
+ */
+export function reproducePhysicalShot({ table, strike }) {
+  const before = workingCopies(table);
+  const tableHashBefore = hashTableState(before.cueBall, before.balls);
+  const started = createInFlightShot({
+    table: clonePhysicalTable(table),
+    strike,
+    preShotContext: { tableHash: tableHashBefore },
+    shotId: 'repro'
+  });
+  if (!started.ok) return { ok: false, errors: started.errors || ['repro-start-failed'] };
+  const ran = runFlightUntilRest(started.flight);
+  if (!ran.ok) {
+    return { ok: false, errors: [ran.reason || 'repro-flight-failed'], fault: ran.fault };
+  }
+  const finalized = finalizeFlightResult(started.flight);
+  return {
+    ok: true,
+    tableHashBefore,
+    tableHashAfter: finalized.tableHash,
+    frames: finalized.frames,
+    table: {
+      cueBall: normalizeCue(started.flight.cueBall),
+      balls: (started.flight.balls || []).map((b) => normalizeBall(b)),
+      tableRackGeneration: table?.tableRackGeneration ?? 0,
+      completeBallList: true,
+      physicsEngineVersion: PHYSICS_ENGINE_VERSION
+    },
+    strike: structuredCloneSafe(strike)
+  };
+}

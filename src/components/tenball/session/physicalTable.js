@@ -29,7 +29,7 @@ export const DEFAULT_BREAK_CUE = Object.freeze({
  * @param {object} [opts]
  */
 export function createInitialPhysicalTable(disciplineId, opts = {}) {
-  const balls = createRack(disciplineId).map((b) => normalizeBall(b));
+  const balls = createRack(disciplineId, { random: opts.random }).map((b) => normalizeBall(b));
   const cueBall = normalizeCue({
     ...DEFAULT_BREAK_CUE,
     ...(opts.cueBall || {}),

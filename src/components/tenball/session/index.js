@@ -103,3 +103,21 @@ export {
   createSessionMatchRuntime,
   SESSION_MATCH_RUNTIME_VERSION
 } from './host/index.js';
+
+/**
+ * Phase 5 — reproducibility / seeded RNG
+ */
+export {
+  createSessionRngBundle,
+  freshMatchSeed,
+  describeReproducibilityTuple,
+  mulberry32,
+  deriveStreamSeed,
+  SESSION_RNG_VERSION,
+  SESSION_RNG_ALGORITHM,
+  STREAM_IDS
+} from './rng/sessionRng.js';
+export {
+  reproducePhysicalShot,
+  SHOT_EXECUTION_VERSION
+} from './shotExecution.js';

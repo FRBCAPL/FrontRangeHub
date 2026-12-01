@@ -28,7 +28,7 @@ export const TABLE_PLACEMENT_VERSION = '4c.1';
  * @param {string} args.discipline
  * @returns {{ ok: true, table: object, notes: string[] } | { ok: false, errors: string[], notes?: string[] }}
  */
-export function applyTablePlacement({ table, tablePatch, discipline }) {
+export function applyTablePlacement({ table, tablePatch, discipline, random }) {
   const notes = [];
   const errors = [];
   if (!table || typeof table !== 'object') {
@@ -43,7 +43,7 @@ export function applyTablePlacement({ table, tablePatch, discipline }) {
     notes.push('rerack-applied');
     return {
       ok: true,
-      table: createInitialPhysicalTable(discipline, { tableRackGeneration: gen }),
+      table: createInitialPhysicalTable(discipline, { tableRackGeneration: gen, random }),
       notes
     };
   }

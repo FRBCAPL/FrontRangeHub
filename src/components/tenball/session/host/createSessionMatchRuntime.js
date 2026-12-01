@@ -79,6 +79,7 @@ export function createSessionMatchRuntime({
   vsComputer,
   matchFormat = null,
   breakerSeat = 1,
+  matchSeed = null,
   names = {},
   onGameplay = null,
   onRender = null,
@@ -97,7 +98,8 @@ export function createSessionMatchRuntime({
     discipline,
     players,
     matchFormat: matchFormat || undefined,
-    policyProfile: SHIPPING_LOCAL_PROFILE
+    policyProfile: SHIPPING_LOCAL_PROFILE,
+    ...(matchSeed != null ? { matchSeed } : {})
   });
 
   const human = createHumanLocalAdapter({ session, playerId: 'p1', seat: 1 });

@@ -256,6 +256,8 @@ const SimplePoolGame = ({
   sessionEngine = true,
   /** Stable key so Vite HMR remounts reattach the same GameSession. */
   sessionMountKey = null,
+  /** Phase 5 — authoritative match seed (shared with coin-flip match stream). */
+  matchSeed = null,
   /** Admin-only HUD badge so operators can tell engines apart. */
   showEngineBadge = false
 }) => {
@@ -433,6 +435,7 @@ const SimplePoolGame = ({
     vsComputer,
     matchFormat: match,
     breakerSeat: initialBreaker === 2 ? 2 : 1,
+    matchSeed,
     names: {
       1: (playerNames[1] || '').trim() || 'Player 1',
       2: vsComputer ? 'Computer' : ((playerNames[2] || '').trim() || 'Player 2')

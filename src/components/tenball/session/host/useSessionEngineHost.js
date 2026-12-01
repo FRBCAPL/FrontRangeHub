@@ -21,6 +21,7 @@ import { resetLegacyAuthorityHits } from './sessionAuthorityGuards.js';
  * @param {boolean} args.vsComputer
  * @param {object} [args.matchFormat]
  * @param {number} args.breakerSeat
+ * @param {string|null} [args.matchSeed]
  * @param {object} args.names
  * @param {(fn: (prev: object) => object) => void} args.setGameState
  * @param {() => object} [args.getPresentationHost]  late-bound tip/splash/decision hooks
@@ -32,6 +33,7 @@ export function useSessionEngineHost({
   vsComputer,
   matchFormat,
   breakerSeat,
+  matchSeed = null,
   names,
   setGameState,
   getPresentationHost
@@ -40,10 +42,10 @@ export function useSessionEngineHost({
   const hostRef = useRef(getPresentationHost);
   const namesRef = useRef(names);
   const matchFormatRef = useRef(matchFormat);
-  const configRef = useRef({ discipline, vsComputer, breakerSeat });
+  const configRef = useRef({ discipline, vsComputer, breakerSeat, matchSeed });
   namesRef.current = names;
   matchFormatRef.current = matchFormat;
-  configRef.current = { discipline, vsComputer, breakerSeat };
+  configRef.current = { discipline, vsComputer, breakerSeat, matchSeed };
 
   useEffect(() => {
     hostRef.current = getPresentationHost;
@@ -163,6 +165,7 @@ export function useSessionEngineHost({
           vsComputer: cfg.vsComputer,
           matchFormat: matchFormatRef.current,
           breakerSeat: cfg.breakerSeat,
+          matchSeed: cfg.matchSeed,
           names: namesRef.current || {},
           autoStartMatch: true
         });
@@ -179,6 +182,7 @@ export function useSessionEngineHost({
         vsComputer: cfg.vsComputer,
         matchFormat: matchFormatRef.current,
         breakerSeat: cfg.breakerSeat,
+        matchSeed: cfg.matchSeed,
         names: namesRef.current || {},
         autoStartMatch: true
       });

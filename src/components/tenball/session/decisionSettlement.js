@@ -23,7 +23,8 @@ export function prepareDecisionSettlement({
   discipline,
   command,
   applyDecision,
-  resolutionId = null
+  resolutionId = null,
+  random = undefined
 }) {
   const timings = { prepareMs: 0, placementMs: 0 };
   const t0 = performance.now();
@@ -78,7 +79,7 @@ export function prepareDecisionSettlement({
   }
 
   const tPlace = performance.now();
-  const placed = applyTablePlacement({ table, tablePatch, discipline });
+  const placed = applyTablePlacement({ table, tablePatch, discipline, random });
   timings.placementMs = performance.now() - tPlace;
   if (!placed.ok) {
     return {

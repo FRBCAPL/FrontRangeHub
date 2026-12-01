@@ -420,7 +420,22 @@ describe('Phase 4B representative shots & performance', () => {
 
 describe('Phase 4B/4C settlement handoff boundary', () => {
   it('applies rules settlement after physical complete; CLEAR bypass retired', () => {
-    const session = boot('nineball');
+    const session = createGameSession({
+      discipline: 'nineball',
+      matchSeed: 'phase4b-settlement-handoff',
+      players: [{ id: 'p1', seat: 1 }, { id: 'p2', seat: 2 }]
+    });
+    assert.equal(
+      session.dispatch(
+        cmd({
+          type: COMMAND_TYPES.START_MATCH,
+          expectedStateVersion: 0,
+          payload: {}
+        }),
+        host()
+      ).ok,
+      true
+    );
     const shooterBefore = session.getSnapshot().rules.shooter;
     intentAndBegin(session, { angle: 0, power: 0.5 });
     const done = session.runPhysicsUntilRest();

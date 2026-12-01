@@ -538,12 +538,13 @@ const bestShotFromCue = (cue, balls, legalBallIds = null, targetPocketId = null)
   return best;
 };
 
-const withAimMiss = (shot) => {
+const withAimMiss = (shot, random = Math.random) => {
   // Above-average stroke: nearly exact on makeable pots.
+  const r = typeof random === 'function' ? random : Math.random;
   const easy = shot.cut < 0.35;
   const missScale = easy ? 0.0012 : (0.0025 + shot.cut * 0.01);
-  const miss = (Math.random() - 0.5) * missScale;
-  const powerNudge = 1 + (Math.random() - 0.5) * (easy ? 0.01 : 0.02);
+  const miss = (r() - 0.5) * missScale;
+  const powerNudge = 1 + (r() - 0.5) * (easy ? 0.01 : 0.02);
   return {
     ...shot,
     aimAngle: shot.aimAngle + miss,
@@ -679,7 +680,7 @@ const safetyShot = (cue, balls, legalBallIds = null, targetPocketId = null) => {
   };
 };
 
-const takeMakeOrSafety = (shot, cue, balls, legalBallIds = null, targetPocketId = null) => {
+const takeMakeOrSafety = (shot, cue, balls, legalBallIds = null, targetPocketId = null, random = Math.random) => {
   const onePocket = Boolean(targetPocketId);
   const minScore = onePocket ? ONE_POCKET_MIN_MAKE : MIN_MAKE_SCORE;
   const maxCut = onePocket ? ONE_POCKET_MAX_CUT : MAX_MAKE_CUT;
@@ -689,7 +690,7 @@ const takeMakeOrSafety = (shot, cue, balls, legalBallIds = null, targetPocketId 
     && shot.cut <= maxCut
     && (!onePocket || (shot.power || 0) <= ONE_POCKET_MAX_POWER + 0.02)
   ) {
-    const played = withAimMiss(shot);
+    const played = withAimMiss(shot, random);
     if (onePocket) {
       played.power = clamp(played.power * 0.85, 0.16, ONE_POCKET_MAX_POWER);
     }
@@ -704,7 +705,7 @@ const takeMakeOrSafety = (shot, cue, balls, legalBallIds = null, targetPocketId 
     && shot.score >= 620
     && shot.cut <= maxCut + 0.12
   ) {
-    return { ...withAimMiss(shot), canMake: true, pushOut: false, cue: null };
+    return { ...withAimMiss(shot, random), canMake: true, pushOut: false, cue: null };
   }
   const safe = safetyShot(cue, balls, legalBallIds, targetPocketId);
   if (!safe) return null;
@@ -719,8 +720,10 @@ export function planComputerShot({
   isBreakShot,
   pushOutAvailable,
   legalBallIds = null,
-  targetPocketId = null
+  targetPocketId = null,
+  random = Math.random
 }) {
+  const r = typeof random === 'function' ? random : Math.random;
   const onePocket = Boolean(targetPocketId);
   const candidates = targetBalls(balls, legalBallIds, onePocket);
   const pocketList = pocketsForShot(targetPocketId);
@@ -733,8 +736,8 @@ export function planComputerShot({
       ? -1
       : targetPocketId === 'bottom-right'
         ? 1
-        : (Math.random() > 0.5 ? 1 : -1);
-    const spot = clampToTable(114, 150 + side * (4 + Math.random() * 6), true);
+        : (r() > 0.5 ? 1 : -1);
+    const spot = clampToTable(114, 150 + side * (4 + r() * 6), true);
     const aimAngle = Math.atan2(apex.y - spot.y, apex.x - spot.x) + side * 0.012;
     return {
       canMake: true,
@@ -800,7 +803,7 @@ export function planComputerShot({
     });
     const bihMin = onePocket ? ONE_POCKET_MIN_MAKE - 60 : MIN_MAKE_SCORE - 40;
     if (best && best.score >= bihMin && (!onePocket || best.cut <= ONE_POCKET_MAX_CUT)) {
-      const played = withAimMiss(best);
+      const played = withAimMiss(best, r);
       if (onePocket) {
         played.power = clamp(played.power * 0.8, 0.16, ONE_POCKET_MAX_POWER);
       }
@@ -842,7 +845,7 @@ export function planComputerShot({
   }
 
   const made = bestShotFromCue(cue, balls, legalBallIds, targetPocketId);
-  const choice = takeMakeOrSafety(made, cue, balls, legalBallIds, targetPocketId);
+  const choice = takeMakeOrSafety(made, cue, balls, legalBallIds, targetPocketId, r);
   if (choice?.canMake) return choice;
 
   if (pushOutAvailable) {
