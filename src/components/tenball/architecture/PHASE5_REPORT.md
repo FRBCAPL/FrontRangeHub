@@ -125,9 +125,9 @@ Gameplay hashing uses `hashTableState` (cue + balls). Presentation state, wall-c
 
 | Repo | Ref | SHA |
 | --- | --- | --- |
-| FrontEnd | Tag `play-pool-arch-phase5-start` | `8e8752bae` |
-| FrontEnd | Tag `play-pool-arch-phase5-accepted` | *(this close commit)* |
-| Root | After Phase 5 close (`FrontEnd` bump) | *(root close commit)* |
+| FrontEnd | Tag `play-pool-arch-phase5-start` (commit) | `8e8752bae` |
+| FrontEnd | Tag `play-pool-arch-phase5-accepted` → implementation | `ad1cdfe0a` |
+| Root | After Phase 5 close (`FrontEnd` @ `ad1cdfe0a`+) | *(see follow-up docs row after root bump)* |
 
 Prior Phase 4 tags remain valid for rollback before reproducibility work.
 
