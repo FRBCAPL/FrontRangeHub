@@ -62,7 +62,7 @@ Gameplay authority (physics step, settle, turn/match) lives only in GameSession 
 | Ref | Meaning |
 | --- | --- |
 | Tag `play-pool-arch-phase4f5-pre-legacy-removal` → `9f0b150d7` | Recoverable point **before** legacy deletion |
-| Tag `play-pool-arch-phase4f5-accepted` | Phase 4 closed after step 2 + suite/build (this commit) |
+| Tag `play-pool-arch-phase4f5-accepted` → `a49c465e5` | Phase 4 closed after step 2 + suite/build |
 
 ### Verification (this pass)
 
