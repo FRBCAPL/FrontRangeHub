@@ -206,9 +206,10 @@ No separate Straight Pool save format — one GameSession checkpoint covers all 
 | Phase 7 start tag | `play-pool-arch-phase7-start` → `0230ba48d5954ad283a73ce69e5364462cd81dcf` |
 | Implementation (A–H) | `60f449c69c250bfbb5e7873dd4c747b89ba1697b` |
 | Impl report pin | `1067a44159289103e02f1069c7e35f6dff961bb9` (`play-pool-arch-phase7-impl`) |
-| Root repo at prior pin | `cc30c23bba93c104dbaa6b81d345bd4f56835019` |
+| Root repo (acceptance bump) | `c26fb7a7d454b27b001a4657cc6c8f96ccbbc33d` |
 | Acceptance commit | `36fa73f28fadc174955a3b8963ac468eebe070ae` |
 | Acceptance tag | `play-pool-arch-phase7-accepted` → `36fa73f28fadc174955a3b8963ac468eebe070ae` |
+| Report SHA pin commit | `c0bbe433071d0bae18f751cef47e87d8c65b1bbd` |
 
 ---
 
