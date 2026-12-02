@@ -782,18 +782,18 @@ export function createGameSession(config = {}) {
       };
     }
 
-    // Clear BIH only when the stroke begins (shipping clears on shoot, not on drag).
-    if (bihActive) {
-      auth.table = {
-        ...auth.table,
-        cueBall: normalizeCue({
-          ...auth.table.cueBall,
-          ballInHand: false,
-          region: null,
-          placementCommitted: false
-        })
-      };
-    }
+    // Clear BIH + kitchen region when the stroke begins (shipping clears on shoot, not drag).
+    // Always clear region — break placeCue leaves region:'kitchen' with bih false; leaving it
+    // sticky after a legal make falsely keeps kitchen UX / Fig 6-2 signals alive.
+    auth.table = {
+      ...auth.table,
+      cueBall: normalizeCue({
+        ...auth.table.cueBall,
+        ballInHand: false,
+        region: null,
+        placementCommitted: false
+      })
+    };
 
     auth.activeFlight = started.flight;
     auth.lastPhysicalResult = null;

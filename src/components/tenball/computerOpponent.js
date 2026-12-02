@@ -721,10 +721,12 @@ export function planComputerShot({
   pushOutAvailable,
   legalBallIds = null,
   targetPocketId = null,
+  discipline = null,
   random = Math.random
 }) {
   const r = typeof random === 'function' ? random : Math.random;
   const onePocket = Boolean(targetPocketId);
+  const straightPool = discipline === 'straightpool';
   const candidates = targetBalls(balls, legalBallIds, onePocket);
   const pocketList = pocketsForShot(targetPocketId);
 
@@ -739,22 +741,17 @@ export function planComputerShot({
         : (r() > 0.5 ? 1 : -1);
     const spot = clampToTable(114, 150 + side * (4 + r() * 6), true);
     const aimAngle = Math.atan2(apex.y - spot.y, apex.x - spot.x) + side * 0.012;
-    // Straight Pool: call the apex ball to a corner pocket on the opening break.
-    const isStraightPoolBreak = isGroupMode(legalBallIds) && legalBallIds.length > 1;
-    const spCalledBall = isStraightPoolBreak ? apex.id : null;
-    const spCalledPocket = isStraightPoolBreak
-      ? (r() > 0.5 ? 'top-right' : 'bottom-right')
-      : null;
+    // CSI 6-3: safe opening break meets cushion requirement (no call required).
+    // Soft power so cue + two object balls can reach rails without a blast.
     return {
       canMake: true,
       aimAngle,
-      // Soft One Pocket break — just meet the cushion rule, don't scatter their side.
-      power: onePocket ? 0.34 : 0.78,
-      calledBall: spCalledBall,
-      calledPocket: spCalledPocket,
+      power: onePocket ? 0.34 : (straightPool ? 0.42 : 0.78),
+      calledBall: null,
+      calledPocket: null,
       pushOut: false,
       cue: spot,
-      english: onePocket ? 0.08 : 0.15,
+      english: onePocket ? 0.08 : (straightPool ? 0.05 : 0.15),
       englishDirection: 270
     };
   }

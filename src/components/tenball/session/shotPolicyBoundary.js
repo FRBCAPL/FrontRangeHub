@@ -84,7 +84,9 @@ export function validateShotIntent(intent) {
         ? { ballId: intent.call.ballId ?? null, pocketId: intent.call.pocketId ?? null }
         : { ballId: null, pocketId: null },
       /** Optional push-out stroke flag (rotation); authority still validates eligibility via rules */
-      isPushOut: Boolean(intent.isPushOut)
+      isPushOut: Boolean(intent.isPushOut),
+      /** Straight Pool CSI 6-11 — preserved into settle eval context */
+      safetyCalled: Boolean(intent.safetyCalled)
     }
   };
 }

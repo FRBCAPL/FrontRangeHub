@@ -40,6 +40,15 @@ export function applyStraightSubsequentRack({ table, random }) {
   const live = balls.filter((b) => b.visible !== false && !b.pocketed);
   const pocketed = balls.filter((b) => b.pocketed || b.visible === false);
 
+  // Fail closed: subsequent-14 must not run with a full table (false kitchen BIH after a make).
+  if (live.length > 2) {
+    return {
+      ok: false,
+      errors: [`subsequent-too-many-live-${live.length}`],
+      notes: [...notes, 'subsequent-refused-too-many-live']
+    };
+  }
+
   let fifteenth = null;
   if (live.length === 1) {
     fifteenth = live[0];

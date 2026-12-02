@@ -42,6 +42,13 @@ export function applyPresentationPlan(plan, host = {}) {
     return { ok: true, kind: 'warning' };
   }
 
+  if (plan.kind === 'info') {
+    if (typeof host.offerTableTip === 'function' && plan.tipId) {
+      host.offerTableTip(plan.tipId, plan.tip, { repeat: plan.repeat !== false });
+    }
+    return { ok: true, kind: 'info' };
+  }
+
   if (plan.kind === 'game-terminal' || plan.kind === 'game-complete' || plan.kind === 'match-complete') {
     if (typeof host.onGameTerminal === 'function') {
       host.onGameTerminal(plan);

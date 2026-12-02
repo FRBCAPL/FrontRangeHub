@@ -200,6 +200,7 @@ export function createAiPlayerAdapter({
       pushOutAvailable: Boolean(snap.rules?.pushOut?.available),
       legalBallIds,
       targetPocketId,
+      discipline: snap.discipline || null,
       random
     };
   }

@@ -528,7 +528,9 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
                 ? '8-Ball Rules Tutorial'
                 : gameType === GAME_ONE_POCKET
                   ? 'One Pocket Rules Tutorial'
-                  : '10-Ball Rules Tutorial'
+                  : gameType === GAME_STRAIGHT
+                    ? 'Straight Pool (14.1) Rules Tutorial'
+                    : '10-Ball Rules Tutorial'
           }
           quickRules={
             gameType === GAME_NINE
@@ -552,12 +554,19 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
                       'Race to 8 balls',
                       'Foul = spot one / owe one'
                     ]
-                  : [
-                      'Hit lowest ball first',
-                      'Call ball & pocket (except obvious shots)',
-                      '10-ball wins the game',
-                      'Push out after break'
-                    ]
+                  : gameType === GAME_STRAIGHT
+                    ? [
+                        'Any object ball is legal',
+                        'Call ball & pocket to score',
+                        'Opening break: called ball or cue + 2 object balls to cushions',
+                        'Play to a point total (not rotation)'
+                      ]
+                    : [
+                        'Hit lowest ball first',
+                        'Call ball & pocket (except obvious shots)',
+                        '10-ball wins the game',
+                        'Push out after break'
+                      ]
           }
         />
       )}

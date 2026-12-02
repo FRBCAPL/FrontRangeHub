@@ -16,7 +16,7 @@ Where this document or code conflicts with CSI, **CSI wins**.
 | --- | --- | --- |
 | 6-1 | Game / continuous 14 then rerack | `straightpool` discipline; points-to-win; same game across physical racks |
 | 6-2 | Opening rack (1 & 5 rear corners) | `createStraightPoolRack` |
-| 6-3 | Opening break requirements | Called ball OR cue+2 object cushions after contact |
+| 6-3 | Opening break requirements | (a) called ball in called pocket OR (b) after cue–object contact, cue + ≥2 object balls each hit a cushion |
 | 6-4 | Opening break violation (−2; not successive) | Decision: accept table / require rerack |
 | 6-5 | Legal break + foul (−1; successive) | Spot pocketed; scratch → kitchen BIH |
 | 6-6 | Foul + break violation (−2 as violation only) | Opponent: kitchen BIH or require rerack |

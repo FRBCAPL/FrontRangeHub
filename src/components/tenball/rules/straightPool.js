@@ -35,8 +35,7 @@ import {
   calledBallLegallyPocketed,
   legalStrokePoints,
   hasReachedPointsToWin,
-  updateHighRun,
-  liveObjectBalls
+  updateHighRun
 } from './straightPoolLogic.js';
 import { getGameRules, GAME_STRAIGHT } from '../gameRules.js';
 
@@ -165,9 +164,9 @@ export function evaluateStraightPoolShot(state, physical, ctx = {}) {
   const deliberate = Boolean(ctx.deliberateFoul || ctx.playerDecision?.deliberateFoul);
   const pocketed = pocketedFacts(physical);
   const pocketedIds = pocketed.map((p) => p.id);
-  const needsOpening = Boolean(
-    bag.openingBreakPending || bag.requiresOpeningBreak || state.phase === 'break'
-  );
+  // Flag-driven only. Do not key off phase==='break' — a sticky break phase after a
+  // legal make would re-enter opening rules / kitchen messaging incorrectly.
+  const needsOpening = Boolean(bag.openingBreakPending || bag.requiresOpeningBreak);
 
   const calledOk = calledBallLegallyPocketed({ call, pocketed })
     || calledShotMade(call, (physical.table?.balls || []).map((b) => ({
@@ -621,10 +620,12 @@ function evaluateLegalStroke({
     return outcomes;
   }
 
-  const live = liveObjectBalls(physical.table?.balls || [])
-    .filter((b) => !pocketedIds.includes(b.id));
-  // 14 pocketed → 1 remains (or 0 if 15th also pocketed).
-  if (live.length <= 1) {
+  // CSI 6-8 / 6-12: use scored-and-awaiting tally, not physical.table.balls length.
+  // Sparse / incomplete physical ball lists falsely triggered subsequent-14 + kitchen BIH
+  // (Fig 6-2) after ordinary makes — looking like a scratch when it was not.
+  const awaitingCount = (nextBag.pocketedAwaitingRerack || []).length;
+  const liveLeft = Math.max(0, 15 - awaitingCount);
+  if (liveLeft <= 1) {
     return appendSubsequentRackHint([
       ...outcomes,
       continueShooter()

@@ -4,6 +4,7 @@ import {
   GAME_EIGHT,
   GAME_NINE,
   GAME_ONE_POCKET,
+  GAME_STRAIGHT,
   GAME_TEN
 } from '../gameRules';
 import styles from './PlayPoolAdmin.module.css';
@@ -12,7 +13,8 @@ const LABELS = {
   [GAME_EIGHT]: '8-Ball',
   [GAME_NINE]: '9-Ball',
   [GAME_TEN]: '10-Ball',
-  [GAME_ONE_POCKET]: 'One Pocket'
+  [GAME_ONE_POCKET]: 'One Pocket',
+  [GAME_STRAIGHT]: 'Straight Pool'
 };
 
 export default function PlayPoolAdminOverview({ settings }) {
@@ -27,7 +29,7 @@ export default function PlayPoolAdminOverview({ settings }) {
 
       <div className={styles.statGrid}>
         <div className={styles.statCard}>
-          <strong>{enabledCount} / 4</strong>
+          <strong>{enabledCount} / 5</strong>
           <span>Modes enabled</span>
         </div>
         <div className={styles.statCard}>

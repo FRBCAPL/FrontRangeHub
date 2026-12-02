@@ -1,4 +1,5 @@
-export const STRAIGHT_POOL_BREAK_OPENING_TIP = 'Break from the kitchen. Call a ball and a pocket. Meet the opening requirement: pocket the called ball OR have the cue ball contact the rack and either a ball is pocketed or the cue ball contacts a cushion after the break.';
+/** CSI 6-3 Opening Break Requirements */
+export const STRAIGHT_POOL_BREAK_OPENING_TIP = 'Break from the kitchen (CSI 6-3). Legal opening break: (a) pocket a called ball in a called pocket, OR (b) after cue–object contact, the cue ball and at least two object balls each contact a cushion. Failure is an opening break violation (−2, CSI 6-4) — not a successive foul.';
 
 export const BREAK_OPENING_TIP = 'Break from the kitchen. Hit the 1-ball first, and either pocket a ball or drive four balls to a rail.';
 
@@ -178,18 +179,18 @@ export const STRAIGHT_POOL_TUTORIAL_STEPS = [
   },
   {
     title: 'The Opening Break',
-    content: 'Break from the kitchen. Call a ball and a pocket. You must pocket the called ball OR have the cue contact the rack and then contact a cushion or pocket a ball. Missing the requirement costs −2 points and the opponent may accept the table or require a re-rack.',
-    proTip: 'Many pros use a "safe" opening break: tap the rack lightly and leave the cue near a cushion.'
+    content: 'CSI 6-3: start with cue ball in hand behind the head string. A legal opening break must either (a) pocket a called ball in a called pocket, or (b) have the cue ball contact an object ball and, after that contact, have the cue ball and at least two object balls contact one or more cushions. CSI 6-4: if you miss that requirement it is an opening break violation (−2 points). Your opponent may accept the table or require you to re-rack all 15 and break again. An opening break violation does not count under the successive-foul rule.',
+    proTip: 'A common safe break lightly contacts the rack so the cue and two object balls reach cushions, leaving a tough table.'
   },
   {
     title: 'Call Shot',
-    content: 'On every shot, call the ball and the pocket. Obvious straight-ins fill in automatically. For banks, kicks, or combinations, tap the pocket. If the called ball does not go in the called pocket, any pocketed balls are spotted and your inning ends.',
-    proTip: 'You may also play a safety instead of calling a scoring shot.'
+    content: 'Straight Pool is call shot. On scoring strokes, call the ball and the pocket. Obvious straight-ins may fill in automatically. Banks, kicks, and combinations must be called. Extra balls pocketed on a legal called shot also score. If the called ball misses, pocketed balls are spotted and your inning ends.',
+    proTip: 'You may also declare a safety instead of calling a scoring shot (CSI 6-11).'
   },
   {
     title: 'Fouls and Penalties',
-    content: 'Standard fouls cost −1 point and give the incoming player ball in hand behind the head string. Three consecutive fouls cost an additional −15 and require a full re-rack with an opening break. A scratch is always a foul.',
-    proTip: 'After two fouls you get a warning. Avoid a third — the extra penalty stings.'
+    content: 'A standard foul costs −1 (CSI 6-13). Scratch or jumped cue → opponent gets ball in hand behind the head string. Other fouls → opponent takes the cue ball in position. Three successive fouls: foul points plus an extra −15, then you must re-rack all 15 and meet the opening break requirement again (CSI 6-18). Scores may go negative.',
+    proTip: 'After two fouls you get a warning. Avoid a third — the extra −15 and re-break hurt.'
   },
   {
     title: 'Declaring a Safety',
@@ -198,7 +199,7 @@ export const STRAIGHT_POOL_TUTORIAL_STEPS = [
   },
   {
     title: 'Rack Continuation',
-    content: 'When only one ball remains (plus the cue ball), the 14 pocketed balls are re-racked. You continue shooting. If you pocketed the 15th ball, you break the new rack as well.',
+    content: 'CSI 6-8: when 14 object balls are pocketed and one remains on the table (or the 15th was pocketed on the same stroke), the 14 are re-racked with the apex vacant. Your inning continues — you are not required to shoot the 15th before the re-rack. If the 15th was also pocketed, all 15 are racked and you continue from the kitchen or as placed under Fig 6-2.',
     proTip: 'Leave a "break ball" near the foot of the table so the new rack is easy to open.'
   },
   {

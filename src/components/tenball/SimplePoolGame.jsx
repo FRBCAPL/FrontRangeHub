@@ -557,6 +557,14 @@ const SimplePoolGame = ({
     pushOutOfferShown.current = true;
     setShowPushOutOffer(true);
   }, [allowPushOut, pushOutAvailable, gameState.gamePhase, gameState.currentPlayer, vsComputer, tipBlockingComputer, turnSplash]);
+
+  // Straight Pool: drop the "break from the kitchen" tip once opening is done (phase → play).
+  useEffect(() => {
+    if (!isStraightPool) return;
+    if (!isPlay(gameState.gamePhase)) return;
+    window.dispatchEvent(new CustomEvent('tableTipDismiss', { detail: { key: 'break-open' } }));
+  }, [isStraightPool, gameState.gamePhase]);
+
   const [firstShotAfterBreak, setFirstShotAfterBreak] = useState(false); // Track if first shot after break has been taken
   const [isBreakShot, setIsBreakShot] = useState(false); // Track if current shot is a break shot
   const [pushOutResult, setPushOutResult] = useState(null); // Track push out result for opponent decision
@@ -1122,6 +1130,31 @@ const SimplePoolGame = ({
     return { ball, pocket, fromObvious, legal };
   }, [gameState.balls, gameState.currentPlayer]);
 
+  /** Straight Pool: any object ball + aimed/obvious pocket (not lowest-only). */
+  const peekStraightCallFromAim = useCallback(() => {
+    const legal = gameState.balls
+      .filter((b) => b.visible && !b.pocketed && typeof b.id === 'number')
+      .map((b) => b.id);
+    const aimedId = aimedBallRef.current;
+    const obvious = obviousAimRef.current;
+    const aimedPocket = aimedPocketRef.current;
+
+    let ball = null;
+    if (aimedId != null && legal.includes(aimedId)) ball = aimedId;
+    else if (obvious?.ballId != null && legal.includes(obvious.ballId)) ball = obvious.ballId;
+
+    let pocket = null;
+    let fromObvious = false;
+    if (ball != null && obvious?.pocketId && obvious.ballId === ball) {
+      pocket = obvious.pocketId;
+      fromObvious = true;
+    } else if (ball != null && aimedPocket) {
+      pocket = aimedPocket;
+    }
+
+    return { ball, pocket, fromObvious, legal };
+  }, [gameState.balls]);
+
   /** 8-Ball: when aim is locked, confirm call from the aimed ball / pocket. */
   const confirmEightCallFromAim = useCallback(() => {
     if (!isEight || !callShot) return null;
@@ -1159,6 +1192,46 @@ const SimplePoolGame = ({
     calledPocket,
     peekEightCallFromAim
   ]);
+
+  /** Straight Pool: Lock Aim fills ball+pocket from aim (obvious or aimed path). */
+  const confirmStraightCallFromAim = useCallback(() => {
+    if (!isStraightPool || !callShot) return null;
+    if (gameState.isAnimating || isPushOut) return null;
+    // Opening break also needs a call to score a pocket (CSI 6-3 / 6-12).
+    if (!isPlay(gameState.gamePhase) && !isBreak(gameState.gamePhase)) return null;
+    if (vsComputer && gameState.currentPlayer === 2) return null;
+    if (callCleared || holdEmptyCallRef.current) return null;
+    if (safetyIntentRef.current) return null;
+
+    const peeked = peekStraightCallFromAim();
+    let ball = ballLockRef.current && peeked.legal.includes(calledBall) ? calledBall : peeked.ball;
+    let pocket = pocketLockRef.current ? calledPocket : peeked.pocket;
+
+    if (!ballLockRef.current && peeked.ball != null) {
+      ball = peeked.ball;
+      setCalledBall(peeked.ball);
+    }
+    if (!pocketLockRef.current && peeked.pocket) {
+      pocket = peeked.pocket;
+      setCalledPocket(peeked.pocket);
+      setObviousCall(Boolean(peeked.fromObvious || peeked.pocket));
+    } else if (!pocketLockRef.current && peeked.ball != null && !peeked.pocket) {
+      setObviousCall(false);
+    }
+
+    return { ball, pocket };
+  }, [
+    isStraightPool,
+    callShot,
+    gameState.isAnimating,
+    gameState.gamePhase,
+    isPushOut,
+    vsComputer,
+    callCleared,
+    calledBall,
+    calledPocket,
+    peekStraightCallFromAim
+  ]);
   
   // Pocket helpers — Phase 2A headless engine (same math as before).
   const getPocketId = useCallback((x, y) => physicsGetPocketId(x, y), []);
@@ -1180,15 +1253,15 @@ const SimplePoolGame = ({
   }, [gameState.balls]);
 
   useEffect(() => {
-    // 10-Ball only — 8-Ball uses legal group balls, not "lowest on the table".
-    if (!callShot || isEight || gameState.isAnimating || !isPlay(gameState.gamePhase) || isPushOut) return;
+    // 10-Ball only — not 8-Ball (groups) and not Straight Pool (any object ball is legal).
+    if (!callShot || isEight || isStraightPool || gameState.isAnimating || !isPlay(gameState.gamePhase) || isPushOut) return;
     if (callCleared) return;
     const lowest = getLowestNumberedBall();
     if (!lowest) return;
     const called = gameState.balls.find((ball) => ball.id === calledBall);
     if (called && called.visible && !called.pocketed) return;
     setCalledBall(lowest.id);
-  }, [callShot, isEight, gameState.isAnimating, gameState.gamePhase, gameState.balls, isPushOut, calledBall, callCleared, getLowestNumberedBall]);
+  }, [callShot, isEight, isStraightPool, gameState.isAnimating, gameState.gamePhase, gameState.balls, isPushOut, calledBall, callCleared, getLowestNumberedBall]);
 
   // 8-ball: only force the 8 when on it. Other calls come from aim-lock / tracker.
   useEffect(() => {
@@ -1198,13 +1271,14 @@ const SimplePoolGame = ({
     if (!ballLockRef.current && calledBall !== 8) setCalledBall(8);
   }, [isEight, callShot, gameState.isAnimating, gameState.gamePhase, gameState.balls, gameState.currentPlayer, playerGroups, isPushOut, calledBall, callCleared]);
 
-  // 8-ball: while aim is locked, keep the call matched to what you're aiming at (unless changed).
+  // While aim is locked, keep the call matched to what you're aiming at (unless changed).
   useEffect(() => {
     if (!aimLocked) {
       ballLockRef.current = false;
       return;
     }
-    confirmEightCallFromAim();
+    if (isEight) confirmEightCallFromAim();
+    else if (isStraightPool) confirmStraightCallFromAim();
   }, [
     aimLocked,
     aimAngle,
@@ -1215,7 +1289,10 @@ const SimplePoolGame = ({
     gameState.balls,
     gameState.currentPlayer,
     playerGroups,
-    confirmEightCallFromAim
+    isEight,
+    isStraightPool,
+    confirmEightCallFromAim,
+    confirmStraightCallFromAim
   ]);
 
   // Phase 3E: foul / illegal-call / break settle owned by discipline rules.evaluateShot
@@ -1699,22 +1776,40 @@ const SimplePoolGame = ({
     ) return;
     tableTipForShot.current = null;
     setTimingMeterOpen(false);
-    
-    // Call shot for CSI 10-Ball / 8-Ball play shots (not break / push-out)
+
+    const safetyOn = isStraightPool && safetyIntentRef.current;
+    // Call shot for scoring strokes — not break, push-out, or declared safety (CSI 6-11).
     const mustCall = callShot
       && !isBreak(gameState.gamePhase)
-      && !isPushOut;
+      && !isPushOut
+      && !safetyOn;
 
-    let shootBall = calledBall;
-    let shootPocket = calledPocket;
+    // Prefer the call snapped when the timing meter opened (survives mid-meter sync).
+    const snapped = shotCallRef.current || {};
+    let shootBall = snapped.ball ?? calledBall;
+    let shootPocket = snapped.pocket ?? calledPocket;
+    const wantAimCall = (mustCall || isBreak(gameState.gamePhase)) && !safetyOn;
     if (isEight && mustCall) {
       const resolved = confirmEightCallFromAim() || peekEightCallFromAim();
       if (!ballLockRef.current && resolved?.ball) shootBall = resolved.ball;
       if (!pocketLockRef.current && resolved?.pocket) shootPocket = resolved.pocket;
       if (ballLockRef.current && calledBall) shootBall = calledBall;
       if (pocketLockRef.current && calledPocket) shootPocket = calledPocket;
+    } else if (isStraightPool && wantAimCall) {
+      // Fill gaps from aim if meter snap / state missed the auto-call.
+      const resolved = confirmStraightCallFromAim() || peekStraightCallFromAim();
+      if (shootBall == null && !ballLockRef.current && resolved?.ball != null) {
+        shootBall = resolved.ball;
+      }
+      if (shootPocket == null && !pocketLockRef.current && resolved?.pocket) {
+        shootPocket = resolved.pocket;
+      }
+      if (ballLockRef.current && calledBall) shootBall = calledBall;
+      if (pocketLockRef.current && calledPocket) shootPocket = calledPocket;
     }
     if (mustCall && (!shootBall || !shootPocket)) {
+      // eslint-disable-next-line no-console
+      console.warn('[play-pool] shot blocked — missing call', { shootBall, shootPocket });
       return;
     }
 
@@ -1726,8 +1821,27 @@ const SimplePoolGame = ({
       if (!runtime || runtime.isDisposed()) return;
       try {
         const adapter = runtime.humanForSeat(gameState.currentPlayer);
-        if (mustCall && shootBall && shootPocket && typeof adapter.setCall === 'function') {
-          adapter.setCall(shootBall, shootPocket);
+        // Break / kitchen BIH: commit cue pose if the player never dragged (default spot).
+        const snap = runtime.getSnapshot?.();
+        const cue = snap?.table?.cueBall;
+        const needsPlace = Boolean(cue?.ballInHand) && !cue?.placementCommitted;
+        const breakKitchen = snap?.rules?.phase === 'break' && !cue?.placementCommitted;
+        if ((needsPlace || breakKitchen) && typeof adapter.placeCue === 'function') {
+          const kitchen = needsPlace
+            ? (cue?.region === 'kitchen' || snap?.rules?.phase === 'break')
+            : true;
+          adapter.placeCue(
+            gameState.cueBall?.x ?? cue?.x,
+            gameState.cueBall?.y ?? cue?.y,
+            { region: kitchen ? 'kitchen' : (cue?.region || 'anywhere') }
+          );
+        }
+        const shotCall = (shootBall != null && shootPocket)
+          ? { ballId: shootBall, pocketId: shootPocket }
+          : null;
+        // Scoring strokes and Straight Pool opening pockets need the call on the rules state.
+        if (shotCall && (mustCall || isBreak(gameState.gamePhase)) && typeof adapter.setCall === 'function') {
+          adapter.setCall(shotCall.ballId, shotCall.pocketId);
         }
         const result = adapter.commitAndBeginShot({
           angle: aimAngle,
@@ -1735,14 +1849,20 @@ const SimplePoolGame = ({
           timingOffset: typeof timingOffset === 'number' ? timingOffset : 0,
           english,
           englishDirection,
-          call: mustCall ? { ballId: shootBall, pocketId: shootPocket } : undefined,
-          pushOut: Boolean(isPushOut),
-          // Straight Pool: explicit safety declaration resets after each shot.
-          ...(isStraightPool && safetyIntentRef.current ? { safetyCalled: true } : {})
+          call: shotCall && (mustCall || isBreak(gameState.gamePhase))
+            ? shotCall
+            : undefined,
+          isPushOut: Boolean(isPushOut),
+          ...(safetyOn ? { safetyCalled: true } : {})
         });
         if (!result?.ok) {
           // eslint-disable-next-line no-console
           console.warn('[play-pool][session-engine] shot rejected', result);
+          offerTableTip(
+            'shot-rejected',
+            `Shot did not start (${result?.errors?.join?.(', ') || result?.reason || 'unknown'}). Try Lock Aim and Shoot again.`,
+            { repeat: true }
+          );
           return;
         }
       } catch (err) {
@@ -1751,6 +1871,7 @@ const SimplePoolGame = ({
         console.error('[play-pool][session-engine] shot failed', err);
         return;
       }
+      shotCallRef.current = { ball: null, pocket: null };
       setFirstBallHit(null);
       setRailContact(false);
       setFoulType(null);
@@ -1774,7 +1895,7 @@ const SimplePoolGame = ({
       setGameState((prev) => ({ ...prev, isAnimating: true }));
       return;
     }
-  }, [callShot, gameState.isAnimating, aimLocked, showPushOutOffer, gameState.cueBall, power, aimAngle, english, englishDirection, isPushOut, calledBall, calledPocket, gameState.gamePhase, pushOutAvailable, firstShotAfterBreak, vsComputer, gameState.currentPlayer, isEight, confirmEightCallFromAim, peekEightCallFromAim, settlementFault, sessionMode, sessionRuntimeRef]);
+  }, [callShot, gameState.isAnimating, aimLocked, showPushOutOffer, gameState.cueBall, power, aimAngle, english, englishDirection, isPushOut, calledBall, calledPocket, gameState.gamePhase, pushOutAvailable, firstShotAfterBreak, vsComputer, gameState.currentPlayer, isEight, isStraightPool, confirmEightCallFromAim, peekEightCallFromAim, confirmStraightCallFromAim, peekStraightCallFromAim, settlementFault, sessionMode, sessionRuntimeRef, offerTableTip]);
 
   const decisionLock = useRef(false);
   const takeDecision = useCallback((action) => {
@@ -2092,26 +2213,42 @@ const SimplePoolGame = ({
   }, []);
 
   
-  // Calculate default aim angle toward the lowest numbered ball
+  // Default aim: rotation → lowest ball; Straight Pool → called ball or nearest object ball.
   const getDefaultAimAngle = useCallback(() => {
     const cueBall = gameState.cueBall;
-    let lowestBall = null;
-    let lowestNumber = Infinity;
-    
-    gameState.balls.forEach(ball => {
-      if (ball.visible && !ball.pocketed && ball.id < lowestNumber) {
-        lowestNumber = ball.id;
-        lowestBall = ball;
+    let target = null;
+
+    if (isStraightPool) {
+      if (calledBall != null) {
+        target = gameState.balls.find((b) => b.id === calledBall && b.visible && !b.pocketed) || null;
       }
-    });
-    
-    if (lowestBall) {
-      return Math.atan2(lowestBall.y - cueBall.y, lowestBall.x - cueBall.x);
+      if (!target) {
+        let best = Infinity;
+        gameState.balls.forEach((ball) => {
+          if (!ball.visible || ball.pocketed) return;
+          const d = (ball.x - cueBall.x) ** 2 + (ball.y - cueBall.y) ** 2;
+          if (d < best) {
+            best = d;
+            target = ball;
+          }
+        });
+      }
+    } else {
+      let lowestNumber = Infinity;
+      gameState.balls.forEach((ball) => {
+        if (ball.visible && !ball.pocketed && ball.id < lowestNumber) {
+          lowestNumber = ball.id;
+          target = ball;
+        }
+      });
     }
-    
-    // Fallback: aim toward center of table
+
+    if (target) {
+      return Math.atan2(target.y - cueBall.y, target.x - cueBall.x);
+    }
+
     return Math.atan2(TABLE_HEIGHT / 2 - cueBall.y, TABLE_WIDTH / 2 - cueBall.x);
-  }, [gameState.cueBall, gameState.balls]);
+  }, [gameState.cueBall, gameState.balls, isStraightPool, calledBall]);
 
   const autoAimRef = useRef(null);
   const wasAnimatingRef = useRef(false);
@@ -2310,8 +2447,8 @@ const SimplePoolGame = ({
       }
     });
 
-    // After the break, a thin line on the lowest ball itself. No gap around it.
-    if (isPlay(gameState.gamePhase)) {
+    // Rotation only: thin ring on the lowest ball. Straight Pool / 8-Ball / One Pocket skip this.
+    if (isPlay(gameState.gamePhase) && isRotation) {
       const lowestBall = getLowestNumberedBall();
       if (lowestBall) {
         ctx.save();
@@ -2738,7 +2875,7 @@ const SimplePoolGame = ({
       
       // Ensure globalAlpha is reset to full opacity at the end of drawing
       ctx.globalAlpha = 1.0;
-     }, [gameState, showAimLine, aimAngle, ballImages, power, highlightedPocket, aimLocked, predictAllBallTrajectories, calledBall, calledPocket, pocketPositions, pushOutAvailable, isPushOut, getLowestNumberedBall, isOnePocket, targetPockets]);
+     }, [gameState, showAimLine, aimAngle, ballImages, power, highlightedPocket, aimLocked, predictAllBallTrajectories, calledBall, calledPocket, pocketPositions, pushOutAvailable, isPushOut, getLowestNumberedBall, isRotation, isOnePocket, targetPockets]);
 
   drawRef.current = draw;
   
@@ -2754,11 +2891,17 @@ const SimplePoolGame = ({
   useEffect(() => {
     if (!callActive() || gameState.isAnimating || !isPlay(gameState.gamePhase) || isPushOut) return;
     if (vsComputer && gameState.currentPlayer === 2) return;
+    // Freeze call while the timing meter is open — clearing pocket here aborted Strike.
+    if (timingMeterOpen) return;
     // Cleared call stays empty until the player chooses again.
     if (callCleared) return;
-    // 8-Ball call sync is handled by confirmEightCallFromAim while aim is locked.
+    // Aim-lock call sync for 8-Ball / Straight Pool.
     if (isEight) {
       if (aimLocked) confirmEightCallFromAim();
+      return;
+    }
+    if (isStraightPool) {
+      if (aimLocked) confirmStraightCallFromAim();
       return;
     }
     if (!calledPocket && pocketLockRef.current && !holdEmptyCallRef.current) {
@@ -2767,6 +2910,7 @@ const SimplePoolGame = ({
     if (holdEmptyCallRef.current) return;
     if (pocketLockRef.current) return;
     const obvious = obviousAimRef.current;
+    // Rotation: obvious straight-in is on the lowest ball only.
     const targetId = getLowestNumberedBall()?.id;
     const straightIn = Boolean(
       obvious
@@ -2782,7 +2926,7 @@ const SimplePoolGame = ({
     }
     setObviousCall(false);
     setCalledPocket((current) => (current == null ? current : null));
-  }, [callActive, gameState.isAnimating, gameState.gamePhase, gameState.currentPlayer, gameState.balls, isPushOut, vsComputer, aimAngle, power, english, englishDirection, calledBall, calledPocket, callCleared, getLowestNumberedBall, isEight, aimLocked, confirmEightCallFromAim]);
+  }, [callActive, gameState.isAnimating, gameState.gamePhase, gameState.currentPlayer, gameState.balls, isPushOut, vsComputer, aimAngle, power, english, englishDirection, calledBall, calledPocket, callCleared, getLowestNumberedBall, isEight, isStraightPool, aimLocked, confirmEightCallFromAim, confirmStraightCallFromAim, timingMeterOpen]);
   
   // Load table image
   useEffect(() => {
@@ -3073,19 +3217,24 @@ const SimplePoolGame = ({
     : matchLabel(match);
   const computerTurn = vsComputer && gameState.currentPlayer === 2;
   const tableLocked = sessionOver || playAgainOpen || awaitingPlayAgain || timingMeterOpen;
-  const needsCall = !tableLocked && callActive() && isPlay(gameState.gamePhase) && !isPushOut && !(calledBall && calledPocket);
+  const needsCall = !tableLocked
+    && callActive()
+    && isPlay(gameState.gamePhase)
+    && !isPushOut
+    && !(isStraightPool && safetyIntent)
+    && !(calledBall && calledPocket);
   const sessionLeader = scores[1] === scores[2]
     ? null
     : ((scores[1] || 0) > (scores[2] || 0) ? 1 : 2);
   const finishedWinner = matchDecided || lastRackWinner || sessionLeader;
-  // 8-Ball: Lock aim → Shoot (call is filled from aim). 10-Ball still uses Call shot step.
+  // 8-Ball / Straight Pool: Lock aim → Shoot (call filled from aim). 10-Ball still uses Call shot.
   const shootLabel = computerTurn
     ? 'Computer'
     : timingMeterOpen
       ? 'Strike!'
       : !aimLocked
         ? 'Lock aim'
-        : (isEight || !needsCall)
+        : (isEight || isStraightPool || !needsCall)
           ? 'Shoot!'
           : 'Call shot';
   const openTimingMeter = () => {
@@ -3093,22 +3242,38 @@ const SimplePoolGame = ({
     if (!aimLocked) {
       setAimLocked(true);
       if (isEight) confirmEightCallFromAim();
+      else if (isStraightPool) confirmStraightCallFromAim();
       return;
     }
-    if (isEight) confirmEightCallFromAim();
-    else if (needsCall) return;
     // Validate call before opening the meter so Cancel isn't stuck on a bad shot.
-    const mustCall = callShot && !isBreak(gameState.gamePhase) && !isPushOut;
-    if (mustCall) {
-      let shootBall = calledBall;
-      let shootPocket = calledPocket;
-      if (isEight) {
-        const resolved = confirmEightCallFromAim() || peekEightCallFromAim();
-        if (!ballLockRef.current && resolved?.ball) shootBall = resolved.ball;
-        if (!pocketLockRef.current && resolved?.pocket) shootPocket = resolved.pocket;
-      }
-      if (!shootBall || !shootPocket) return;
+    const safetyOn = isStraightPool && safetyIntent;
+    const mustCall = callShot && !isBreak(gameState.gamePhase) && !isPushOut && !safetyOn;
+    let shootBall = calledBall;
+    let shootPocket = calledPocket;
+    if (isEight) {
+      const resolved = confirmEightCallFromAim() || peekEightCallFromAim();
+      if (!ballLockRef.current && resolved?.ball) shootBall = resolved.ball;
+      if (!pocketLockRef.current && resolved?.pocket) shootPocket = resolved.pocket;
+    } else if (isStraightPool && !safetyOn) {
+      const resolved = confirmStraightCallFromAim() || peekStraightCallFromAim();
+      if (!ballLockRef.current && resolved?.ball != null) shootBall = resolved.ball;
+      if (!pocketLockRef.current && resolved?.pocket) shootPocket = resolved.pocket;
+    } else if (mustCall && !(calledBall && calledPocket)) {
+      return;
     }
+    if (mustCall && (shootBall == null || !shootPocket)) {
+      offerTableTip(
+        'need-call',
+        shootBall == null
+          ? 'Aim at an object ball (or pick one in the tracker), then Lock Aim and Shoot.'
+          : 'Click the pocket you’re shooting at, or line up the straight-in and Lock Aim again.',
+        { repeat: true }
+      );
+      return;
+    }
+    // Freeze the call for Strike — mid-meter aim sync must not wipe it.
+    // Also snap on break so a lined-up opening pocket can score (CSI 6-3).
+    shotCallRef.current = { ball: shootBall ?? null, pocket: shootPocket ?? null };
     setTimingMeterOpen(true);
   };
   const pressShoot = () => {
@@ -3199,9 +3364,14 @@ const SimplePoolGame = ({
         <div className={styles.instructions}>
           <div className={styles.aimDesktop}>
             <strong>How To Aim:</strong><br/>
-            The cue starts pointed at the lowest ball • Move the mouse to aim, or drag the cue stick from behind the cue ball • Use the ‹ › arrows or the mouse wheel to fine-tune • Click the felt or Lock Aim • A straight-in pocket fills in by itself • Click a pocket for a bank, kick, or combination • Then press Shoot<br/>
+            {isStraightPool
+              ? 'Any object ball is legal • Aim at the ball and Lock Aim — a lined-up / straight-in fills the call for you • Or tap a ball in the tracker and click a pocket for banks, kicks, and combos • Then Shoot'
+              : 'The cue starts pointed at the lowest ball • Move the mouse to aim, or drag the cue stick from behind the cue ball • Use the ‹ › arrows or the mouse wheel to fine-tune • Click the felt or Lock Aim • A straight-in pocket fills in by itself • Click a pocket for a bank, kick, or combination • Then press Shoot'}
+            <br/>
             <small style={{color: '#888', fontSize: '12px'}}>
-              The cue ball path stays white. The ghost ball is where the cue ball meets the object ball. Shift makes the wheel nudge smaller. Escape or Clear call cancels the call until you pick again.
+              {isStraightPool
+                ? 'Lock Aim calls what you’re aiming at (CSI call shot). Banks / kicks / combos: pick ball + pocket yourself. Escape or Clear call cancels. Use Safety? to declare a safety instead.'
+                : 'The cue ball path stays white. The ghost ball is where the cue ball meets the object ball. Shift makes the wheel nudge smaller. Escape or Clear call cancels the call until you pick again.'}
             </small>
           </div>
           <div className={styles.aimPhone}>
@@ -3225,20 +3395,20 @@ const SimplePoolGame = ({
               </strong>
               <span className={styles.callDetail}>
                 {callCleared && !calledBall && !calledPocket
-                  ? (isEight
+                  ? (isEight || isStraightPool
                     ? 'pick a ball, click a pocket, or lock aim to call again'
                     : 'pick a ball in the tracker, then click a pocket')
                   : calledBall && calledPocket
-                    ? `in the ${POCKET_LABELS[calledPocket] || calledPocket}${obviousCall ? ' — aimed / obvious' : ''}${isEight ? ' — clear call to change ball or pocket' : ''}`
+                    ? `in the ${POCKET_LABELS[calledPocket] || calledPocket}${obviousCall ? ' — aimed / obvious' : ''}${(isEight || isStraightPool) ? ' — clear call to change ball or pocket' : ''}`
                     : calledBall
-                      ? (isEight
+                      ? (isEight || isStraightPool
                         ? (aimLocked
                           ? 'aimed ball locked — click a pocket, or pick another ball'
                           : 'lock aim to confirm the pocket, or click a pocket')
                         : 'is called — click a pocket for a bank, kick, or combination')
                       : calledPocket
                         ? `${POCKET_LABELS[calledPocket] || calledPocket} — pick a ball in the tracker`
-                        : (isEight
+                        : (isEight || isStraightPool
                           ? 'Lock aim to call what you’re aiming at, or pick a ball'
                           : 'Pick a ball in the tracker, then click a pocket')}
               </span>
@@ -3392,9 +3562,18 @@ const SimplePoolGame = ({
                   {!won && !sessionOver && shooting && <em>to shoot</em>}
                   {sessionOver && finishedWinner === id && <span className={styles.sessionWon}>winner</span>}
                   {threeFoulRule && consecutiveFouls[id] > 0 && (
-                    <span className={styles.foulCount} title={lastFoulNotice?.player === id ? lastFoulNotice.detail : undefined}>
+                    <span
+                      className={styles.foulCount}
+                      title={
+                        isStraightPool && consecutiveFouls[id] >= 2
+                          ? 'Warning: a third successive foul costs foul points + extra −15 and a full re-rack (CSI 6-18).'
+                          : (lastFoulNotice?.player === id ? lastFoulNotice.detail : undefined)
+                      }
+                    >
                       {consecutiveFouls[id]} foul{consecutiveFouls[id] === 1 ? '' : 's'}
-                      {consecutiveFouls[id] >= 2 ? ' — warning' : ''}
+                      {consecutiveFouls[id] >= 2
+                        ? (isStraightPool ? ' — warning (−15 on 3rd)' : ' — warning')
+                        : ''}
                       {lastFoulNotice?.player === id && lastFoulNotice.short
                         ? ` — ${lastFoulNotice.short}`
                         : ''}
@@ -4025,22 +4204,25 @@ const SimplePoolGame = ({
         {ballIds.map((id) => {
           const ball = gameState.balls.find((entry) => entry.id === id);
           const made = Boolean(ball?.pocketed);
-          const lowest = isPlay(gameState.gamePhase) ? getLowestNumberedBall() : null;
+          const lowest = isPlay(gameState.gamePhase) && isRotation ? getLowestNumberedBall() : null;
           const legalNow = isEight
             ? legalObjectBallIds(gameState.balls, playerGroups, gameState.currentPlayer, {
                 isBreak: isBreak(gameState.gamePhase)
               })
             : null;
-          const isNext = !made && (isEight
-            ? legalNow?.includes(id)
-            : lowest?.id === id);
+          // Straight Pool: highlight called ball only (every object is legal — no "next" ball).
+          const isNext = !made && (isStraightPool
+            ? calledBall === id
+            : isEight
+              ? legalNow?.includes(id)
+              : lowest?.id === id);
           const canCall = !tableLocked
             && callShot
             && isPlay(gameState.gamePhase)
             && !isPushOut
             && !gameState.isAnimating
             && !made
-            && (!isEight || legalNow?.includes(id));
+            && (isStraightPool || !isEight || legalNow?.includes(id));
           const isStripeBall = isEight && id >= 9 && id <= 15;
           const isSolidBall = isEight && id >= 1 && id <= 7;
           const className = [

@@ -194,10 +194,11 @@ export const STRAIGHT_POOL_LEARN_TOPICS = [
     label: 'Fouls and Three-Foul Rule',
     steps: [spStep('Fouls and Penalties')],
     moreTips: [
-      'Standard foul: −1 point; incoming player has ball in hand behind the head string.',
-      'Opening break violation: −2 points; opponent may accept or require a re-rack.',
-      'Deliberate foul: −16 points; opponent gets choice of play options.',
-      'Third consecutive foul: −1 (foul) + −15 (additional) + full re-rack + new opening break.'
+      'Standard foul: −1 point; opponent takes the cue ball in position (CSI 6-13).',
+      'Scratch or jumped cue: −1 and kitchen ball in hand (CSI 6-15).',
+      'Opening break violation: −2 points; opponent may accept or require a re-rack (not a successive foul).',
+      'Deliberate foul: −16 points; opponent gets choice of play options (not a successive foul).',
+      'Third consecutive foul: foul points + extra −15, then full 15-ball re-rack and a new opening break (not game loss).'
     ]
   },
   {

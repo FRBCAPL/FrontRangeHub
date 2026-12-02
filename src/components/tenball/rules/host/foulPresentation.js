@@ -155,8 +155,8 @@ function buildStraightPoolFoulInstruction({ foulCode, fouledName, incomingName, 
     : '';
   if (foulCode === 'opening_break_violation') {
     return {
-      foulReason: 'Opening break requirement not met',
-      foulTip: `Opening break violation (−2). ${incomingName} may accept table or require a re-rack.${warn}`,
+      foulReason: 'Opening break requirement not met (CSI 6-3)',
+      foulTip: `Opening break violation (−2, CSI 6-4). Need a called ball pocketed, or cue + two object balls to cushions after contact. ${incomingName} may accept the table or require a full re-rack and repeat opening break. Does not count as a successive foul.`,
       tipId: 'sp-opening-break-violation',
       headline: 'Opening break violation',
       splashPrimary: 'Opening break violation',
@@ -166,7 +166,7 @@ function buildStraightPoolFoulInstruction({ foulCode, fouledName, incomingName, 
   if (foulCode === 'deliberate_foul') {
     return {
       foulReason: 'Deliberate foul',
-      foulTip: `Deliberate foul (−16). ${incomingName} may accept table, take kitchen BIH, or require a re-rack.`,
+      foulTip: `Deliberate foul (−16, CSI 6-17). ${incomingName} may accept table, take kitchen BIH, or require a re-rack. Does not count toward successive fouls.`,
       tipId: 'sp-deliberate-foul',
       headline: 'Deliberate foul',
       splashPrimary: 'Deliberate foul',
@@ -176,14 +176,14 @@ function buildStraightPoolFoulInstruction({ foulCode, fouledName, incomingName, 
   if (foulCode === 'scratch') {
     return {
       foulReason: 'Scratch (−1)',
-      foulTip: `Scratch (−1). ${incomingName} has ball in hand behind the head string.${warn}`,
+      foulTip: `Scratch (−1, CSI 6-15). ${incomingName} has ball in hand behind the head string.${warn}`,
       tipId: 'sp-scratch',
       headline: 'Scratch',
       splashPrimary: 'Scratch',
       handLine: `${incomingName} — kitchen ball in hand`
     };
   }
-  // Generic straight pool foul (−1, successive count)
+  // Generic straight pool foul (−1). CSI 6-13: cue in position unless scratch/jump/deliberate/3rd successive.
   const reasonMap = {
     no_contact: 'No ball contact',
     no_rail_contact: 'No rail after contact',
@@ -192,12 +192,12 @@ function buildStraightPoolFoulInstruction({ foulCode, fouledName, incomingName, 
   };
   const reason = reasonMap[foulCode] || 'Foul';
   return {
-    foulReason: reason,
-    foulTip: `${reason} (−1). ${incomingName} has ball in hand behind the head string.${warn}`,
+    foulReason: `${reason} (−1)`,
+    foulTip: `${reason} (−1, CSI 6-13). ${incomingName} accepts the cue ball in position.${warn}`,
     tipId: `sp-foul-${foulCode}`,
     headline: 'Foul',
     splashPrimary: reason,
-    handLine: `${incomingName} — kitchen ball in hand`
+    handLine: `${incomingName}'s shot — table in position`
   };
 }
 

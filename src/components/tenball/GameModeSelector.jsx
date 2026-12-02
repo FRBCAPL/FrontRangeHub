@@ -27,7 +27,8 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
   const showNine = adminSettings.modes?.[GAME_NINE] !== false;
   const showTen = adminSettings.modes?.[GAME_TEN] !== false;
   const showOnePocket = adminSettings.modes?.[GAME_ONE_POCKET] !== false;
-  const showStraight = adminSettings.modes?.[GAME_STRAIGHT] !== false;
+  const showStraight = (adminSettings.modes?.[GAME_STRAIGHT]
+    ?? adminSettings.modes?.straightpool) !== false;
 
   const tenTutorial = {
     id: 'tutorial',
@@ -231,58 +232,58 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
         )}
       </div>
 
-      {showOnePocket && (
+      {(showOnePocket || showStraight) && (
         <div className={`${styles.bundlesRow} ${styles.bundlesRowSecondary}`}>
-          <div className={`${styles.tutorialBundle} ${styles.onePocketBundle}`}>
-            <div className={styles.tutorialIntro}>
-              <img src={onePocketImg} alt="One Pocket" className={styles.gameBall} />
-              <h3>One Pocket</h3>
-              <p>Foot corners · race to 8</p>
+          {showOnePocket && (
+            <div className={`${styles.tutorialBundle} ${styles.onePocketBundle}`}>
+              <div className={styles.tutorialIntro}>
+                <img src={onePocketImg} alt="One Pocket" className={styles.gameBall} />
+                <h3>One Pocket</h3>
+                <p>Foot corners · race to 8</p>
+              </div>
+              <div className={styles.whatYoullLearn}>
+                <h3>What You'll Learn</h3>
+                <ul>
+                  {ONE_POCKET_LEARN_TOPICS.map((topic) => (
+                    <li key={topic.id}>
+                      <button type="button" onClick={() => setOpenTopicId(topic.id)}>
+                        {topic.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className={styles.launcherStack}>
+                {renderLauncher(onePocketTutorial, `${styles.modeCard} ${styles.onePocketCard}`)}
+                {renderLauncher(onePocketPlay, `${styles.modeCard} ${styles.onePocketPlayCard}`)}
+              </div>
             </div>
-            <div className={styles.whatYoullLearn}>
-              <h3>What You'll Learn</h3>
-              <ul>
-                {ONE_POCKET_LEARN_TOPICS.map((topic) => (
-                  <li key={topic.id}>
-                    <button type="button" onClick={() => setOpenTopicId(topic.id)}>
-                      {topic.label}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className={styles.launcherStack}>
-              {renderLauncher(onePocketTutorial, `${styles.modeCard} ${styles.onePocketCard}`)}
-              {renderLauncher(onePocketPlay, `${styles.modeCard} ${styles.onePocketPlayCard}`)}
-            </div>
-          </div>
-        </div>
-      )}
+          )}
 
-      {showStraight && (
-        <div className={`${styles.bundlesRow} ${styles.bundlesRowSecondary}`}>
-          <div className={`${styles.tutorialBundle} ${styles.straightBundle}`}>
-            <div className={styles.tutorialIntro}>
-              <h3>Straight Pool (14.1)</h3>
-              <p>Call shot · continuous points · race to N</p>
+          {showStraight && (
+            <div className={`${styles.tutorialBundle} ${styles.straightBundle || ''}`}>
+              <div className={styles.tutorialIntro}>
+                <h3>Straight Pool (14.1)</h3>
+                <p>Call shot · continuous points · race to N</p>
+              </div>
+              <div className={styles.whatYoullLearn}>
+                <h3>What You'll Learn</h3>
+                <ul>
+                  {(STRAIGHT_POOL_LEARN_TOPICS || []).filter(Boolean).map((topic) => (
+                    <li key={topic.id}>
+                      <button type="button" onClick={() => setOpenTopicId(topic.id)}>
+                        {topic.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className={styles.launcherStack}>
+                {renderLauncher(straightTutorial, `${styles.modeCard} ${styles.straightCard || ''}`)}
+                {renderLauncher(straightPlay, `${styles.modeCard} ${styles.straightPlayCard || ''}`)}
+              </div>
             </div>
-            <div className={styles.whatYoullLearn}>
-              <h3>What You'll Learn</h3>
-              <ul>
-                {STRAIGHT_POOL_LEARN_TOPICS.map((topic) => (
-                  <li key={topic.id}>
-                    <button type="button" onClick={() => setOpenTopicId(topic.id)}>
-                      {topic.label}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className={styles.launcherStack}>
-              {renderLauncher(straightTutorial, `${styles.modeCard} ${styles.straightCard}`)}
-              {renderLauncher(straightPlay, `${styles.modeCard} ${styles.straightPlayCard}`)}
-            </div>
-          </div>
+          )}
         </div>
       )}
 

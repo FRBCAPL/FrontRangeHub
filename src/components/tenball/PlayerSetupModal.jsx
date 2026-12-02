@@ -64,7 +64,8 @@ const PlayerSetupModal = ({
       || (matchType === 'bestof' && bestOther && !bestLength));
 
   const match = isStraightPool
-    ? { type: 'single', length: 1, breakRule, pointsToWin: resolvedPointsToWin ?? STRAIGHT_POOL_DEFAULT_POINTS }
+    // Continuous points game — no multi-game "who breaks next" rule (CSI 6-1).
+    ? { type: 'single', length: 1, breakRule: 'alternate', pointsToWin: resolvedPointsToWin ?? STRAIGHT_POOL_DEFAULT_POINTS }
     : {
       ...(matchType === 'race'
         ? { type: 'race', length: raceLength || 2 }
@@ -83,7 +84,7 @@ const PlayerSetupModal = ({
   const hint = isStraightPool
     ? (customInvalid
       ? 'Enter a valid points target (1–10000).'
-      : `First to ${match.pointsToWin} points wins. Opening break is a coin flip. ${breakHint}`)
+      : `First to ${match.pointsToWin} points wins (one continuous game). Opening breaker is a coin flip. CSI opening break: called ball pocketed, or cue + two object balls to cushions after contact.`)
     : (matchType === 'single'
       ? `One game, then the match is over. Opening break is a coin flip. ${breakHint}`
       : customInvalid
@@ -288,19 +289,23 @@ const PlayerSetupModal = ({
             )}
           </>
         )}
-        <div className={styles.groupLabel}>Who breaks next</div>
-        <div className={styles.choice}>
-          {BREAK_RULES.map((rule) => (
-            <button
-              key={rule.id}
-              type="button"
-              className={breakRule === rule.id ? styles.choiceOn : styles.choiceOff}
-              onClick={() => setBreakRule(rule.id)}
-            >
-              {rule.label}
-            </button>
-          ))}
-        </div>
+        {!isStraightPool && (
+          <>
+            <div className={styles.groupLabel}>Who breaks next</div>
+            <div className={styles.choice}>
+              {BREAK_RULES.map((rule) => (
+                <button
+                  key={rule.id}
+                  type="button"
+                  className={breakRule === rule.id ? styles.choiceOn : styles.choiceOff}
+                  onClick={() => setBreakRule(rule.id)}
+                >
+                  {rule.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <p className={styles.hint}>{hint}</p>
         {confirmLabel === 'Save' && (
           <p className={styles.hint}>Games already won stay on the board.</p>

@@ -68,6 +68,13 @@ export function mapEventToPresentation({ event, snapshot, names = {} }) {
           tip: 'No scoring progress for several innings — a stalemate re-rack may be called.',
           repeat: false
         }));
+      } else if (outcome.type === 'rerack' && outcome.reason === 'subsequent-14') {
+        plans.push(Object.freeze({
+          kind: 'info',
+          tipId: 'straight-subsequent-rack',
+          tip: '14-ball re-rack (CSI 6-8). If the cue interfered with the rack, it is placed in the kitchen under Fig 6-2 — that is not a scratch.',
+          repeat: true
+        }));
       } else if (outcome.type === 'score' || outcome.type === 'continue') {
         /* scoring HUD updates via gameplay projection — optional tip omitted */
       }

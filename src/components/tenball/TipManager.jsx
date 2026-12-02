@@ -1,7 +1,13 @@
 import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle } from 'react';
 import ContextualTip from './ContextualTip';
-import { BREAK_OPENING_TIP, EIGHT_BREAK_OPENING_TIP, NINE_BREAK_OPENING_TIP, ONE_POCKET_BREAK_OPENING_TIP } from './tutorialGuide';
-import { GAME_EIGHT, GAME_NINE, GAME_ONE_POCKET } from './gameRules';
+import {
+  BREAK_OPENING_TIP,
+  EIGHT_BREAK_OPENING_TIP,
+  NINE_BREAK_OPENING_TIP,
+  ONE_POCKET_BREAK_OPENING_TIP,
+  STRAIGHT_POOL_BREAK_OPENING_TIP
+} from './tutorialGuide';
+import { GAME_EIGHT, GAME_NINE, GAME_ONE_POCKET, GAME_STRAIGHT } from './gameRules';
 
 const TIP_MUTE_KEY = 'frph-tenball-tip-mute';
 
@@ -27,7 +33,9 @@ const TipManager = forwardRef(({ onTipShown, gameType }, ref) => {
         ? EIGHT_BREAK_OPENING_TIP
         : gameType === GAME_ONE_POCKET
           ? ONE_POCKET_BREAK_OPENING_TIP
-          : BREAK_OPENING_TIP
+          : gameType === GAME_STRAIGHT
+            ? STRAIGHT_POOL_BREAK_OPENING_TIP
+            : BREAK_OPENING_TIP
   };
   // Mounted only after the rules tutorial is closed — start with the break tip.
   const [queue, setQueue] = useState(() => [openingTip]);
@@ -95,6 +103,24 @@ const TipManager = forwardRef(({ onTipShown, gameType }, ref) => {
     };
     window.addEventListener('tableTip', onTableTip);
     return () => window.removeEventListener('tableTip', onTableTip);
+  }, []);
+
+  // Host can dismiss a tip key (e.g. break-open after Straight Pool opening completes).
+  useEffect(() => {
+    const onDismiss = (event) => {
+      const key = event.detail?.key;
+      if (!key) return;
+      setQueue((pending) => pending.filter((t) => t.key !== key));
+      setCurrentTip((cur) => {
+        if (cur?.key === key) {
+          setIsTipVisible(false);
+          return null;
+        }
+        return cur;
+      });
+    };
+    window.addEventListener('tableTipDismiss', onDismiss);
+    return () => window.removeEventListener('tableTipDismiss', onDismiss);
   }, []);
 
   return (
