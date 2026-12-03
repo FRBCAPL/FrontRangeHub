@@ -132,7 +132,7 @@ export const EIGHTBALL_TUTORIAL_STEPS = [
   {
     title: 'The Goal',
     content: 'One player shoots solids (1–7), the other stripes (9–15). Clear your group, then legally pocket the 8 to win.',
-    proTip: '.'
+    proTip: 'Sometimes the best shot is the one that leaves your opponent nothing.'
   },
   {
     title: 'Rack & Break',
