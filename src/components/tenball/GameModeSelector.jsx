@@ -195,12 +195,20 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
           </button>
         )}
         <h2>Play Pool</h2>
-        {PLAY_POOL_BETA && (
-          <div className={styles.betaBanner} role="status">
-            <span className={styles.betaTag}>{PLAY_POOL_BETA_LABEL}</span>
-            <p>{PLAY_POOL_BETA_BLURB}</p>
-          </div>
-        )}
+        {PLAY_POOL_BETA && (() => {
+          const [betaLead, ...betaRest] = String(PLAY_POOL_BETA_BLURB).split('\n');
+          return (
+            <div className={styles.betaBanner} role="status">
+              <div className={styles.betaBannerMain}>
+                <span className={styles.betaTag}>{PLAY_POOL_BETA_LABEL}</span>
+                {betaLead ? <p className={styles.betaBannerLead}>{betaLead}</p> : null}
+              </div>
+              {betaRest.map((line) => (
+                <p key={line} className={styles.betaBannerSub}>{line}</p>
+              ))}
+            </div>
+          );
+        })()}
         <p className={styles.welcomeNote}>
           Welcome.
           {' '}

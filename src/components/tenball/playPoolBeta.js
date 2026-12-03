@@ -7,4 +7,4 @@ export const PLAY_POOL_BETA = true;
 export const PLAY_POOL_BETA_LABEL = 'Beta';
 
 export const PLAY_POOL_BETA_BLURB =
-  'Early access — CSI / BCA Pool League / USA Pool League rules. Spot a quirk? Let FRPL know.';
+  'Early access — Play Pool Uses CSI / BCA Pool League / USA Pool League rules. \nSpot a quirk? Let us know.';
