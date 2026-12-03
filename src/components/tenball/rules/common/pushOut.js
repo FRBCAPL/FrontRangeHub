@@ -1,6 +1,9 @@
 /**
  * Pure push-out eligibility helpers (9/10-Ball).
  * Does not present UI; host/session owns dialogs.
+ *
+ * CSI §3-4 (9-Ball) / matching 10-Ball: push-out is only for the first shot
+ * after a break with no foul. A break foul gives ball in hand — not push-out.
  */
 
 /**
@@ -13,11 +16,12 @@ export function isPushOutAvailableAfterBreak({ allowPushOut, previousPhase, allS
 }
 
 /**
- * Shipping behavior: after a break foul, incoming player may still push out (with BIH).
- * @param {{ allowPushOut: boolean, wasBreakRelated: boolean }} args
+ * CSI: never offer push-out after a break foul (incoming player has BIH only).
+ * Kept as a named helper so call sites stay explicit.
+ * @param {{ allowPushOut?: boolean, wasBreakRelated?: boolean }} [_args]
  */
-export function isPushOutAvailableAfterBreakFoul({ allowPushOut, wasBreakRelated }) {
-  return Boolean(allowPushOut) && Boolean(wasBreakRelated);
+export function isPushOutAvailableAfterBreakFoul(_args = {}) {
+  return false;
 }
 
 /**

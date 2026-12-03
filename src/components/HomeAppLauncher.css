@@ -390,7 +390,8 @@
   height: 2.7rem;
 }
 
-/* Featured: one per row on phones, two on tablets (third centered), three from ~760px. */
+/* Featured: one per row on phones, two on tablets (third centered), three from ~760px.
+   Four featured tiles: 2×2 from tablet, then four across on wide. */
 .hal--featured .hal-tile { --hal-cols: 1; }
 
 @container (min-width: 560px) {
@@ -399,6 +400,11 @@
 
 @container (min-width: 760px) {
   .hal--featured .hal-tile { --hal-cols: 3; }
+  .hal--featured.hal--four .hal-tile { --hal-cols: 2; }
+}
+
+@container (min-width: 980px) {
+  .hal--featured.hal--four .hal-tile { --hal-cols: 4; }
 }
 
 /* Small 8-ball used as the Trap 'Em icon */

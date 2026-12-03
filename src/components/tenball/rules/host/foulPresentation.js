@@ -136,9 +136,8 @@ export function buildFoulInstruction({
   if (threeFoulWarnNow) {
     foulTip = `${foulTip} Warning: two consecutive fouls — a third loses the game.`;
   }
-  if (allowPushOutAfterBreakFoul && !isEight && !isOnePocket) {
-    foulTip = `${foulTip} ${incomingName} may still push out on this first shot.`;
-  }
+  // CSI §3-4: do not append a push-out tip after break fouls (BIH only).
+  void allowPushOutAfterBreakFoul;
 
   const isBreakFoul = String(foulCode || '').startsWith('break_');
   return {

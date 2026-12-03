@@ -101,7 +101,7 @@ export function evaluateRotationShot(state, physical, ctx) {
       threeFoulRule: ctx.threeFoulRule,
       moneyDown,
       moneyBall: ctx.moneyBall,
-      // First play stroke consumes the window; break fouls may re-offer below.
+      // First play stroke consumes the window; CSI: break fouls do not re-offer push-out.
       consumePushOut: phase === 'play'
     });
   }

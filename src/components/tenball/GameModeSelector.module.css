@@ -60,6 +60,41 @@ div[class*="gameModeSelector"],
   letter-spacing: 0.02em;
 }
 
+.betaBanner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: min(36rem, 100%);
+  margin: 10px auto 0;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(76, 175, 80, 0.55);
+  background: rgba(76, 175, 80, 0.12);
+  box-sizing: border-box;
+}
+
+.betaBanner p {
+  margin: 0;
+  color: #dcfce7;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.betaTag {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #4caf50;
+  color: #0b1a0c;
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .welcomeNote {
   margin: 8px auto 0;
   max-width: 36rem;

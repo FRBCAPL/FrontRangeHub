@@ -22,6 +22,10 @@ import useArcadeNewScoreBadge from './useArcadeNewScoreBadge.js';
 import useConsignmentNewBadge from './useConsignmentNewBadge.js';
 import { TRAP_EM_PATH, TRAP_EM_SUBTITLE, TRAP_EM_TITLE } from '@apps/hub/frontend/src/components/games/trapEmContent.js';
 import { CONSIGNMENT_BETA, CONSIGNMENT_PATH } from '@apps/consignment/frontend/src/data/consignmentConstants.js';
+import {
+  PLAY_POOL_BETA,
+  PLAY_POOL_BETA_LABEL,
+} from './tenball/playPoolBeta.js';
 import HomepageTournamentListModal from '@shared/components/tournament/HomepageTournamentListModal.jsx';
 import { loadHomepageTournamentBanner } from '@shared/components/tournament/homepageTournamentBannerData.js';
 import { LADDER_ONE_LINER } from '@shared/utils/utils/ladderEntryCopy.js';
@@ -232,6 +236,20 @@ const Homepage = ({ canRunTournament = false }) => {
         { label: 'Sell', onClick: () => navigate(`${CONSIGNMENT_PATH}/sell`) },
       ],
     },
+    {
+      id: 'play-pool',
+      icon: <img src={tenBall} alt="" className="hal-logo" />,
+      title: 'Play Pool',
+      blurb: 'Practice using CSI / BCA Pool League / USA Pool League rules. \n8-Ball, 9-Ball, 10-Ball, \n One Pocket, Straight Pool.',
+      highlight: 'Tutorials · Official CSI Rules · Play vs computer or a friend.',
+      accent: '#4caf50',
+      badge: PLAY_POOL_BETA ? PLAY_POOL_BETA_LABEL : undefined,
+      onOpen: () => navigate('/play-pool'),
+      actions: [
+        { label: 'Play', onClick: () => navigate('/play-pool') },
+        { label: 'How to Play', onClick: () => navigate('/play-pool') },
+      ],
+    },
   ];
 
   const poolTiles = [
@@ -411,10 +429,6 @@ const Homepage = ({ canRunTournament = false }) => {
           </button>
           <button type="button" className="homepage-footer-app homepage-footer-app--legends" onClick={() => navigate('/legends')}>
             <span aria-hidden="true">🎱</span> Legends Brews &amp; Cues
-          </button>
-          <button type="button" className="homepage-footer-app homepage-footer-app--tenball" onClick={() => navigate('/play-pool')}>
-            <img src={tenBall} alt="" aria-hidden="true" className="homepage-footer-ball" />
-            Play Pool
           </button>
           <p>Thanks for visiting www.frontrangepool.com</p>
         </footer>

@@ -14,6 +14,11 @@ import LearnTopicModal from './LearnTopicModal';
 import usePlayPoolAdminSettings from './admin/usePlayPoolAdminSettings';
 import { GAME_EIGHT, GAME_NINE, GAME_ONE_POCKET, GAME_STRAIGHT, GAME_TEN } from './gameRules';
 import { csiSectionHint } from './csiOfficialRules';
+import {
+  PLAY_POOL_BETA,
+  PLAY_POOL_BETA_BLURB,
+  PLAY_POOL_BETA_LABEL
+} from './playPoolBeta';
 import tenBallImg from '../../assets/tenball.svg';
 import nineBallImg from '../../assets/ball9.svg';
 import eightBallImg from '../../assets/8ball.svg';
@@ -190,11 +195,18 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
           </button>
         )}
         <h2>Play Pool</h2>
+        {PLAY_POOL_BETA && (
+          <div className={styles.betaBanner} role="status">
+            <span className={styles.betaTag}>{PLAY_POOL_BETA_LABEL}</span>
+            <p>{PLAY_POOL_BETA_BLURB}</p>
+          </div>
+        )}
         <p className={styles.welcomeNote}>
-          Welcome. <br />
-        Play Pool uses CSI / BCA Pool League / USA Pool League rules.<br />
+          Welcome.
+          {' '}
+          Play Pool uses CSI / BCA Pool League / USA Pool League rules.
+          {' '}
           Use each game’s Official CSI Rules button to open that game’s section of the rulebook.
-        
         </p>
         <div className={styles.headerActions}>
           {adminSettings.showHowToPlayButton !== false && (
@@ -210,7 +222,7 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
             <Link to="/play-pool/admin" className={styles.adminLink}>
               Admin
             </Link>
-          )}<br /><br /><br />
+          )}
         </div>
       </div>
 

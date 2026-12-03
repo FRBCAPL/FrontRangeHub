@@ -164,7 +164,7 @@ describe('Phase 3B nine-ball evaluateShot (shipping summaries)', () => {
     assert.equal(plan.nextRulesState.phase, 'play');
   });
 
-  it('scratch on break → foul, BIH, push-out offer', () => {
+  it('scratch on break → foul, BIH, no push-out (CSI §3-4)', () => {
     const state = rules.createInitialState({ phase: 'break', shooter: 1 });
     const outcomes = rules.evaluateShot(state, physical({
       cueScratched: true,
@@ -175,10 +175,11 @@ describe('Phase 3B nine-ball evaluateShot (shipping summaries)', () => {
     }), { isBreakShot: true });
     assert.ok(outcomeTypes(outcomes).includes(OUTCOME_TYPES.FOUL));
     assert.ok(outcomeTypes(outcomes).includes(OUTCOME_TYPES.BALL_IN_HAND));
-    assert.ok(outcomeTypes(outcomes).includes(OUTCOME_TYPES.PUSH_OUT_OFFER));
+    assert.equal(outcomeTypes(outcomes).includes(OUTCOME_TYPES.PUSH_OUT_OFFER), false);
     const plan = planApplyOutcomes(state, outcomes);
     assert.equal(plan.ok, true);
     assert.equal(plan.nextRulesState.shooter, 2);
+    assert.equal(plan.nextRulesState.pushOut?.available, false);
   });
 
   it('money on break wins (9-ball)', () => {

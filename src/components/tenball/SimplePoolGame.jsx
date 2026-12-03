@@ -4632,8 +4632,8 @@ const SimplePoolGame = ({
             <TableDecisionCard>
               <h3>Push Out?</h3>
               <p>
-                {nameFor(gameState.currentPlayer)}, you can push out on this first shot after the break
-                (ball in hand is fine). The cue ball does not have to hit a ball or a rail. After a push out,
+                {nameFor(gameState.currentPlayer)}, you can push out on this first shot after a legal break.
+                The cue ball does not have to hit a ball or a rail. After a push out,
                 your opponent chooses whether to take the table or give the shot back.
               </p>
               <div className={styles.pushOutButtons}>

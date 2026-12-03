@@ -37,7 +37,7 @@ export const HOW_TO_PLAY_STEPS = [
   {
     title: 'After the break — Push Out',
     content:
-      'On 9-Ball and 10-Ball, the first shooter after the break may Push Out — including after a break foul with ball in hand. Move the cue without needing contact or a rail. When that shot settles, the other player chooses Take the table or Give shot back.',
+      'On 9-Ball and 10-Ball, if there was no foul on the break, the first shooter after the break may Push Out. Move the cue without needing contact or a rail. When that shot settles, the other player chooses Take the table or Give shot back. After a break foul the opponent gets ball in hand — push-out is not offered.',
     proTip: 'Use a push out when the leave is awkward — then hope your opponent doesn’t love the new spot either.'
   },
   {

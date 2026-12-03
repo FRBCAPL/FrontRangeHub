@@ -32,7 +32,7 @@ export const TUTORIAL_STEPS = [
   },
   {
     title: "Push Out Option",
-    content: "On the first shot after the break, the player at the table may push out — including after a break foul with ball in hand. The cue ball does not have to hit a ball or a rail. Balls that fall stay down, except the 10-ball, which is spotted. The other player then shoots, or gives the shot back.",
+    content: "If there was no foul on the break, the player taking the first shot after the break may push out. The cue ball does not have to hit a ball or a rail. Balls that fall stay down, except the 10-ball, which is spotted. The other player then shoots, or gives the shot back. After a break foul there is ball in hand — but no push-out.",
     proTip: "Use push out to improve your position when the table is difficult!"
   },
   {
@@ -75,7 +75,7 @@ export const NINEBALL_TUTORIAL_STEPS = [
   },
   {
     title: 'Push Out After the Break',
-    content: 'On the first shot after the break, the player at the table may push out — including after a break foul with ball in hand. You must call the push-out first. The cue ball does not have to hit the lowest ball or any ball, and no cushion is required. Pocketed balls stay down except the 9, which is spotted.',
+    content: 'If there was no foul on the break, the player taking the first shot after the break may push out. You must call the push-out first. The cue ball does not have to hit the lowest ball or any ball, and no cushion is required. Pocketed balls stay down except the 9, which is spotted. After a break foul there is ball in hand — but no push-out.',
     proTip: 'After a push-out, your opponent can take the table \n or make you shoot again.'
   },
   {
