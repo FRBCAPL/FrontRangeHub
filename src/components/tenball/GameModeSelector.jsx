@@ -193,7 +193,7 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
         <p className={styles.welcomeNote}>
           Welcome. <br />
         Play Pool uses CSI / BCA Pool League / USA Pool League rules.<br />
-          Use each card’s Official CSI Rules chip to open that game’s section of the rulebook.
+          Use each game’s Official CSI Rules button to open that game’s section of the rulebook.
         
         </p>
         <div className={styles.headerActions}>
