@@ -28,7 +28,7 @@ export function buildShotEvalContext({ rules, preShotContext, physical, ctxOverr
   const base = {
     isBreakShot: phase === 'break',
     isPushOutStroke: Boolean(intent.isPushOut) && pushOutWindow,
-    // Straight Pool explicit safety declaration — flows from SUBMIT_SHOT_INTENT payload.
+    // Declared safety (Straight Pool CSI 6-11 / 8-Ball pocket safety) from SUBMIT_SHOT_INTENT.
     safetyCalled: Boolean(intent.safetyCalled),
     call: structuredCloneSafe(call),
     lowestIdAtStrokeStart,

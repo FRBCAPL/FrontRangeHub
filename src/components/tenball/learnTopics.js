@@ -138,37 +138,27 @@ export const ONE_POCKET_LEARN_TOPICS = [
 export const EIGHT_LEARN_TOPICS = [
   {
     id: 'eight-rules',
-    label: '8-Ball Rules Overview',
-    steps: [eightStep('Welcome to 8-Ball!'), eightStep('Call Shot')]
-  },
-  {
-    id: 'eight-rack',
-    label: '8-Ball Rack',
-    steps: [eightStep('The 8-Ball Rack')]
+    label: '8-Ball Overview',
+    steps: [eightStep('The Goal'), eightStep('Calling Your Shot')]
   },
   {
     id: 'eight-break',
-    label: 'Break and Open Table',
-    steps: [eightStep('The Break Shot'), eightStep('Open Table and Groups')],
+    label: 'Rack, Break & Groups',
+    steps: [eightStep('Rack & Break'), eightStep('Assigning Groups')],
     moreTips: [EIGHT_BREAK_OPENING_TIP]
   },
   {
     id: 'eight-fouls',
-    label: 'Fouls and Losing on the 8',
-    steps: [eightStep('Fouls'), eightStep('Losing on the 8')],
+    label: 'Fouls and the 8',
+    steps: [eightStep('Fouls'), eightStep('The 8-Ball')],
     moreTips: [
-      'Scratch or any other foul: opponent gets ball in hand anywhere (CSI).',
-      'Wrong ball first. The other player has ball in hand anywhere.',
+      'Scratch or any other foul: opponent gets ball in hand anywhere.',
+      'Wrong ball first → ball in hand anywhere.',
       'Foul on the 8 with the 8 still up is only ball in hand — not loss of game.',
       'Pocketing the 8 on a foul (including a scratch) is loss of game.',
-      'There is no three-foul rule in 8-Ball.'
+      'No three-foul rule in 8-Ball.',
+      'Safety?: pocket a ball on a declared safety and the turn still ends — balls stay down.'
     ]
-  },
-  {
-    id: 'eight-win',
-    label: 'Winning the Game',
-    steps: [eightStep('Ready to Play!')],
-    moreTips: ['Clear your group, call the 8 and the pocket, then pocket it legally to win.']
   }
 ];
 

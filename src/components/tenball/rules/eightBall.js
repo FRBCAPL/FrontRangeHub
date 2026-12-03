@@ -195,6 +195,23 @@ export function evaluateEightBallShot(state, physical, ctx = {}) {
     return buildEightFoul(foulCode, shooter, incoming, phase);
   }
 
+  // CSI pocket safety (play only): declare safety → legal hit still required above.
+  // Balls pocketed stay down; turn ends; open-table groups are NOT assigned on a safety.
+  const safetyCalled = Boolean(ctx.safetyCalled) && phase === 'play';
+  if (safetyCalled) {
+    return [
+      switchShooter(incoming),
+      rulesEvent({
+        type: 'safety-eight',
+        shooter,
+        pocketedIds: objectPocketedIds,
+        tip: objectPocketedIds.length
+          ? 'Safety — pocketed ball(s) stay down; opponent shoots'
+          : 'Safety — opponent shoots'
+      })
+    ];
+  }
+
   // Missed call (8 still up): end of inning; balls stay down — no decision card (shipping).
   if (phase === 'play' && cfg.callShot) {
     let illegalIds = detectIllegalCallPocketIds({

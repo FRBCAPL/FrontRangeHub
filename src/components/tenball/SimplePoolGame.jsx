@@ -793,7 +793,7 @@ const SimplePoolGame = ({
   const [straightPointsToWin, setStraightPointsToWin] = useState(
     isStraightPool ? (matchFormat?.pointsToWin ?? 25) : null
   );
-  // Explicit safety intent (Straight Pool call safety on this shot)
+  // Explicit safety intent (Straight Pool CSI 6-11 / 8-Ball pocket safety)
   const [safetyIntent, setSafetyIntent] = useState(false);
   const safetyIntentRef = useRef(false);
   safetyIntentRef.current = safetyIntent;
@@ -1481,6 +1481,7 @@ const SimplePoolGame = ({
     if (!isEight || !callShot) return null;
     if (gameState.isAnimating || !isPlay(gameState.gamePhase) || isPushOut) return null;
     if (vsComputer && gameState.currentPlayer === 2) return null;
+    if (safetyIntentRef.current) return null;
     // Cleared call stays empty until the player picks a ball/pocket or re-locks aim.
     if (callCleared || holdEmptyCallRef.current) return null;
 
@@ -2108,8 +2109,8 @@ const SimplePoolGame = ({
     setPowerMeterOpen(false);
     setTimingMeterOpen(false);
 
-    const safetyOn = isStraightPool && safetyIntentRef.current;
-    // Call shot for scoring strokes — not break, push-out, or declared safety (CSI 6-11).
+    const safetyOn = (isStraightPool || isEight) && safetyIntentRef.current;
+    // Call shot for scoring strokes — not break, push-out, or declared safety.
     const mustCall = callShot
       && !isBreak(gameState.gamePhase)
       && !isPushOut
@@ -2218,8 +2219,8 @@ const SimplePoolGame = ({
       setShotPlayer(gameState.currentPlayer);
       // Push-out is one stroke — never leave the chip latched for the returned shot.
       setIsPushOut(false);
-      // Reset safety intent after each shot (Straight Pool)
-      if (isStraightPool) {
+      // Reset safety intent after each shot (Straight Pool / 8-Ball)
+      if (isStraightPool || isEight) {
         setSafetyIntent(false);
         safetyIntentRef.current = false;
       }
@@ -3846,7 +3847,7 @@ const SimplePoolGame = ({
     && callActive()
     && isPlay(gameState.gamePhase)
     && !isPushOut
-    && !(isStraightPool && safetyIntent)
+    && !((isStraightPool || isEight) && safetyIntent)
     && !(calledBall && calledPocket);
   const sessionLeader = scores[1] === scores[2]
     ? null
@@ -3900,11 +3901,11 @@ const SimplePoolGame = ({
       return;
     }
     // Validate call before opening the meter so Cancel isn't stuck on a bad shot.
-    const safetyOn = isStraightPool && safetyIntent;
+    const safetyOn = (isStraightPool || isEight) && safetyIntent;
     const mustCall = callShot && !isBreak(gameState.gamePhase) && !isPushOut && !safetyOn;
     let shootBall = calledBall;
     let shootPocket = calledPocket;
-    if (isEight) {
+    if (isEight && !safetyOn) {
       const resolved = confirmEightCallFromAim() || peekEightCallFromAim();
       if (!ballLockRef.current && resolved?.ball) shootBall = resolved.ball;
       if (!pocketLockRef.current && resolved?.pocket) shootPocket = resolved.pocket;
@@ -4094,7 +4095,9 @@ const SimplePoolGame = ({
             <small style={{color: '#888', fontSize: '12px'}}>
               {isStraightPool
                 ? 'Lock Aim calls what you’re aiming at (CSI call shot). Banks / kicks / combos: pick ball + pocket yourself. Escape or Clear call cancels. Use Safety? to declare a safety instead.'
-                : 'The cue ball path stays white. The ghost ball is where the cue ball meets the object ball. Shift makes the wheel nudge smaller. Escape or Clear call cancels the call until you pick again.'}
+                : isEight
+                  ? 'Lock Aim calls what you’re aiming at. Banks / kicks / combos: pick ball + pocket yourself. Use Safety? for a pocket safety — make a ball and still give up the table.'
+                  : 'The cue ball path stays white. The ghost ball is where the cue ball meets the object ball. Shift makes the wheel nudge smaller. Escape or Clear call cancels the call until you pick again.'}
             </small>
           </div>
           <div className={styles.aimPhone}>
@@ -4106,7 +4109,11 @@ const SimplePoolGame = ({
       <div className={styles.tableNotices}>
         {!tableLocked && (isPlay(gameState.gamePhase) || calledBall || calledPocket || callCleared || canShowPushOut(gameState.gamePhase, pushOutAvailable)) && (
           <>
-          {callActive() && (isPlay(gameState.gamePhase) || calledBall || calledPocket || callCleared) && !isPushOut && (
+          {callActive()
+            && (isPlay(gameState.gamePhase) || calledBall || calledPocket || callCleared)
+            && !isPushOut
+            && !((isEight || isStraightPool) && safetyIntent)
+            && (
             <div className={styles.callShotNotice}>
               {calledBall && (
                 <img src={ballImages[calledBall]} alt="" className={styles.callBadgeBall} />
@@ -4169,14 +4176,31 @@ const SimplePoolGame = ({
               {isPushOut ? 'Push out on' : 'Push out?'}
             </button>
           )}
-          {isStraightPool && isPlay(gameState.gamePhase) && !tableLocked && !computerTurn && (
+          {(isStraightPool || isEight) && isPlay(gameState.gamePhase) && !tableLocked && !computerTurn && (
             <button
               type="button"
               className={safetyIntent ? styles.pushOutChipOn : styles.pushOutChip}
-              onClick={() => setSafetyIntent((on) => !on)}
+              onClick={() => {
+                setSafetyIntent((on) => {
+                  const next = !on;
+                  if (next && isEight) {
+                    // Pocket safety is not a called make — drop any scoring call.
+                    setCalledBall(null);
+                    setCalledPocket(null);
+                    setObviousCall(false);
+                    setCallCleared(true);
+                    holdEmptyCallRef.current = true;
+                    ballLockRef.current = false;
+                    pocketLockRef.current = false;
+                  }
+                  return next;
+                });
+              }}
               title={safetyIntent
                 ? 'Safety declared — click to cancel'
-                : 'Declare a safety on this shot (CSI 6-11)'}
+                : (isEight
+                  ? 'Declare a pocket safety — you can make a ball and still give up the table'
+                  : 'Declare a safety on this shot (CSI 6-11)')}
             >
               {safetyIntent ? 'Safety on' : 'Safety?'}
             </button>

@@ -19,7 +19,7 @@ export const HOW_TO_PLAY_STEPS = [
   {
     title: 'Call your shot',
     content:
-      'When call shot is on, the banner above the table shows the called ball and pocket. Tap a ball in the tracker to choose it, then tap a pocket on the table. Use Clear call (or Escape) to cancel — the call stays empty until you pick again. Change the ball or pocket anytime before you shoot. In Straight Pool, any object ball is legal — tap the ball you want, then the pocket (or use Safety? to declare a safety).',
+      'When call shot is on, the banner above the table shows the called ball and pocket. Tap a ball in the tracker to choose it, then tap a pocket on the table. Use Clear call (or Escape) to cancel — the call stays empty until you pick again. Change the ball or pocket anytime before you shoot. In Straight Pool, any object ball is legal — tap the ball you want, then the pocket (or use Safety? to declare a safety). In 8-Ball, Safety? declares a pocket safety: you can make a ball, it stays down, and your opponent shoots.',
     proTip: 'Obvious shots may be called automatically. Use Clear call to cancel a call.'
   },
   {

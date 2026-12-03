@@ -299,6 +299,64 @@ describe('Phase 3C eight-ball evaluateShot (shipping summaries)', () => {
     assert.ok(!outcomes.some((o) => o.type === OUTCOME_TYPES.REQUEST_DECISION));
   });
 
+  it('declared pocket safety ends inning even when own ball is made (balls stay down)', () => {
+    const state = rules.createInitialState({
+      phase: 'play',
+      shooter: 1,
+      eight: { groups: { 1: GROUP_SOLIDS, 2: 'stripes' } }
+    });
+    const balls = physical().table.balls.map((b) => (
+      b.id === 3
+        ? { ...b, pocketed: true, wasPocketedBeforeShot: false, pocketedPocket: 'top-left' }
+        : b
+    ));
+    const outcomes = rules.evaluateShot(state, physical({
+      table: { balls },
+      firstBallHitId: 3,
+      contactMade: true,
+      railAfterContact: true
+    }), {
+      isBreakShot: false,
+      safetyCalled: true,
+      legalObjectIdsAtStrokeStart: [1, 2, 3, 4, 5, 6, 7]
+    });
+    assert.ok(outcomes.some((o) => o.type === OUTCOME_TYPES.SWITCH_SHOOTER));
+    assert.ok(outcomes.some((o) => o.type === OUTCOME_TYPES.EVENT && o.event?.type === 'safety-eight'));
+    assert.ok(!outcomes.some((o) => o.type === OUTCOME_TYPES.CONTINUE_SHOOTER));
+    assert.ok(!outcomes.some((o) => o.type === OUTCOME_TYPES.EVENT && o.event?.type === 'group-assigned'));
+    const plan = planApplyOutcomes(state, outcomes);
+    assert.equal(plan.ok, true);
+    assert.equal(plan.nextRulesState.shooter, 2);
+  });
+
+  it('open-table safety that pockets a stripe does not assign groups', () => {
+    const state = rules.createInitialState({
+      phase: 'play',
+      shooter: 1,
+      eight: { groups: { 1: null, 2: null } }
+    });
+    const balls = physical().table.balls.map((b) => (
+      b.id === 10
+        ? { ...b, pocketed: true, wasPocketedBeforeShot: false, pocketedPocket: 'bottom-left' }
+        : b
+    ));
+    const outcomes = rules.evaluateShot(state, physical({
+      table: { balls },
+      firstBallHitId: 10,
+      contactMade: true,
+      railAfterContact: true
+    }), {
+      isBreakShot: false,
+      safetyCalled: true,
+      legalObjectIdsAtStrokeStart: [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15]
+    });
+    assert.ok(outcomes.some((o) => o.type === OUTCOME_TYPES.SWITCH_SHOOTER));
+    assert.ok(!outcomes.some((o) => o.type === OUTCOME_TYPES.EVENT && o.event?.type === 'group-assigned'));
+    const plan = planApplyOutcomes(state, outcomes);
+    assert.equal(plan.ok, true);
+    assert.equal(tableIsOpen(plan.nextRulesState.eight.groups), true);
+  });
+
   it('legal break with no pocket switches and opens table', () => {
     const state = rules.createInitialState({ phase: 'break', shooter: 1 });
     assert.equal(tableIsOpen(state.eight.groups), true);

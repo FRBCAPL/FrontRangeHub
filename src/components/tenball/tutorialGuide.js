@@ -5,7 +5,7 @@ export const BREAK_OPENING_TIP = 'Break from the kitchen. Hit the 1-ball first, 
 
 export const NINE_BREAK_OPENING_TIP = 'Break from the kitchen. Hit the 1-ball first, and either pocket a ball or drive four object balls to a rail.';
 
-export const EIGHT_BREAK_OPENING_TIP = 'Break from the kitchen. Contact the rack, and either pocket a ball or drive four object balls to a rail. Table stays open after the break.';
+export const EIGHT_BREAK_OPENING_TIP = 'Break from the kitchen. Hit the rack, then either pocket a ball or send four object balls to a rail. After a legal break the table is open — no push-out in 8-Ball.';
 
 export const ONE_POCKET_BREAK_OPENING_TIP = 'Choose your foot-corner pocket, then break from the kitchen. Pocket in your hole or send a ball (or the cue) to a rail after contact.';
 
@@ -18,11 +18,11 @@ export const TUTORIAL_STEPS = [
   {
     title: "The Break Shot",
     content: "Start the game with a legal break shot. You must break from the kitchen hitting the 1-ball first and drive at least 4 balls to the rails or pocket a ball.",
-    proTip: "A good break can set up your entire game!"
+    proTip: "10 Ball on the break is spotted."
   },
   {
     title: "Call Shot Rules",
-    content: "Obvious shots do not need a call. A straight-in on the lowest ball fills the pocket in for you. Call the ball and the pocket for a bank, kick, or combination. If you don't call a shot that is not obvious, it doesn't count!",
+    content: "Obvious shots do not need a call. Call the ball and the pocket for a bank, kick, or combination. If you don't call a shot that is not obvious, it doesn't count!",
     proTip: "A straight-in is obvious. Call the ball and the pocket when the shot is not."
   },
   {
@@ -42,8 +42,8 @@ export const TUTORIAL_STEPS = [
   },
   {
     title: "Winning the Game",
-    content: "Legally pocket the 10-ball to win! Yes, you can win with an early ten ball. Hit the lowest numbered ball first. Call the 10 and the pocket unless that shot is obvious.",
-    proTip: "The 10-ball is the only ball that matters for winning!"
+    content: "Legally pocket the 10-ball to win! Yes, you can win with an early ten ball. Hit the lowest numbered ball first. Call the 10 and the pocket.",
+    proTip: "You can only call one ball and the pocket at a time. The 10-ball is the only ball that matters for winning!"
   },
   {
     title: "Strategy Tips",
@@ -61,7 +61,7 @@ export const NINEBALL_TUTORIAL_STEPS = [
   {
     title: 'Welcome to 9-Ball!',
     content: '9-Ball is played with balls 1 through 9. Hit the lowest numbered ball first. You keep shooting as long as you legally pocket any ball. The 9-ball is the game-winning ball.',
-    proTip: 'You can win by pocketing the 9 on a legal combo, or even on the break.'
+    proTip: 'You can win by pocketing the 9 on a legal hit, even on the break.'
   },
   {
     title: 'The 9-Ball Rack',
@@ -71,12 +71,12 @@ export const NINEBALL_TUTORIAL_STEPS = [
   {
     title: 'The Break Shot',
     content: 'Break from behind the head string. The cue ball must hit the 1-ball first. You must pocket a ball or drive at least four object balls to a cushion, or it is a foul. Legally pocket the 9 on the break and you win.',
-    proTip: 'If you foul on the break and the 9 goes down, the 9 is spotted.'
+    proTip: 'If you foul on the break and the 9 goes down, the 9 is spotted - opponent gets ball in hand.'
   },
   {
     title: 'Push Out After the Break',
-    content: 'On the first shot after the break, the player at the table may push out — including after a break foul with ball in hand. Tell your opponent first. The cue ball does not have to hit the lowest ball or any ball, and no cushion is required. Pocketed balls stay down except the 9, which is spotted.',
-    proTip: 'After a clean push-out, your opponent can take the table or make you shoot again.'
+    content: 'On the first shot after the break, the player at the table may push out — including after a break foul with ball in hand. You must call the push-out first. The cue ball does not have to hit the lowest ball or any ball, and no cushion is required. Pocketed balls stay down except the 9, which is spotted.',
+    proTip: 'After a push-out, your opponent can take the table or make you shoot again.'
   },
   {
     title: 'Continuing Play',
@@ -130,44 +130,34 @@ export const ONE_POCKET_TUTORIAL_STEPS = [
 
 export const EIGHTBALL_TUTORIAL_STEPS = [
   {
-    title: 'Welcome to 8-Ball!',
-    content: '8-Ball uses all 15 object balls. After the table opens, one player shoots solids (1–7) and the other shoots stripes (9–15). Legally pocket the 8 last to win.',
-    proTip: 'Clear your group first. The 8 is only legal after that.'
+    title: 'The Goal',
+    content: 'One player shoots solids (1–7), the other stripes (9–15). Clear your group, then legally pocket the 8 to win.',
+    proTip: '.'
   },
   {
-    title: 'The 8-Ball Rack',
-    content: 'Rack in a triangle with a random apex ball on the foot spot, the 8 in the center of the rack, and one solid and one stripe in the back corners. Other balls are random.',
-    proTip: '8 in the heart of the rack. Corners are opposite groups.'
+    title: 'Rack & Break',
+    content: '8-ball is racked in the center, with one solid and one stripe in the back corners. Break from the kitchen: either pocket a ball or drive four object balls to a rail. An 8-ball on the break is spotted.',
+    proTip: '8 on the break and a scratch is not a loss - opponent gets ball in hand. No push-out in 8-Ball. After a legal break, the table is open.'
   },
   {
-    title: 'The Break Shot',
-    content: 'Break from behind the head string. You must contact the rack and either pocket a ball or drive at least four object balls to a cushion. An 8 on the break is spotted; the breaker keeps shooting if the break was otherwise legal.',
-    proTip: 'No push-out in 8-Ball. After a legal break the table is open.'
+    title: 'Assigning Groups',
+    content: 'The table stays open until someone legally pockets a solid or a stripe after the break. The opponent takes the other group. Keep shooting when you legally make one of yours.',
+    proTip: 'While the table is open, you may hit any ball except the 8 first.'
   },
   {
-    title: 'Open Table and Groups',
-    content: 'The table stays open until a player legally pockets a solid or a stripe after the break. That player takes that group; the opponent takes the other. Keep shooting when you legally pocket one of your balls.',
-    proTip: 'On an open table you may hit any ball except the 8 first.'
-  },
-  {
-    title: 'Call Shot',
-    content: 'CSI 8-Ball is call shot. After the break, designate the ball and the pocket. On an open table you may call any solid or stripe. After groups are set, call one of your balls. When your group is cleared, call the 8 and its pocket. Obvious shots may be filled in for you; banks, kicks, and combinations must be called.',
-    proTip: 'A straight-in fills the pocket for you. Call banks, kicks, and combinations.'
+    title: 'Calling Your Shot',
+    content: 'Call the ball and the pocket. On an open table, call any solid or stripe. After groups are set, call one of your balls. Obvious shots do not need to be called; banks, kicks, and combinations must be called.',
+    proTip: 'If the shot is not obvious, call the ball and the pocket before you shoot.'
   },
   {
     title: 'Fouls',
-    content: 'Under CSI rules, almost every foul — including a scratch — gives the opponent ball in hand anywhere on the table. There is no three-foul rule in 8-Ball. A foul while shooting the 8 is not loss of game if the 8 stays on the table; your opponent just takes ball in hand.',
-    proTip: 'After groups are set, hit your ball first — or the 8 when you are on it.'
+    content: 'Almost every foul — including a scratch — gives your opponent ball in hand anywhere. There is no three-foul rule. If you foul while shooting the 8 but the 8 stays up, you only lose the turn (ball in hand), not the game.',
+    proTip: 'After groups are set, hitting any ball other than your group is a foul.'
   },
   {
-    title: 'Losing on the 8',
-    content: 'You lose if you illegally pocket the 8: early (before your group is clear), in the wrong pocket, on an uncalled non-obvious shot, on the same stroke as your last group ball, or on a foul (including a scratch) while the 8 also goes down.',
-    proTip: 'Clear your group completely, then call the 8 cleanly — do not scratch it in.'
-  },
-  {
-    title: 'Ready to Play!',
-    content: 'You know the CSI 8-Ball basics. Take a group, clear it, then call and pocket the 8 legally.',
-    proTip: 'Leave yourself a simple look at the 8 after your last group ball.'
+    title: 'The 8-Ball',
+    content: 'You lose if the 8 goes down early, in the wrong pocket, on an uncalled non-obvious shot, on the same stroke as your last group ball, or on a foul (including a scratch) while the 8 also drops.',
+    proTip: 'Clear your group, call the 8, and pocket it legally to win.'
   }
 ];
 
@@ -179,17 +169,17 @@ export const STRAIGHT_POOL_TUTORIAL_STEPS = [
   },
   {
     title: 'The Opening Break',
-    content: 'CSI 6-3: start with cue ball in hand behind the head string. A legal opening break must either (a) pocket a called ball in a called pocket, or (b) have the cue ball contact an object ball and, after that contact, have the cue ball and at least two object balls contact one or more cushions. CSI 6-4: if you miss that requirement it is an opening break violation (−2 points). Your opponent may accept the table or require you to re-rack all 15 and break again. An opening break violation does not count under the successive-foul rule.',
+    content: 'Start with cue ball in hand behind the head string. A legal opening break must either (a) pocket a called ball in a called pocket, or (b) have the cue ball contact an object ball and, after that contact, have the cue ball and at least two object balls contact one or more cushions. If you miss that requirement it is an opening break violation (−2 points). Your opponent may accept the table or require you to re-rack all 15 and break again. An opening break violation does not count under the successive-foul rule.',
     proTip: 'A common safe break lightly contacts the rack so the cue and two object balls reach cushions, leaving a tough table.'
   },
   {
     title: 'Call Shot',
-    content: 'Straight Pool is call shot. On scoring strokes, call the ball and the pocket. Obvious straight-ins may fill in automatically. Banks, kicks, and combinations must be called. Extra balls pocketed on a legal called shot also score. If the called ball misses, pocketed balls are spotted and your inning ends.',
-    proTip: 'You may also declare a safety instead of calling a scoring shot (CSI 6-11).'
+    content: 'Straight Pool is call shot. On scoring strokes, call the ball and the pocket. Obvious shots do not need to be called. Banks, kicks, and combinations must be called. Extra balls pocketed on a legal called shot also score. If the called ball misses, pocketed balls are spotted and your inning ends.',
+    proTip: 'You may also declare a safety instead of calling a scoring shot.'
   },
   {
     title: 'Fouls and Penalties',
-    content: 'A standard foul costs −1 (CSI 6-13). Scratch or jumped cue → opponent gets ball in hand behind the head string. Other fouls → opponent takes the cue ball in position. Three successive fouls: foul points plus an extra −15, then you must re-rack all 15 and meet the opening break requirement again (CSI 6-18). Scores may go negative.',
+    content: 'A standard foul costs −1 point. Scratch or jumped cue → opponent gets ball in hand behind the head string. Other fouls → opponent takes the cue ball in position. Three successive fouls: foul points plus an extra −15, then you must re-rack all 15 and meet the opening break requirement again. Scores may go negative.',
     proTip: 'After two fouls you get a warning. Avoid a third — the extra −15 and re-break hurt.'
   },
   {
@@ -199,13 +189,13 @@ export const STRAIGHT_POOL_TUTORIAL_STEPS = [
   },
   {
     title: 'Rack Continuation',
-    content: 'CSI 6-8: when 14 object balls are pocketed and one remains on the table (or the 15th was pocketed on the same stroke), the 14 are re-racked with the apex vacant. Your inning continues — you are not required to shoot the 15th before the re-rack. If the 15th was also pocketed, all 15 are racked and you continue from the kitchen or as placed under Fig 6-2.',
+    content: 'When 14 object balls are pocketed and one remains on the table (or the 15th was pocketed on the same stroke), the 14 are re-racked with the apex vacant. Your inning continues — you are not required to shoot the 15th before the re-rack. If the 15th was also pocketed, all 15 are racked and you continue from the kitchen or as placed based on the last stroke.',
     proTip: 'Leave a "break ball" near the foot of the table so the new rack is easy to open.'
   },
   {
     title: 'Strategy: Break-Ball Preservation',
     content: 'As you clear balls, try to keep one object ball near the foot spot. That ball becomes your bridge ball — after the last ball falls, the 14 go back in the rack and your bridge ball opens the new rack for you.',
-    proTip: 'Pro players plan three balls ahead: the shot, the shape, and the break ball.'
+    proTip: 'Pro players plan three balls ahead or more: the shot, the shape, and the break ball.'
   },
   {
     title: 'Ready to Play!',

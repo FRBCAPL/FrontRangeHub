@@ -95,17 +95,19 @@ const TutorialRules = ({
         </div>
       </div>
 
-      <div className={styles.quickRules}>
-        <h5>Quick Reference</h5>
-        <div className={styles.ruleGrid}>
-          {quickRules.map((rule, index) => (
-            <div key={rule} className={styles.ruleItem}>
-              <span className={styles.ruleNumber}>{index + 1}</span>
-              <span>{rule}</span>
-            </div>
-          ))}
+      {(currentStep === 0 || currentStep === totalSteps - 1) && quickRules?.length > 0 && (
+        <div className={styles.quickRules}>
+          <h5>Quick Reference</h5>
+          <div className={styles.ruleGrid}>
+            {quickRules.map((rule, index) => (
+              <div key={rule} className={styles.ruleItem}>
+                <span className={styles.ruleNumber}>{index + 1}</span>
+                <span>{rule}</span>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
     </div>
   );

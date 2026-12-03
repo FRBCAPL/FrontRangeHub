@@ -561,9 +561,9 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
               : gameType === GAME_EIGHT
                 ? [
                     'Solids vs stripes',
-                    'Call ball & pocket (except obvious shots)',
-                    '8-ball wins last',
-                    'No three-foul rule'
+                    'Call ball & pocket',
+                    'Clear your group, then the 8',
+                    'Foul = ball in hand anywhere'
                   ]
                 : gameType === GAME_ONE_POCKET
                   ? [
