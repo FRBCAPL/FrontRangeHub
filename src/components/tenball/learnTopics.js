@@ -27,54 +27,53 @@ const spStep = (title) => STRAIGHT_POOL_TUTORIAL_STEPS.find((item) => item.title
 
 export { HOW_TO_PLAY_TOPIC };
 
-/** Mode cards stay rules-only; controls live under the shared How to Play button. */
+/**
+ * Launcher learn chips — Official CSI sits under the game title;
+ * What You’ll Learn keeps four chips (Overview + Break + Fouls + specialty).
+ */
+
 export const LEARN_TOPICS = [
   {
     id: 'ten-csi',
     label: 'Official CSI 10-Ball Rules',
-    // Opens in-app CSI PDF viewer at §4 (not the learn-topic modal).
     openOfficialCsi: TEN_CSI
   },
   {
     id: 'rules',
     label: '10-Ball Overview',
-    steps: [step('Welcome to 10-Ball!'), step('Winning the Game')]
+    steps: [
+      step('Welcome to 10-Ball!'),
+      step('Winning the Game'),
+      step('Call Shot Rules'),
+      step('Illegal Ball')
+    ]
   },
   {
     id: 'break',
-    label: 'Break/Push Out Requirements',
+    label: 'Break/Push Out',
     steps: [step('The Break Shot'), step('Push Out Option')],
     moreTips: [BREAK_OPENING_TIP]
   },
   {
-    id: 'call',
-    label: 'Call Shot/Ball in Hand Requirements',
-    steps: [step('Call Shot Rules')],
+    id: 'fouls',
+    label: 'Fouls & Penalties',
+    steps: [step('Fouls and Penalties')],
     moreTips: [
       'Scratch. The cue ball went in. The other player has ball in hand.',
       'The lowest numbered ball had to be hit first. Hitting another ball is a foul, and the other player has ball in hand.',
-      'After the hit, a ball has to reach a rail or be pocketed. This is a foul. The other player has ball in hand.'
-    ]
-  },
-  {
-    id: 'illegal',
-    label: "Illegally Pocketed Balls/Opponent's Option",
-    steps: [step('Illegal Ball')]
-  },
-  {
-    id: 'fouls',
-    label: 'Foul Detection and Penalties',
-    steps: [step('Fouls and Penalties')],
-    moreTips: [
+      'After the hit, a ball has to reach a rail or be pocketed. This is a foul. The other player has ball in hand.',
       'The cue ball missed every ball. The other player has ball in hand.',
-      'The cue ball hit a cushion before the 1-ball. The other player has ball in hand.',
       'The break did not pocket a ball or drive four balls to a rail. The other player has ball in hand.'
     ]
   },
   {
-    id: 'planning',
-    label: 'Advanced Shot Planning',
-    steps: [step('Strategy Tips')]
+    id: 'ten-strategy',
+    label: 'Strategy Tips',
+    steps: [step('Strategy Tips'), step('Ready to Play!')],
+    moreTips: [
+      'Think one ball ahead: leave shape on the next lowest when you can.',
+      'When the leave is ugly, a safe or a push-out often beats a hero shot.'
+    ]
   }
 ];
 
@@ -82,28 +81,27 @@ export const NINE_LEARN_TOPICS = [
   {
     id: 'nine-csi',
     label: 'Official CSI 9-Ball Rules',
-    // Opens in-app CSI PDF viewer at §3 (not the learn-topic modal).
     openOfficialCsi: NINE_CSI
   },
   {
     id: 'nine-rules',
     label: '9-Ball Overview',
-    steps: [nineStep('Welcome to 9-Ball!'), nineStep('Continuing Play')]
-  },
-  {
-    id: 'nine-rack',
-    label: '9-Ball Rack',
-    steps: [nineStep('The 9-Ball Rack')]
+    steps: [
+      nineStep('Welcome to 9-Ball!'),
+      nineStep('The 9-Ball Rack'),
+      nineStep('Continuing Play'),
+      nineStep('Ready to Play!')
+    ]
   },
   {
     id: 'nine-break',
-    label: 'Break/Push Out Requirements',
+    label: 'Break/Push Out',
     steps: [nineStep('The Break Shot'), nineStep('Push Out After the Break')],
     moreTips: [NINE_BREAK_OPENING_TIP]
   },
   {
     id: 'nine-fouls',
-    label: 'Fouls and Three Fouls',
+    label: 'Fouls & Three Fouls',
     steps: [nineStep('Fouls and Three Fouls')],
     moreTips: [
       'Scratch. The cue ball went in. The other player has ball in hand.',
@@ -112,10 +110,21 @@ export const NINE_LEARN_TOPICS = [
     ]
   },
   {
-    id: 'nine-win',
-    label: 'Winning the Game',
-    steps: [nineStep('Ready to Play!')],
-    moreTips: ['Legally pocket the 9-ball to win, including on the break or on a combination after contacting the lowest ball first.']
+    id: 'nine-winning',
+    label: 'Winning the 9',
+    steps: [
+      {
+        title: 'How You Win',
+        content:
+          'Legally pocket the 9-ball to win — on the break, on a combination, or after you work down to the 9. Always hit the lowest numbered ball on the table first. No call shot in 9-Ball.',
+        proTip: 'A legal hit that drops the 9 wins the game.'
+      }
+    ],
+    moreTips: [
+      '9 on a legal break wins.',
+      'If you foul and the 9 goes down, the 9 is spotted and the opponent gets ball in hand.',
+      'An illegally pocketed 9 is spotted; other illegally pocketed balls stay down.'
+    ]
   }
 ];
 
@@ -123,18 +132,18 @@ export const ONE_POCKET_LEARN_TOPICS = [
   {
     id: 'one-pocket-csi',
     label: 'Official CSI One Pocket Rules',
-    // Opens in-app CSI PDF viewer at §5 (not the learn-topic modal).
     openOfficialCsi: ONE_POCKET_CSI
   },
   {
     id: 'one-pocket-rules',
     label: 'One Pocket Overview',
-    steps: [oneStep('Welcome to One Pocket!'), oneStep('Scoring')]
-  },
-  {
-    id: 'one-pocket-rack',
-    label: 'Rack and Pocket Choice',
-    steps: [oneStep('The Rack and Pocket Choice')]
+    steps: [
+      oneStep('Welcome to One Pocket!'),
+      oneStep('Scoring'),
+      oneStep('The Rack and Pocket Choice'),
+      oneStep('Ready to Play!')
+    ],
+    moreTips: ['First to eight with no owes wins. Making their eighth for them loses the game.']
   },
   {
     id: 'one-pocket-break',
@@ -153,10 +162,20 @@ export const ONE_POCKET_LEARN_TOPICS = [
     ]
   },
   {
-    id: 'one-pocket-win',
-    label: 'Winning the Game',
-    steps: [oneStep('Ready to Play!')],
-    moreTips: ['First to eight with no owes wins. Making their eighth for them loses the game.']
+    id: 'one-pocket-spotting',
+    label: 'Illegal Balls & Spotting',
+    steps: [
+      {
+        title: 'Wrong-Pocket Balls',
+        content:
+          'Only the two foot-corner pockets score. A ball in any other pocket is illegal and is spotted when your inning ends. A ball you put in their pocket scores for them — and if that was their eighth, you lose unless you scratch on that stroke.',
+        proTip: 'Watch both holes. Defense is keeping balls out of theirs as much as putting them in yours.'
+      }
+    ],
+    moreTips: [
+      'Owed balls from fouls are spotted after your next scoring inning until the debt is clear.',
+      'Illegal balls stay down only until the inning ends — then they come back to the spot.'
+    ]
   }
 ];
 
@@ -164,13 +183,20 @@ export const EIGHT_LEARN_TOPICS = [
   {
     id: 'eight-csi',
     label: 'Official CSI 8-Ball Rules',
-    // Opens in-app CSI PDF viewer at §2 (not the learn-topic modal).
     openOfficialCsi: EIGHT_CSI
   },
   {
     id: 'eight-rules',
     label: '8-Ball Overview',
-    steps: [eightStep('The Goal'), eightStep('Calling Your Shot')]
+    steps: [
+      eightStep('The Goal'),
+      eightStep('Assigning Groups'),
+      eightStep('Calling Your Shot')
+    ],
+    moreTips: [
+      'Clear your group first. Call the 8 and the pocket, then pocket it legally to win.',
+      '8 on the break is spotted. 8 on the break with a scratch is not a loss — opponent gets ball in hand.'
+    ]
   },
   {
     id: 'eight-break',
@@ -187,8 +213,24 @@ export const EIGHT_LEARN_TOPICS = [
       'Wrong ball first → ball in hand anywhere.',
       'Foul on the 8 with the 8 still up is only ball in hand — not loss of game.',
       'Pocketing the 8 on a foul (including a scratch) is loss of game.',
-      'No three-foul rule in 8-Ball.',
-      'Safety?: pocket a ball on a declared safety and the turn still ends — balls stay down.'
+      'No three-foul rule in 8-Ball.'
+    ]
+  },
+  {
+    id: 'eight-safeties',
+    label: 'Safeties',
+    steps: [
+      {
+        title: 'Pocket Safety',
+        content:
+          'Tap Safety? before you shoot to declare a pocket safety. You still need a legal hit. Any ball you pocket stays down, but your turn ends and your opponent shoots. On an open table, a safety does not claim a group.',
+        proTip: 'Use Safety? when you can bury the cue or leave a tough shot while still making a ball.'
+      }
+    ],
+    moreTips: [
+      'Declare Safety? before the stroke — it is optional.',
+      'Unlike Straight Pool, balls pocketed on an 8-Ball safety stay down.',
+      'After groups are set, pocketing one of yours on a safety still gives up the table.'
     ]
   }
 ];
@@ -197,28 +239,34 @@ export const STRAIGHT_POOL_LEARN_TOPICS = [
   {
     id: 'sp-csi',
     label: 'Official CSI Straight Pool Rules',
-    // Opens in-app CSI PDF viewer at §6 / 14.1 (not the learn-topic modal).
     openOfficialCsi: STRAIGHT_CSI
   },
   {
     id: 'sp-rules',
     label: 'Straight Pool Overview',
-    steps: [spStep('Welcome to Straight Pool (14.1)!')]
+    steps: [
+      spStep('Welcome to Straight Pool (14.1)!'),
+      spStep('Call Shot'),
+      spStep('Ready to Play!')
+    ],
+    moreTips: [
+      'Reach the agreed points target first. Scores can go negative — but you can always come back!',
+      '14-ball re-racks keep your inning going — preserve a break ball when you can.'
+    ]
   },
   {
     id: 'sp-break',
-    label: 'Opening Break Requirement',
-    steps: [spStep('The Opening Break')],
+    label: 'Opening Break',
+    steps: [
+      spStep('The Opening Break'),
+      spStep('Rack Continuation'),
+      spStep('Strategy: Break-Ball Preservation')
+    ],
     moreTips: [STRAIGHT_POOL_BREAK_OPENING_TIP]
   },
   {
-    id: 'sp-call',
-    label: 'Call Shot & Safety',
-    steps: [spStep('Call Shot'), spStep('Declaring a Safety')]
-  },
-  {
     id: 'sp-fouls',
-    label: 'Fouls and Three-Foul Rule',
+    label: 'Fouls & Three Fouls',
     steps: [spStep('Fouls and Penalties')],
     moreTips: [
       'Standard foul: −1 point; opponent takes the cue ball in position (CSI 6-13).',
@@ -229,14 +277,13 @@ export const STRAIGHT_POOL_LEARN_TOPICS = [
     ]
   },
   {
-    id: 'sp-rack',
-    label: 'Subsequent Racks & Break Ball',
-    steps: [spStep('Rack Continuation'), spStep('Strategy: Break-Ball Preservation')]
-  },
-  {
-    id: 'sp-win',
-    label: 'Winning the Game',
-    steps: [spStep('Ready to Play!')],
-    moreTips: ['Reach the agreed points target first. Scores can go negative — but you can always come back!']
+    id: 'sp-safeties',
+    label: 'Safeties',
+    steps: [spStep('Declaring a Safety')],
+    moreTips: [
+      'Declare Safety? before the stroke.',
+      'Balls pocketed on a safety are spotted.',
+      'A safety clears your consecutive foul count.'
+    ]
   }
 ];

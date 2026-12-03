@@ -17,7 +17,8 @@ import { csiSectionHint } from './csiOfficialRules';
 import tenBallImg from '../../assets/tenball.svg';
 import nineBallImg from '../../assets/ball9.svg';
 import eightBallImg from '../../assets/8ball.svg';
-import onePocketImg from '../../assets/ball8.svg';
+import onePocketImg from '../../assets/ball1.svg';
+import straightPoolImg from '../../assets/ball14.svg';
 
 const CsiRulesViewer = lazy(() => import('./CsiRulesViewer'));
 
@@ -54,6 +55,31 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
       </button>
     );
   };
+
+  const splitLearnTopics = (topics) => ({
+    csiTopic: topics.find((topic) => topic?.openOfficialCsi) || null,
+    learnTopics: topics.filter((topic) => !topic?.openOfficialCsi)
+  });
+
+  const eightTopics = splitLearnTopics(EIGHT_LEARN_TOPICS);
+  const nineTopics = splitLearnTopics(NINE_LEARN_TOPICS);
+  const tenTopics = splitLearnTopics(LEARN_TOPICS);
+  const onePocketTopics = splitLearnTopics(ONE_POCKET_LEARN_TOPICS);
+  const straightTopics = splitLearnTopics(STRAIGHT_POOL_LEARN_TOPICS || []);
+
+  const renderGameIntro = (title, ballSrc, ballAlt, csiTopic) => (
+    <div className={styles.tutorialIntro}>
+      <img src={ballSrc} alt={ballAlt} className={styles.gameBall} />
+      <div className={styles.tutorialIntroText}>
+        <h3>{title}</h3>
+        {csiTopic && (
+          <div className={styles.officialRulesChip}>
+            {renderLearnChip(csiTopic)}
+          </div>
+        )}
+      </div>
+    </div>
+  );
   const showEight = adminSettings.modes?.[GAME_EIGHT] !== false;
   const showNine = adminSettings.modes?.[GAME_NINE] !== false;
   const showTen = adminSettings.modes?.[GAME_TEN] !== false;
@@ -164,6 +190,12 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
           </button>
         )}
         <h2>Play Pool</h2>
+        <p className={styles.welcomeNote}>
+          Welcome. <br />
+        Play Pool uses CSI / BCA Pool League / USA Pool League rules.<br />
+          Use each card’s Official CSI Rules chip to open that game’s section of the rulebook.
+        
+        </p>
         <div className={styles.headerActions}>
           {adminSettings.showHowToPlayButton !== false && (
             <button
@@ -178,22 +210,18 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
             <Link to="/play-pool/admin" className={styles.adminLink}>
               Admin
             </Link>
-          )}
+          )}<br /><br /><br />
         </div>
       </div>
 
       <div className={styles.bundlesRow}>
         {showEight && (
           <div className={`${styles.tutorialBundle} ${styles.eightBundle}`}>
-            <div className={styles.tutorialIntro}>
-              <img src={eightBallImg} alt="8-ball" className={styles.gameBall} />
-              <h3>8-Ball</h3>
-              <p>Solids & stripes · call the 8</p>
-            </div>
+            {renderGameIntro('8-Ball', eightBallImg, '8-ball', eightTopics.csiTopic)}
             <div className={styles.whatYoullLearn}>
               <h3>What You'll Learn</h3>
               <ul>
-                {EIGHT_LEARN_TOPICS.map((topic) => (
+                {eightTopics.learnTopics.map((topic) => (
                   <li key={topic.id}>
                     {renderLearnChip(topic)}
                   </li>
@@ -209,15 +237,11 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
 
         {showNine && (
           <div className={`${styles.tutorialBundle} ${styles.nineBundle}`}>
-            <div className={styles.tutorialIntro}>
-              <img src={nineBallImg} alt="9-ball" className={styles.gameBall} />
-              <h3>9-Ball</h3>
-              <p>CSI 9-Ball · diamond rack · no call shot</p>
-            </div>
+            {renderGameIntro('9-Ball', nineBallImg, '9-ball', nineTopics.csiTopic)}
             <div className={styles.whatYoullLearn}>
               <h3>What You'll Learn</h3>
               <ul>
-                {NINE_LEARN_TOPICS.map((topic) => (
+                {nineTopics.learnTopics.map((topic) => (
                   <li key={topic.id}>
                     {renderLearnChip(topic)}
                   </li>
@@ -233,16 +257,11 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
 
         {showTen && (
           <div className={styles.tutorialBundle}>
-            <div className={styles.recommendedBadge}>Recommended</div>
-            <div className={styles.tutorialIntro}>
-              <img src={tenBallImg} alt="10-ball" className={styles.gameBall} />
-              <h3>10-Ball</h3>
-              <p>Official CSI 10-Ball rules</p>
-            </div>
+            {renderGameIntro('10-Ball', tenBallImg, '10-ball', tenTopics.csiTopic)}
             <div className={styles.whatYoullLearn}>
               <h3>What You'll Learn</h3>
               <ul>
-                {LEARN_TOPICS.map((topic) => (
+                {tenTopics.learnTopics.map((topic) => (
                   <li key={topic.id}>
                     {renderLearnChip(topic)}
                   </li>
@@ -250,7 +269,7 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
               </ul>
             </div>
             <div className={styles.launcherStack}>
-              {renderLauncher(tenTutorial, `${styles.modeCard} ${styles.recommended}`)}
+              {renderLauncher(tenTutorial, styles.modeCard)}
               {renderLauncher(tenPlay, `${styles.modeCard} ${styles.playCard}`)}
             </div>
           </div>
@@ -261,15 +280,11 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
         <div className={`${styles.bundlesRow} ${styles.bundlesRowSecondary}`}>
           {showOnePocket && (
             <div className={`${styles.tutorialBundle} ${styles.onePocketBundle}`}>
-              <div className={styles.tutorialIntro}>
-                <img src={onePocketImg} alt="One Pocket" className={styles.gameBall} />
-                <h3>One Pocket</h3>
-                <p>Foot corners · race to 8</p>
-              </div>
+              {renderGameIntro('One Pocket', onePocketImg, 'One Pocket', onePocketTopics.csiTopic)}
               <div className={styles.whatYoullLearn}>
                 <h3>What You'll Learn</h3>
                 <ul>
-                  {ONE_POCKET_LEARN_TOPICS.map((topic) => (
+                  {onePocketTopics.learnTopics.map((topic) => (
                     <li key={topic.id}>
                       {renderLearnChip(topic)}
                     </li>
@@ -285,14 +300,11 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
 
           {showStraight && (
             <div className={`${styles.tutorialBundle} ${styles.straightBundle || ''}`}>
-              <div className={styles.tutorialIntro}>
-                <h3>Straight Pool (14.1)</h3>
-                <p>Call shot · continuous points · race to N</p>
-              </div>
+              {renderGameIntro('Straight Pool (14.1)', straightPoolImg, 'Straight Pool', straightTopics.csiTopic)}
               <div className={styles.whatYoullLearn}>
                 <h3>What You'll Learn</h3>
                 <ul>
-                  {(STRAIGHT_POOL_LEARN_TOPICS || []).filter(Boolean).map((topic) => (
+                  {straightTopics.learnTopics.map((topic) => (
                     <li key={topic.id}>
                       {renderLearnChip(topic)}
                     </li>
