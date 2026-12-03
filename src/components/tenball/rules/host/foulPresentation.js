@@ -19,6 +19,7 @@
  * @param {boolean} [args.onEight]
  * @param {string|null} [args.shooterGroup] solids|stripes
  * @param {boolean} [args.illegalBreak] CSI 8-ball 2-3-3 (re-rack choice, not BIH)
+ * @param {number|null} [args.spottedMoneyBallId] illegally pocketed money ball being spotted
  */
 export function buildFoulInstruction({
   foulCode,
@@ -32,7 +33,8 @@ export function buildFoulInstruction({
   tableOpen = false,
   onEight = false,
   shooterGroup = null,
-  illegalBreak = false
+  illegalBreak = false,
+  spottedMoneyBallId = null
 }) {
   const isEight = family === 'eightball';
   const isOnePocket = family === 'onepocket';
@@ -118,6 +120,17 @@ export function buildFoulInstruction({
     foulTip = isOnePocket
       ? `No rail after contact. Spot one ball. ${incomingNote}`
       : `After the hit, a ball has to reach a rail or be pocketed. This is a foul. ${incomingName} has ball in hand.`;
+  }
+
+  // CSI rotation: illegally pocketed money ball is spotted — never a win on that stroke.
+  if (
+    !isEight
+    && !isOnePocket
+    && !isStraightPool
+    && !threeFoulLoss
+    && typeof spottedMoneyBallId === 'number'
+  ) {
+    foulTip = `${foulTip} The ${spottedMoneyBallId}-ball is spotted — that shot is not a win.`;
   }
 
   if (threeFoulWarnNow) {

@@ -12,7 +12,7 @@ import {
   GAME_ONE_POCKET,
   GAME_STRAIGHT,
   GAME_TEN
-} from '../gameRules';
+} from '../gameRules.js';
 
 export const PLAY_POOL_ADMIN_STORAGE_KEY = 'frph-play-pool-admin-settings';
 export const PLAY_POOL_ADMIN_CHANGE_EVENT = 'playPoolAdminSettingsChange';

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FaGraduationCap, FaPlay } from 'react-icons/fa';
 import styles from './GameModeSelector.module.css';
@@ -13,16 +13,47 @@ import {
 import LearnTopicModal from './LearnTopicModal';
 import usePlayPoolAdminSettings from './admin/usePlayPoolAdminSettings';
 import { GAME_EIGHT, GAME_NINE, GAME_ONE_POCKET, GAME_STRAIGHT, GAME_TEN } from './gameRules';
+import { csiSectionHint } from './csiOfficialRules';
 import tenBallImg from '../../assets/tenball.svg';
 import nineBallImg from '../../assets/ball9.svg';
 import eightBallImg from '../../assets/8ball.svg';
 import onePocketImg from '../../assets/ball8.svg';
 
+const CsiRulesViewer = lazy(() => import('./CsiRulesViewer'));
+
 const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false }) => {
   const [openTopicId, setOpenTopicId] = useState(null);
+  const [openCsiSection, setOpenCsiSection] = useState(null);
   const adminSettings = usePlayPoolAdminSettings();
   const allTopics = [HOW_TO_PLAY_TOPIC, ...LEARN_TOPICS, ...NINE_LEARN_TOPICS, ...EIGHT_LEARN_TOPICS, ...ONE_POCKET_LEARN_TOPICS, ...STRAIGHT_POOL_LEARN_TOPICS];
   const openTopic = allTopics.find((topic) => topic.id === openTopicId) || null;
+
+  const openLearnTopic = (topic) => {
+    if (topic?.openOfficialCsi) {
+      setOpenCsiSection(topic.openOfficialCsi);
+      return;
+    }
+    setOpenTopicId(topic.id);
+  };
+
+  const renderLearnChip = (topic) => {
+    if (topic?.openOfficialCsi) {
+      return (
+        <button
+          type="button"
+          title={csiSectionHint(topic.openOfficialCsi)}
+          onClick={() => openLearnTopic(topic)}
+        >
+          {topic.label}
+        </button>
+      );
+    }
+    return (
+      <button type="button" onClick={() => openLearnTopic(topic)}>
+        {topic.label}
+      </button>
+    );
+  };
   const showEight = adminSettings.modes?.[GAME_EIGHT] !== false;
   const showNine = adminSettings.modes?.[GAME_NINE] !== false;
   const showTen = adminSettings.modes?.[GAME_TEN] !== false;
@@ -164,9 +195,7 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
               <ul>
                 {EIGHT_LEARN_TOPICS.map((topic) => (
                   <li key={topic.id}>
-                    <button type="button" onClick={() => setOpenTopicId(topic.id)}>
-                      {topic.label}
-                    </button>
+                    {renderLearnChip(topic)}
                   </li>
                 ))}
               </ul>
@@ -190,9 +219,7 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
               <ul>
                 {NINE_LEARN_TOPICS.map((topic) => (
                   <li key={topic.id}>
-                    <button type="button" onClick={() => setOpenTopicId(topic.id)}>
-                      {topic.label}
-                    </button>
+                    {renderLearnChip(topic)}
                   </li>
                 ))}
               </ul>
@@ -217,9 +244,7 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
               <ul>
                 {LEARN_TOPICS.map((topic) => (
                   <li key={topic.id}>
-                    <button type="button" onClick={() => setOpenTopicId(topic.id)}>
-                      {topic.label}
-                    </button>
+                    {renderLearnChip(topic)}
                   </li>
                 ))}
               </ul>
@@ -246,9 +271,7 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
                 <ul>
                   {ONE_POCKET_LEARN_TOPICS.map((topic) => (
                     <li key={topic.id}>
-                      <button type="button" onClick={() => setOpenTopicId(topic.id)}>
-                        {topic.label}
-                      </button>
+                      {renderLearnChip(topic)}
                     </li>
                   ))}
                 </ul>
@@ -271,9 +294,7 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
                 <ul>
                   {(STRAIGHT_POOL_LEARN_TOPICS || []).filter(Boolean).map((topic) => (
                     <li key={topic.id}>
-                      <button type="button" onClick={() => setOpenTopicId(topic.id)}>
-                        {topic.label}
-                      </button>
+                      {renderLearnChip(topic)}
                     </li>
                   ))}
                 </ul>
@@ -288,6 +309,11 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
       )}
 
       <LearnTopicModal topic={openTopic} onClose={() => setOpenTopicId(null)} />
+      {openCsiSection && (
+        <Suspense fallback={null}>
+          <CsiRulesViewer section={openCsiSection} onClose={() => setOpenCsiSection(null)} />
+        </Suspense>
+      )}
     </div>
   );
 };

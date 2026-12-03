@@ -14,7 +14,9 @@
 }
 
 .card {
+  /* Shared footprint so power → hit does not jump. */
   width: min(420px, 100%);
+  min-height: 198px;
   padding: 12px 14px 14px;
   border-radius: 14px;
   border: 1px solid rgba(255, 213, 74, 0.55);
@@ -22,10 +24,14 @@
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
   color: #fff;
   text-align: center;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
 }
 
 .title {
   margin: 0;
+  min-height: 1.35em;
   font-size: 1.05rem;
   font-weight: 700;
   color: #ffd76a;
@@ -34,7 +40,13 @@
 
 .hint {
   margin: 4px 0 10px;
+  min-height: 3.4em;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
   font-size: 0.82rem;
+  line-height: 1.35;
   color: rgba(255, 255, 255, 0.75);
 }
 
@@ -48,6 +60,8 @@
   align-items: center;
   gap: 8px;
   width: 100%;
+  flex: 0 0 auto;
+  margin-top: auto;
 }
 
 .trackEndLabel {
@@ -163,12 +177,15 @@
 
 @media (max-width: 480px) {
   .wrap {
-    align-items: center;
+    /* Keep bottom-anchored like desktop so meters stay locked in place. */
+    align-items: flex-end;
     padding: 16px 12px;
+    padding-bottom: max(96px, calc(84px + env(safe-area-inset-bottom, 0px)));
   }
 
   .card {
     width: min(420px, 100%);
+    min-height: 198px;
     max-height: min(70vh, 360px);
     overflow: auto;
     padding: 12px 12px 14px;
@@ -177,18 +194,21 @@
 
 @media (max-height: 520px) {
   .wrap {
-    align-items: center;
+    align-items: flex-end;
     padding: 6px;
+    padding-bottom: max(72px, calc(64px + env(safe-area-inset-bottom, 0px)));
   }
 
   .card {
     padding: 8px 10px 10px;
+    min-height: 170px;
     max-height: 90vh;
     overflow: auto;
   }
 
   .hint {
     margin-bottom: 6px;
+    min-height: 2.8em;
   }
 
   .track {

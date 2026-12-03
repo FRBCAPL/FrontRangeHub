@@ -272,6 +272,34 @@ describe('Phase 4F.2 presentation bridge', () => {
     assert.ok(mapped.plans[0].tip);
   });
 
+  it('scratch + pocketed 9 foul tip mentions spotting and has no game-terminal', () => {
+    const mapped = mapEventToPresentation({
+      event: {
+        type: SESSION_EVENT_TYPES.SETTLEMENT_COMMITTED,
+        seq: 44,
+        payload: {
+          outcomes: [
+            { type: 'foul', code: 'scratch', player: 1 },
+            { type: 'spot-balls', ids: [9], reason: 'foul-with-money' },
+            { type: 'switch-shooter', player: 2 },
+            { type: 'ball-in-hand', player: 2, region: 'anywhere' }
+          ],
+          gameTerminal: null
+        }
+      },
+      snapshot: {
+        discipline: 'nineball',
+        rules: { shooter: 2 }
+      },
+      names: { 1: 'You', 2: 'Computer' }
+    });
+    assert.ok(mapped.plans.some((p) => p.kind === 'foul'));
+    const foul = mapped.plans.find((p) => p.kind === 'foul');
+    assert.ok(foul.tip.includes('9-ball is spotted'));
+    assert.ok(foul.tip.includes('not a win'));
+    assert.equal(mapped.plans.some((p) => p.kind === 'game-terminal'), false);
+  });
+
   it('foul settlement does not also splash turn-switch (avoids jumpy overwrite)', () => {
     const mapped = mapEventToPresentation({
       event: {

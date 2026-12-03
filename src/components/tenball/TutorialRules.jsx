@@ -67,32 +67,30 @@ const TutorialRules = ({
           Previous
         </button>
 
-        <div className={styles.centerButtons}>
-          <button 
-            className={styles.skipButton}
-            onClick={onSkip}
-          >
-            Skip Tutorial
-          </button>
+        <button 
+          className={styles.skipButton}
+          onClick={onSkip}
+        >
+          Skip Tutorial
+        </button>
           
-          {currentStep === totalSteps - 1 ? (
-            <button 
-              className={styles.startButton}
-              onClick={onNext}
-            >
-              <FaPlay />
-              Start Playing
-            </button>
-          ) : (
-            <button 
-              className={styles.nextButton}
-              onClick={onNext}
-            >
-              Next
-              <FaChevronRight />
-            </button>
-          )}
-        </div>
+        {currentStep === totalSteps - 1 ? (
+          <button 
+            className={styles.startButton}
+            onClick={onNext}
+          >
+            <FaPlay />
+            Start Playing
+          </button>
+        ) : (
+          <button 
+            className={styles.nextButton}
+            onClick={onNext}
+          >
+            Next
+            <FaChevronRight />
+          </button>
+        )}
       </div>
 
       {(currentStep === 0 || currentStep === totalSteps - 1) && quickRules?.length > 0 && (

@@ -386,8 +386,11 @@ div[class*="gameModeSelector"],
   border-radius: 6px;
 }
 
-.whatYoullLearn button {
+.whatYoullLearn button,
+.whatYoullLearn a {
+  display: block;
   width: 100%;
+  box-sizing: border-box;
   min-height: 0;
   min-width: 0;
   color: #f5f5f5;
@@ -395,6 +398,7 @@ div[class*="gameModeSelector"],
   font-size: 0.78rem;
   line-height: 1.25;
   text-align: left;
+  text-decoration: none;
   padding: 6px 8px;
   background: rgba(255, 255, 255, 0.05);
   border-radius: 5px;
@@ -405,7 +409,9 @@ div[class*="gameModeSelector"],
 }
 
 .whatYoullLearn button:hover,
-.whatYoullLearn button:focus-visible {
+.whatYoullLearn button:focus-visible,
+.whatYoullLearn a:hover,
+.whatYoullLearn a:focus-visible {
   background: rgba(66, 165, 245, 0.12);
 }
 
@@ -413,12 +419,15 @@ div[class*="gameModeSelector"],
   color: #ffd54a;
 }
 
-.nineBundle .whatYoullLearn button {
+.nineBundle .whatYoullLearn button,
+.nineBundle .whatYoullLearn a {
   border-left-color: #ffd54a;
 }
 
 .nineBundle .whatYoullLearn button:hover,
-.nineBundle .whatYoullLearn button:focus-visible {
+.nineBundle .whatYoullLearn button:focus-visible,
+.nineBundle .whatYoullLearn a:hover,
+.nineBundle .whatYoullLearn a:focus-visible {
   background: rgba(255, 213, 74, 0.12);
 }
 
@@ -537,7 +546,8 @@ div[class*="gameModeSelector"],
     gap: 5px;
   }
 
-  .whatYoullLearn button {
+  .whatYoullLearn button,
+  .whatYoullLearn a {
     font-size: 0.72rem;
     padding: 7px 8px;
     min-height: 36px;

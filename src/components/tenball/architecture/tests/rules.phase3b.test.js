@@ -196,6 +196,50 @@ describe('Phase 3B nine-ball evaluateShot (shipping summaries)', () => {
     assert.ok(hasEvent(outcomes, 'money-ball-win'));
   });
 
+  it('scratch while pocketing the 9 spots the 9 and gives BIH — never a rack win (CSI 3-1 / 3-5)', () => {
+    const state = rules.createInitialState({ phase: 'play', shooter: 1 });
+    const balls = [
+      ...[1, 2, 3, 4, 5, 6, 7, 8].map((id) => ({
+        id,
+        pocketed: true,
+        wasPocketedBeforeShot: true,
+        visible: false
+      })),
+      {
+        id: 9,
+        pocketed: true,
+        wasPocketedBeforeShot: false,
+        visible: false,
+        pocketedPocket: 'top-right'
+      }
+    ];
+    const outcomes = rules.evaluateShot(state, physical({
+      cueScratched: true,
+      contactMade: true,
+      firstBallHitId: 9,
+      railAfterContact: true,
+      objectCushionIds: [],
+      table: { balls }
+    }), {
+      isBreakShot: false,
+      lowestIdAtStrokeStart: 9
+    });
+    assert.ok(outcomes.some((o) => o.type === OUTCOME_TYPES.FOUL && o.code === 'scratch'));
+    assert.ok(outcomes.some(
+      (o) => o.type === OUTCOME_TYPES.SPOT_BALLS
+        && o.reason === 'foul-with-money'
+        && Array.isArray(o.ids)
+        && o.ids.includes(9)
+    ));
+    assert.ok(outcomeTypes(outcomes).includes(OUTCOME_TYPES.BALL_IN_HAND));
+    assert.ok(outcomeTypes(outcomes).includes(OUTCOME_TYPES.SWITCH_SHOOTER));
+    assert.equal(outcomeTypes(outcomes).includes(OUTCOME_TYPES.RACK_WIN), false);
+    assert.equal(outcomeTypes(outcomes).includes(OUTCOME_TYPES.GAME_LOSS), false);
+    const plan = planApplyOutcomes(state, outcomes);
+    assert.equal(plan.ok, true);
+    assert.equal(plan.nextRulesState.shooter, 2);
+  });
+
   it('wrong ball first in play', () => {
     const state = rules.createInitialState({ phase: 'play', shooter: 1 });
     const outcomes = rules.evaluateShot(state, physical({

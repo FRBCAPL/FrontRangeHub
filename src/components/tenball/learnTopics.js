@@ -11,6 +11,13 @@ import {
   TUTORIAL_STEPS
 } from './tutorialGuide';
 import { HOW_TO_PLAY_TOPIC } from './howToPlayGuide';
+import { CSI_GAME_SECTIONS } from './csiOfficialRules';
+
+const EIGHT_CSI = CSI_GAME_SECTIONS.eightball;
+const NINE_CSI = CSI_GAME_SECTIONS.nineball;
+const TEN_CSI = CSI_GAME_SECTIONS.tenball;
+const ONE_POCKET_CSI = CSI_GAME_SECTIONS.onepocket;
+const STRAIGHT_CSI = CSI_GAME_SECTIONS.straightpool;
 
 const step = (title) => TUTORIAL_STEPS.find((item) => item.title === title);
 const nineStep = (title) => NINEBALL_TUTORIAL_STEPS.find((item) => item.title === title);
@@ -23,8 +30,14 @@ export { HOW_TO_PLAY_TOPIC };
 /** Mode cards stay rules-only; controls live under the shared How to Play button. */
 export const LEARN_TOPICS = [
   {
-    id: 'rules',
+    id: 'ten-csi',
     label: 'Official CSI 10-Ball Rules',
+    // Opens in-app CSI PDF viewer at §4 (not the learn-topic modal).
+    openOfficialCsi: TEN_CSI
+  },
+  {
+    id: 'rules',
+    label: '10-Ball Overview',
     steps: [step('Welcome to 10-Ball!'), step('Winning the Game')]
   },
   {
@@ -67,8 +80,14 @@ export const LEARN_TOPICS = [
 
 export const NINE_LEARN_TOPICS = [
   {
-    id: 'nine-rules',
+    id: 'nine-csi',
     label: 'Official CSI 9-Ball Rules',
+    // Opens in-app CSI PDF viewer at §3 (not the learn-topic modal).
+    openOfficialCsi: NINE_CSI
+  },
+  {
+    id: 'nine-rules',
+    label: '9-Ball Overview',
     steps: [nineStep('Welcome to 9-Ball!'), nineStep('Continuing Play')]
   },
   {
@@ -101,6 +120,12 @@ export const NINE_LEARN_TOPICS = [
 ];
 
 export const ONE_POCKET_LEARN_TOPICS = [
+  {
+    id: 'one-pocket-csi',
+    label: 'Official CSI One Pocket Rules',
+    // Opens in-app CSI PDF viewer at §5 (not the learn-topic modal).
+    openOfficialCsi: ONE_POCKET_CSI
+  },
   {
     id: 'one-pocket-rules',
     label: 'One Pocket Overview',
@@ -137,6 +162,12 @@ export const ONE_POCKET_LEARN_TOPICS = [
 
 export const EIGHT_LEARN_TOPICS = [
   {
+    id: 'eight-csi',
+    label: 'Official CSI 8-Ball Rules',
+    // Opens in-app CSI PDF viewer at §2 (not the learn-topic modal).
+    openOfficialCsi: EIGHT_CSI
+  },
+  {
     id: 'eight-rules',
     label: '8-Ball Overview',
     steps: [eightStep('The Goal'), eightStep('Calling Your Shot')]
@@ -163,6 +194,12 @@ export const EIGHT_LEARN_TOPICS = [
 ];
 
 export const STRAIGHT_POOL_LEARN_TOPICS = [
+  {
+    id: 'sp-csi',
+    label: 'Official CSI Straight Pool Rules',
+    // Opens in-app CSI PDF viewer at §6 / 14.1 (not the learn-topic modal).
+    openOfficialCsi: STRAIGHT_CSI
+  },
   {
     id: 'sp-rules',
     label: 'Straight Pool Overview',

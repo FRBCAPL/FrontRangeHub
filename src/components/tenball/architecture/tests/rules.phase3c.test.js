@@ -107,6 +107,19 @@ describe('Phase 3C foul presentation mapping', () => {
     assert.ok(instr.foulTip.includes('ball in hand anywhere'));
   });
 
+  it('rotation scratch with spotted money ball says it is not a win', () => {
+    const instr = buildFoulInstruction({
+      foulCode: 'scratch',
+      family: 'rotation',
+      fouledName: 'You',
+      incomingName: 'Computer',
+      spottedMoneyBallId: 9
+    });
+    assert.ok(instr.foulTip.includes('9-ball is spotted'));
+    assert.ok(instr.foulTip.includes('not a win'));
+    assert.ok(instr.foulTip.includes('Computer has ball in hand'));
+  });
+
   it('8-ball illegal break tip has re-rack choice and no BIH', () => {
     const instr = buildFoulInstruction({
       foulCode: 'break_insufficient_cushions',

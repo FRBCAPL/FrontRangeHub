@@ -26,6 +26,13 @@ export function mapEventToPresentation({ event, snapshot, names = {} }) {
     // Foul splash already names the incoming seat — a same-batch "X's turn" splash
     // overwrites SCRATCH / foulReason and makes the table feel jumpy.
     const settlementHasFoul = outcomes.some((o) => o?.type === 'foul');
+    const spottedMoney = outcomes.find(
+      (o) => o?.type === 'spot-balls'
+        && (o.reason === 'foul-with-money' || o.reason === 'illegal-or-early-money')
+        && Array.isArray(o.ids)
+        && o.ids.length
+    );
+    const spottedMoneyBallId = spottedMoney ? Number(spottedMoney.ids[0]) : null;
     for (const outcome of outcomes) {
       if (outcome.type === 'foul') {
         const fouled = outcome.player ?? shooter;
@@ -42,7 +49,8 @@ export function mapEventToPresentation({ event, snapshot, names = {} }) {
           tableOpen: Boolean(outcome.detail?.tableOpen),
           onEight: Boolean(outcome.detail?.onEight),
           shooterGroup: outcome.detail?.shooterGroup ?? null,
-          allowPushOutAfterBreakFoul: Boolean(outcome.detail?.allowPushOutAfterBreakFoul)
+          allowPushOutAfterBreakFoul: Boolean(outcome.detail?.allowPushOutAfterBreakFoul),
+          spottedMoneyBallId: Number.isFinite(spottedMoneyBallId) ? spottedMoneyBallId : null
         });
         plans.push(Object.freeze({
           kind: 'foul',

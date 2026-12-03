@@ -91,6 +91,8 @@
 }
 
 .stepContent p {
+  white-space: pre-line;
+
   font-size: 1rem;
   line-height: 1.55;
   color: #b8c5d6;
@@ -128,6 +130,7 @@
 }
 
 .tipSection p {
+  white-space: pre-line;
   font-size: 0.9rem;
   color: #b8c5d6;
   margin: 0;
@@ -167,14 +170,6 @@
 .navButton.disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-
-.centerButtons {
-  display: flex;
-  gap: 6px;
-  flex: 1;
-  justify-content: center;
-  min-width: 0;
 }
 
 .skipButton {
@@ -276,13 +271,7 @@
   }
   
   .navigation {
-    flex-direction: column;
-    gap: 15px;
-  }
-  
-  .centerButtons {
-    width: 100%;
-    justify-content: center;
+    gap: 12px;
   }
   
   .ruleGrid {
@@ -308,13 +297,18 @@
     font-size: 1.1rem;
   }
   
-  .centerButtons {
-    flex-direction: column;
-    width: 100%;
+  .navigation {
+    flex-wrap: wrap;
+  }
+
+  .skipButton {
+    order: 3;
+    flex: 1 1 100%;
+    text-align: center;
   }
   
-  .navButton, .skipButton, .nextButton, .startButton {
-    width: 100%;
+  .navButton, .nextButton, .startButton {
+    flex: 1 1 auto;
     justify-content: center;
   }
 } 

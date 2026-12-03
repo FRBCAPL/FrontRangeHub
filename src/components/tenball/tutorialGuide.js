@@ -61,7 +61,7 @@ export const NINEBALL_TUTORIAL_STEPS = [
   {
     title: 'Welcome to 9-Ball!',
     content: '9-Ball is played with balls 1 through 9. Hit the lowest numbered ball first. You keep shooting as long as you legally pocket any ball. The 9-ball is the game-winning ball.',
-    proTip: 'You can win by pocketing the 9 on a legal hit, even on the break.'
+    proTip: 'You can win by pocketing the 9 on a legal hit, \nincluding on the break.'
   },
   {
     title: 'The 9-Ball Rack',
@@ -70,18 +70,18 @@ export const NINEBALL_TUTORIAL_STEPS = [
   },
   {
     title: 'The Break Shot',
-    content: 'Break from behind the head string. The cue ball must hit the 1-ball first. You must pocket a ball or drive at least four object balls to a cushion, or it is a foul. Legally pocket the 9 on the break and you win.',
+    content: 'Break from behind the head string. \n The cue ball must hit the 1-ball first. \n You must pocket a ball or drive at least four object balls to a cushion, or it is a foul. Legally pocket the 9 on the break and you win.',
     proTip: 'If you foul on the break and the 9 goes down, the 9 is spotted - opponent gets ball in hand.'
   },
   {
     title: 'Push Out After the Break',
     content: 'On the first shot after the break, the player at the table may push out — including after a break foul with ball in hand. You must call the push-out first. The cue ball does not have to hit the lowest ball or any ball, and no cushion is required. Pocketed balls stay down except the 9, which is spotted.',
-    proTip: 'After a push-out, your opponent can take the table or make you shoot again.'
+    proTip: 'After a push-out, your opponent can take the table \n or make you shoot again.'
   },
   {
     title: 'Continuing Play',
     content: 'The lowest numbered ball on the table must be hit first. If you legally pocket any ball, you keep shooting. The 9 is spotted if it is illegally pocketed. Other illegally pocketed balls stay down.',
-    proTip: 'No call shot in CSI 9-Ball. A legal hit that drops the 9 wins the game.'
+    proTip: 'No call shot in 9-Ball. \nA legal hit that drops the 9 wins the game.'
   },
   {
     title: 'Fouls and Three Fouls',
@@ -90,7 +90,7 @@ export const NINEBALL_TUTORIAL_STEPS = [
   },
   {
     title: 'Ready to Play!',
-    content: 'You know the CSI 9-Ball basics. Hit lowest first, keep shooting when you pocket a ball, and legally pocket the 9 to win.',
+    content: 'You know the 9-Ball basics. Hit lowest first, keep shooting when you pocket a ball, and legally pocket the 9 to win.',
     proTip: 'Plan the run so the cue ball is in shape for the next lowest ball.'
   }
 ];

@@ -27,7 +27,7 @@ const LearnTopicModal = ({ topic, onClose }) => {
           ×
         </button>
         <h2 id="learn-topic-title">{topic.label}</h2>
-        {topic.steps.filter(Boolean).map((item) => (
+        {(topic.steps || []).filter(Boolean).map((item) => (
           <section key={item.title} className={styles.section}>
             <h3>{item.title}</h3>
             <p>{item.content}</p>
