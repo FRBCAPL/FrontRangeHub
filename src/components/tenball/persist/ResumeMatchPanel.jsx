@@ -17,8 +17,11 @@ function formatMatch(format) {
 }
 
 /**
- * Minimal resume / replay entry points — existing Play Pool visual language.
+ * Resume / replay entry on the Play Pool launcher.
+ * Replay launcher entry stays off until sequential replay UX is player-ready.
  */
+const SHOW_REPLAY_LAUNCHER = false;
+
 export default function ResumeMatchPanel({
   activeSummary = null,
   replaySummary = null,
@@ -26,59 +29,70 @@ export default function ResumeMatchPanel({
   onDiscardActive = null,
   onReplay = null
 }) {
-  if (!activeSummary?.ok && !replaySummary?.ok) return null;
-
   const active = activeSummary?.ok ? activeSummary : null;
-  const replay = replaySummary?.ok ? replaySummary : null;
-  const wins = active?.wins || { 1: 0, 2: 0 };
+  const replay = SHOW_REPLAY_LAUNCHER && replaySummary?.ok ? replaySummary : null;
+  if (!active && !replay) return null;
+
+  const wins1 = Number(active?.wins?.[1]) || 0;
+  const wins2 = Number(active?.wins?.[2]) || 0;
   const names = active?.playerNames || {};
   const p1 = (names[1] || '').trim() || 'You';
   const p2 = active?.vsComputer
     ? 'Computer'
-    : ((names[2] || '').trim() || 'Computer');
+    : ((names[2] || '').trim() || 'Player 2');
+  const discipline = active
+    ? (DISCIPLINE_LABEL[active.discipline] || active.discipline)
+    : '';
+  const matchLine = active ? formatMatch(active.matchFormat) : '';
+  const vsLine = active?.vsComputer ? 'vs Computer' : 'vs Friend';
 
   return (
     <div className={styles.panel} data-testid="resume-match-panel">
       {active && (
-        <div className={styles.card}>
-          <div className={styles.kicker}>Resume Match</div>
-          <div className={styles.meta}>
-            {DISCIPLINE_LABEL[active.discipline] || active.discipline}
-            {' · '}
-            {formatMatch(active.matchFormat)}
-            {active.vsComputer ? ' · vs Computer' : ''}
-          </div>
-          <div className={styles.scoreRow}>
-            <div className={styles.scoreBlock}>
-              <div className={styles.scoreValue}>{Number(wins[1]) || 0}</div>
-              <div className={styles.scoreName}>{p1}</div>
+        <div className={styles.resumeBanner}>
+          <div className={styles.resumeAccent} aria-hidden="true" />
+          <div className={styles.resumeBody}>
+            <div className={styles.resumeCopy}>
+              <p className={styles.resumeEyebrow}>Paused match ready</p>
+              <h3 className={styles.resumeHeadline}>
+                Continue your {discipline}
+              </h3>
+              <p className={styles.resumeDetails}>
+                <span>{matchLine}</span>
+                <span className={styles.sep} aria-hidden="true" />
+                <span>{vsLine}</span>
+                <span className={styles.sep} aria-hidden="true" />
+                <span className={styles.scoreChip} aria-label={`Score ${p1} ${wins1} to ${p2} ${wins2}`}>
+                  <strong>{p1}</strong>
+                  {' '}
+                  {wins1}
+                  <span className={styles.scoreDash}>–</span>
+                  {wins2}
+                  {' '}
+                  <strong>{p2}</strong>
+                </span>
+              </p>
             </div>
-            <div className={styles.scoreMid}>{formatMatch(active.matchFormat)}</div>
-            <div className={styles.scoreBlock}>
-              <div className={styles.scoreValue}>{Number(wins[2]) || 0}</div>
-              <div className={styles.scoreName}>{p2}</div>
-            </div>
-          </div>
-          <div className={styles.actions}>
-            <button type="button" className={styles.primary} onClick={onContinue}>
-              Continue Match
-            </button>
-            {typeof onDiscardActive === 'function' && (
-              <button type="button" className={styles.secondary} onClick={onDiscardActive}>
-                Discard Save
+            <div className={styles.resumeActions}>
+              <button type="button" className={styles.continueBtn} onClick={onContinue}>
+                Continue match
               </button>
-            )}
+              {typeof onDiscardActive === 'function' && (
+                <button type="button" className={styles.discardBtn} onClick={onDiscardActive}>
+                  Discard
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
-      {replay && (
-        <div className={styles.cardMuted}>
-          <div className={styles.kicker}>Replay</div>
-          <div className={styles.meta}>
-            Last completed · {DISCIPLINE_LABEL[replay.discipline] || replay.discipline}
-          </div>
-          <button type="button" className={styles.secondary} onClick={onReplay}>
-            Replay Last Match
+      {SHOW_REPLAY_LAUNCHER && replay && (
+        <div className={styles.replayRow}>
+          <span className={styles.replayLabel}>
+            Replay last · {DISCIPLINE_LABEL[replay.discipline] || replay.discipline}
+          </span>
+          <button type="button" className={styles.replayBtn} onClick={onReplay}>
+            Replay
           </button>
         </div>
       )}

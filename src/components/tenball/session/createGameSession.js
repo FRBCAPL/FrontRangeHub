@@ -228,6 +228,19 @@ export function createGameSession(config = {}) {
     (ids.completedGameIds || []).forEach((id) => completedGameIds.add(id));
     completedMatchIds.clear();
     (ids.completedMatchIds || []).forEach((id) => completedMatchIds.add(id));
+    // Resume must not reuse shot_1, shot_2, … from the checkpoint — that skips
+    // settlement (duplicate id) and leaves the breaker stuck after a dry break.
+    advanceShotSeqPastSettledIds();
+  }
+
+  /** Keep shotSeq strictly above any restored / prior settled shot suffix. */
+  function advanceShotSeqPastSettledIds() {
+    let maxSeq = shotSeq;
+    for (const id of settledShotIds) {
+      const m = String(id).match(/_shot_(\d+)\b/);
+      if (m) maxSeq = Math.max(maxSeq, Number(m[1]) || 0);
+    }
+    shotSeq = maxSeq;
   }
 
   if (restore) {
@@ -565,6 +578,17 @@ export function createGameSession(config = {}) {
       };
     }
     const seat = breakerSeat ?? auth.rules?.shooter ?? auth.match.lastBreaker ?? 1;
+    // After a clinched match / finished single, rematch must START_MATCH (new rack + clear complete).
+    if (
+      auth.match?.complete
+      || auth.lifecycle === SESSION_LIFECYCLE.MATCH_COMPLETE
+      || auth.lifecycle === SESSION_LIFECYCLE.CLOSED
+    ) {
+      return startMatch({ breakerSeat: seat });
+    }
+    if (auth.lifecycle === SESSION_LIFECYCLE.GAME_COMPLETE) {
+      return startNextGame({ breakerSeat: seat });
+    }
     const rack = startTableRack({
       resetScores: Boolean(resetScores),
       breakerSeat: seat,
@@ -633,6 +657,8 @@ export function createGameSession(config = {}) {
     else auth.match.rackIndex += 1;
     // physicalRerackOnly keeps gameId / match wins unchanged (Straight Pool–safe).
     void physicalRerackOnly;
+    // New rack after resume/reset must not collide with restored settledShotIds.
+    advanceShotSeqPastSettledIds();
 
     bumpVersion();
     if (awaitingPocket) {
@@ -665,6 +691,13 @@ export function createGameSession(config = {}) {
   }
 
   function submitShotIntent(payload) {
+    if (auth.rules?.pendingDecision || auth.lifecycle === SESSION_LIFECYCLE.AWAITING_DECISION) {
+      return {
+        ok: false,
+        reason: REJECT_REASONS.DECISION_MISMATCH,
+        errors: ['shot-blocked-pending-decision']
+      };
+    }
     const raw = payload?.intent || payload || {};
     // Strip client-supplied strikeKind — authority overwrites from trusted config.
     const { strikeKind: _ignoredStrikeKind, ...safePayload } = raw;
@@ -768,6 +801,18 @@ export function createGameSession(config = {}) {
       strike: resolved.strike
     });
 
+    // Clear BIH + kitchen BEFORE creating the flight. Clearing after left ballInHand
+    // on the in-flight cue copy; settlement then restored BIH after every legal make.
+    auth.table = {
+      ...auth.table,
+      cueBall: normalizeCue({
+        ...auth.table.cueBall,
+        ballInHand: false,
+        region: null,
+        placementCommitted: false
+      })
+    };
+
     const started = createInFlightShot({
       table: auth.table,
       strike: resolved.strike,
@@ -781,19 +826,6 @@ export function createGameSession(config = {}) {
         errors: started.errors
       };
     }
-
-    // Clear BIH + kitchen region when the stroke begins (shipping clears on shoot, not drag).
-    // Always clear region — break placeCue leaves region:'kitchen' with bih false; leaving it
-    // sticky after a legal make falsely keeps kitchen UX / Fig 6-2 signals alive.
-    auth.table = {
-      ...auth.table,
-      cueBall: normalizeCue({
-        ...auth.table.cueBall,
-        ballInHand: false,
-        region: null,
-        placementCommitted: false
-      })
-    };
 
     auth.activeFlight = started.flight;
     auth.lastPhysicalResult = null;
@@ -1142,6 +1174,21 @@ export function createGameSession(config = {}) {
       });
     }
     if (settledShotIds.has(shotId)) {
+      // Should not happen after shotSeq restore — recover from stuck awaiting_settlement.
+      auth.settlementHandoff = null;
+      auth.activeFlight = null;
+      if (auth.lifecycle === SESSION_LIFECYCLE.AWAITING_SETTLEMENT) {
+        setLifecycle(
+          auth.rules?.pendingDecision
+            ? SESSION_LIFECYCLE.AWAITING_DECISION
+            : SESSION_LIFECYCLE.RACK_ACTIVE
+        );
+      }
+      bumpVersion();
+      bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, {
+        kind: 'duplicate-settlement-recovered',
+        shotId
+      });
       return {
         ok: false,
         reason: REJECT_REASONS.DUPLICATE_SETTLEMENT,

@@ -43,10 +43,30 @@
   font-weight: 600;
 }
 
+.trackWithEnds {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.trackEndLabel {
+  flex: 0 0 auto;
+  min-width: 2.6em;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 215, 106, 0.9);
+  text-align: center;
+  user-select: none;
+}
+
 .track {
   position: relative;
   display: block;
   width: 100%;
+  flex: 1 1 auto;
   height: 36px;
   margin: 0;
   padding: 0;

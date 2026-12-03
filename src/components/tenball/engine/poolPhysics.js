@@ -121,6 +121,8 @@ function pushEvent(events, event) {
 
 function integrateCueCushion(cue, axis, nextPos, lo, hi, events, contactMade, cueRailBeforeContact) {
   const radius = BALL_RADIUS;
+  // Only flag break_cushion_first when the cue is actually moving into the rail.
+  // Clamping a kitchen placement that already sits on the felt edge must not foul.
   if (axis === 'x') {
     if (nextPos < lo + radius) {
       const incoming = cue.vx;
@@ -128,7 +130,7 @@ function integrateCueCushion(cue, axis, nextPos, lo, hi, events, contactMade, cu
       cue.vx = Math.abs(cue.vx) * RAIL_FRICTION * CUSHION_BOUNCE;
       applyRailEnglish(cue, 'x', incoming);
       cue.spinY *= SPIN_DECAY;
-      if (!contactMade) cueRailBeforeContact.value = true;
+      if (!contactMade && incoming < 0) cueRailBeforeContact.value = true;
       if (contactMade) pushEvent(events, { type: 'cushion', ballId: 'cue', axis: 'x' });
       return true;
     }
@@ -138,7 +140,7 @@ function integrateCueCushion(cue, axis, nextPos, lo, hi, events, contactMade, cu
       cue.vx = -Math.abs(cue.vx) * RAIL_FRICTION * CUSHION_BOUNCE;
       applyRailEnglish(cue, 'x', incoming);
       cue.spinY *= SPIN_DECAY;
-      if (!contactMade) cueRailBeforeContact.value = true;
+      if (!contactMade && incoming > 0) cueRailBeforeContact.value = true;
       if (contactMade) pushEvent(events, { type: 'cushion', ballId: 'cue', axis: 'x' });
       return true;
     }
@@ -151,7 +153,7 @@ function integrateCueCushion(cue, axis, nextPos, lo, hi, events, contactMade, cu
     cue.vy = Math.abs(cue.vy) * RAIL_FRICTION * CUSHION_BOUNCE;
     applyRailEnglish(cue, 'y', incoming);
     cue.spinX *= SPIN_DECAY;
-    if (!contactMade) cueRailBeforeContact.value = true;
+    if (!contactMade && incoming < 0) cueRailBeforeContact.value = true;
     if (contactMade) pushEvent(events, { type: 'cushion', ballId: 'cue', axis: 'y' });
     return true;
   }
@@ -161,7 +163,7 @@ function integrateCueCushion(cue, axis, nextPos, lo, hi, events, contactMade, cu
     cue.vy = -Math.abs(cue.vy) * RAIL_FRICTION * CUSHION_BOUNCE;
     applyRailEnglish(cue, 'y', incoming);
     cue.spinX *= SPIN_DECAY;
-    if (!contactMade) cueRailBeforeContact.value = true;
+    if (!contactMade && incoming > 0) cueRailBeforeContact.value = true;
     if (contactMade) pushEvent(events, { type: 'cushion', ballId: 'cue', axis: 'y' });
     return true;
   }
@@ -175,9 +177,11 @@ function integrateObjectCushion(ball, axis, nextPos, lo, hi, events, contactMade
     setPos();
     setVel();
     ball[spinKey] *= SPIN_DECAY;
-    // Host uses object-cushion for break rail counts; cushion after contact for foul rails.
-    pushEvent(events, { type: 'object-cushion', ballId: ball.id, axis });
-    if (contactMade) pushEvent(events, { type: 'cushion', ballId: ball.id, axis });
+    // Break rail counts (CSI 4 object cushions) only after cue–rack contact.
+    if (contactMade) {
+      pushEvent(events, { type: 'object-cushion', ballId: ball.id, axis });
+      pushEvent(events, { type: 'cushion', ballId: ball.id, axis });
+    }
     return true;
   };
 
@@ -221,6 +225,7 @@ function applyDragSpinRotation(ball, subSteps) {
   const drag = Math.pow(feltDrag(Math.hypot(ball.vx, ball.vy)), 1 / subSteps);
   ball.vx *= drag;
   ball.vy *= drag;
+  // spinX/Y are unused by the tip dial today (kept 0). Reserved for future stroke-accuracy swerve.
   ball.vx += ball.spinX * MAX_SPIN;
   ball.vy += ball.spinY * MAX_SPIN;
   ball.spinX *= Math.pow(SPIN_DECAY, 1 / subSteps);

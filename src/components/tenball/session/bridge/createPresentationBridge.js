@@ -187,7 +187,9 @@ export function createPresentationBridge({
     if (Date.now() < presentationGateUntil) return false;
     const snap = session.getSnapshot();
     if (snap.lifecycle === SESSION_LIFECYCLE.SHOT_IN_FLIGHT) return false;
-    if (snap.pendingDecision) return false;
+    // Do NOT block on pendingDecision — the AI adapter must resolve decisions
+    // assigned to it (e.g. illegal-break re-rack). Shot-taking while a decision
+    // is pending is already gated inside considerAutoPlay / executeShotNow.
     if (snap.lifecycle === SESSION_LIFECYCLE.MATCH_COMPLETE
       || snap.lifecycle === SESSION_LIFECYCLE.CLOSED
       || snap.lifecycle === SESSION_LIFECYCLE.SETTLEMENT_FAULT
@@ -228,6 +230,18 @@ export function createPresentationBridge({
 
   function requestPlayAgainNextGame(payload = {}) {
     assertLive();
+    const snap = session.getSnapshot();
+    // Clinched / finished singles are MATCH_COMPLETE — need a new match, not START_NEXT_GAME.
+    if (
+      snap.lifecycle === SESSION_LIFECYCLE.MATCH_COMPLETE
+      || snap.lifecycle === SESSION_LIFECYCLE.CLOSED
+      || snap.lifecycle === SESSION_LIFECYCLE.READY
+      || snap.match?.complete
+    ) {
+      return dispatchHost(COMMAND_TYPES.START_MATCH, {
+        breakerSeat: Number(payload.breakerSeat) === 2 ? 2 : 1
+      });
+    }
     return dispatchHost(COMMAND_TYPES.START_NEXT_GAME, payload);
   }
 

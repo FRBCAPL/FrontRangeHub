@@ -39,6 +39,10 @@ export function createInFlightShot({ table, strike, preShotContext, shotId }) {
   }
 
   const { cueBall, balls } = workingCopies(table);
+  // Stroke has begun — never carry BIH/placement flags into physics or settle.
+  delete cueBall.ballInHand;
+  delete cueBall.region;
+  delete cueBall.placementCommitted;
   // Mark pocketed-before-shot for rules sensors.
   for (const b of balls) {
     b.wasPocketedBeforeShot = Boolean(b.pocketed);

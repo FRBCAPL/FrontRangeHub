@@ -23,6 +23,9 @@ export function mapEventToPresentation({ event, snapshot, names = {} }) {
     const outcomes = payload.outcomes || [];
     const family = disciplineFamily(snapshot?.discipline);
     const shooter = snapshot?.rules?.shooter;
+    // Foul splash already names the incoming seat — a same-batch "X's turn" splash
+    // overwrites SCRATCH / foulReason and makes the table feel jumpy.
+    const settlementHasFoul = outcomes.some((o) => o?.type === 'foul');
     for (const outcome of outcomes) {
       if (outcome.type === 'foul') {
         const fouled = outcome.player ?? shooter;
@@ -77,6 +80,21 @@ export function mapEventToPresentation({ event, snapshot, names = {} }) {
         }));
       } else if (outcome.type === 'score' || outcome.type === 'continue') {
         /* scoring HUD updates via gameplay projection — optional tip omitted */
+      } else if (outcome.type === 'switch-shooter' && outcome.player) {
+        if (settlementHasFoul) {
+          // Foul handLine / banner owns the handoff copy for this settle.
+          continue;
+        }
+        const seat = Number(outcome.player) === 2 ? 2 : 1;
+        const nextName = names[seat] || `Player ${seat}`;
+        plans.push(Object.freeze({
+          kind: 'info',
+          tipId: 'turn-switch',
+          tip: `${nextName}'s turn`,
+          splashPrimary: `${nextName}'s turn`,
+          tone: 'turn',
+          repeat: false
+        }));
       }
     }
     if (payload.gameTerminal) {

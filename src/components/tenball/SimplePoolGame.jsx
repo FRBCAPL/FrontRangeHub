@@ -1,11 +1,52 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import styles from './SimplePoolGame.module.css';
+
+const EnhancedTableView = lazy(() => import('./enhanced/EnhancedTableView.jsx'));
+
+/** HashRouter keeps query on the hash (`#/simple-pool?enhanced=1`). */
+function searchFromWindow() {
+  try {
+    const hash = window.location.hash || '';
+    const qi = hash.indexOf('?');
+    if (qi >= 0) return hash.slice(qi);
+    return window.location.search || '';
+  } catch {
+    return '';
+  }
+}
+
+function readEnhancedFromSearch(search) {
+  try {
+    const q = new URLSearchParams(search || '').get('enhanced');
+    if (q === '1' || q === 'true') return true;
+    if (q === '0' || q === 'false') return false;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+function readEnhancedGraphicsFlag(search) {
+  const fromUrl = readEnhancedFromSearch(search ?? searchFromWindow());
+  if (fromUrl != null) return fromUrl;
+  try {
+    const stored = localStorage.getItem('playPoolEnhanced');
+    // Explicit Classic preference only — otherwise Enhanced is the default look.
+    if (stored === '0') return false;
+    if (stored === '1') return true;
+  } catch {
+    /* ignore */
+  }
+  return true;
+}
 import TableDecisionCard from './TableDecisionCard';
 import PlayAgainPrompt from './PlayAgainPrompt';
 import PlayerSetupModal from './PlayerSetupModal';
 import ShotTimingMeter from './ShotTimingMeter';
+import ShotPowerMeter from './ShotPowerMeter';
+import { estimateShotDifficulty } from './shotGeometryDifficulty.js';
 import { readMutedTipSeats, writeMutedTipSeats } from './TipManager';
 import { DEFAULT_MATCH, leadingWinner, matchLabel, matchWinLine, matchWonLabel, nextBreaker } from './matchFormat';
 import { nextGameAfterVotes } from './playAgain';
@@ -22,7 +63,10 @@ import {
   requestChoosePocketDecision
 } from './rules/index.js';
 import { createRack, getGameRules, spotMoneyBall, GAME_TEN, GAME_NINE, GAME_EIGHT, GAME_ONE_POCKET, GAME_STRAIGHT } from './gameRules';
-import { getPlayPoolAdminSettings } from './admin/playPoolAdminStore';
+import {
+  getPlayPoolAdminSettings,
+  subscribePlayPoolAdminSettings
+} from './admin/playPoolAdminStore';
 import usePlayPoolPageVisitTracker from './visits/usePlayPoolPageVisitTracker';
 import { HOST_DECISION_ACTION_OPTIONS } from './session/host/decisionOptionCatalog.js';
 import {
@@ -156,7 +200,40 @@ function drawCueStick(ctx, cue, angle, locked) {
   ctx.restore();
 }
 
+/** Interim table while PredatorTable.png loads — avoids a flat green rectangle flash. */
+function paintTableLoadingPlaceholder(ctx, width, height) {
+  const rail = Math.max(18, Math.min(width, height) * 0.08);
+  ctx.fillStyle = '#1a1410';
+  ctx.fillRect(0, 0, width, height);
+  const railGrad = ctx.createLinearGradient(0, 0, width, height);
+  railGrad.addColorStop(0, '#3a2a1c');
+  railGrad.addColorStop(0.45, '#5a4330');
+  railGrad.addColorStop(1, '#2a1e14');
+  ctx.fillStyle = railGrad;
+  ctx.fillRect(0, 0, width, height);
+  const felt = ctx.createRadialGradient(
+    width * 0.5,
+    height * 0.48,
+    Math.min(width, height) * 0.1,
+    width * 0.5,
+    height * 0.5,
+    Math.max(width, height) * 0.55
+  );
+  felt.addColorStop(0, '#1a6b3a');
+  felt.addColorStop(0.55, '#0f4a28');
+  felt.addColorStop(1, '#0a2f1a');
+  ctx.fillStyle = felt;
+  ctx.fillRect(rail, rail, width - rail * 2, height - rail * 2);
+  ctx.strokeStyle = 'rgba(255, 215, 106, 0.22)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(rail + 1, rail + 1, width - rail * 2 - 2, height - rail * 2 - 2);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+  ctx.fillRect(rail, rail, width - rail * 2, height - rail * 2);
+}
+
 const POWER_BAR_COUNT = 32;
+/** Default power bar level for each new stroke (~30% line). */
+const DEFAULT_SHOT_POWER = 0.3;
 const POWER_BARS = Array.from({ length: POWER_BAR_COUNT }, (_, fromBottom) => {
   const t = fromBottom / (POWER_BAR_COUNT - 1);
   const color = t < 0.45 ? '#22c55e' : t < 0.72 ? '#facc15' : '#ef4444';
@@ -227,14 +304,56 @@ import {
   getPocketId as physicsGetPocketId
 } from './engine/poolPhysics.js';
 import { useSessionEngineHost } from './session/host/useSessionEngineHost.js';
-import SessionEngineBadge from './session/host/SessionEngineBadge.jsx';
 import { mapPendingDecisionToHostFlags } from './session/host/syncHostViewFromSession.js';
 import ReplayControls from './persist/ReplayControls.jsx';
+import { clearActiveMatchSave } from './session/persist/localMatchStore.js';
+import { pauseAndSaveMatch, pauseBlockedMessage } from './session/persist/pauseMatch.js';
 
 function lowestBallOnTable(balls) {
   const visible = (balls || []).filter((ball) => ball.visible && !ball.pocketed && typeof ball.id === 'number');
   if (visible.length === 0) return null;
   return visible.reduce((lowest, ball) => (ball.id < lowest.id ? ball : lowest)).id;
+}
+
+/** Sticky foul banner — survive reload / HMR for the same match mount only. */
+const FOUL_NOTICE_STORAGE_KEY = 'frph-play-pool-foul-notice';
+
+function readStoredFoulNotice(mountKey) {
+  try {
+    if (!mountKey) return null;
+    const raw = sessionStorage.getItem(FOUL_NOTICE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.notice || typeof parsed.notice !== 'object') return null;
+    // Never bleed a foul into a different match / remount.
+    if (parsed.mountKey !== mountKey) return null;
+    return parsed.notice;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredFoulNotice(mountKey, notice) {
+  try {
+    if (!notice || !mountKey) {
+      sessionStorage.removeItem(FOUL_NOTICE_STORAGE_KEY);
+      return;
+    }
+    sessionStorage.setItem(
+      FOUL_NOTICE_STORAGE_KEY,
+      JSON.stringify({ mountKey, notice })
+    );
+  } catch {
+    /* private mode / quota */
+  }
+}
+
+function clearStoredFoulNotice() {
+  try {
+    sessionStorage.removeItem(FOUL_NOTICE_STORAGE_KEY);
+  } catch {
+    /* private mode */
+  }
 }
 
 const SimplePoolGame = ({
@@ -248,6 +367,8 @@ const SimplePoolGame = ({
   matchFormat,
   onRestartMatch,
   onRequestFirstBreak,
+  /** Parent coin-flip overlay is up — freeze computer until flip remounts. */
+  coinFlipOpen = false,
   onContinue,
   onLeaveMatch = null,
   menuSlot = null,
@@ -264,13 +385,78 @@ const SimplePoolGame = ({
   /** Phase 6 — isolated replay session (no AI / no autosave). */
   replayMode = false,
   /** Phase 6 — presentation metadata for autosave. */
-  getPresentationMeta = null,
-  /** Admin-only HUD badge so operators can tell engines apart. */
-  showEngineBadge = false
+  getPresentationMeta = null
 }) => {
   const location = useLocation();
   // Only the standalone /simple-pool route; TenBallTutorial tracks its own sessions.
   usePlayPoolPageVisitTracker(location.pathname === '/simple-pool' ? 'simple' : false);
+  /** G2 — Enhanced is the player default; Classic only when admin allows. */
+  const [allowClassicGraphics, setAllowClassicGraphics] = useState(
+    () => getPlayPoolAdminSettings().allowClassicGraphics === true
+  );
+  const [enhancedGraphics, setEnhancedGraphics] = useState(() => {
+    if (getPlayPoolAdminSettings().allowClassicGraphics !== true) return true;
+    return readEnhancedGraphicsFlag(location.search);
+  });
+  /** True only after EnhancedTableView WebGL is mounted — avoid blank hole while chunk loads. */
+  const [enhancedReady, setEnhancedReady] = useState(false);
+  const enhancedActive = enhancedGraphics && enhancedReady;
+  const enhancedViewRef = useRef(null);
+  useEffect(() => subscribePlayPoolAdminSettings((next) => {
+    const allow = next?.allowClassicGraphics === true;
+    setAllowClassicGraphics(allow);
+    if (!allow) setEnhancedGraphics(true);
+  }), []);
+  useEffect(() => {
+    if (!allowClassicGraphics) {
+      setEnhancedGraphics(true);
+      return;
+    }
+    const fromUrl = readEnhancedFromSearch(location.search);
+    if (fromUrl == null) return;
+    setEnhancedGraphics(fromUrl);
+    try {
+      localStorage.setItem('playPoolEnhanced', fromUrl ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  }, [location.search, allowClassicGraphics]);
+  useEffect(() => {
+    if (!enhancedGraphics) setEnhancedReady(false);
+  }, [enhancedGraphics]);
+  const toggleEnhancedGraphics = useCallback(() => {
+    if (!allowClassicGraphics) return;
+    setEnhancedGraphics((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('playPoolEnhanced', next ? '1' : '0');
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, [allowClassicGraphics]);
+  const handleEnhancedReady = useCallback(() => {
+    setEnhancedReady(true);
+    const base = gameStateRef.current;
+    if (base) {
+      enhancedViewRef.current?.sync({
+        cueBall: base.cueBall,
+        balls: base.balls
+      });
+    }
+    drawRef.current?.();
+  }, []);
+  const handleEnhancedError = useCallback(() => {
+    // Silent Classic fallback if WebGL fails — players must still be able to shoot.
+    setEnhancedReady(false);
+    setEnhancedGraphics(false);
+    try {
+      localStorage.setItem('playPoolEnhanced', '0');
+    } catch {
+      /* ignore */
+    }
+  }, []);
   const sessionMode = true; // GameSession sole authority (4F.5 step 2)
   void sessionEngine;
   const rules = getGameRules(gameType);
@@ -296,6 +482,8 @@ const SimplePoolGame = ({
   const sessionPresentationHostRef = useRef({});
   /** Session flight paint — canvas updates without React setState per rAF. */
   const flightPaintRef = useRef(null);
+  /** Sync hide for aim/ghost — React isAnimating lags the first flight frames. */
+  const strokeActiveRef = useRef(false);
   const gameStateRef = useRef(null);
   const drawRef = useRef(null);
   const getSessionPresentationHost = useCallback(
@@ -345,16 +533,31 @@ const SimplePoolGame = ({
   // True after Clear call / Escape until the player picks a ball, pocket, or re-locks aim.
   const [callCleared, setCallCleared] = useState(false);
   const [obviousCall, setObviousCall] = useState(false);
-  const [power, setPower] = useState(0.5);
+  const [power, setPower] = useState(DEFAULT_SHOT_POWER);
   const [english, setEnglish] = useState(0); // English (spin) control -1 to 1
   const [englishDirection, setEnglishDirection] = useState(0); // 0-360 degrees
+  const resetStrokeControls = useCallback(() => {
+    setPower(DEFAULT_SHOT_POWER);
+    setEnglish(0);
+    setEnglishDirection(0);
+  }, []);
   const [showAimLine, setShowAimLine] = useState(true);
   const [highlightedPocket, setHighlightedPocket] = useState(null); // Pocket being aimed at
   const [aimLocked, setAimLocked] = useState(false); // Lock aim when ready to shoot
   const [lastAimAngle, setLastAimAngle] = useState(0); // For smoothing aim changes
   // Human strike timing meter (−1…1 offset captured on commit).
+  const [powerMeterOpen, setPowerMeterOpen] = useState(false);
   const [timingMeterOpen, setTimingMeterOpen] = useState(false);
+  const powerMeterRef = useRef(null);
   const timingMeterRef = useRef(null);
+  const pendingPowerOffsetRef = useRef(0);
+  /** Ignore Shoot briefly after meter Cancel so pointerup/click cannot reopen it. */
+  const suppressShootUntilRef = useRef(0);
+  const kickRailsBeforeObjectRef = useRef(0);
+  const [kickRailsBeforeObject, setKickRailsBeforeObject] = useState(0);
+  /** Geometry difficulty (0…1) captured at Lock Aim — paces both meters. */
+  const [lockedShotDifficulty, setLockedShotDifficulty] = useState(null);
+  const meterOpen = powerMeterOpen || timingMeterOpen;
   
   // CSI 10-Ball Rules - Call Shot System
   const [calledBall, setCalledBall] = useState(null); // Ball player is calling
@@ -511,8 +714,14 @@ const SimplePoolGame = ({
   }, [gameState.currentPlayer, turnCue, showSplash]);
   const [computerArmed, setComputerArmed] = useState(false);
   const computerBusy = useRef(false);
+  /** True after AI onAiTelegraph — hide stale human aim during computer think/splash. */
+  const [computerAimReady, setComputerAimReady] = useState(false);
   const tipOpenRef = useRef(false);
   const [tipBlockingComputer, setTipBlockingComputer] = useState(false);
+  const tipBlockingComputerRef = useRef(false);
+  tipBlockingComputerRef.current = tipBlockingComputer;
+  const coinFlipOpenRef = useRef(false);
+  coinFlipOpenRef.current = Boolean(coinFlipOpen);
   const [showCallShotModal, setShowCallShotModal] = useState(false); // Show call shot interface
   const [isPushOut, setIsPushOut] = useState(false); // Push out after break
   const [playerGroups, setPlayerGroups] = useState({ 1: null, 2: null });
@@ -569,6 +778,8 @@ const SimplePoolGame = ({
   const [isBreakShot, setIsBreakShot] = useState(false); // Track if current shot is a break shot
   const [pushOutResult, setPushOutResult] = useState(null); // Track push out result for opponent decision
   const [showPushOutDecision, setShowPushOutDecision] = useState(false); // Show push out accept/decline UI
+  /** Seat that must answer the active pending decision (session authority). */
+  const [pendingDecisionToPlayer, setPendingDecisionToPlayer] = useState(null);
   // Survives animation-callback identity changes so the accept/return card always opens.
   const pushOutPendingRef = useRef(false);
   // Removed foulCount - only tracking consecutive fouls for 3-foul rule
@@ -587,8 +798,37 @@ const SimplePoolGame = ({
   const safetyIntentRef = useRef(false);
   safetyIntentRef.current = safetyIntent;
   const [foulType, setFoulType] = useState(null); // Type of foul committed
-  // Sticky foul reason so break/shot rulings stay readable after the splash.
-  const [lastFoulNotice, setLastFoulNotice] = useState(null);
+  // Sticky foul reason — restored after reload until OK / next shot / re-rack.
+  const [lastFoulNotice, setLastFoulNotice] = useState(
+    () => readStoredFoulNotice(sessionMountKey)
+  );
+  const publishFoulNotice = useCallback((notice) => {
+    setLastFoulNotice(notice);
+    writeStoredFoulNotice(sessionMountKey, notice);
+  }, [sessionMountKey]);
+  const clearFoulNotice = useCallback(() => {
+    setLastFoulNotice(null);
+    clearStoredFoulNotice();
+  }, []);
+
+  // Drop orphaned foul storage from a previous match mount (play-again / new game).
+  useEffect(() => {
+    if (!sessionMountKey) {
+      clearFoulNotice();
+      return;
+    }
+    try {
+      const raw = sessionStorage.getItem(FOUL_NOTICE_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed?.mountKey && parsed.mountKey !== sessionMountKey) {
+        clearStoredFoulNotice();
+        setLastFoulNotice(null);
+      }
+    } catch {
+      clearStoredFoulNotice();
+    }
+  }, [sessionMountKey, clearFoulNotice]);
   const [firstBallHit, setFirstBallHit] = useState(null); // First ball hit in shot
   const [railContact, setRailContact] = useState(false); // Whether any ball hit a rail after contact
   const [lowestNumberedBall, setLowestNumberedBall] = useState(null); // Lowest numbered ball on table
@@ -656,17 +896,29 @@ const SimplePoolGame = ({
   // Keep session presentation host late-bound so tips/splash work after mount.
   sessionPresentationHostRef.current = {
     offerTableTip,
-    showSplash: (lines, tone) => {
+    showSplash: (lines, tone, next) => {
       const text = Array.isArray(lines) ? lines.filter(Boolean).join(' ') : String(lines || '');
-      if (text) showSplash(text, tone || 'foul');
+      if (text) showSplash(text, tone || 'foul', next);
     },
-    setFoulNotice: (notice) => setLastFoulNotice(notice),
+    // Block AI stroke/telegraph while splash, tip, or coin-flip owns the table.
+    canAiAct: () => !(
+      splashOpenRef.current
+      || tipOpenRef.current
+      || tipBlockingComputerRef.current
+      || coinFlipOpenRef.current
+    ),
+    setFoulNotice: (notice) => {
+      // Foul splash owns the table — don't let the seat-change effect replace it with "X's turn".
+      if (notice) suppressTurnSplash.current = true;
+      publishFoulNotice(notice || null);
+    },
     /**
      * High-frequency flight frames: paint canvas from projection without React setState.
      * @returns {true} when handled (skip React ball patch)
      */
     onFlightRender: (proj) => {
       if (!sessionMode || !proj) return false;
+      strokeActiveRef.current = true;
       const prevCue = gameStateRef.current?.cueBall || {};
       flightPaintRef.current = {
         cueBall: proj.cueBall
@@ -686,12 +938,15 @@ const SimplePoolGame = ({
     },
     clearFlightRender: () => {
       flightPaintRef.current = null;
+      strokeActiveRef.current = false;
     },
     onDecision: (decision) => {
       const flags = mapPendingDecisionToHostFlags(decision);
       setShowPushOutDecision(flags.showPushOutDecision);
       setShowIllegalPocketOption(flags.showIllegalPocketOption);
       setShowIllegalBreakOption(flags.showIllegalBreakOption && isEight);
+      const toSeat = Number(decision?.toPlayer);
+      setPendingDecisionToPlayer(toSeat === 1 || toSeat === 2 ? toSeat : null);
       if (flags.showPocketChoice) setShowPocketChoice(true);
       setShowOpeningBreakViolation(Boolean(flags.showOpeningBreakViolation) && isStraightPool);
       setShowDeliberateFoulChoice(Boolean(flags.showDeliberateFoulChoice) && isStraightPool);
@@ -762,7 +1017,10 @@ const SimplePoolGame = ({
           setSettlementFault(null);
           setShowAimLine(true);
           setAimLocked(false);
+          setPowerMeterOpen(false);
           setTimingMeterOpen(false);
+          pendingPowerOffsetRef.current = 0;
+          resetStrokeControls();
           setCalledBall(null);
           setCalledPocket(null);
           setCallCleared(false);
@@ -801,16 +1059,21 @@ const SimplePoolGame = ({
       setShowIllegalBreakOption(flags.showIllegalBreakOption && isEight);
       setShowOpeningBreakViolation(Boolean(flags.showOpeningBreakViolation) && isStraightPool);
       setShowDeliberateFoulChoice(Boolean(flags.showDeliberateFoulChoice) && isStraightPool);
+      const toSeat = Number(proj?.pendingDecision?.toPlayer);
+      setPendingDecisionToPlayer(toSeat === 1 || toSeat === 2 ? toSeat : null);
       if (flags.showPocketChoice) setShowPocketChoice(true);
       else if (!proj?.pendingDecision) setShowPocketChoice(false);
       // After a shot settles, restore aim chrome (session shoot path skips legacy reset).
       if (proj?.lifecycle && proj.lifecycle !== 'shot_in_flight') {
+        strokeActiveRef.current = false;
         setShowAimLine(true);
       }
       // 8-ball / One Pocket never offer push-out — ignore stray session flags.
+      // Also clear the push-out chip when the post-break window closes (return/accept/consume).
       if (proj?.pushOutAvailable != null) {
-        setPushOutAvailable(Boolean(allowPushOut) && Boolean(proj.pushOutAvailable));
-        if (!allowPushOut) setIsPushOut(false);
+        const nextAvail = Boolean(allowPushOut) && Boolean(proj.pushOutAvailable);
+        setPushOutAvailable(nextAvail);
+        if (!nextAvail) setIsPushOut(false);
       }
       if (isEight && proj?.eightGroups) {
         const nextGroups = {
@@ -879,6 +1142,11 @@ const SimplePoolGame = ({
           onePocketInningScoredRef.current = Boolean(op.inningScored);
         }
       }
+      // 9/10-Ball + Straight Pool: keep seat foul badges in sync with rules.
+      if (proj?.consecutiveFouls) {
+        const cf = proj.consecutiveFouls;
+        setConsecutiveFouls({ 1: cf[1] || 0, 2: cf[2] || 0 });
+      }
       // Straight Pool scoring HUD (live from gameplay projection)
       if (isStraightPool) {
         // Rules-level scores are the authoritative points (can be negative)
@@ -891,10 +1159,6 @@ const SimplePoolGame = ({
           setStraightCurrentRun(sp.currentRun ?? 0);
           setStraightHighRun({ 1: sp.highRun?.[1] ?? 0, 2: sp.highRun?.[2] ?? 0 });
           if (sp.pointsToWin != null) setStraightPointsToWin(sp.pointsToWin);
-        }
-        if (proj?.consecutiveFouls) {
-          const cf = proj.consecutiveFouls;
-          setConsecutiveFouls({ 1: cf[1] || 0, 2: cf[2] || 0 });
         }
       }
     },
@@ -921,13 +1185,36 @@ const SimplePoolGame = ({
       setEnglishDirection(plan.englishDirection || 0);
       holdEmptyCallRef.current = false;
       setCallCleared(false);
-      setCalledBall(plan.calledBall ?? null);
-      setCalledPocket(plan.calledPocket ?? null);
+      // 9-Ball / One Pocket never call ball or pocket — ignore planner targets.
+      if (callShot) {
+        setCalledBall(plan.calledBall ?? null);
+        setCalledPocket(plan.calledPocket ?? null);
+      } else {
+        setCalledBall(null);
+        setCalledPocket(null);
+      }
       setIsPushOut(Boolean(plan.pushOut));
+      setShotPlayer(2);
+      setComputerAimReady(true);
       setAimLocked(true);
       setShowAimLine(true);
     }
   };
+
+  /** Pending decisions are always for pending.toPlayer — never stale shotPlayer. */
+  const seatForPendingDecision = useCallback(() => {
+    try {
+      const pending = sessionRuntimeRef.current?.getSnapshot?.()?.pendingDecision;
+      const to = Number(pending?.toPlayer);
+      if (to === 1 || to === 2) return to;
+    } catch {
+      /* isolate */
+    }
+    if (pendingDecisionToPlayer === 1 || pendingDecisionToPlayer === 2) {
+      return pendingDecisionToPlayer;
+    }
+    return Number(gameState.currentPlayer) === 2 ? 2 : 1;
+  }, [sessionRuntimeRef, pendingDecisionToPlayer, gameState.currentPlayer]);
 
   const onePocketInningScoredRef = useRef(false);
 
@@ -948,6 +1235,28 @@ const SimplePoolGame = ({
 
   const chooseOnePocket = useCallback((pocketId) => {
     const breaker = lastBreakerRef.current === 2 ? 2 : 1;
+    // Session mode: clear CHOOSE_POCKET on the authoritative session.
+    // Local-only target updates left pendingDecision live → projection reopened the dialog.
+    if (sessionMode) {
+      const runtime = sessionRuntimeRef.current;
+      const seat = seatForPendingDecision();
+      const adapter = runtime?.humanForSeat?.(seat) || runtime?.human;
+      const result = adapter?.resolveDecision?.(pocketId);
+      if (!result?.ok) {
+        // eslint-disable-next-line no-console
+        console.warn('[play-pool][one-pocket] choose-pocket resolve failed', result);
+        return;
+      }
+      const next = assignTargetPockets(pocketId, breaker);
+      targetPocketsRef.current = next;
+      setTargetPockets(next);
+      setShowPocketChoice(false);
+      offerTableTip(
+        'pocket-chosen',
+        `${nameFor(breaker)} takes the ${pocketLabelShort(next[breaker]).toLowerCase()}. ${otherName(breaker)} takes the ${pocketLabelShort(next[breaker === 1 ? 2 : 1]).toLowerCase()}.`
+      );
+      return;
+    }
     if (isRulesDriven && rulesDisciplineId === 'onepocket' && rulesStateRef.current) {
       let state = rulesStateRef.current;
       if (!state.pendingDecision || state.pendingDecision.kind !== DECISION_KINDS.CHOOSE_POCKET) {
@@ -998,9 +1307,20 @@ const SimplePoolGame = ({
       'pocket-chosen',
       `${nameFor(breaker)} takes the ${pocketLabelShort(next[breaker]).toLowerCase()}. ${otherName(breaker)} takes the ${pocketLabelShort(next[breaker === 1 ? 2 : 1]).toLowerCase()}.`
     );
-  }, [offerTableTip, isRulesDriven, rulesDisciplineId, nameFor, otherName]);
+  }, [
+    offerTableTip,
+    isRulesDriven,
+    rulesDisciplineId,
+    nameFor,
+    otherName,
+    sessionMode,
+    sessionRuntimeRef,
+    seatForPendingDecision
+  ]);
 
   useEffect(() => {
+    // Session mode: showPocketChoice is owned by pendingDecision projection.
+    if (sessionMode) return undefined;
     if (!isOnePocket) {
       setShowPocketChoice(false);
       return undefined;
@@ -1009,10 +1329,11 @@ const SimplePoolGame = ({
       setShowPocketChoice(true);
     }
     return undefined;
-  }, [isOnePocket, targetPockets]);
+  }, [isOnePocket, targetPockets, sessionMode]);
 
-  // Computer breaker auto-picks a foot pocket.
+  // Computer breaker auto-picks a foot pocket (legacy path only — session AI resolves choose-pocket).
   useEffect(() => {
+    if (sessionMode) return undefined;
     if (!isOnePocket || !showPocketChoice || !vsComputer) return undefined;
     const breaker = lastBreakerRef.current === 2 ? 2 : 1;
     if (breaker !== 2) return undefined;
@@ -1020,7 +1341,7 @@ const SimplePoolGame = ({
       chooseOnePocket(FOOT_POCKET_BOTTOM);
     }, 600);
     return () => clearTimeout(timer);
-  }, [isOnePocket, showPocketChoice, vsComputer, chooseOnePocket]);
+  }, [isOnePocket, showPocketChoice, vsComputer, chooseOnePocket, sessionMode]);
 
   // Phase 3E: One Pocket pocket settle lives in rules/onePocket.js (legacy applyOnePocketPocketed removed).
 
@@ -1565,9 +1886,11 @@ const SimplePoolGame = ({
      // Simplified simulation for better performance and accuracy
      let obviousPocket = null;
      let firstObjectId = null;
+     let cueRailsBeforeObject = 0;
      const simulateShot = () => {
        const ballStates = new Map();
        let cueRailedBeforeHit = false;
+       cueRailsBeforeObject = 0;
        const notStraight = new Set();
        
        // Initialize all balls with current positions
@@ -1656,7 +1979,10 @@ const SimplePoolGame = ({
              ball.vy *= predictedDrag;
 
              const pocketed = !(ignoreCuePocket && ball.id === 'cue') && isInPocket(ball);
-             if (ball.id === 'cue' && bounced && firstObjectId == null) cueRailedBeforeHit = true;
+             if (ball.id === 'cue' && bounced && firstObjectId == null) {
+               cueRailedBeforeHit = true;
+               cueRailsBeforeObject += 1;
+             }
              const nearPocket = ball.id !== 'cue' && pocketPositions.some((pocket) => (
                Math.hypot(ball.x - pocket.x, ball.y - pocket.y) < BALL_SIZE * 3
              ));
@@ -1756,6 +2082,10 @@ const SimplePoolGame = ({
      value: firstObjectId,
      enumerable: false
    });
+   Object.defineProperty(trajectories, 'cueRailsBeforeObject', {
+     value: cueRailsBeforeObject,
+     enumerable: false
+   });
    return trajectories;
  }, [gameState.balls, gameState.cueBall, isInPocket, getPocketId, pocketPositions]);
   
@@ -1766,7 +2096,7 @@ const SimplePoolGame = ({
   
   // Legacy animateBalls / host settle removed (4F.5 step 2) — session bridge owns physics.
 
-  const handleShoot = useCallback((timingOffset = null) => {
+  const handleShoot = useCallback((timingOffset = null, powerOffset = null) => {
     if (
       gameOverRef.current
       || isSettlementLocked(settlementFault)
@@ -1775,6 +2105,7 @@ const SimplePoolGame = ({
       || showPushOutOffer
     ) return;
     tableTipForShot.current = null;
+    setPowerMeterOpen(false);
     setTimingMeterOpen(false);
 
     const safetyOn = isStraightPool && safetyIntentRef.current;
@@ -1843,16 +2174,20 @@ const SimplePoolGame = ({
         if (shotCall && (mustCall || isBreak(gameState.gamePhase)) && typeof adapter.setCall === 'function') {
           adapter.setCall(shotCall.ballId, shotCall.pocketId);
         }
+        const pushOutStroke = Boolean(isPushOut) && Boolean(pushOutAvailable) && Boolean(allowPushOut);
         const result = adapter.commitAndBeginShot({
           angle: aimAngle,
           power,
           timingOffset: typeof timingOffset === 'number' ? timingOffset : 0,
+          powerOffset: typeof powerOffset === 'number'
+            ? powerOffset
+            : (typeof pendingPowerOffsetRef.current === 'number' ? pendingPowerOffsetRef.current : 0),
           english,
           englishDirection,
           call: shotCall && (mustCall || isBreak(gameState.gamePhase))
             ? shotCall
             : undefined,
-          isPushOut: Boolean(isPushOut),
+          isPushOut: pushOutStroke,
           ...(safetyOn ? { safetyCalled: true } : {})
         });
         if (!result?.ok) {
@@ -1875,27 +2210,31 @@ const SimplePoolGame = ({
       setFirstBallHit(null);
       setRailContact(false);
       setFoulType(null);
-      setLastFoulNotice(null);
+      clearFoulNotice();
       setFoulHandled(false);
       setContactMade(false);
       setFirstContactDetected(false);
       setShotProcessed(false);
       setShotPlayer(gameState.currentPlayer);
+      // Push-out is one stroke — never leave the chip latched for the returned shot.
+      setIsPushOut(false);
       // Reset safety intent after each shot (Straight Pool)
       if (isStraightPool) {
         setSafetyIntent(false);
         safetyIntentRef.current = false;
       }
-      // Spin already went into the session intent — clear control for the next stroke.
-      setEnglish(0);
-      setEnglishDirection(0);
+      // Intent already captured — reset power/spin for the next stroke.
+      resetStrokeControls();
+      // Hide aim/ghost immediately (sync ref + state). Unlock turns the ghost white —
+      // must not leave paintAimChrome on or a white ring stays at the contact spot.
+      strokeActiveRef.current = true;
       setAimLocked(false);
-      setShowAimLine(true);
+      setShowAimLine(false);
       setHighlightedPocket(null);
       setGameState((prev) => ({ ...prev, isAnimating: true }));
       return;
     }
-  }, [callShot, gameState.isAnimating, aimLocked, showPushOutOffer, gameState.cueBall, power, aimAngle, english, englishDirection, isPushOut, calledBall, calledPocket, gameState.gamePhase, pushOutAvailable, firstShotAfterBreak, vsComputer, gameState.currentPlayer, isEight, isStraightPool, confirmEightCallFromAim, peekEightCallFromAim, confirmStraightCallFromAim, peekStraightCallFromAim, settlementFault, sessionMode, sessionRuntimeRef, offerTableTip]);
+  }, [callShot, gameState.isAnimating, aimLocked, showPushOutOffer, gameState.cueBall, power, aimAngle, english, englishDirection, isPushOut, calledBall, calledPocket, gameState.gamePhase, pushOutAvailable, firstShotAfterBreak, vsComputer, gameState.currentPlayer, isEight, isStraightPool, confirmEightCallFromAim, peekEightCallFromAim, confirmStraightCallFromAim, peekStraightCallFromAim, settlementFault, sessionMode, sessionRuntimeRef, offerTableTip, clearFoulNotice, resetStrokeControls]);
 
   const decisionLock = useRef(false);
   const takeDecision = useCallback((action) => {
@@ -1915,47 +2254,63 @@ const SimplePoolGame = ({
     pushOutPendingRef.current = false;
     setPushOutResult(null);
     setShowPushOutDecision(false);
+    setIsPushOut(false);
+    setPushOutAvailable(false);
     setAimLocked(false);
     setShowAimLine(true);
     setTurnCue((cue) => cue + 1);
     const runtime = sessionRuntimeRef.current;
-    const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+    const seat = seatForPendingDecision();
+    const adapter = runtime?.humanForSeat?.(seat) || runtime?.human;
     adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.acceptPushOut);
-  }, [sessionRuntimeRef, gameState.currentPlayer]);
+  }, [sessionRuntimeRef, seatForPendingDecision]);
 
   const declinePushOut = useCallback(() => {
     pushOutPendingRef.current = false;
     setPushOutResult(null);
     setShowPushOutDecision(false);
+    setIsPushOut(false);
+    setPushOutAvailable(false);
     setAimLocked(false);
     setShowAimLine(true);
     setTurnCue((cue) => cue + 1);
     const runtime = sessionRuntimeRef.current;
-    const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+    const seat = seatForPendingDecision();
+    const adapter = runtime?.humanForSeat?.(seat) || runtime?.human;
     adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.declinePushOut);
-  }, [sessionRuntimeRef, gameState.currentPlayer]);
+  }, [sessionRuntimeRef, seatForPendingDecision]);
 
   const acceptIllegalTable = useCallback(() => {
     setShowIllegalPocketOption(false);
     setIllegallyPocketedBalls([]);
     const runtime = sessionRuntimeRef.current;
-    const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+    const seat = seatForPendingDecision();
+    const adapter = runtime?.humanForSeat?.(seat) || runtime?.human;
     adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.acceptIllegalTable);
-  }, [sessionRuntimeRef, gameState.currentPlayer]);
+  }, [sessionRuntimeRef, seatForPendingDecision]);
 
   const requireReshot = useCallback(() => {
     setShowIllegalPocketOption(false);
     setIllegallyPocketedBalls([]);
     const runtime = sessionRuntimeRef.current;
-    const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+    const seat = seatForPendingDecision();
+    const adapter = runtime?.humanForSeat?.(seat) || runtime?.human;
     adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.requireReshot);
-  }, [sessionRuntimeRef, gameState.currentPlayer]);
+  }, [sessionRuntimeRef, seatForPendingDecision]);
 
   const resolveIllegalBreak = useCallback((choice) => {
     setShowIllegalBreakOption(false);
     const runtime = sessionRuntimeRef.current;
-    const adapter = runtime?.humanForSeat?.(gameState.currentPlayer === 1 ? 2 : 1)
-      || runtime?.human;
+    // Decision is always for pending.toPlayer (incoming) — not the previous breaker.
+    let seat = 2;
+    try {
+      const pending = runtime?.getSnapshot?.()?.pendingDecision;
+      if (pending?.toPlayer === 1 || pending?.toPlayer === 2) seat = pending.toPlayer;
+      else seat = gameState.currentPlayer === 1 ? 2 : 1;
+    } catch {
+      seat = gameState.currentPlayer === 1 ? 2 : 1;
+    }
+    const adapter = runtime?.humanForSeat?.(seat) || runtime?.human;
     adapter?.resolveDecision?.(choice);
   }, [sessionRuntimeRef, gameState.currentPlayer]);
 
@@ -1970,6 +2325,34 @@ const SimplePoolGame = ({
   useEffect(() => {
     if (gameState.isAnimating) computerBusy.current = false;
   }, [gameState.isAnimating]);
+
+  // Coin flip covers the table — cancel any AI think so a provisional rack cannot break under it.
+  useEffect(() => {
+    if (!coinFlipOpen) return;
+    setComputerArmed(false);
+    computerBusy.current = false;
+    try { sessionRuntimeRef.current?.ai?.cancelPending?.(); } catch { /* isolate */ }
+  }, [coinFlipOpen, sessionRuntimeRef]);
+
+  // Computer turn: paint gate uses computerAimReady (set only by onAiTelegraph).
+  // Clear on leave-seat / stroke start — never fight telegraph with setShowAimLine(false).
+  const wasComputerTurnRef = useRef(false);
+  useEffect(() => {
+    const computerTurn = vsComputer && Number(gameState.currentPlayer) === 2;
+    const leftComputerSeat = wasComputerTurnRef.current && !computerTurn;
+    wasComputerTurnRef.current = computerTurn;
+    if (!computerTurn || gameState.isAnimating) {
+      setComputerAimReady(false);
+      if (!computerTurn) setShowAimLine(true);
+      // Hand back a clean human stroke — don't keep AI lock / tip english after a foul.
+      if (leftComputerSeat) {
+        setAimLocked(false);
+        resetStrokeControls();
+      }
+      return;
+    }
+    setAimLocked(false);
+  }, [vsComputer, gameState.currentPlayer, gameState.isAnimating, resetStrokeControls]);
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('tableTipAudience'));
@@ -2004,7 +2387,7 @@ const SimplePoolGame = ({
 
   const handlePointerDown = useCallback((e) => {
     if (vsComputer && gameState.currentPlayer === 2) return;
-    if (timingMeterOpen || gameState.isAnimating || e.button === 2) return;
+    if (meterOpen || gameState.isAnimating || e.button === 2) return;
 
     const rect = canvasRef.current.getBoundingClientRect();
     const scale = rect.width / TABLE_WIDTH;
@@ -2074,7 +2457,7 @@ const SimplePoolGame = ({
       }
       return next;
     });
-  }, [callActive, vsComputer, gameState.currentPlayer, gameState.isAnimating, timingMeterOpen, gameState.ballInHand, gameState.gamePhase, gameState.cueBall, isClickOnCueBall, startDraggingCueBall, isPushOut, pocketPositions, resumeCalledShot]);
+  }, [callActive, vsComputer, gameState.currentPlayer, gameState.isAnimating, meterOpen, gameState.ballInHand, gameState.gamePhase, gameState.cueBall, isClickOnCueBall, startDraggingCueBall, isPushOut, pocketPositions, resumeCalledShot]);
 
   const handlePointerUp = useCallback((e) => {
     const touch = touchAimRef.current;
@@ -2265,6 +2648,11 @@ const SimplePoolGame = ({
     wasDraggingCueRef.current = isDraggingCueBall;
     rackCueRef.current = turnCue;
 
+    // After any stroke settles, start the next at 30% / no spin (AI telegraph overwrites if needed).
+    if (shotJustEnded) {
+      resetStrokeControls();
+    }
+
     if (gameState.isAnimating || isDraggingCueBall) return;
     if (vsComputer && gameState.currentPlayer === 2) return;
     if (!gameState.cueBall.visible) return;
@@ -2287,7 +2675,8 @@ const SimplePoolGame = ({
     gameState.balls,
     vsComputer,
     turnCue,
-    getDefaultAimAngle
+    getDefaultAimAngle,
+    resetStrokeControls
   ]);
   
   // Legacy rack seed + host rAF physics loop removed (4F.5 step 2).
@@ -2296,7 +2685,7 @@ const SimplePoolGame = ({
     const onKey = (event) => {
       if (vsComputer && gameState.currentPlayer === 2) return;
       if (event.key === 'Escape') {
-        if (timingMeterOpen) return;
+        if (meterOpen) return;
         if (calledBall || calledPocket || callCleared) {
           clearCalledShot();
         }
@@ -2311,7 +2700,7 @@ const SimplePoolGame = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [vsComputer, gameState.currentPlayer, calledBall, calledPocket, callCleared, clearCalledShot, nudgeAim, timingMeterOpen]);
+  }, [vsComputer, gameState.currentPlayer, calledBall, calledPocket, callCleared, clearCalledShot, nudgeAim, meterOpen]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -2334,46 +2723,73 @@ const SimplePoolGame = ({
 
     // Session flight paint overlays ball positions without waiting on React state.
     const baseState = gameStateRef.current || gameState;
-    const flight = flightPaintRef.current;
+    let authorityInFlight = false;
+    try {
+      authorityInFlight = sessionRuntimeRef.current?.getLifecycle?.() === 'shot_in_flight';
+    } catch {
+      authorityInFlight = false;
+    }
+    // Drop stale flight overlay once the shot is no longer in authority — a leftover
+    // flight ref was forcing isAnimating and hiding human aim lines after settle.
+    if (!authorityInFlight && !baseState.isAnimating) {
+      flightPaintRef.current = null;
+      strokeActiveRef.current = false;
+    }
+    const flight = authorityInFlight ? flightPaintRef.current : null;
+    const hideAimChrome = Boolean(baseState.isAnimating)
+      || authorityInFlight
+      || strokeActiveRef.current
+      || Boolean(flight);
     const gameState = flight
       ? {
         ...baseState,
         cueBall: flight.cueBall || baseState.cueBall,
-        balls: flight.balls || baseState.balls
+        balls: flight.balls || baseState.balls,
+        isAnimating: true
       }
-      : baseState;
+      : {
+        ...baseState,
+        isAnimating: hideAimChrome
+      };
     
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
-    
-    // Draw table background
-    if (tableImageCache.current) {
-      ctx.drawImage(tableImageCache.current, 0, 0, TABLE_WIDTH, TABLE_HEIGHT);
+
+    // G2 Enhanced: Three.js owns table + balls only after WebGL is ready.
+    // Until then keep Classic paint so the table never goes blank while three.js loads.
+    if (enhancedActive) {
+      enhancedViewRef.current?.sync({
+        cueBall: gameState.cueBall,
+        balls: gameState.balls
+      });
     } else {
-      // Fallback background
-      ctx.fillStyle = '#0d5c0d';
-      ctx.fillRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
-    }
-    
-    // Draw Front Range Pool League logo on table (matching simulation style)
-    if (logoImageCache.current) {
-      ctx.save();
-      ctx.globalAlpha = 0.25; // Match simulation opacity
-      
-      // Position logo in center of table (30.5% width like simulation)
-      const logoWidth = TABLE_WIDTH * 0.305;
-      const logoHeight = logoWidth * (logoImageCache.current.height / logoImageCache.current.width);
-      const logoX = (TABLE_WIDTH - logoWidth) / 2;
-      const logoY = (TABLE_HEIGHT - logoHeight) / 2;
-      
-      // Add drop shadow effect like simulation
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
-      ctx.shadowBlur = 4;
-      ctx.shadowOffsetX = 0;
-      ctx.shadowOffsetY = 1;
-      
-      ctx.drawImage(logoImageCache.current, logoX, logoY, logoWidth, logoHeight);
-      ctx.restore();
+      // Draw table background
+      if (tableImageCache.current) {
+        ctx.drawImage(tableImageCache.current, 0, 0, TABLE_WIDTH, TABLE_HEIGHT);
+      } else {
+        paintTableLoadingPlaceholder(ctx, TABLE_WIDTH, TABLE_HEIGHT);
+      }
+
+      // Draw Front Range Pool League logo on table (matching simulation style)
+      if (logoImageCache.current) {
+        ctx.save();
+        ctx.globalAlpha = 0.25; // Match simulation opacity
+
+        // Position logo in center of table (30.5% width like simulation)
+        const logoWidth = TABLE_WIDTH * 0.305;
+        const logoHeight = logoWidth * (logoImageCache.current.height / logoImageCache.current.width);
+        const logoX = (TABLE_WIDTH - logoWidth) / 2;
+        const logoY = (TABLE_HEIGHT - logoHeight) / 2;
+
+        // Add drop shadow effect like simulation
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+        ctx.shadowBlur = 4;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 1;
+
+        ctx.drawImage(logoImageCache.current, logoX, logoY, logoWidth, logoHeight);
+        ctx.restore();
+      }
     }
     
     // Draw kitchen for break shots and One Pocket scratch ball-in-hand
@@ -2440,27 +2856,15 @@ const SimplePoolGame = ({
       }
     };
     
-    // Draw other balls
-    gameState.balls.forEach(ball => {
-      if (ball.visible && !ball.pocketed) {
-        drawBall(ball, ballImages[ball.id]);
-      }
-    });
-
-    // Rotation only: thin ring on the lowest ball. Straight Pool / 8-Ball / One Pocket skip this.
-    if (isPlay(gameState.gamePhase) && isRotation) {
-      const lowestBall = getLowestNumberedBall();
-      if (lowestBall) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(lowestBall.x, lowestBall.y, BALL_RADIUS - 0.6, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(255, 244, 190, 0.95)';
-        ctx.lineWidth = 1.25;
-        ctx.stroke();
-        ctx.restore();
-      }
+    // Draw other balls (Classic only — Enhanced renders meshes in Three.js)
+    if (!enhancedActive) {
+      gameState.balls.forEach(ball => {
+        if (ball.visible && !ball.pocketed) {
+          drawBall(ball, ballImages[ball.id]);
+        }
+      });
     }
-    
+
     // Ghost ball drawing completely removed
     
     // Draw simple aim line that follows mouse exactly - DISABLED
@@ -2556,7 +2960,13 @@ const SimplePoolGame = ({
     obviousAimRef.current = null;
     aimedBallRef.current = null;
     aimedPocketRef.current = null;
-    if (showAimLine && !gameState.isAnimating) {
+    const computerAimLive = !(vsComputer && Number(gameState.currentPlayer) === 2)
+      || computerAimReady;
+    const paintAimChrome = showAimLine
+      && computerAimLive
+      && !gameState.isAnimating
+      && !strokeActiveRef.current;
+    if (paintAimChrome) {
       // Use current cue ball position, but ensure it's within table boundaries
       const currentCueBall = {
         x: Math.max(30, Math.min(570, gameState.cueBall.x)),
@@ -2577,6 +2987,7 @@ const SimplePoolGame = ({
         spinFollow: aimEnglish.follow,
         spinSide: aimEnglish.side
       });
+      kickRailsBeforeObjectRef.current = Number(allTrajectories.cueRailsBeforeObject) || 0;
       obviousAimRef.current = allTrajectories.obvious || null;
       aimedBallRef.current = allTrajectories.firstObjectId ?? null;
       if (allTrajectories.firstObjectId != null) {
@@ -2695,7 +3106,8 @@ const SimplePoolGame = ({
           
      // Removed static aim line - using dynamic trajectory prediction instead
 
-    if (showAimLine && !gameState.isAnimating && gameState.cueBall.visible) {
+    // Ghost ball (contact ring) — aiming only. Never during a stroke.
+    if (paintAimChrome && aimLocked && gameState.cueBall.visible) {
       const cue = gameState.cueBall;
       const dirX = Math.cos(aimAngle);
       const dirY = Math.sin(aimAngle);
@@ -2718,7 +3130,7 @@ const SimplePoolGame = ({
         ctx.save();
         ctx.beginPath();
         ctx.arc(ghost.x, ghost.y, BALL_RADIUS, 0, Math.PI * 2);
-        ctx.strokeStyle = aimLocked ? 'rgba(0, 255, 0, 0.9)' : 'rgba(255, 255, 255, 0.9)';
+        ctx.strokeStyle = 'rgba(0, 255, 0, 0.9)';
         ctx.lineWidth = 1.5;
         ctx.setLineDash([3, 3]);
         ctx.stroke();
@@ -2816,38 +3228,59 @@ const SimplePoolGame = ({
         }
     }
 
-    if ((calledBall || calledPocket) && !gameState.isAnimating) {
-      ctx.save();
-      ctx.strokeStyle = 'rgba(0, 255, 0, 0.9)';
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([]);
-      if (calledBall) {
-        const selectedBall = gameState.balls.find((ball) => ball.id === calledBall && ball.visible && !ball.pocketed);
-        if (selectedBall) {
+    // Object / call highlight on the 2D overlay (Classic + Enhanced).
+    // 9/10-Ball: lowest ball (must hit first). Call-shot games: called ball + pocket.
+    if (
+      !gameState.isAnimating
+      && (isPlay(gameState.gamePhase) || isBreak(gameState.gamePhase))
+    ) {
+      let highlightBall = null;
+      if (callShot && calledBall != null) {
+        highlightBall = gameState.balls.find(
+          (ball) => ball.id === calledBall && ball.visible && !ball.pocketed
+        ) || null;
+      }
+      // 9-Ball (and 10-Ball before a call is set): same green ring as a called ball.
+      if (!highlightBall && isRotation) {
+        const live = (gameState.balls || []).filter(
+          (ball) => ball.visible && !ball.pocketed && typeof ball.id === 'number'
+        );
+        highlightBall = live.length
+          ? live.reduce((lowest, ball) => (ball.id < lowest.id ? ball : lowest))
+          : null;
+      }
+      if (highlightBall || (callShot && calledPocket)) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(0, 255, 0, 0.9)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([]);
+        if (highlightBall && Number.isFinite(highlightBall.x) && Number.isFinite(highlightBall.y)) {
           ctx.beginPath();
-          ctx.arc(selectedBall.x, selectedBall.y, BALL_RADIUS + 1.5, 0, Math.PI * 2);
+          ctx.arc(highlightBall.x, highlightBall.y, BALL_RADIUS + 1.5, 0, Math.PI * 2);
           ctx.stroke();
         }
-      }
-      if (calledPocket) {
-        const selectedPocket = pocketPositions.find((pocket) => pocket.id === calledPocket);
-        if (selectedPocket) {
-          ctx.beginPath();
-          ctx.arc(selectedPocket.callX, selectedPocket.callY, selectedPocket.callR, 0, Math.PI * 2);
-          ctx.stroke();
+        if (callShot && calledPocket) {
+          const selectedPocket = pocketPositions.find((pocket) => pocket.id === calledPocket);
+          if (selectedPocket) {
+            ctx.beginPath();
+            ctx.arc(selectedPocket.callX, selectedPocket.callY, selectedPocket.callR, 0, Math.PI * 2);
+            ctx.stroke();
+          }
         }
+        ctx.restore();
       }
-      ctx.restore();
     }
       
-      // Draw cue ball LAST (measles texture).
-      if (showAimLine && !gameState.isAnimating && gameState.cueBall.visible) {
+      // Draw cue stick on 2D overlay (Classic + Enhanced).
+      if (paintAimChrome && gameState.cueBall.visible) {
         drawCueStick(ctx, gameState.cueBall, aimAngle, aimLocked);
       }
       if (gameState.cueBall.visible) {
         const ball = gameState.cueBall;
-        // Plain white cue (no red dots).
-        drawMeaslesCueBall(ctx, ball, BALL_RADIUS);
+        // Classic: measles cue on canvas. Enhanced: Three.js mesh owns the cue ball.
+        if (!enhancedActive) {
+          drawMeaslesCueBall(ctx, ball, BALL_RADIUS);
+        }
 
         // Draw English indicator if spin is applied
         if (english !== 0 && !gameState.isAnimating) {
@@ -2875,24 +3308,37 @@ const SimplePoolGame = ({
       
       // Ensure globalAlpha is reset to full opacity at the end of drawing
       ctx.globalAlpha = 1.0;
-     }, [gameState, showAimLine, aimAngle, ballImages, power, highlightedPocket, aimLocked, predictAllBallTrajectories, calledBall, calledPocket, pocketPositions, pushOutAvailable, isPushOut, getLowestNumberedBall, isRotation, isOnePocket, targetPockets]);
+     }, [gameState, showAimLine, aimAngle, ballImages, power, highlightedPocket, aimLocked, predictAllBallTrajectories, calledBall, calledPocket, callShot, pocketPositions, pushOutAvailable, isPushOut, getLowestNumberedBall, isRotation, isOnePocket, targetPockets, enhancedActive, english, englishDirection, vsComputer, computerAimReady]);
 
   drawRef.current = draw;
   
   // Redraw whenever the draw closure changes (includes full gameState for session
-  // projection updates). Narrow deps previously skipped post-shot aim-line paints.
-  // Flight frames paint via drawRef directly and skip React setState.
+  // projection updates). Flight frames also paint via drawRef; draw() clears a
+  // stale flight overlay so aim chrome can return after settle.
   useEffect(() => {
-    if (flightPaintRef.current) return undefined;
     draw();
     return undefined;
   }, [draw]);
 
+  // 9-Ball / One Pocket: never keep call chrome around.
+  useEffect(() => {
+    if (callShot) return;
+    if (calledBall != null || calledPocket != null || callCleared) {
+      pocketLockRef.current = false;
+      ballLockRef.current = false;
+      holdEmptyCallRef.current = false;
+      setCalledBall(null);
+      setCalledPocket(null);
+      setCallCleared(false);
+      setObviousCall(false);
+    }
+  }, [callShot, calledBall, calledPocket, callCleared]);
+
   useEffect(() => {
     if (!callActive() || gameState.isAnimating || !isPlay(gameState.gamePhase) || isPushOut) return;
     if (vsComputer && gameState.currentPlayer === 2) return;
-    // Freeze call while the timing meter is open — clearing pocket here aborted Strike.
-    if (timingMeterOpen) return;
+    // Freeze call while a meter is open — clearing pocket here aborted Strike.
+    if (meterOpen) return;
     // Cleared call stays empty until the player chooses again.
     if (callCleared) return;
     // Aim-lock call sync for 8-Ball / Straight Pool.
@@ -2904,6 +3350,8 @@ const SimplePoolGame = ({
       if (aimLocked) confirmStraightCallFromAim();
       return;
     }
+    // 10-Ball only past here (callShot rotation) — never 9-Ball.
+    if (!callShot) return;
     if (!calledPocket && pocketLockRef.current && !holdEmptyCallRef.current) {
       pocketLockRef.current = false;
     }
@@ -2926,16 +3374,49 @@ const SimplePoolGame = ({
     }
     setObviousCall(false);
     setCalledPocket((current) => (current == null ? current : null));
-  }, [callActive, gameState.isAnimating, gameState.gamePhase, gameState.currentPlayer, gameState.balls, isPushOut, vsComputer, aimAngle, power, english, englishDirection, calledBall, calledPocket, callCleared, getLowestNumberedBall, isEight, isStraightPool, aimLocked, confirmEightCallFromAim, confirmStraightCallFromAim, timingMeterOpen]);
+  }, [callActive, callShot, gameState.isAnimating, gameState.gamePhase, gameState.currentPlayer, gameState.balls, isPushOut, vsComputer, aimAngle, power, english, englishDirection, calledBall, calledPocket, callCleared, getLowestNumberedBall, isEight, isStraightPool, aimLocked, confirmEightCallFromAim, confirmStraightCallFromAim, meterOpen]);
   
+  const [tableReady, setTableReady] = useState(Boolean(tableImageCache.current));
+  const [tableReveal, setTableReveal] = useState(Boolean(tableImageCache.current));
+
   // Load table image
   useEffect(() => {
+    let cancelled = false;
+    let revealTimer = 0;
+    if (tableImageCache.current) {
+      setTableReady(true);
+      setTableReveal(true);
+      return undefined;
+    }
     const tableImg = new Image();
-    tableImg.onload = () => {
+    const finish = () => {
+      if (cancelled) return;
       tableImageCache.current = tableImg;
+      setTableReady(true);
+      draw();
+      // Match .tableLoadingFade duration so the veil eases out before unmount.
+      revealTimer = window.setTimeout(() => {
+        if (!cancelled) setTableReveal(true);
+      }, 480);
+    };
+    tableImg.onload = () => {
+      if (typeof tableImg.decode === 'function') {
+        tableImg.decode().then(finish).catch(finish);
+      } else {
+        finish();
+      }
+    };
+    tableImg.onerror = () => {
+      if (cancelled) return;
+      setTableReady(true);
+      setTableReveal(true);
       draw();
     };
     tableImg.src = predatorTable;
+    return () => {
+      cancelled = true;
+      if (revealTimer) window.clearTimeout(revealTimer);
+    };
   }, [draw]);
   
   // Load logo image
@@ -2950,6 +3431,24 @@ const SimplePoolGame = ({
   
   // English control drag handlers for UI button
   const [isDraggingEnglish, setIsDraggingEnglish] = useState(false);
+  const spinBallRef = useRef(null);
+  const englishRef = useRef(english);
+  const englishDirectionRef = useRef(englishDirection);
+  englishRef.current = english;
+  englishDirectionRef.current = englishDirection;
+
+  const applyEnglishOffset = useCallback((offsetX, offsetY) => {
+    const distance = Math.sqrt(offsetX * offsetX + offsetY * offsetY);
+    if (distance < 0.02) {
+      setEnglish(0);
+      setEnglishDirection(0);
+      return;
+    }
+    const intensity = Math.min(distance, 1);
+    const degrees = (Math.atan2(offsetY, offsetX) * 180 / Math.PI + 360) % 360;
+    setEnglish(intensity);
+    setEnglishDirection(degrees);
+  }, []);
   
   const applyEnglishFromPointer = useCallback((event) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -2977,8 +3476,46 @@ const SimplePoolGame = ({
   
   const handleEnglishMouseUp = useCallback(() => {
     setIsDraggingEnglish(false);
-    console.log('English drag ended');
   }, []);
+
+  // Mouse wheel / trackpad: fine-nudge the tip (Y = follow/draw, X = side english).
+  useEffect(() => {
+    const el = spinBallRef.current;
+    if (!el) return undefined;
+    const onWheel = (event) => {
+      if (vsComputer && gameState.currentPlayer === 2) return;
+      if (gameState.isAnimating || meterOpen || sessionOver || playAgainOpen || awaitingPlayAgain) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const amount = englishRef.current || 0;
+      const degrees = englishDirectionRef.current || 0;
+      const rad = degrees * Math.PI / 180;
+      let x = Math.cos(rad) * amount;
+      let y = Math.sin(rad) * amount;
+      // Pixel deltas → small tip moves; shift = finer.
+      const scale = event.shiftKey ? 0.00035 : 0.0009;
+      const rawX = Number(event.deltaX) || 0;
+      const rawY = Number(event.deltaY) || 0;
+      // Dominate axis so a vertical mouse wheel does not jitter sideways.
+      if (Math.abs(rawY) >= Math.abs(rawX)) {
+        y += rawY * scale;
+      } else {
+        x += rawX * scale;
+      }
+      applyEnglishOffset(x, y);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [
+    applyEnglishOffset,
+    vsComputer,
+    gameState.currentPlayer,
+    gameState.isAnimating,
+    meterOpen,
+    sessionOver,
+    playAgainOpen,
+    awaitingPlayAgain
+  ]);
   
   // Helper function to determine spin color based on direction
   const getSpinColor = useCallback((direction) => {
@@ -3061,6 +3598,7 @@ const SimplePoolGame = ({
   };
 
   const [matchMenuOpen, setMatchMenuOpen] = useState(false);
+  const [pauseConfirmOpen, setPauseConfirmOpen] = useState(false);
   const matchMenuRef = useRef(null);
   useEffect(() => {
     if (!matchMenuOpen) return undefined;
@@ -3089,6 +3627,7 @@ const SimplePoolGame = ({
     setSettlementFault(null);
     setPlayAgainOpen(false);
     setAwaitingPlayAgain(false);
+    setPauseConfirmOpen(false);
     setSessionOver(false);
     setLastWinReason(null);
     if (playAgainTimer.current) {
@@ -3098,6 +3637,8 @@ const SimplePoolGame = ({
     setMatchMenuOpen(false);
     gameOverRef.current = false;
     rackWinRecordedRef.current = false;
+    setComputerArmed(false);
+    computerBusy.current = false;
     if (opts.clearScores) {
       authoritativeWinsRef.current = { 1: 0, 2: 0 };
       if (onRestartMatch) onRestartMatch();
@@ -3107,54 +3648,122 @@ const SimplePoolGame = ({
         setLocalScores(cleared);
       }
     }
-    if (opts.requestFlip && onRequestFirstBreak) {
-      onRequestFirstBreak();
-      return;
-    }
     // Reset game keeps the same breaker; flip path remounts after the coin toss.
     const breaker = opts.clearScores
       ? (initialBreaker === 2 ? 2 : 1)
       : lastBreakerRef.current;
     lastBreakerRef.current = breaker;
-    if (isRulesDriven) {
-      rulesStateRef.current = getDisciplineRules(rulesDisciplineId).createInitialState({
-        shooter: breaker,
-        phase: 'break'
-      });
+
+    const syncHostFromSessionRack = (runtime) => {
+      try {
+        const snap = runtime?.getSnapshot?.();
+        if (!snap?.table || !snap?.rules) return;
+        const seat = Number(snap.rules.shooter) === 2 ? 2 : 1;
+        setGameState((prev) => ({
+          ...prev,
+          balls: Array.isArray(snap.table.balls) ? snap.table.balls.map((b) => ({ ...b })) : prev.balls,
+          cueBall: {
+            ...(prev.cueBall || {}),
+            ...(snap.table.cueBall || {}),
+            vx: 0,
+            vy: 0,
+            visible: snap.table.cueBall?.visible !== false,
+            isMoving: false
+          },
+          isAnimating: false,
+          currentPlayer: seat,
+          gamePhase: snap.rules.phase === 'play' ? 'play' : 'break',
+          ballInHand: Boolean(snap.table.cueBall?.ballInHand),
+          scratchOccurred: false
+        }));
+      } catch { /* isolate */ }
+    };
+
+    // Session owns the table — host-only initializeBalls() is overwritten by projections.
+    if (sessionMode) {
+      const runtime = sessionRuntimeRef.current;
+      try { runtime?.ai?.cancelPending?.(); } catch { /* isolate */ }
+      flightPaintRef.current = null;
+      setComputerArmed(false);
+      computerBusy.current = false;
+      // Play-again with coin flip: do NOT START_MATCH yet. A provisional rack arms the
+      // computer under the flip overlay; finishFlip remounts with the chosen breaker.
+      if (opts.requestFlip && onRequestFirstBreak) {
+        // Leave lifecycle at MATCH_COMPLETE / GAME_COMPLETE so canAiAct stays false.
+      } else {
+        const rematch = runtime?.bridge?.requestPlayAgainNextGame?.({ breakerSeat: breaker })
+          || runtime?.bridge?.applyCoinFlipBreaker?.(breaker);
+        const restarted = rematch?.ok
+          ? rematch
+          : runtime?.bridge?.requestLocalRestart?.({
+            resetScores: opts.clearScores,
+            breakerSeat: breaker,
+            reason: opts.clearScores ? 'reset-match' : 'reset-game'
+          });
+        if (!restarted?.ok) {
+          // eslint-disable-next-line no-console
+          console.warn('[play-pool] Reset game / local restart failed', restarted);
+          window.alert('Could not re-rack the table. Try Reset match, or leave and start a new game.');
+          return;
+        }
+        syncHostFromSessionRack(runtime);
+      }
+    } else if (!(opts.requestFlip && onRequestFirstBreak)) {
+      if (isRulesDriven) {
+        rulesStateRef.current = getDisciplineRules(rulesDisciplineId).createInitialState({
+          shooter: breaker,
+          phase: 'break'
+        });
+      }
+      setGameState((prev) => ({
+        ...prev,
+        balls: initializeBalls(),
+        cueBall: {
+          x: 100,
+          y: 150,
+          originalX: 100,
+          originalY: 150,
+          vx: 0,
+          vy: 0,
+          visible: true,
+          isMoving: false,
+          rotation: 0,
+          spinSpeed: 0
+        },
+        isAnimating: false,
+        gamePhase: 'break',
+        ballInHand: false,
+        scratchOccurred: false,
+        currentPlayer: breaker
+      }));
     }
-    setGameState((prev) => ({
-      ...prev,
-      balls: initializeBalls(),
-      cueBall: { x: 100, y: 150, originalX: 100, originalY: 150, vx: 0, vy: 0, visible: true, isMoving: false, rotation: 0, rotationSpeed: 0 },
-      isAnimating: false,
-      gamePhase: 'break',
-      ballInHand: false,
-      scratchOccurred: false,
-      currentPlayer: breaker
-    }));
     setShowAimLine(true);
     setIsDraggingCueBall(false);
     setTurnCue((cue) => cue + 1);
     setHighlightedPocket(null);
     setAimLocked(false);
+    setPowerMeterOpen(false);
     setTimingMeterOpen(false);
+    pendingPowerOffsetRef.current = 0;
     holdEmptyCallRef.current = false;
     setCallCleared(false);
     setCalledBall(null);
     setCalledPocket(null);
-    setEnglish(0);
-    setEnglishDirection(0);
+    resetStrokeControls();
     setPushOutAvailable(false);
     setFirstShotAfterBreak(false);
     setIsPushOut(false);
     pushOutPendingRef.current = false;
     setPushOutResult(null);
     setShowPushOutDecision(false);
+    setShowIllegalBreakOption(false);
+    setShowOpeningBreakViolation(false);
+    setShowDeliberateFoulChoice(false);
     setLowestNumberedBall(null);
     setConsecutiveFouls({ 1: 0, 2: 0 });
     threeFoulWarnedRef.current = { 1: false, 2: false };
     setFoulType(null);
-    setLastFoulNotice(null);
+    clearFoulNotice();
     setFoulHandled(false);
     setShotProcessed(false);
     setShotPlayer(null);
@@ -3177,6 +3786,10 @@ const SimplePoolGame = ({
     if (window.tipManager && window.tipManager.resetTips) {
       window.tipManager.resetTips();
     }
+    // Coin flip remounts with the new breaker after the table is already re-racked.
+    if (opts.requestFlip && onRequestFirstBreak) {
+      onRequestFirstBreak();
+    }
   };
 
   const answerPlayAgain = (votes) => {
@@ -3185,6 +3798,9 @@ const SimplePoolGame = ({
     const next = nextGameAfterVotes({ votes, vsComputer, names: playerNames });
     if (!next.play) {
       // Keep the finished rack locked — do not revive call/shoot UI.
+      // Declining ends the session: never leave a completed single as "saved match".
+      try { clearActiveMatchSave(); } catch { /* isolate */ }
+      clearFoulNotice();
       gameOverRef.current = true;
       rackWinRecordedRef.current = true;
       setComputerArmed(false);
@@ -3216,7 +3832,16 @@ const SimplePoolGame = ({
     ? 'Session'
     : matchLabel(match);
   const computerTurn = vsComputer && gameState.currentPlayer === 2;
-  const tableLocked = sessionOver || playAgainOpen || awaitingPlayAgain || timingMeterOpen;
+  const tableLocked = sessionOver
+    || playAgainOpen
+    || awaitingPlayAgain
+    || meterOpen
+    || pauseConfirmOpen
+    || showIllegalBreakOption
+    || showIllegalPocketOption
+    || showPushOutDecision
+    || showOpeningBreakViolation
+    || showDeliberateFoulChoice;
   const needsCall = !tableLocked
     && callActive()
     && isPlay(gameState.gamePhase)
@@ -3231,18 +3856,47 @@ const SimplePoolGame = ({
   const shootLabel = computerTurn
     ? 'Computer'
     : timingMeterOpen
-      ? 'Strike!'
-      : !aimLocked
-        ? 'Lock aim'
-        : (isEight || isStraightPool || !needsCall)
-          ? 'Shoot!'
-          : 'Call shot';
-  const openTimingMeter = () => {
-    if (computerTurn || gameState.isAnimating || timingMeterOpen || sessionOver || playAgainOpen || awaitingPlayAgain) return;
+      ? 'Aim!'
+      : powerMeterOpen
+        ? 'Stroke!'
+        : !aimLocked
+          ? 'Lock aim'
+          : (isEight || isStraightPool || !needsCall)
+            ? 'Shoot!'
+            : 'Call shot';
+  const scoreLockedShotDifficulty = useCallback((ballId = null, pocketId = null) => {
+    const difficulty = estimateShotDifficulty({
+      cueBall: gameState.cueBall,
+      balls: gameState.balls,
+      aimAngle: aimAngleRef.current,
+      ballId: ballId ?? calledBall ?? aimedBallRef.current,
+      pocketId: pocketId ?? calledPocket ?? aimedPocketRef.current,
+      pockets: pocketPositions,
+      railsBeforeObject: kickRailsBeforeObjectRef.current || 0,
+      isBreak: isBreak(gameState.gamePhase)
+    });
+    setLockedShotDifficulty(difficulty);
+    return difficulty;
+  }, [
+    gameState.cueBall,
+    gameState.balls,
+    gameState.gamePhase,
+    calledBall,
+    calledPocket,
+    pocketPositions
+  ]);
+
+  useEffect(() => {
+    if (!aimLocked) setLockedShotDifficulty(null);
+  }, [aimLocked]);
+
+  const openPowerMeter = () => {
+    if (computerTurn || gameState.isAnimating || meterOpen || sessionOver || playAgainOpen || awaitingPlayAgain) return;
     if (!aimLocked) {
-      setAimLocked(true);
       if (isEight) confirmEightCallFromAim();
       else if (isStraightPool) confirmStraightCallFromAim();
+      scoreLockedShotDifficulty();
+      setAimLocked(true);
       return;
     }
     // Validate call before opening the meter so Cancel isn't stuck on a bad shot.
@@ -3274,23 +3928,87 @@ const SimplePoolGame = ({
     // Freeze the call for Strike — mid-meter aim sync must not wipe it.
     // Also snap on break so a lined-up opening pocket can score (CSI 6-3).
     shotCallRef.current = { ball: shootBall ?? null, pocket: shootPocket ?? null };
-    setTimingMeterOpen(true);
+    pendingPowerOffsetRef.current = 0;
+    setKickRailsBeforeObject(kickRailsBeforeObjectRef.current || 0);
+    // Refresh difficulty with the final call (fine-aim after lock still counts).
+    scoreLockedShotDifficulty(shootBall ?? null, shootPocket ?? null);
+    setPowerMeterOpen(true);
   };
   const pressShoot = () => {
     if (computerTurn || gameState.isAnimating || sessionOver || playAgainOpen || awaitingPlayAgain) return;
-    // Same button stops the meter at the current marker position.
+    if (performance.now() < suppressShootUntilRef.current) return;
+    // Same button stops the active meter at the current marker position.
     if (timingMeterOpen) {
       timingMeterRef.current?.commit?.();
       return;
     }
-    openTimingMeter();
+    if (powerMeterOpen) {
+      powerMeterRef.current?.commit?.();
+      return;
+    }
+    openPowerMeter();
+  };
+  const commitPowerMeter = (powerOffset) => {
+    pendingPowerOffsetRef.current = typeof powerOffset === 'number' ? powerOffset : 0;
+    setPowerMeterOpen(false);
+    setTimingMeterOpen(true);
+  };
+  const cancelPowerMeter = () => {
+    pendingPowerOffsetRef.current = 0;
+    suppressShootUntilRef.current = performance.now() + 450;
+    setPowerMeterOpen(false);
   };
   const commitTimingShot = (offset) => {
     setTimingMeterOpen(false);
-    handleShoot(offset);
+    handleShoot(offset, pendingPowerOffsetRef.current);
   };
   const cancelTimingShot = () => {
     setTimingMeterOpen(false);
+    pendingPowerOffsetRef.current = 0;
+    suppressShootUntilRef.current = performance.now() + 450;
+  };
+
+  const canPauseSave = !replayMode
+    && !sessionOver
+    && !playAgainOpen
+    && !awaitingPlayAgain
+    && !pauseConfirmOpen
+    && !gameState.isAnimating;
+
+  const openPauseConfirm = () => {
+    setMatchMenuOpen(false);
+    if (replayMode || sessionOver || playAgainOpen || awaitingPlayAgain) {
+      window.alert(pauseBlockedMessage({ ok: false, reason: 'not-resumable' }));
+      return;
+    }
+    if (gameState.isAnimating) {
+      window.alert(pauseBlockedMessage({ ok: false, reason: 'unstable-lifecycle' }));
+      return;
+    }
+    setComputerArmed(false);
+    computerBusy.current = false;
+    setPauseConfirmOpen(true);
+  };
+
+  const cancelPauseConfirm = () => {
+    setPauseConfirmOpen(false);
+  };
+
+  const confirmSaveAndPause = () => {
+    if (gameState.isAnimating) {
+      window.alert(pauseBlockedMessage({ ok: false, reason: 'unstable-lifecycle' }));
+      return;
+    }
+    setComputerArmed(false);
+    computerBusy.current = false;
+    const result = pauseAndSaveMatch(sessionRuntimeRef.current);
+    if (!result.ok) {
+      window.alert(pauseBlockedMessage(result));
+      return;
+    }
+    setPauseConfirmOpen(false);
+    if (typeof onLeaveMatch === 'function') onLeaveMatch();
+    else if (typeof onEditPlayers === 'function') onEditPlayers();
   };
 
   const gameMenu = (
@@ -3306,6 +4024,15 @@ const SimplePoolGame = ({
       </button>
       {matchMenuOpen && (
         <div className={styles.matchMenu} role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.matchMenuPrimary}
+            disabled={!canPauseSave}
+            onClick={openPauseConfirm}
+          >
+            Save & pause
+          </button>
           <button type="button" role="menuitem" onClick={() => startFreshRack({ clearScores: false, requestFlip: false })}>
             Reset game
           </button>
@@ -3330,10 +4057,6 @@ const SimplePoolGame = ({
 
   return (
     <div className={styles.simplePoolGame} data-engine="session">
-      <SessionEngineBadge
-        engineMode="session"
-        visible={Boolean(showEngineBadge)}
-      />
       {replayMode && (
         <ReplayControls
           getRuntime={() => sessionRuntimeRef.current}
@@ -3622,20 +4345,27 @@ const SimplePoolGame = ({
         </div>
       )}
 
-      {lastFoulNotice && (
-        <div className={styles.foulNotice} role="status">
-          <strong>{lastFoulNotice.headline || 'Foul'}</strong>
-          <span>{lastFoulNotice.detail}</span>
-          <button
-            type="button"
-            className={styles.foulNoticeDismiss}
-            onClick={() => setLastFoulNotice(null)}
-            aria-label="Dismiss foul notice"
-          >
-            OK
-          </button>
-        </div>
-      )}
+      <div className={styles.foulNoticeSlot} aria-live="polite">
+        {lastFoulNotice && (
+          <div className={styles.foulNotice} role="status">
+            <strong>{lastFoulNotice.headline || 'Foul'}</strong>
+            <span>
+              {[
+                lastFoulNotice.foulReason || lastFoulNotice.detail || lastFoulNotice.short,
+                lastFoulNotice.handLine || lastFoulNotice.optionsLine
+              ].filter(Boolean).join(' — ')}
+            </span>
+            <button
+              type="button"
+              className={styles.foulNoticeDismiss}
+              onClick={() => clearFoulNotice()}
+              aria-label="Dismiss foul notice"
+            >
+              OK
+            </button>
+          </div>
+        )}
+      </div>
 
       <div className={styles.tableRow}>
         <div className={styles.playCluster}>
@@ -3679,6 +4409,15 @@ const SimplePoolGame = ({
 
         <div className={styles.tableContainer}>
           <div className={styles.tableStage}>
+          {enhancedGraphics && (
+            <Suspense fallback={null}>
+              <EnhancedTableView
+                ref={enhancedViewRef}
+                onReady={handleEnhancedReady}
+                onError={handleEnhancedError}
+              />
+            </Suspense>
+          )}
           <canvas
             ref={canvasRef}
             width={TABLE_WIDTH}
@@ -3689,8 +4428,28 @@ const SimplePoolGame = ({
             onPointerMove={handlePointerMove}
             onPointerLeave={handlePointerLeave}
             onContextMenu={(e) => e.preventDefault()}
-            className={styles.tableCanvas}
+            className={`${styles.tableCanvas}${enhancedActive ? ` ${styles.tableCanvasEnhanced}` : ''}`}
           />
+          {!tableReveal && (
+            <div
+              className={`${styles.tableLoading}${tableReady ? ` ${styles.tableLoadingFade}` : ''}`}
+              aria-busy={!tableReady}
+              aria-label="Loading table"
+            >
+              <span className={styles.tableLoadingPulse} aria-hidden />
+              <span className={styles.tableLoadingCopy}>Setting the table…</span>
+            </div>
+          )}
+          {allowClassicGraphics && (
+            <button
+              type="button"
+              className={styles.enhancedToggle}
+              onClick={toggleEnhancedGraphics}
+              title={enhancedActive ? 'Switch to Classic graphics' : 'Switch to Enhanced graphics'}
+            >
+              {enhancedActive ? 'Classic' : (enhancedGraphics ? 'Loading…' : 'Enhanced')}
+            </button>
+          )}
           {turnSplash && (
             <div className={styles.turnSplash}>
               <span
@@ -3706,11 +4465,24 @@ const SimplePoolGame = ({
               </span>
             </div>
           )}
+          {powerMeterOpen && (
+            <ShotPowerMeter
+              ref={powerMeterRef}
+              power={power}
+              english={english}
+              railsBeforeObject={kickRailsBeforeObject}
+              shotDifficulty={lockedShotDifficulty}
+              skillLevel={getPlayPoolAdminSettings().skillLevel}
+              onCommit={commitPowerMeter}
+              onCancel={cancelPowerMeter}
+            />
+          )}
           {timingMeterOpen && (
             <ShotTimingMeter
               ref={timingMeterRef}
               power={power}
               english={english}
+              shotDifficulty={lockedShotDifficulty}
               skillLevel={getPlayPoolAdminSettings().skillLevel}
               onCommit={commitTimingShot}
               onCancel={cancelTimingShot}
@@ -3724,6 +4496,51 @@ const SimplePoolGame = ({
               keepSessionScores={(match?.type || 'single') === 'single'}
               onDone={answerPlayAgain}
             />
+          )}
+          {pauseConfirmOpen && !sessionOver && !playAgainOpen && (
+            <TableDecisionCard>
+              <h3>Save & pause?</h3>
+              <p>
+                Save this match and return to the menu. You can continue it later from
+                {' '}
+                <strong>Paused match ready</strong>
+                .
+              </p>
+              <div className={styles.pushOutButtons}>
+                <button
+                  type="button"
+                  className={styles.acceptButton}
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                  }}
+                  onPointerUp={(event) => {
+                    if (event.button > 0) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    confirmSaveAndPause();
+                  }}
+                >
+                  Save & leave
+                </button>
+                <button
+                  type="button"
+                  className={styles.declineButton}
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                  }}
+                  onPointerUp={(event) => {
+                    if (event.button > 0) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    cancelPauseConfirm();
+                  }}
+                >
+                  Keep playing
+                </button>
+              </div>
+            </TableDecisionCard>
           )}
           {sessionOver && !playAgainOpen && (
             <TableDecisionCard>
@@ -3770,6 +4587,7 @@ const SimplePoolGame = ({
                     if (event.button > 0) return;
                     event.preventDefault();
                     event.stopPropagation();
+                    try { clearActiveMatchSave(); } catch { /* isolate */ }
                     if (onLeaveMatch) onLeaveMatch();
                     else if (onEditPlayers) onEditPlayers();
                     else setLocalSetupOpen(true);
@@ -3833,13 +4651,21 @@ const SimplePoolGame = ({
           {showPushOutDecision && (
             <TableDecisionCard>
                 <h3>Push Out Result</h3>
-                {vsComputer && shotPlayer === 1 ? (
+                {vsComputer && pendingDecisionToPlayer === 2 ? (
                   <p>Computer is deciding whether to take this leave or give the shot back.</p>
                 ) : (
                   <>
                     <p>
-                      {nameFor(shotPlayer === 1 ? 2 : 1)}, the push out is done.
-                      Take this leave, or give the shot back to {nameFor(shotPlayer)}.
+                      {nameFor(pendingDecisionToPlayer === 1 || pendingDecisionToPlayer === 2
+                        ? pendingDecisionToPlayer
+                        : (shotPlayer === 1 ? 2 : 1))}, the push out is done.
+                      Take this leave, or give the shot back to {nameFor(
+                        pendingDecisionToPlayer === 1
+                          ? 2
+                          : pendingDecisionToPlayer === 2
+                            ? 1
+                            : shotPlayer
+                      )}.
                     </p>
                     <div className={styles.pushOutButtons}>
                       <button
@@ -3880,11 +4706,13 @@ const SimplePoolGame = ({
           {showIllegalPocketOption && (
             <TableDecisionCard>
                 <h3>Illegally Pocketed Balls</h3>
-                {vsComputer && shotPlayer === 1 ? (
+                {vsComputer && pendingDecisionToPlayer === 2 ? (
                   <p>Computer is deciding whether to accept the table or require a re-shot.</p>
                 ) : (
                   <>
-                    <p>{nameFor(shotPlayer === 1 ? 2 : 1)}, balls were illegally pocketed:</p>
+                    <p>{nameFor(pendingDecisionToPlayer === 1 || pendingDecisionToPlayer === 2
+                      ? pendingDecisionToPlayer
+                      : (shotPlayer === 1 ? 2 : 1))}, balls were illegally pocketed:</p>
                     <ul>
                       {illegallyPocketedBalls.map(ball => (
                         <li key={ball.id}>
@@ -3932,13 +4760,14 @@ const SimplePoolGame = ({
           {showOpeningBreakViolation && (
             <TableDecisionCard>
               <h3>Opening Break Violation</h3>
-              {vsComputer && gameState.currentPlayer === 2 ? (
+              {vsComputer && pendingDecisionToPlayer === 2 ? (
                 <p>Computer is deciding…</p>
               ) : (
                 <>
                   <p>
-                    The opening break requirement was not met (CSI 6-4/6-6). The incoming player
-                    may accept the table or require a full re-rack and a new opening break.
+                    Opening break foul: no called ball was pocketed, and the cue plus two object
+                    balls did not all hit a cushion (−2). Accept the table, or require a full
+                    re-rack and a new opening break.
                   </p>
                   <div className={styles.pushOutButtons}>
                     <button
@@ -3949,7 +4778,8 @@ const SimplePoolGame = ({
                         event.stopPropagation();
                         takeDecision(() => {
                           const runtime = sessionRuntimeRef.current;
-                          const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+                          const adapter = runtime?.humanForSeat?.(seatForPendingDecision())
+                            || runtime?.human;
                           adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.acceptOpeningBreakTable);
                           setShowOpeningBreakViolation(false);
                         });
@@ -3965,7 +4795,8 @@ const SimplePoolGame = ({
                         event.stopPropagation();
                         takeDecision(() => {
                           const runtime = sessionRuntimeRef.current;
-                          const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+                          const adapter = runtime?.humanForSeat?.(seatForPendingDecision())
+                            || runtime?.human;
                           adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.requireOpeningBreakRerack);
                           setShowOpeningBreakViolation(false);
                         });
@@ -3981,7 +4812,7 @@ const SimplePoolGame = ({
           {showDeliberateFoulChoice && (
             <TableDecisionCard>
               <h3>Deliberate Foul — Your Choice</h3>
-              {vsComputer && gameState.currentPlayer === 2 ? (
+              {vsComputer && pendingDecisionToPlayer === 2 ? (
                 <p>Computer is deciding…</p>
               ) : (
                 <>
@@ -3997,7 +4828,8 @@ const SimplePoolGame = ({
                         event.stopPropagation();
                         takeDecision(() => {
                           const runtime = sessionRuntimeRef.current;
-                          const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+                          const adapter = runtime?.humanForSeat?.(seatForPendingDecision())
+                            || runtime?.human;
                           adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.acceptDeliberateFoulTable);
                           setShowDeliberateFoulChoice(false);
                         });
@@ -4013,7 +4845,8 @@ const SimplePoolGame = ({
                         event.stopPropagation();
                         takeDecision(() => {
                           const runtime = sessionRuntimeRef.current;
-                          const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+                          const adapter = runtime?.humanForSeat?.(seatForPendingDecision())
+                            || runtime?.human;
                           adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.deliberateFoulKitchenBIH);
                           setShowDeliberateFoulChoice(false);
                         });
@@ -4029,7 +4862,8 @@ const SimplePoolGame = ({
                         event.stopPropagation();
                         takeDecision(() => {
                           const runtime = sessionRuntimeRef.current;
-                          const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
+                          const adapter = runtime?.humanForSeat?.(seatForPendingDecision())
+                            || runtime?.human;
                           adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.deliberateFoulRerack);
                           setShowDeliberateFoulChoice(false);
                         });
@@ -4045,12 +4879,21 @@ const SimplePoolGame = ({
           {showIllegalBreakOption && (
             <TableDecisionCard>
               <h3>Illegal Break</h3>
-              {vsComputer && shotPlayer === 1 ? (
+              {vsComputer && pendingDecisionToPlayer === 2 ? (
                 <p>Computer is choosing who breaks the re-rack.</p>
               ) : (
                 <>
                   <p>
-                    {nameFor(shotPlayer === 1 ? 2 : 1)}, the break was illegal
+                    {nameFor(
+                      (() => {
+                        try {
+                          const to = sessionRuntimeRef.current?.getSnapshot?.()?.pendingDecision?.toPlayer;
+                          if (to === 1 || to === 2) return to;
+                        } catch { /* isolate */ }
+                        return shotPlayer === 1 ? 2 : 1;
+                      })()
+                    )}
+                    , the break was illegal
                     (need a pocketed ball or four object balls to a rail). No ball in hand.
                   </p>
                   <p>Choose who breaks the re-rack:</p>
@@ -4097,7 +4940,9 @@ const SimplePoolGame = ({
           <label>Spin</label>
           <div className={styles.englishBody}>
              <div
+               ref={spinBallRef}
                className={styles.spinBall}
+               title="Drag to set spin · scroll to fine-tune · Shift+scroll for finer"
                onPointerDown={(event) => {
                  event.currentTarget.setPointerCapture(event.pointerId);
                  handleEnglishMouseDown(event);
@@ -4174,7 +5019,7 @@ const SimplePoolGame = ({
           <button
             type="button"
             className={styles.shootButton}
-            disabled={sessionOver || playAgainOpen || awaitingPlayAgain || computerTurn || gameState.isAnimating || isSettlementLocked(settlementFault) || (!timingMeterOpen && !isEight && aimLocked && needsCall)}
+            disabled={sessionOver || playAgainOpen || awaitingPlayAgain || computerTurn || gameState.isAnimating || isSettlementLocked(settlementFault) || (!meterOpen && !isEight && aimLocked && needsCall)}
             onPointerDown={(event) => event.preventDefault()}
             onPointerUp={(event) => {
               if (event.button > 0) return;
@@ -4225,12 +5070,16 @@ const SimplePoolGame = ({
             && (isStraightPool || !isEight || legalNow?.includes(id));
           const isStripeBall = isEight && id >= 9 && id <= 15;
           const isSolidBall = isEight && id >= 1 && id <= 7;
+          const isCalledLook = !made && (
+            calledBall === id
+            || (isRotation && lowest?.id === id)
+          );
           const className = [
             styles.trackerBall,
             made ? styles.trackerBallMade : '',
             isNext ? styles.trackerBallNext : '',
             canCall ? styles.trackerBallCallable : '',
-            calledBall === id && !made ? styles.trackerBallCalled : '',
+            isCalledLook ? styles.trackerBallCalled : '',
             isStripeBall ? styles.trackerBallStripe : '',
             isSolidBall ? styles.trackerBallSolid : ''
           ].filter(Boolean).join(' ');

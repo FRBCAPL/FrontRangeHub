@@ -1,9 +1,12 @@
 /**
  * Phase 6 — autosave at stable authority commits (not every physics frame).
  * Storage I/O stays outside GameSession; this adapter only observes events.
+ *
+ * Active slot = unfinished play worth resuming (mid-rack, or race/best-of between games).
+ * Completed singles and clinched matches go to replay (when saved) and clear active.
  */
-import { SESSION_EVENT_TYPES } from '../contracts.js';
-import { exportAuthorityCheckpoint } from './sessionSnapshot.js';
+import { SESSION_EVENT_TYPES, SESSION_LIFECYCLE } from '../contracts.js';
+import { exportAuthorityCheckpoint, isResumableActiveCheckpoint } from './sessionSnapshot.js';
 import {
   autosaveActiveMatch,
   saveReplayMatch,
@@ -62,6 +65,12 @@ export function attachAutosave({
       lastError = cap;
       return cap;
     }
+    // Never keep finished singles / clinched matches in the resume slot.
+    if (!isResumableActiveCheckpoint(cap.checkpoint)) {
+      clearActiveMatchSave();
+      lastError = null;
+      return { ok: true, cleared: true, reason: 'not-resumable' };
+    }
     const wrote = autosaveActiveMatch(cap.checkpoint);
     lastError = wrote.ok ? null : wrote;
     return wrote;
@@ -76,9 +85,27 @@ export function attachAutosave({
       const cap = capture({ forReplay: true });
       if (cap.ok) {
         saveReplayMatch(cap.checkpoint);
-        clearActiveMatchSave();
       }
+      // Always drop active resume — even if replay capture failed.
+      clearActiveMatchSave();
+      lastError = cap.ok ? null : cap;
       return;
+    }
+    // Finished single: GAME_COMPLETE often precedes MATCH_COMPLETE; clear early
+    // so decline-play-again never leaves a stale "saved match".
+    if (ev.type === SESSION_EVENT_TYPES.GAME_COMPLETE) {
+      const snap = typeof session.getSnapshot === 'function' ? session.getSnapshot() : null;
+      const type = snap?.matchFormat?.type || 'single';
+      const life = typeof session.getLifecycle === 'function'
+        ? session.getLifecycle()
+        : snap?.lifecycle;
+      if (type === 'single'
+        || life === SESSION_LIFECYCLE.MATCH_COMPLETE
+        || snap?.match?.complete) {
+        clearActiveMatchSave();
+        lastError = null;
+        return;
+      }
     }
     persistActive();
   });

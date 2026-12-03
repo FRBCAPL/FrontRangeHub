@@ -217,4 +217,5 @@ No separate Straight Pool save format — one GameSession checkpoint covers all 
 
 **Phase 7 Accepted.** Straight Pool is a shipping fifth discipline on GameSession.
 
-**Do not begin Phase 8 / private online multiplayer until the operator explicitly authorizes it.**
+Phase 8 planning: see `PHASE8_PROPOSAL.md` (Private Online Multiplayer).  
+**Do not implement Phase 8 until the operator explicitly authorizes that proposal.**

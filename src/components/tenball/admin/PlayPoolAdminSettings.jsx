@@ -23,6 +23,20 @@ export default function PlayPoolAdminSettings({ settings }) {
     setStatus('Default opponent saved for new matches.');
   };
 
+  const saveAllowClassicGraphics = (checked) => {
+    setPlayPoolAdminSettings({ allowClassicGraphics: checked });
+    setStatus(
+      checked
+        ? 'Classic graphics toggle enabled in Play Pool.'
+        : 'Classic graphics hidden — Enhanced only for players.'
+    );
+  };
+
+  const saveComputerStrength = (value) => {
+    setPlayPoolAdminSettings({ computerStrength: value });
+    setStatus(`Computer strength set to ${value}.`);
+  };
+
   const resetAll = () => {
     if (!window.confirm('Reset all Play Pool admin settings on this device?')) return;
     resetPlayPoolAdminSettings();
@@ -48,6 +62,36 @@ export default function PlayPoolAdminSettings({ settings }) {
           checked={settings.defaultVsComputer !== false}
           onChange={(event) => saveDefaultOpponent(event.target.checked)}
         />
+      </label>
+
+      <label className={styles.row}>
+        <span className={styles.rowLabel}>
+          <strong>Allow Classic graphics</strong>
+          <span>Shows an in-game Classic/Enhanced toggle (admin / regression only)</span>
+        </span>
+        <input
+          className={styles.toggle}
+          type="checkbox"
+          checked={settings.allowClassicGraphics === true}
+          onChange={(event) => saveAllowClassicGraphics(event.target.checked)}
+        />
+      </label>
+
+      <label className={styles.row}>
+        <span className={styles.rowLabel}>
+          <strong>Computer strength</strong>
+          <span>Easy = direct shots + miss; Hard = kicks/banks/combos</span>
+        </span>
+        <select
+          className={styles.toggle}
+          value={settings.computerStrength || 'easy'}
+          onChange={(event) => saveComputerStrength(event.target.value)}
+          style={{ width: 'auto', minWidth: 96 }}
+        >
+          <option value="easy">Easy</option>
+          <option value="normal">Normal</option>
+          <option value="hard">Hard</option>
+        </select>
       </label>
 
       <label className={styles.rowLabel} style={{ marginTop: 12, display: 'block' }}>

@@ -153,7 +153,7 @@ export function createSessionMatchRuntime({
     onPresentation
   });
 
-  // AI waits for foul/win splash windows (shipping splashDuration parity).
+  // Default gate: foul/win splash windows. Host reattach may wrap with turn-splash/tips.
   if (ai && typeof ai.setCanAct === 'function') {
     ai.setCanAct(() => {
       try {

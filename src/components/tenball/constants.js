@@ -64,22 +64,46 @@ export function englishFromControl(amount, directionDegrees) {
   };
 }
 
-// Side english changes the rebound. Follow grips the cushion a little; draw springs off it.
+/**
+ * Rail-first english (no mid-cloth swerve — that comes later with a stroke-accuracy meter).
+ * spinSide / spinFollow must NOT bend the cue path until a cushion or object-ball contact.
+ */
+/** Side english kick off a cushion — full useful effect at max tip (aim + live). */
+export const RAIL_ENGLISH_KICK = 0.5;
+/** Follow grips the cushion; draw leaves more rebound speed (carry down-table). */
+export const RAIL_FOLLOW_GRIP = 0.22;
+/** Clamp rail normal-speed scale from follow/draw so rebound stays believable. */
+export const RAIL_FOLLOW_GRIP_MIN = 0.72;
+export const RAIL_FOLLOW_GRIP_MAX = 1.28;
+/** Follow / draw transfer into cue velocity after object contact. */
+export const HIT_FOLLOW = 0.36;
+/** Side throw on the object ball — keep minimal (real throw is small). */
+export const HIT_SIDE_THROW = 0.045;
+/** Side remaining after object hit so a later rail still feels almost full english. */
+export const HIT_SIDE_KEEP = 0.9;
+/** Follow/draw remaining after object hit so the next cushion still feels tip spin. */
+export const HIT_FOLLOW_KEEP = 0.48;
+
+// Side english changes the rebound angle. Follow grips; draw springs a little.
 export function applyRailEnglish(ball, axis, incomingSpeed) {
   const side = ball.spinSide || 0;
   const follow = ball.spinFollow || 0;
   if (!side && !follow) return;
-  const kick = side * Math.abs(incomingSpeed) * 0.28;
+  const kick = side * Math.abs(incomingSpeed) * RAIL_ENGLISH_KICK;
+  // Positive side = right english (CCW from above): lengthens / opens consistently per rail.
   if (axis === 'x') ball.vy += Math.sign(incomingSpeed || 1) * kick;
   else ball.vx -= Math.sign(incomingSpeed || 1) * kick;
-  const grip = 1 - follow * 0.12;
+  const grip = Math.min(
+    RAIL_FOLLOW_GRIP_MAX,
+    Math.max(RAIL_FOLLOW_GRIP_MIN, 1 - follow * RAIL_FOLLOW_GRIP)
+  );
   if (axis === 'x') ball.vx *= grip;
   else ball.vy *= grip;
-  ball.spinSide *= 0.45;
-  ball.spinFollow *= 0.7;
+  ball.spinSide *= 0.5;
+  ball.spinFollow *= 0.55;
 }
 
-// Follow sends the cue ball on after the hit. Draw brings it back. Side english throws the object ball.
+// After object contact only: follow/draw move the cue; side adds a light throw. Path before contact is unchanged.
 export function applyHitEnglish(cue, objectBall, preVx, preVy) {
   const follow = cue.spinFollow || 0;
   const side = cue.spinSide || 0;
@@ -88,17 +112,20 @@ export function applyHitEnglish(cue, objectBall, preVx, preVy) {
   if (speed < 0.4) return;
   const dirX = preVx / speed;
   const dirY = preVy / speed;
-  cue.vx += dirX * follow * speed * 0.45;
-  cue.vy += dirY * follow * speed * 0.45;
-  const throwAmt = side * speed * 0.15;
+  // Follow continues through; draw pulls the cue back along the shot line.
+  cue.vx += dirX * follow * speed * HIT_FOLLOW;
+  cue.vy += dirY * follow * speed * HIT_FOLLOW;
+  // Minimal cut-induced throw from side english.
+  const throwAmt = side * speed * HIT_SIDE_THROW;
   const rightX = -dirY;
   const rightY = dirX;
   objectBall.vx += rightX * throwAmt;
   objectBall.vy += rightY * throwAmt;
-  cue.vx -= rightX * throwAmt * 0.35;
-  cue.vy -= rightY * throwAmt * 0.35;
-  cue.spinFollow = 0;
-  cue.spinSide *= 0.2;
+  cue.vx -= rightX * throwAmt * 0.3;
+  cue.vy -= rightY * throwAmt * 0.3;
+  // Keep most side + some follow/draw for the next rail (bottom-right still opens + carries).
+  cue.spinFollow = follow * HIT_FOLLOW_KEEP;
+  cue.spinSide *= HIT_SIDE_KEEP;
 }
 export const RAIL_FRICTION = 0.955;     // Speed kept on a cushion, before bounce
 export const CUSHION_BOUNCE = 0.953;    // Combined with rail friction, cushions keep about 91% of speed

@@ -8,7 +8,8 @@ import {
 } from './snapshotVersion.js';
 import {
   validateAuthorityCheckpoint,
-  summarizeCheckpoint
+  summarizeCheckpoint,
+  isResumableActiveCheckpoint
 } from './sessionSnapshot.js';
 
 function storageAvailable() {
@@ -78,6 +79,16 @@ export function loadActiveMatchSave() {
       ok: false,
       reason: validated.reason,
       errors: validated.errors,
+      discardSuggested: true
+    };
+  }
+  // Stale completed singles / clinched matches must not resume.
+  if (!isResumableActiveCheckpoint(validated.checkpoint)) {
+    removeKey(LOCAL_ACTIVE_MATCH_KEY);
+    return {
+      ok: false,
+      reason: 'not-resumable',
+      errors: ['finished-match-not-active'],
       discardSuggested: true
     };
   }

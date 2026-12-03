@@ -13,7 +13,8 @@ export {
 export {
   exportAuthorityCheckpoint,
   validateAuthorityCheckpoint,
-  summarizeCheckpoint
+  summarizeCheckpoint,
+  isResumableActiveCheckpoint
 } from './sessionSnapshot.js';
 
 export {
@@ -31,6 +32,7 @@ export {
 
 export { createSessionFromCheckpoint } from './hydrateSession.js';
 export { attachAutosave } from './attachAutosave.js';
+export { pauseAndSaveMatch, pauseBlockedMessage } from './pauseMatch.js';
 export {
   createIsolatedReplaySession,
   verifyCheckpointHistoryPhysically,

@@ -22,9 +22,12 @@ export function buildShotEvalContext({ rules, preShotContext, physical, ctxOverr
   const intent = preShotContext?.intent || {};
   const call = intent.call || preRules?.call || rules?.call || { ballId: null, pocketId: null };
 
+  // Only honor a declared push-out while the post-break window is still open.
+  // A sticky host chip after accept/return must not force another push-out stroke.
+  const pushOutWindow = Boolean(preRules?.pushOut?.available) || Boolean(preRules?.pushOut?.pending);
   const base = {
     isBreakShot: phase === 'break',
-    isPushOutStroke: Boolean(intent.isPushOut) || Boolean(preRules?.pushOut?.pending),
+    isPushOutStroke: Boolean(intent.isPushOut) && pushOutWindow,
     // Straight Pool explicit safety declaration — flows from SUBMIT_SHOT_INTENT payload.
     safetyCalled: Boolean(intent.safetyCalled),
     call: structuredCloneSafe(call),

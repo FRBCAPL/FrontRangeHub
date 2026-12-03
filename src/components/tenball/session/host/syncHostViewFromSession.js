@@ -38,7 +38,10 @@ export function buildHostViewPatch({ renderProj = null, gameplayProj = null, pre
     // a late flight projection after settle was leaving isAnimating true and
     // hiding aim lines for the rest of the rack.
     patch.isAnimating = gameplayProj.lifecycle === 'shot_in_flight';
-    if (gameplayProj.shooter != null) patch.currentPlayer = gameplayProj.shooter;
+    // Coerce seat to 1|2 — string "2" would break `currentPlayer === 2` computer checks.
+    if (gameplayProj.shooter != null) {
+      patch.currentPlayer = Number(gameplayProj.shooter) === 2 ? 2 : 1;
+    }
     patch.gamePhase = mapLifecycleToPhase(gameplayProj.lifecycle, gameplayProj.phase);
     patch.ballInHand = Boolean(gameplayProj.ballInHand);
     // Kitchen outline / kitchen BIH drag: only true scratch kitchen BIH.

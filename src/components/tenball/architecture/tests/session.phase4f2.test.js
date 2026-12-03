@@ -272,6 +272,31 @@ describe('Phase 4F.2 presentation bridge', () => {
     assert.ok(mapped.plans[0].tip);
   });
 
+  it('foul settlement does not also splash turn-switch (avoids jumpy overwrite)', () => {
+    const mapped = mapEventToPresentation({
+      event: {
+        type: SESSION_EVENT_TYPES.SETTLEMENT_COMMITTED,
+        seq: 43,
+        payload: {
+          outcomes: [
+            { type: 'foul', code: 'scratch', player: 2 },
+            { type: 'switch-shooter', player: 1 }
+          ]
+        }
+      },
+      snapshot: {
+        discipline: 'straightpool',
+        rules: { shooter: 1 }
+      },
+      names: { 1: 'Player 1', 2: 'Computer' }
+    });
+    assert.ok(mapped.plans.some((p) => p.kind === 'foul'));
+    assert.equal(
+      mapped.plans.some((p) => p.kind === 'info' && p.tipId === 'turn-switch'),
+      false
+    );
+  });
+
   it('coin-flip and play-again map to session commands', () => {
     const session = createGameSession({
       discipline: 'nineball',

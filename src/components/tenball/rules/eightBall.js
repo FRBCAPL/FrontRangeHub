@@ -72,6 +72,8 @@ export function evaluateEightBallShot(state, physical, ctx = {}) {
   const groups = state.eight?.groups || { 1: null, 2: null };
   const pocketedThisShot = balls.filter((b) => b.pocketed && !b.wasPocketedBeforeShot);
   const pocketedIds = pocketedThisShot.map((b) => b.id);
+  // Break continue/pass must ignore cue / non-object ids (illegal-break already does).
+  const objectPocketedIds = pocketedIds.filter((id) => typeof id === 'number');
   const eightDown = pocketedIds.includes(8);
   const eightBall = pocketedThisShot.find((b) => b.id === 8);
   const call = ctx.call || state.call || { ballId: null, pocketId: null };
@@ -116,6 +118,8 @@ export function evaluateEightBallShot(state, physical, ctx = {}) {
       : (physical.contactMade ? 'break_insufficient_cushions' : 'no_contact');
     return [
       foul(code, shooter, { phase, illegalBreak: true }),
+      // Incoming owns the re-rack choice — flip HUD off the breaker immediately.
+      switchShooter(incoming),
       requestIllegalBreakRerackDecision(incoming, state, {
         originalBreaker: shooter,
         foulCode: code,
@@ -175,15 +179,15 @@ export function evaluateEightBallShot(state, physical, ctx = {}) {
       ];
     }
     outcomes.push(patchState({ phase: 'play' }));
-    const otherPocketed = pocketedIds.filter((id) => id !== 8);
-    if (otherPocketed.length === 0 && pocketedIds.includes(8)) {
+    const otherObjectPocketed = objectPocketedIds.filter((id) => id !== 8);
+    if (otherObjectPocketed.length === 0 && objectPocketedIds.includes(8)) {
       outcomes.push(continueShooter());
-    } else if (pocketedIds.length === 0) {
+    } else if (objectPocketedIds.length === 0) {
       outcomes.push(switchShooter(incoming));
     } else {
       outcomes.push(continueShooter());
     }
-    outcomes.push(rulesEvent({ type: 'break-legal-eight', pocketedIds }));
+    outcomes.push(rulesEvent({ type: 'break-legal-eight', pocketedIds: objectPocketedIds }));
     return outcomes;
   }
 
@@ -224,14 +228,14 @@ export function evaluateEightBallShot(state, physical, ctx = {}) {
     // CSI / shipping: balls pocketed on the break stay down, but the table stays
     // OPEN — groups are assigned only on a later open-table play shot.
     outcomes.push(patchState({ phase: 'play' }));
-    if (pocketedIds.length === 0) {
+    if (objectPocketedIds.length === 0) {
       outcomes.push(switchShooter(incoming));
     } else {
       outcomes.push(continueShooter());
     }
     outcomes.push(rulesEvent({
       type: 'break-legal-eight',
-      pocketedIds,
+      pocketedIds: objectPocketedIds,
       open: true
     }));
     return outcomes;

@@ -19,14 +19,26 @@ export function applyPresentationPlan(plan, host = {}) {
     if (typeof host.offerTableTip === 'function' && plan.tipId) {
       host.offerTableTip(plan.tipId, plan.tip, { repeat: plan.repeat !== false });
     }
-    if (typeof host.showSplash === 'function' && plan.splashPrimary) {
-      host.showSplash([plan.splashPrimary], 'foul');
+    const reason = plan.foulReason || plan.tip || 'That shot was a foul';
+    const options = plan.handLine || plan.optionsLine || null;
+    const splashLabel = (plan.splashPrimary && plan.splashPrimary !== 'Foul')
+      ? plan.splashPrimary
+      : reason;
+    if (typeof host.showSplash === 'function') {
+      // Big foul label, then reason / incoming options on the follow-up splash.
+      const follow = options
+        ? { text: `${reason} — ${options}`, tone: 'foulReason' }
+        : (splashLabel !== reason ? { text: reason, tone: 'foulReason' } : null);
+      host.showSplash([splashLabel], 'foul', follow || undefined);
     }
     if (typeof host.setFoulNotice === 'function') {
       host.setFoulNotice({
         headline: plan.headline || 'Foul',
-        foulReason: plan.foulReason || plan.tip,
-        handLine: plan.handLine || null
+        short: plan.splashPrimary || reason,
+        foulReason: reason,
+        detail: plan.tip || reason,
+        handLine: options,
+        optionsLine: options
       });
     }
     return { ok: true, kind: 'foul' };
@@ -45,6 +57,10 @@ export function applyPresentationPlan(plan, host = {}) {
   if (plan.kind === 'info') {
     if (typeof host.offerTableTip === 'function' && plan.tipId) {
       host.offerTableTip(plan.tipId, plan.tip, { repeat: plan.repeat !== false });
+    }
+    // Turn-switch (and similar) use splash so the seat change is obvious after a dry break.
+    if (typeof host.showSplash === 'function' && plan.splashPrimary) {
+      host.showSplash([plan.splashPrimary], plan.tone || 'turn');
     }
     return { ok: true, kind: 'info' };
   }

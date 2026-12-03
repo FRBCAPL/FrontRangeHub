@@ -14,13 +14,64 @@ const FELT_TOP = 24.5;
 const FELT_BOTTOM = 270.18;
 const MID_X = (FELT_LEFT + FELT_RIGHT) / 2;
 
-// Above-average: takes solid mid-table pots, still refuses hero cuts.
+// Baseline thresholds (hard). easy/normal override via strength profiles.
 const MAX_MAKE_CUT = 1.02;
 const MIN_MAKE_SCORE = 900;
 // One Pocket: only soft, high-percentage pots — otherwise play safe.
 const ONE_POCKET_MAX_CUT = 0.55;
 const ONE_POCKET_MIN_MAKE = 1180;
 const ONE_POCKET_MAX_POWER = 0.36;
+
+/**
+ * Computer difficulty — wired from Play Pool admin `computerStrength`.
+ * Default play is easy until user-level matchmaking lands.
+ */
+export const COMPUTER_STRENGTH_PROFILES = {
+  easy: {
+    maxMakeCut: 0.52,
+    minMakeScore: 1280,
+    allowBank: false,
+    allowKick: false,
+    allowCombo: false,
+    altRouteMinScore: 1e9,
+    missEasy: 0.032,
+    missHardBase: 0.05,
+    missHardCut: 0.045,
+    powerNudgeEasy: 0.09,
+    powerNudgeHard: 0.14
+  },
+  normal: {
+    maxMakeCut: 0.72,
+    minMakeScore: 1080,
+    allowBank: true,
+    allowKick: false,
+    allowCombo: false,
+    altRouteMinScore: 1e9,
+    missEasy: 0.014,
+    missHardBase: 0.028,
+    missHardCut: 0.03,
+    powerNudgeEasy: 0.045,
+    powerNudgeHard: 0.08
+  },
+  hard: {
+    maxMakeCut: MAX_MAKE_CUT,
+    minMakeScore: MIN_MAKE_SCORE,
+    allowBank: true,
+    allowKick: true,
+    allowCombo: true,
+    altRouteMinScore: 620,
+    missEasy: 0.0012,
+    missHardBase: 0.0025,
+    missHardCut: 0.01,
+    powerNudgeEasy: 0.01,
+    powerNudgeHard: 0.02
+  }
+};
+
+export function resolveComputerStrength(strength) {
+  const key = String(strength || 'easy').toLowerCase();
+  return COMPUTER_STRENGTH_PROFILES[key] || COMPUTER_STRENGTH_PROFILES.easy;
+}
 
 const POCKETS = [
   { id: 'top-left', x: FELT_LEFT, y: FELT_TOP },
@@ -498,7 +549,8 @@ const tuneOnePocketMake = (shot, cue, balls, targetPocketId) => {
   };
 };
 
-const bestShotFromCue = (cue, balls, legalBallIds = null, targetPocketId = null) => {
+const bestShotFromCue = (cue, balls, legalBallIds = null, targetPocketId = null, strength = null) => {
+  const profile = strength || COMPUTER_STRENGTH_PROFILES.easy;
   const onePocket = Boolean(targetPocketId);
   const targets = targetBalls(balls, legalBallIds, onePocket);
   if (targets.length === 0) return null;
@@ -517,12 +569,12 @@ const bestShotFromCue = (cue, balls, legalBallIds = null, targetPocketId = null)
       consider(scoreDirectShot(cue, ball, pocket, balls, legalBallIds));
       // One Pocket: no banks / kicks / combos — those are the hard, stack-opening shots.
       if (!onePocket) {
-        consider(scoreBankShot(cue, ball, pocket, balls, legalBallIds));
-        consider(scoreKickShot(cue, ball, pocket, balls, legalBallIds));
+        if (profile.allowBank) consider(scoreBankShot(cue, ball, pocket, balls, legalBallIds));
+        if (profile.allowKick) consider(scoreKickShot(cue, ball, pocket, balls, legalBallIds));
       }
     });
 
-    if (onePocket) return;
+    if (onePocket || !profile.allowCombo) return;
     liveBalls(balls).forEach((object) => {
       if (object.id === ball.id) return;
       // 8-ball: only combo into another legal (own-group / open) ball — never opponent balls.
@@ -538,13 +590,16 @@ const bestShotFromCue = (cue, balls, legalBallIds = null, targetPocketId = null)
   return best;
 };
 
-const withAimMiss = (shot, random = Math.random) => {
-  // Above-average stroke: nearly exact on makeable pots.
+const withAimMiss = (shot, random = Math.random, strength = null) => {
+  const profile = strength || COMPUTER_STRENGTH_PROFILES.easy;
   const r = typeof random === 'function' ? random : Math.random;
-  const easy = shot.cut < 0.35;
-  const missScale = easy ? 0.0012 : (0.0025 + shot.cut * 0.01);
+  const easyCut = shot.cut < 0.35;
+  const missScale = easyCut
+    ? profile.missEasy
+    : (profile.missHardBase + shot.cut * profile.missHardCut);
   const miss = (r() - 0.5) * missScale;
-  const powerNudge = 1 + (r() - 0.5) * (easy ? 0.01 : 0.02);
+  const nudge = easyCut ? profile.powerNudgeEasy : profile.powerNudgeHard;
+  const powerNudge = 1 + (r() - 0.5) * nudge;
   return {
     ...shot,
     aimAngle: shot.aimAngle + miss,
@@ -680,32 +735,41 @@ const safetyShot = (cue, balls, legalBallIds = null, targetPocketId = null) => {
   };
 };
 
-const takeMakeOrSafety = (shot, cue, balls, legalBallIds = null, targetPocketId = null, random = Math.random) => {
+const takeMakeOrSafety = (
+  shot,
+  cue,
+  balls,
+  legalBallIds = null,
+  targetPocketId = null,
+  random = Math.random,
+  strength = null
+) => {
+  const profile = strength || COMPUTER_STRENGTH_PROFILES.easy;
   const onePocket = Boolean(targetPocketId);
-  const minScore = onePocket ? ONE_POCKET_MIN_MAKE : MIN_MAKE_SCORE;
-  const maxCut = onePocket ? ONE_POCKET_MAX_CUT : MAX_MAKE_CUT;
+  const minScore = onePocket ? ONE_POCKET_MIN_MAKE : profile.minMakeScore;
+  const maxCut = onePocket ? ONE_POCKET_MAX_CUT : profile.maxMakeCut;
   if (
     shot
     && shot.score >= minScore
     && shot.cut <= maxCut
     && (!onePocket || (shot.power || 0) <= ONE_POCKET_MAX_POWER + 0.02)
   ) {
-    const played = withAimMiss(shot, random);
+    const played = withAimMiss(shot, random, profile);
     if (onePocket) {
       played.power = clamp(played.power * 0.85, 0.16, ONE_POCKET_MAX_POWER);
     }
     return { ...played, canMake: true, pushOut: false, cue: null };
   }
-  // Kick / bank / combo: take a makeable alternate route instead of crashing into traffic.
+  // Kick / bank / combo: only when strength allows (hard).
   if (
     !onePocket
     && shot
     && shot.kind
     && shot.kind !== 'direct'
-    && shot.score >= 620
+    && shot.score >= profile.altRouteMinScore
     && shot.cut <= maxCut + 0.12
   ) {
-    return { ...withAimMiss(shot, random), canMake: true, pushOut: false, cue: null };
+    return { ...withAimMiss(shot, random, profile), canMake: true, pushOut: false, cue: null };
   }
   const safe = safetyShot(cue, balls, legalBallIds, targetPocketId);
   if (!safe) return null;
@@ -722,9 +786,11 @@ export function planComputerShot({
   legalBallIds = null,
   targetPocketId = null,
   discipline = null,
-  random = Math.random
+  random = Math.random,
+  strength = 'easy'
 }) {
   const r = typeof random === 'function' ? random : Math.random;
+  const profile = resolveComputerStrength(strength);
   const onePocket = Boolean(targetPocketId);
   const straightPool = discipline === 'straightpool';
   const candidates = targetBalls(balls, legalBallIds, onePocket);
@@ -798,15 +864,16 @@ export function planComputerShot({
       ];
     probes.forEach((spot) => {
       if (overlapsBall(spot.x, spot.y, balls)) return;
-      const shot = bestShotFromCue(spot, balls, legalBallIds, targetPocketId);
+      const shot = bestShotFromCue(spot, balls, legalBallIds, targetPocketId, profile);
       if (shot && (!best || shot.score > best.score)) {
         best = shot;
         bestCue = spot;
       }
     });
-    const bihMin = onePocket ? ONE_POCKET_MIN_MAKE - 60 : MIN_MAKE_SCORE - 40;
-    if (best && best.score >= bihMin && (!onePocket || best.cut <= ONE_POCKET_MAX_CUT)) {
-      const played = withAimMiss(best, r);
+    const bihMin = onePocket ? ONE_POCKET_MIN_MAKE - 60 : profile.minMakeScore - 40;
+    const bihMaxCut = onePocket ? ONE_POCKET_MAX_CUT : profile.maxMakeCut;
+    if (best && best.score >= bihMin && best.cut <= bihMaxCut) {
+      const played = withAimMiss(best, r, profile);
       if (onePocket) {
         played.power = clamp(played.power * 0.8, 0.16, ONE_POCKET_MAX_POWER);
       }
@@ -847,8 +914,8 @@ export function planComputerShot({
     return { ...safe, canMake: false, cue: safeCue };
   }
 
-  const made = bestShotFromCue(cue, balls, legalBallIds, targetPocketId);
-  const choice = takeMakeOrSafety(made, cue, balls, legalBallIds, targetPocketId, r);
+  const made = bestShotFromCue(cue, balls, legalBallIds, targetPocketId, profile);
+  const choice = takeMakeOrSafety(made, cue, balls, legalBallIds, targetPocketId, r, profile);
   if (choice?.canMake) return choice;
 
   if (pushOutAvailable) {

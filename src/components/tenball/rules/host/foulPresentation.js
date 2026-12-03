@@ -155,11 +155,11 @@ function buildStraightPoolFoulInstruction({ foulCode, fouledName, incomingName, 
     : '';
   if (foulCode === 'opening_break_violation') {
     return {
-      foulReason: 'Opening break requirement not met (CSI 6-3)',
-      foulTip: `Opening break violation (−2, CSI 6-4). Need a called ball pocketed, or cue + two object balls to cushions after contact. ${incomingName} may accept the table or require a full re-rack and repeat opening break. Does not count as a successive foul.`,
+      foulReason: 'No called ball pocketed, and cue + two object balls did not all hit a cushion (−2)',
+      foulTip: `Opening break foul (−2). Need either a called ball in a called pocket, or after cue–object contact the cue and at least two object balls each hit a cushion. ${incomingName} may accept the table or require a full re-rack and a new opening break. Does not count as a successive foul.`,
       tipId: 'sp-opening-break-violation',
-      headline: 'Opening break violation',
-      splashPrimary: 'Opening break violation',
+      headline: 'Opening break foul',
+      splashPrimary: 'Opening break foul',
       handLine: `${incomingName} chooses`
     };
   }

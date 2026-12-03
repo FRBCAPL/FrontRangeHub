@@ -100,14 +100,6 @@ export function useSessionEngineHost({
       const onGameplay = (proj) => {
         if (cancelled || !proj) return;
         const host = typeof hostRef.current === 'function' ? hostRef.current() : null;
-        // Leaving flight: clear canvas-only paint so React owns the settled table.
-        if (host && typeof host.clearFlightRender === 'function') {
-          try {
-            host.clearFlightRender();
-          } catch {
-            /* isolate */
-          }
-        }
         // Merge settled table from lightweight render read when available.
         let renderProj = null;
         try {
@@ -115,13 +107,43 @@ export function useSessionEngineHost({
         } catch {
           renderProj = null;
         }
+        // Prefer live authority snapshot over the event payload projection so a
+        // mid-flight publish cannot leave the HUD on the previous shooter after settle.
+        let authorityProj = proj;
+        let life = null;
+        try {
+          life = runtime.getLifecycle?.() ?? proj?.lifecycle ?? null;
+          if (life !== 'shot_in_flight') {
+            const snap = runtime.getSnapshot?.();
+            if (snap?.rules) {
+              authorityProj = {
+                ...proj,
+                shooter: snap.rules.shooter ?? proj.shooter,
+                phase: snap.rules.phase ?? proj.phase,
+                lifecycle: snap.lifecycle ?? proj.lifecycle,
+                pendingDecision: snap.pendingDecision ?? proj.pendingDecision
+              };
+            }
+          }
+        } catch {
+          authorityProj = proj;
+        }
+        // Only clear flight/aim-hide when the stroke is over — clearing on SHOT_BEGAN
+        // wiped strokeActive and let the ghost ring paint mid-shot.
+        if (life !== 'shot_in_flight' && host && typeof host.clearFlightRender === 'function') {
+          try {
+            host.clearFlightRender();
+          } catch {
+            /* isolate */
+          }
+        }
         setGameState((prev) => ({
           ...prev,
-          ...buildHostViewPatch({ renderProj, gameplayProj: proj, prev })
+          ...buildHostViewPatch({ renderProj, gameplayProj: authorityProj, prev })
         }));
         if (host && typeof host.onGameplayProjection === 'function') {
           try {
-            host.onGameplayProjection(proj);
+            host.onGameplayProjection(authorityProj);
           } catch {
             /* presentation isolation */
           }
@@ -145,6 +167,24 @@ export function useSessionEngineHost({
       };
       if (typeof runtime.attachPresentation === 'function') {
         runtime.attachPresentation({ onGameplay, onRender, onPresentation, onAiTelegraph });
+      }
+      // Host splash/tip gate + bridge foul/win gate — AI must not stroke under turn splash.
+      if (runtime.ai && typeof runtime.ai.setCanAct === 'function') {
+        runtime.ai.setCanAct(() => {
+          const host = typeof hostRef.current === 'function' ? hostRef.current() : null;
+          if (host && typeof host.canAiAct === 'function') {
+            try {
+              if (!host.canAiAct()) return false;
+            } catch {
+              /* isolate */
+            }
+          }
+          try {
+            return Boolean(runtime.bridge?.canAiAct?.()?.ok);
+          } catch {
+            return true;
+          }
+        });
       }
     };
 

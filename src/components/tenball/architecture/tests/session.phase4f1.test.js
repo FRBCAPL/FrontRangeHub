@@ -158,13 +158,13 @@ describe('Phase 4F.1 shipping-local vs legacy handleShoot reference', () => {
       computerShooting: false
     }, seqRandom([0.11, 0.77]));
     assert.equal(a.ok, true);
-    assert.equal(a.strike.randomSamplesUsed, 2);
-    assert.equal(b.samplesUsed, 2);
+    assert.equal(a.strike.randomSamplesUsed, 1);
+    assert.equal(b.samplesUsed, 1);
     assert.ok(Math.abs(a.strike.vx - b.vx) < EPS);
     assert.ok(Math.abs(a.strike.vy - b.vy) < EPS);
   });
 
-  it('matches computer strike jitter; planner miss stays in angle only once', () => {
+  it('computer stroke matches telegraphed plan angle (no second jitter)', () => {
     const plannedAngle = 0.91;
     const policy = createShippingLocalPolicy({ random: seqRandom([0.2, 0.8]) });
     const a = policy.resolveStrike({
@@ -184,9 +184,11 @@ describe('Phase 4F.1 shipping-local vs legacy handleShoot reference', () => {
     }, seqRandom([0.2, 0.8]));
     assert.equal(a.ok, true);
     assert.equal(a.strike.strikeKind, STRIKE_KIND.COMPUTER);
-    assert.equal(a.strike.randomSamplesUsed, 2);
+    assert.equal(a.strike.randomSamplesUsed, 0);
+    assert.equal(b.samplesUsed, 0);
+    assert.equal(a.strike.resolvedAngle, plannedAngle);
+    assert.equal(b.strikeAngle, plannedAngle);
     assert.ok(Math.abs(a.strike.vx - b.vx) < EPS);
-    assert.notEqual(a.strike.resolvedAngle, plannedAngle);
   });
 
   it('covers power extremes, english, and boundary timing offsets', () => {

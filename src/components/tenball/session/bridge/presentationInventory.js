@@ -10,7 +10,7 @@ export function describePresentationInventory() {
       { concern: 'Canvas table and balls', source: 'getRenderProjection / getRenderTable', status: 'supported' },
       { concern: 'Cue stick and aiming', source: 'presentation-only (aim angle outside session)', status: 'presentation-local' },
       { concern: 'Trajectory prediction', source: 'read-only copy of render table', status: 'presentation-local' },
-      { concern: 'Power and timing meter', source: 'presentation → timingOffset on intent', status: 'supported-via-adapter' },
+      { concern: 'Power and timing meters', source: 'presentation → powerOffset + timingOffset on intent', status: 'supported-via-adapter' },
       { concern: 'English controls', source: 'intent.english / englishDirection', status: 'supported-via-adapter' },
       { concern: 'Touch and mouse interaction', source: 'presentation → PLACE_CUE / intent', status: 'supported-via-adapter' },
       { concern: 'Called-ball / pocket highlights', source: 'gameplayProjection.call + SET_CALL', status: 'supported' },

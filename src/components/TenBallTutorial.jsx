@@ -34,6 +34,14 @@ function sessionMountKeyFor(gameKey) {
   return `pp-match-${gameKey}`;
 }
 
+function clearPlayPoolFoulBanner() {
+  try {
+    sessionStorage.removeItem('frph-play-pool-foul-notice');
+  } catch {
+    /* private mode */
+  }
+}
+
 const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false }) => {
   const adminSettings = usePlayPoolAdminSettings();
   const [currentMode, setCurrentMode] = useState('menu'); // menu, tutorial, game
@@ -83,6 +91,8 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   }, [currentMode, refreshSaveSummaries]);
 
   const openCoinFlip = useCallback(() => {
+    // New match / play-again flip — never carry a foul banner into the next game.
+    clearPlayPoolFoulBanner();
     setMatchSeed(freshMatchSeed());
     setFlipOpen(true);
   }, []);
@@ -252,6 +262,9 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
     const startNew = pendingMatchStartRef.current || currentMode === 'menu';
     // Drop the previous latched session before remounting under a new gameKey.
     releaseSessionMount(sessionMountKeyFor(gameKey));
+    clearPlayPoolFoulBanner();
+    setResumeCheckpoint(null);
+    setReplayMode(false);
     setOpeningBreaker(breaker);
     setFlipOpen(false);
     setPendingMatchStart(false);
@@ -333,6 +346,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
 
   const cancelMatch = () => {
     releaseSessionMount(sessionMountKeyFor(gameKey));
+    clearPlayPoolFoulBanner();
     setSetupOpen(false);
     setFlipOpen(false);
     setPendingMatchStart(false);
@@ -401,7 +415,6 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
                 vsComputer,
                 lessonOn
               })}
-              showEngineBadge={Boolean(canAdmin)}
               onMatchWins={handleMatchWins}
               playerNames={playerNames}
               vsComputer={vsComputer}
@@ -413,9 +426,13 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
                 player2Score: 0
               }))}
               onRequestFirstBreak={() => {
+                // Never hydrate a finished/paused checkpoint into play-again.
+                setResumeCheckpoint(null);
+                setReplayMode(false);
                 setPendingMatchStart(false);
                 openCoinFlip();
               }}
+              coinFlipOpen={flipOpen}
               onEditPlayers={() => setSetupOpen(true)}
               onContinue={({ names, vsComputer: computer }) => {
                 setPlayerNames(names);
@@ -423,6 +440,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
               }}
               onLeaveMatch={() => {
                 releaseSessionMount(sessionMountKeyFor(gameKey));
+                clearPlayPoolFoulBanner();
                 setResumeCheckpoint(null);
                 setReplayMode(false);
                 setCurrentMode('menu');

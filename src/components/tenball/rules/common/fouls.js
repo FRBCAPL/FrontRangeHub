@@ -108,7 +108,14 @@ export function classifyFoul(input) {
     foulDetected = FOUL_CODES.NO_CONTACT;
   }
 
-  if (!foulDetected && snap.contactMade && !snap.railAfterContact) {
+  // Play strokes only. Opening break uses discipline-specific rail/pocket rules
+  // (e.g. 8-ball CSI 2-3-1 four object cushions / illegal-break), not no-rail.
+  if (
+    !foulDetected
+    && snap.phase !== 'break'
+    && snap.contactMade
+    && !snap.railAfterContact
+  ) {
     const ballsPocketedThisShot = snap.balls.filter(
       (ball) => ball.pocketed && !ball.wasPocketedBeforeShot
     );

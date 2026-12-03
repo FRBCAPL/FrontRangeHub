@@ -29,10 +29,11 @@ function fairSeat(random) {
 }
 
 const CoinFlipBreak = ({ name1, name2, vsComputer, onDone, random = null }) => {
-  const [phase, setPhase] = useState('call'); // call | flipping | choose | done
+  const [phase, setPhase] = useState('call'); // call | flipping | choose | computerPicked | done
   const [call, setCall] = useState(null);
   const [result, setResult] = useState(null);
   const [flipWinner, setFlipWinner] = useState(null);
+  const [computerBreaker, setComputerBreaker] = useState(null);
   const [spinClass, setSpinClass] = useState('');
   const [spinKey, setSpinKey] = useState(0);
   const finishedRef = useRef(false);
@@ -78,7 +79,11 @@ const CoinFlipBreak = ({ name1, name2, vsComputer, onDone, random = null }) => {
         // Fair choice — previous 75% self-break felt stacked after a lost toss.
         const breaker = fairSeat(random);
         setPhase('choose');
-        later(() => finish(breaker), 700);
+        // Pause so the user sees who won, then show the pick as a Start button.
+        later(() => {
+          setComputerBreaker(breaker);
+          setPhase('computerPicked');
+        }, 900);
         return;
       }
       setPhase('choose');
@@ -88,6 +93,12 @@ const CoinFlipBreak = ({ name1, name2, vsComputer, onDone, random = null }) => {
   const coinPose = result
     ? (result === 'heads' ? styles.landedHeads : styles.landedTails)
     : spinClass;
+
+  const computerPickLabel = computerBreaker === 1
+    ? `${label1} breaks`
+    : computerBreaker === 2
+      ? `${label2} breaks`
+      : null;
 
   return (
     <div className={styles.overlay}>
@@ -103,9 +114,20 @@ const CoinFlipBreak = ({ name1, name2, vsComputer, onDone, random = null }) => {
             <>{label1} won the toss — choose who breaks.</>
           )}
           {phase === 'choose' && flipWinner === 2 && vsComputer && (
-            <>{label2} won the toss and is choosing…</>
+            <>{label2} won the toss and is choosing who breaks…</>
           )}
-          {phase === 'done' && 'Starting the match…'}
+          {phase === 'computerPicked' && computerPickLabel && (
+            <>
+              {label2} won the toss.
+              <span className={styles.choiceReveal}> Computer chooses: {computerPickLabel}.</span>
+              <span className={styles.choiceReveal}> Tap below to start.</span>
+            </>
+          )}
+          {phase === 'done' && (
+            computerPickLabel
+              ? `Starting — ${computerPickLabel}.`
+              : 'Starting the match…'
+          )}
         </p>
 
         <div className={styles.coinStage}>
@@ -150,6 +172,18 @@ const CoinFlipBreak = ({ name1, name2, vsComputer, onDone, random = null }) => {
             </button>
             <button type="button" className={styles.tailsBtn} onClick={() => finish(1)}>
               {label1} breaks
+            </button>
+          </div>
+        )}
+
+        {phase === 'computerPicked' && computerBreaker && computerPickLabel && (
+          <div className={styles.actions}>
+            <button
+              type="button"
+              className={styles.computerChoiceBtn}
+              onClick={() => finish(computerBreaker)}
+            >
+              {computerPickLabel}
             </button>
           </div>
         )}

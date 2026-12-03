@@ -2,8 +2,9 @@
  * Phase 4F.1 — authority-owned `shipping-local` shot-execution policy.
  *
  * Mirrors SimplePoolGame.handleShoot strike math (human timing bands + random
- * jitter outside sweet spot; computer fixed 0.15 jitter × random).
- * Does NOT re-apply computerOpponent planner aim error (that lives in plan.aimAngle).
+ * jitter outside sweet spot).
+ * Computer: no extra strike jitter — planner withAimMiss is already in plan.aimAngle
+ * and is what the host telegraphs on the aim line (WYSIWYG vs computer).
  * Does NOT re-apply presentation aim-assist or timing-meter mapping.
  *
  * RNG is session-construction owned — never from player commands.
@@ -11,11 +12,11 @@
 import {
   MAX_SHOT_SPEED,
   SHOT_ANGLE_JITTER,
-  SHOT_POWER_JITTER,
   englishFromControl
 } from '../constants.js';
+import { applyPowerAccuracy, scaleEnglishAmountForSpeed } from '../shotPowerDifficulty.js';
 
-export const SHIPPING_LOCAL_POLICY_VERSION = '4f.1';
+export const SHIPPING_LOCAL_POLICY_VERSION = '4f.1-power-meter';
 export const SHIPPING_LOCAL_PROFILE = 'shipping-local';
 
 /** Human / computer strike paths in shipping handleShoot. */
@@ -35,7 +36,8 @@ export function createShippingLocalPolicy({ random = Math.random, seedRef = null
   }
 
   /**
-   * Resolve angle/power from intent fields (post-meter effective timingOffset).
+   * Resolve angle/power from intent (post-meter timingOffset + powerOffset).
+   * Hit meter → aim; power meter → delivered speed. Computer keeps telegraphed plan.
    * @param {object} intent  validated ShotIntent + strikeKind
    * @returns {{ ok: true, strikeAngle: number, strikePower: number, samplesUsed: number, strikeKind: string }
    *   | { ok: false, errors: string[] }}
@@ -59,40 +61,35 @@ export function createShippingLocalPolicy({ random = Math.random, seedRef = null
     let samplesUsed = 0;
 
     if (strikeKind === STRIKE_KIND.COMPUTER) {
-      // Shipping: jitter = 0.15; two Math.random() samples (angle then power).
-      const jitter = 0.15;
-      const r0 = random();
-      const r1 = random();
-      samplesUsed = 2;
-      strikeAngle = angle + (r0 - 0.5) * SHOT_ANGLE_JITTER * jitter;
-      strikePower = power * (1 + (r1 - 0.5) * SHOT_POWER_JITTER * jitter);
+      // Telegraph shows plan.aimAngle/power; keep the stroke identical so aim lines match.
+      strikeAngle = angle;
+      strikePower = power;
+      samplesUsed = 0;
     } else {
       const t = typeof intent.timingOffset === 'number'
         ? Math.max(-1, Math.min(1, intent.timingOffset))
         : 0;
+      const pMiss = typeof intent.powerOffset === 'number'
+        ? Math.max(-1, Math.min(1, intent.powerOffset))
+        : 0;
       const err = Math.abs(t);
       const side = t === 0 ? 1 : Math.sign(t);
+      // Power meter owns delivered speed (selected power × accuracy).
+      strikePower = applyPowerAccuracy(power, pMiss);
       if (err < 1e-6) {
         strikeAngle = angle;
-        strikePower = power;
       } else if (err <= 0.1) {
-        const aimScale = err * 0.55;
+        // In / near green: soft pull off the locked line.
+        const aimScale = err * 0.45;
         strikeAngle = angle + side * SHOT_ANGLE_JITTER * aimScale;
-        strikePower = power * (1 + t * SHOT_POWER_JITTER * 0.2);
       } else {
-        // Outside green: two additional Math.random() samples (angle then power).
-        const aimScale = 0.55 + (err - 0.1) * 2.4;
+        // Outside green: clearer left/right miss + a touch of noise.
+        const aimScale = 0.5 + (err - 0.1) * 2.6;
         const r0 = random();
-        const r1 = random();
-        samplesUsed = 2;
+        samplesUsed = 1;
         strikeAngle = angle
           + side * SHOT_ANGLE_JITTER * aimScale
-          + (r0 - 0.5) * SHOT_ANGLE_JITTER * 0.35;
-        strikePower = power * (
-          1
-          + t * SHOT_POWER_JITTER * 1.5
-          + (r1 - 0.5) * SHOT_POWER_JITTER * 0.45
-        );
+          + (r0 - 0.5) * SHOT_ANGLE_JITTER * 0.4;
       }
     }
 
@@ -128,13 +125,16 @@ export function createShippingLocalPolicy({ random = Math.random, seedRef = null
       return { ok: false, errors: ['invalid-englishDirection'] };
     }
 
-    const shotEnglish = englishFromControl(english, englishDirection);
+    // Faster stroke keeps less english; softer stroke keeps more.
+    const speedScaledEnglish = scaleEnglishAmountForSpeed(english, ap.strikePower);
+    const shotEnglish = englishFromControl(speedScaledEnglish, englishDirection);
 
     return {
       ok: true,
       strike: {
         vx,
         vy,
+        // spinX/Y stay 0: no mid-path swerve from the dial (rail/object contact only).
         spinX: 0,
         spinY: 0,
         spinFollow: shotEnglish.follow,
@@ -172,6 +172,7 @@ export function legacyHandleShootStrikeReference(input, random = Math.random) {
     aimAngle,
     power,
     timingOffset = null,
+    powerOffset = null,
     computerShooting = false,
     english = 0,
     englishDirection = 90
@@ -182,41 +183,34 @@ export function legacyHandleShootStrikeReference(input, random = Math.random) {
   let samplesUsed = 0;
 
   if (computerShooting) {
-    const jitter = 0.15;
-    const r0 = random();
-    const r1 = random();
-    samplesUsed = 2;
-    strikeAngle = aimAngle + (r0 - 0.5) * SHOT_ANGLE_JITTER * jitter;
-    strikePower = power * (1 + (r1 - 0.5) * SHOT_POWER_JITTER * jitter);
+    // Match createShippingLocalPolicy computer path (telegraph === stroke).
+    strikeAngle = aimAngle;
+    strikePower = power;
+    samplesUsed = 0;
   } else {
     const t = typeof timingOffset === 'number' ? Math.max(-1, Math.min(1, timingOffset)) : 0;
+    const pMiss = typeof powerOffset === 'number' ? Math.max(-1, Math.min(1, powerOffset)) : 0;
     const err = Math.abs(t);
     const side = t === 0 ? 1 : Math.sign(t);
+    strikePower = applyPowerAccuracy(power, pMiss);
     if (err < 1e-6) {
       strikeAngle = aimAngle;
-      strikePower = power;
     } else if (err <= 0.1) {
-      const aimScale = err * 0.55;
+      const aimScale = err * 0.45;
       strikeAngle = aimAngle + side * SHOT_ANGLE_JITTER * aimScale;
-      strikePower = power * (1 + t * SHOT_POWER_JITTER * 0.2);
     } else {
-      const aimScale = 0.55 + (err - 0.1) * 2.4;
+      const aimScale = 0.5 + (err - 0.1) * 2.6;
       const r0 = random();
-      const r1 = random();
-      samplesUsed = 2;
+      samplesUsed = 1;
       strikeAngle = aimAngle
         + side * SHOT_ANGLE_JITTER * aimScale
-        + (r0 - 0.5) * SHOT_ANGLE_JITTER * 0.35;
-      strikePower = power * (
-        1
-        + t * SHOT_POWER_JITTER * 1.5
-        + (r1 - 0.5) * SHOT_POWER_JITTER * 0.45
-      );
+        + (r0 - 0.5) * SHOT_ANGLE_JITTER * 0.4;
     }
   }
 
   const speed = Math.max(0.05, strikePower) * MAX_SHOT_SPEED;
-  const shotEnglish = englishFromControl(english, englishDirection);
+  const speedScaledEnglish = scaleEnglishAmountForSpeed(english, strikePower);
+  const shotEnglish = englishFromControl(speedScaledEnglish, englishDirection);
   return {
     strikeAngle,
     strikePower,

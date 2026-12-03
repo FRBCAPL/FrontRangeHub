@@ -44,6 +44,10 @@ export default function PlayPoolAdminOverview({ settings }) {
           <strong>{settings.tipsEnabled ? 'On' : 'Off'}</strong>
           <span>In-game tips</span>
         </div>
+        <div className={styles.statCard}>
+          <strong>{settings.allowClassicGraphics ? 'Optional' : 'Enhanced'}</strong>
+          <span>Table graphics</span>
+        </div>
       </div>
 
       <ul className={styles.hint} style={{ marginTop: 16 }}>

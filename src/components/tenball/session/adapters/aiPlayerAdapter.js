@@ -10,6 +10,7 @@
 import { planComputerShot, computerTakesTheTable } from '../../computerOpponent.js';
 import { FOOT_POCKET_BOTTOM } from '../../onePocketLogic.js';
 import { legalObjectBallIds } from '../../eightBallLogic.js';
+import { getPlayPoolAdminSettings } from '../../admin/playPoolAdminStore.js';
 import {
   ADAPTER_CONTRACT_VERSION,
   makeCommand,
@@ -102,13 +103,17 @@ export function createAiPlayerAdapter({
   function notifyTelegraph(plan) {
     if (!plan || typeof telegraphHandler !== 'function') return;
     try {
+      const discipline = session.getSnapshot()?.discipline;
+      const callAllowed = discipline === 'tenball'
+        || discipline === 'eightball'
+        || discipline === 'straightpool';
       telegraphHandler({
         aimAngle: plan.aimAngle,
         power: plan.power,
         english: plan.english ?? 0,
         englishDirection: plan.englishDirection ?? 90,
-        calledBall: plan.calledBall ?? null,
-        calledPocket: plan.calledPocket ?? null,
+        calledBall: callAllowed ? (plan.calledBall ?? null) : null,
+        calledPocket: callAllowed ? (plan.calledPocket ?? null) : null,
         pushOut: Boolean(plan.pushOut),
         cue: plan.cue || null
       });
@@ -191,6 +196,12 @@ export function createAiPlayerAdapter({
     const random = typeof session.getRngStream === 'function'
       ? session.getRngStream('ai')
       : Math.random;
+    let strength = 'easy';
+    try {
+      strength = getPlayPoolAdminSettings().computerStrength || 'easy';
+    } catch {
+      strength = 'easy';
+    }
     return {
       cue,
       balls,
@@ -201,7 +212,8 @@ export function createAiPlayerAdapter({
       legalBallIds,
       targetPocketId,
       discipline: snap.discipline || null,
-      random
+      random,
+      strength
     };
   }
 
@@ -248,10 +260,18 @@ export function createAiPlayerAdapter({
         }
       }
 
-      if (plan.calledBall != null || plan.calledPocket != null) {
+      // 9-Ball / One Pocket never call — keep session call empty even if planner names a target.
+      const discipline = snap.discipline;
+      const callAllowed = discipline === 'tenball'
+        || discipline === 'eightball'
+        || discipline === 'straightpool';
+      const callBall = callAllowed ? (plan.calledBall ?? null) : null;
+      const callPocket = callAllowed ? (plan.calledPocket ?? null) : null;
+
+      if (callBall != null || callPocket != null) {
         dispatch(COMMAND_TYPES.SET_CALL, {
-          ballId: plan.calledBall ?? null,
-          pocketId: plan.calledPocket ?? null
+          ballId: callBall,
+          pocketId: callPocket
         }, expectedEpoch);
         expectedEpoch = captureEpoch();
       }
@@ -264,11 +284,12 @@ export function createAiPlayerAdapter({
         english: plan.english ?? 0,
         englishDirection: plan.englishDirection ?? 90,
         timingOffset: 0,
+        powerOffset: 0,
         call: {
-          ballId: plan.calledBall ?? null,
-          pocketId: plan.calledPocket ?? null
+          ballId: callBall,
+          pocketId: callPocket
         },
-        isPushOut: Boolean(plan.pushOut)
+        isPushOut: Boolean(plan.pushOut) && Boolean(snap.rules?.pushOut?.available)
       };
       const submitted = dispatch(COMMAND_TYPES.SUBMIT_SHOT_INTENT, intent, expectedEpoch);
       if (!submitted.ok) return submitted;
@@ -293,15 +314,21 @@ export function createAiPlayerAdapter({
     }
   }
 
-  /** Plan immediately, show aim lines, then commit after think delay. */
+  /**
+   * Wait for presentation/splash gate, telegraph aim, then commit after think delay.
+   * Telegraphing before the gate painted aim under the turn splash and the stroke
+   * often fired before the player could see the lines.
+   */
   function schedulePlannedShot(snap) {
     const expected = captureEpoch(snap);
     const plan = planComputerShot(buildPlanArgs(snap));
     if (!plan) return;
     epoch = expected;
     pendingPlan = plan;
-    notifyTelegraph(plan);
-    schedule(thinkDelayMs, expected, () => executeShotNow(expected, plan));
+    schedule(0, expected, () => {
+      notifyTelegraph(plan);
+      schedule(thinkDelayMs, expected, () => executeShotNow(expected, plan));
+    });
   }
 
   function executeDecisionNow(expectedEpoch) {

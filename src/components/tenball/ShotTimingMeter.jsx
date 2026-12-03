@@ -1,23 +1,25 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { timingErrorFromOffset, timingMeterParams } from './shotTimingDifficulty';
+import { shotDifficultyLabel } from './shotGeometryDifficulty.js';
 import styles from './ShotTimingMeter.module.css';
 
 /**
- * Oscillating hit-accuracy meter. Position is -1 (left) … 0 (center) … 1 (right).
- * Speed + sweet zone scale with power/spin (and later skillLevel).
- * Commit on pointer/click/Space/Enter, Escape cancels, or via ref.commit() (Shoot button).
+ * Oscillating aim-accuracy meter. Position is -1 (left) … 0 (center) … 1 (right).
+ * Green ≈ stay on the locked aim line; miss pulls the cue left or right.
+ * Speed prefers Lock Aim shot geometry; sweet zone still mixes power/spin.
  */
 const ShotTimingMeter = forwardRef(function ShotTimingMeter({
   onCommit,
   onCancel,
   power = 0.5,
   english = 0,
+  shotDifficulty = null,
   skillLevel = 1
 }, ref) {
   const params = useMemo(
-    () => timingMeterParams({ power, english, skillLevel }),
-    [power, english, skillLevel]
+    () => timingMeterParams({ power, english, shotDifficulty, skillLevel }),
+    [power, english, shotDifficulty, skillLevel]
   );
   const paramsRef = useRef(params);
   paramsRef.current = params;
@@ -86,6 +88,11 @@ const ShotTimingMeter = forwardRef(function ShotTimingMeter({
     finish(posRef.current);
   };
 
+  // Hold cancel until click so the gesture's pointerup cannot fall through onto Shoot.
+  const armCancel = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
   const cancel = (event) => {
     event.preventDefault();
     event.stopPropagation();
@@ -97,44 +104,55 @@ const ShotTimingMeter = forwardRef(function ShotTimingMeter({
   const markerLeft = `${((pos + 1) / 2) * 100}%`;
   const sweetWidth = `${params.sweetHalf * 100}%`;
   const inSweet = Math.abs(pos) <= params.sweetHalf;
-  const demandLabel = params.difficulty < 0.33
-    ? 'Soft stroke'
-    : params.difficulty < 0.66
-      ? 'Medium stroke'
-      : 'Hard stroke';
+  const demandLabel = params.shotDifficulty != null
+    ? shotDifficultyLabel(params.shotDifficulty)
+    : params.difficulty < 0.33
+      ? 'Easy shot'
+      : params.difficulty < 0.66
+        ? 'Medium shot'
+        : 'Hard shot';
 
   return createPortal(
-    <div className={styles.wrap} role="dialog" aria-label="Hit timing">
+    <div className={styles.wrap} role="dialog" aria-label="Aim accuracy">
       <div className={styles.card}>
-        <p className={styles.title}>Time your hit</p>
+        <p className={styles.title}>Aim accuracy</p>
         <p className={styles.hint}>
-          Tap when the marker is in the green zone
+          Green keeps your locked line — miss and the cue pulls left or right
           <span className={styles.demand}> · {demandLabel}</span>
         </p>
-        <button
-          type="button"
-          className={styles.track}
-          onPointerDown={commit}
-          aria-label="Strike now"
-        >
-          <span
-            className={styles.sweet}
-            style={{ width: sweetWidth }}
-            aria-hidden
+        <div className={styles.trackWithEnds}>
+          <span className={styles.trackEndLabel} aria-hidden>Left</span>
+          <button
+            type="button"
+            className={styles.track}
+            onPointerDown={commit}
+            aria-label="Commit aim now. Left and right miss pull the cue off your locked line."
           >
-            <span className={styles.perfectMark} title="Perfect" aria-hidden />
-          </span>
-          <span
-            className={`${styles.marker}${inSweet ? ` ${styles.markerSweet}` : ''}`}
-            style={{ left: markerLeft }}
-            aria-hidden
-          />
-        </button>
+            <span
+              className={styles.sweet}
+              style={{ width: sweetWidth }}
+              aria-hidden
+            >
+              <span className={styles.perfectMark} title="Perfect" aria-hidden />
+            </span>
+            <span
+              className={`${styles.marker}${inSweet ? ` ${styles.markerSweet}` : ''}`}
+              style={{ left: markerLeft }}
+              aria-hidden
+            />
+          </button>
+          <span className={styles.trackEndLabel} aria-hidden>Right</span>
+        </div>
         <div className={styles.actions}>
           <button type="button" className={styles.strike} onPointerDown={commit}>
-            Strike
+            Aim
           </button>
-          <button type="button" className={styles.cancel} onPointerDown={cancel}>
+          <button
+            type="button"
+            className={styles.cancel}
+            onPointerDown={armCancel}
+            onClick={cancel}
+          >
             Cancel
           </button>
         </div>

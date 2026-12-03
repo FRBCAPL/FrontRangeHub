@@ -27,11 +27,16 @@ export const DEFAULT_PLAY_POOL_ADMIN_SETTINGS = {
   },
   /** Timing-meter ease (1 = baseline; higher = easier). */
   skillLevel: 1,
-  /** Reserved for AI tuning. */
-  computerStrength: 'normal',
+  /** AI difficulty: easy (default) · normal · hard */
+  computerStrength: 'easy',
   tipsEnabled: true,
   showHowToPlayButton: true,
   defaultVsComputer: true,
+  /**
+   * When false (default), Play Pool always uses Enhanced graphics.
+   * When true, an in-game Classic/Enhanced toggle is available (admin regression path).
+   */
+  allowClassicGraphics: false,
   notes: ''
 };
 
@@ -53,14 +58,15 @@ function normalize(raw) {
   if (!MODE_KEYS.some((key) => modes[key])) {
     modes[GAME_TEN] = true;
   }
-  const strength = String(base.computerStrength || 'normal').toLowerCase();
+  const strength = String(base.computerStrength || 'easy').toLowerCase();
   return {
     modes,
     skillLevel: clampSkill(base.skillLevel),
-    computerStrength: ['easy', 'normal', 'hard'].includes(strength) ? strength : 'normal',
+    computerStrength: ['easy', 'normal', 'hard'].includes(strength) ? strength : 'easy',
     tipsEnabled: base.tipsEnabled !== false,
     showHowToPlayButton: base.showHowToPlayButton !== false,
     defaultVsComputer: base.defaultVsComputer !== false,
+    allowClassicGraphics: base.allowClassicGraphics === true,
     notes: typeof base.notes === 'string' ? base.notes.slice(0, 2000) : ''
   };
 }

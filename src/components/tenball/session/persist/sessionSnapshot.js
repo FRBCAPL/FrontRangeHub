@@ -131,6 +131,25 @@ export function validateAuthorityCheckpoint(raw) {
 }
 
 /**
+ * Active-slot resume policy:
+ * mid-rack always; race/best-of between games; never match_complete or finished single.
+ * @param {object|null|undefined} checkpoint
+ */
+export function isResumableActiveCheckpoint(checkpoint) {
+  const a = checkpoint?.authority;
+  if (!a) return false;
+  if (a.match?.complete) return false;
+  const life = a.lifecycle;
+  if (life === 'match_complete') return false;
+  const type = a.matchFormat?.type || 'single';
+  // Single game finished = series over; play-again is a new match, not a resume.
+  if (type === 'single' && (life === 'game_complete' || life === 'match_complete')) {
+    return false;
+  }
+  return true;
+}
+
+/**
  * Compact summary for Resume Match UI (safe if corrupt).
  * @param {unknown} raw
  */
