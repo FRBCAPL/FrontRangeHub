@@ -240,6 +240,7 @@ const Homepage = ({ canRunTournament = false }) => {
       id: 'play-pool',
       icon: <img src={tenBall} alt="" className="hal-logo" />,
       title: 'Play Pool',
+      subtitle: 'The Game',
       blurb: 'Practice using CSI / BCA Pool League / USA Pool League rules. \n8-Ball, 9-Ball, 10-Ball, \n One Pocket, Straight Pool.',
       highlight: 'Tutorials · Official CSI Rules · Play vs computer or a friend.',
       accent: '#4caf50',

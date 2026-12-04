@@ -69,6 +69,10 @@
     font-size: 1rem;
   }
 
+  .hal-row .hal-subtitle {
+    font-size: 0.72rem;
+  }
+
   .hal-row .hal-blurb {
     font-size: 0.78rem;
     line-height: 1.35;
@@ -189,6 +193,10 @@
     font-size: 1.05rem;
   }
 
+  .hal:not(.hal--featured) .hal-subtitle {
+    font-size: 0.72rem;
+  }
+
   .hal:not(.hal--featured) .hal-tile:has(.hal-badge) .hal-title {
     padding-right: 5.5rem;
   }
@@ -304,6 +312,15 @@
   font-weight: 800;
   line-height: 1.2;
   color: #f8fafc;
+}
+
+.hal-subtitle {
+  margin: -0.05rem 0 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(226, 232, 240, 0.72);
 }
 
 .hal-blurb {

@@ -3,7 +3,7 @@ import './HomeAppLauncher.css';
 
 /**
  * Matching tiles for the Front Range Pool apps under the main destination cards.
- * tiles: [{ id, icon, title, blurb, accent, badge?, badgeVariant?, newBadge?, highlight?, onOpen, actions?: [{ label, onClick }] }]
+ * tiles: [{ id, icon, title, subtitle?, blurb, accent, badge?, badgeVariant?, newBadge?, highlight?, onOpen, actions?: [{ label, onClick }] }]
  * newBadge: green badge on the top-left corner (e.g. new listings), alongside `badge` on the right.
  * featured: larger tiles, three per row (the main destinations).
  */
@@ -29,6 +29,7 @@ function LauncherTile({ tile }) {
         ) : null}
       </div>
       <h3 className="hal-title">{tile.title}</h3>
+      {tile.subtitle ? <p className="hal-subtitle">{tile.subtitle}</p> : null}
       <p className="hal-blurb">{tile.blurb}</p>
       {tile.highlight ? <p className="hal-highlight">{tile.highlight}</p> : null}
       {tile.actions?.length ? (
