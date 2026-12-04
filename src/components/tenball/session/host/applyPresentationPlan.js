@@ -32,13 +32,18 @@ export function applyPresentationPlan(plan, host = {}) {
       host.showSplash([splashLabel], 'foul', follow || undefined);
     }
     if (typeof host.setFoulNotice === 'function') {
+      const fouledSeat = Number(plan.fouledPlayer) === 2 ? 2 : (
+        Number(plan.fouledPlayer) === 1 ? 1 : null
+      );
       host.setFoulNotice({
         headline: plan.headline || 'Foul',
         short: plan.splashPrimary || reason,
         foulReason: reason,
         detail: plan.tip || reason,
         handLine: options,
-        optionsLine: options
+        optionsLine: options,
+        // Seat that committed the foul (HUD foul chip / consecutive foul label).
+        ...(fouledSeat != null ? { player: fouledSeat } : {})
       });
     }
     return { ok: true, kind: 'foul' };

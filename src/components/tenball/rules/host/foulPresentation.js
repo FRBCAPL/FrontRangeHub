@@ -95,12 +95,17 @@ export function buildFoulInstruction({
       : `${incomingName} accepts the table in position.`)
     : `${incomingName} has ball in hand.`;
 
+  // One Pocket: always name the fouler. "${incoming}'s shot" alone reads as if they fouled.
+  const opSpotLine = isOnePocket && fouledName
+    ? ` Spot one ball for ${fouledName}.`
+    : (isOnePocket ? ' Spot one ball.' : '');
+
   let foulTip = `Foul. ${incomingNote}${ballNote}`;
   if (threeFoulLoss) {
     foulTip = `That is three fouls in a row. ${fouledName} loses the game.`;
   } else if (foulCode === 'scratch') {
     foulTip = isOnePocket
-      ? `Scratch. Spot one ball. ${incomingName} has ball in hand behind the head string.`
+      ? `${fouledName} scratched.${opSpotLine} ${incomingName} has ball in hand behind the head string.`
       : `Scratch. The cue ball went in. ${incomingName} has ball in hand anywhere.${ballNote}`;
   } else if (foulCode === 'wrong_ball_first' || foulCode === 'break_wrong_ball_first') {
     foulTip = isEight
@@ -116,15 +121,15 @@ export function buildFoulInstruction({
       : `Break foul: the cue ball hit a cushion before the 1-ball. ${incomingName} has ball in hand.`;
   } else if (foulCode === 'break_insufficient_cushions') {
     foulTip = isOnePocket
-      ? `Illegal break. Spot one ball. ${incomingNote}`
+      ? `${fouledName} — illegal break.${opSpotLine} ${incomingNote}`
       : `Break foul: no ball was pocketed and fewer than four object balls hit a rail. ${incomingName} has ball in hand.`;
   } else if (foulCode === 'no_contact') {
     foulTip = isOnePocket
-      ? `The cue ball missed every ball. Spot one ball. ${incomingNote}`
+      ? `${fouledName} missed every ball.${opSpotLine} ${incomingNote}`
       : `The cue ball missed every ball.${ballNote} ${incomingName} has ball in hand.`;
   } else if (foulCode === 'no_rail_contact') {
     foulTip = isOnePocket
-      ? `No rail after contact. Spot one ball. ${incomingNote}`
+      ? `${fouledName} — no rail after contact.${opSpotLine} ${incomingNote}`
       : `After the hit, a ball has to reach a rail or be pocketed. This is a foul. ${incomingName} has ball in hand.`;
   }
 
@@ -160,11 +165,13 @@ export function buildFoulInstruction({
       : ((foulCode === 'wrong_ball_first' || foulCode === 'break_wrong_ball_first') && !isEight
         ? foulReason
         : shortLabel(foulCode, { isEight, isOnePocket })),
-    handLine: !isOnePocket || foulCode === 'scratch'
-      ? (isOnePocket && foulCode === 'scratch'
-        ? `${incomingName} — ball in hand behind the head string`
-        : `${incomingName} has ball in hand`)
-      : `${incomingName}'s shot`
+    // Banner shows foulReason — handLine. Name fouler + incoming so OP doesn't
+    // look like the incoming seat committed the foul ("X's shot" after the reason).
+    handLine: isOnePocket
+      ? (foulCode === 'scratch'
+        ? `${fouledName} fouled · ${incomingName} — kitchen ball in hand`
+        : `${fouledName} fouled · ${incomingName} to shoot`)
+      : `${incomingName} has ball in hand`
   };
 }
 

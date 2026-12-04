@@ -84,4 +84,73 @@ describe('shot geometry difficulty', () => {
     const hardHit = timingMeterParams({ power: 0.5, shotDifficulty: 0.9 });
     assert.ok(hardHit.hz > softHit.hz);
   });
+
+  it('One Pocket: own-pocket make is harder than a leave / safety', () => {
+    const cue = { x: 100, y: 150 };
+    const ball = { id: 1, x: 250, y: 150, visible: true, pocketed: false };
+    const own = { id: 'bottom-right', x: 570.77, y: 270.18 };
+    const other = { id: 'top-left', x: 30, y: 24.5 };
+
+    const makeOwn = estimateShotDifficulty({
+      cueBall: cue,
+      balls: [ball],
+      ballId: 1,
+      pocketId: 'bottom-right',
+      pockets: [own, other, ...pockets],
+      isOnePocket: true,
+      ownPocketId: 'bottom-right'
+    });
+    const leave = estimateShotDifficulty({
+      cueBall: cue,
+      balls: [ball],
+      ballId: 1,
+      pocketId: 'top-left',
+      pockets: [own, other, ...pockets],
+      isOnePocket: true,
+      ownPocketId: 'bottom-right'
+    });
+    const noPocket = estimateShotDifficulty({
+      cueBall: cue,
+      balls: [ball],
+      ballId: 1,
+      pocketId: null,
+      pockets: [own, other, ...pockets],
+      isOnePocket: true,
+      ownPocketId: 'bottom-right'
+    });
+
+    assert.ok(makeOwn > leave, `own make (${makeOwn}) should beat leave (${leave})`);
+    assert.ok(noPocket <= 0.58, `safety without pocket should stay mild (${noPocket})`);
+    assert.ok(leave <= 0.58, `leave to other pocket should stay mild (${leave})`);
+  });
+
+  it('One Pocket: does not fall back to nearest pocket as a make', () => {
+    const cue = { x: 100, y: 150 };
+    // Ball much closer to top-left than to own bottom-right
+    const ball = { id: 1, x: 80, y: 50, visible: true, pocketed: false };
+    const withNearestFallback = estimateShotDifficulty({
+      cueBall: cue,
+      balls: [ball],
+      ballId: 1,
+      pocketId: null,
+      pockets,
+      isOnePocket: false
+    });
+    const onePocketNoPocket = estimateShotDifficulty({
+      cueBall: cue,
+      balls: [ball],
+      ballId: 1,
+      pocketId: null,
+      pockets,
+      isOnePocket: true,
+      ownPocketId: 'bottom-right'
+    });
+    // Without OP, nearest-pocket make can be easy/straightish; OP must not reuse that.
+    assert.ok(
+      Math.abs(onePocketNoPocket - withNearestFallback) > 0.02
+        || onePocketNoPocket <= 0.58,
+      'One Pocket null pocket should use safety curve, not nearest make'
+    );
+    assert.ok(onePocketNoPocket <= 0.58);
+  });
 });

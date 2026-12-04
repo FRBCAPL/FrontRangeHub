@@ -64,6 +64,34 @@ function pickAimedBall(cue, aimAngle, balls) {
 }
 
 /**
+ * Milder leave / safety pacing (One Pocket when not shooting your pocket).
+ * No cut-to-pocket make geometry — safeties were getting scored as hard makes.
+ */
+function estimateSafetyLeaveDifficulty(cue, ball, rails) {
+  if (!ball) {
+    return clamp(0.4 + rails * 0.06, 0.3, 0.68);
+  }
+  const cueDist = Math.hypot(cue.x - ball.x, cue.y - ball.y);
+  const distPart = clamp(cueDist / 420, 0, 1);
+  const railPart = clamp(rails / 3, 0, 1);
+  return clamp(0.2 + distPart * 0.28 + railPart * 0.16, 0.16, 0.58);
+}
+
+function estimateMakeDifficulty(cue, ball, pocket, rails) {
+  const ghost = ghostBall(ball, pocket);
+  const cut = cutAngle(cue, ball, pocket);
+  const cueDist = Math.hypot(cue.x - ghost.x, cue.y - ghost.y);
+  const objectTravel = Math.hypot(ball.x - pocket.x, ball.y - pocket.y);
+
+  // cut ~0 straight, ~1.05 very thin; distances normalized to table scale.
+  const cutPart = clamp(cut / 1.05, 0, 1);
+  const distPart = clamp((cueDist + objectTravel) / 520, 0, 1);
+  const railPart = clamp(rails / 3, 0, 1);
+
+  return clamp(cutPart * 0.55 + distPart * 0.3 + railPart * 0.25, 0.08, 1);
+}
+
+/**
  * @param {object} opts
  * @param {{x:number,y:number}} [opts.cueBall]
  * @param {object[]} [opts.balls]
@@ -73,6 +101,9 @@ function pickAimedBall(cue, aimAngle, balls) {
  * @param {{id:string,x:number,y:number}[]} [opts.pockets]
  * @param {number} [opts.railsBeforeObject]
  * @param {boolean} [opts.isBreak]
+ * @param {boolean} [opts.isOnePocket] When true, no nearest-pocket make fallback;
+ *   full make curve only if pocketId matches ownPocketId.
+ * @param {string|null} [opts.ownPocketId] Shooter's scoring pocket (One Pocket).
  * @returns {number} 0…1
  */
 export function estimateShotDifficulty({
@@ -83,7 +114,9 @@ export function estimateShotDifficulty({
   pocketId = null,
   pockets = [],
   railsBeforeObject = 0,
-  isBreak = false
+  isBreak = false,
+  isOnePocket = false,
+  ownPocketId = null
 } = {}) {
   const rails = clamp(Math.floor(Number(railsBeforeObject) || 0), 0, 4);
 
@@ -102,6 +135,22 @@ export function estimateShotDifficulty({
   }
   if (!ball) ball = pickAimedBall(cue, aimAngle, balls);
 
+  // One Pocket: only score a make when the aimed/called pocket is yours.
+  // Otherwise treat as safety/leave — never invent a nearest-pocket make.
+  if (isOnePocket) {
+    const aimingOwnMake = Boolean(
+      ownPocketId && pocketId && String(pocketId) === String(ownPocketId)
+    );
+    if (!aimingOwnMake) {
+      return estimateSafetyLeaveDifficulty(cue, ball, rails);
+    }
+    const ownPocket = (pockets || []).find((p) => p && p.id === ownPocketId) || null;
+    if (!ball || !ownPocket) {
+      return estimateSafetyLeaveDifficulty(cue, ball, rails);
+    }
+    return estimateMakeDifficulty(cue, ball, ownPocket, rails);
+  }
+
   if (!ball) {
     // No clear object on the line — treat as tougher (kick / safety / thin hope).
     return clamp(0.55 + rails * 0.08, 0.42, 0.9);
@@ -114,17 +163,7 @@ export function estimateShotDifficulty({
   if (!pocket) pocket = nearestPocket(ball, pockets);
   if (!pocket) return clamp(0.5 + rails * 0.06, 0.4, 0.85);
 
-  const ghost = ghostBall(ball, pocket);
-  const cut = cutAngle(cue, ball, pocket);
-  const cueDist = Math.hypot(cue.x - ghost.x, cue.y - ghost.y);
-  const objectTravel = Math.hypot(ball.x - pocket.x, ball.y - pocket.y);
-
-  // cut ~0 straight, ~1.05 very thin; distances normalized to table scale.
-  const cutPart = clamp(cut / 1.05, 0, 1);
-  const distPart = clamp((cueDist + objectTravel) / 520, 0, 1);
-  const railPart = clamp(rails / 3, 0, 1);
-
-  return clamp(cutPart * 0.55 + distPart * 0.3 + railPart * 0.25, 0.08, 1);
+  return estimateMakeDifficulty(cue, ball, pocket, rails);
 }
 
 export function shotDifficultyLabel(difficulty) {

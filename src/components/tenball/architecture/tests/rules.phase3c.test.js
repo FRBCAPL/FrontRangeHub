@@ -132,6 +132,22 @@ describe('Phase 3C foul presentation mapping', () => {
     assert.ok(instr.foulTip.includes('No ball in hand'));
     assert.ok(!instr.handLine.toLowerCase().includes('ball in hand'));
   });
+
+  it('One Pocket no-rail tip names fouler for the spot, not the incoming seat', () => {
+    const instr = buildFoulInstruction({
+      foulCode: 'no_rail_contact',
+      family: 'onepocket',
+      fouledName: 'SeatTwo',
+      incomingName: 'SeatOne'
+    });
+    assert.ok(instr.foulTip.includes('SeatTwo'), 'tip must name the fouler');
+    assert.ok(instr.foulTip.includes('Spot one ball for SeatTwo'));
+    assert.ok(instr.foulTip.includes('SeatOne accepts'));
+    assert.ok(instr.handLine.includes('SeatTwo fouled'));
+    assert.ok(instr.handLine.includes('SeatOne to shoot'));
+    // Must not look like SeatOne committed the foul via bare "SeatOne's shot"
+    assert.ok(!instr.handLine.includes("SeatOne's shot"));
+  });
 });
 
 describe('Phase 3C eightBallLogic remains source of truth', () => {

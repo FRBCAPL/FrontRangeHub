@@ -61,6 +61,7 @@ export function mapEventToPresentation({ event, snapshot, names = {} }) {
           foulReason: instr.foulReason,
           handLine: instr.handLine,
           headline: instr.headline,
+          fouledPlayer: Number(fouled) === 2 ? 2 : 1,
           repeat: true
         }));
       } else if (outcome.type === 'warning' || outcome.code === 'three_foul_warning') {

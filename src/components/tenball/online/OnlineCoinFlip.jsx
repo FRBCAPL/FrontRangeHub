@@ -52,32 +52,53 @@ export default function OnlineCoinFlip({
 
   const resolveFlip = useCallback(async (call) => {
     if (!client) throw new Error('client-missing');
-    const resultP = waitForMessage(
-      client,
-      (m) => m.type === 'coin_flip.result'
-    );
-    client.send({ type: 'coin_flip.call', call });
-    const msg = await resultP;
-    const land = msg.land === 'tails' ? 'tails' : 'heads';
-    const winner = Number(msg.winnerSeat) === 2 ? 2 : 1;
-    setFlipWinner(winner);
-    return { land, flipWinner: winner };
-  }, [client]);
+    try {
+      if (typeof client.connectWs === 'function' && !client.isConnected?.()) {
+        await client.connectWs();
+      }
+      const resultP = waitForMessage(
+        client,
+        (m) => m.type === 'coin_flip.result' || m.type === 'error'
+      );
+      const payload = { type: 'coin_flip.call', call };
+      if (typeof client.sendReliable === 'function') await client.sendReliable(payload);
+      else client.send(payload);
+      const msg = await resultP;
+      if (msg.type === 'error') {
+        throw new Error(msg.reason || 'coin-flip-call-failed');
+      }
+      const land = msg.land === 'tails' ? 'tails' : 'heads';
+      const winner = Number(msg.winnerSeat) === 2 ? 2 : 1;
+      setFlipWinner(winner);
+      return { land, flipWinner: winner };
+    } catch (err) {
+      if (typeof onError === 'function') onError(err);
+      throw err;
+    }
+  }, [client, onError]);
 
   const onChooseBreak = useCallback(async (breakerSeat) => {
     if (!client) throw new Error('client-missing');
-    const startedP = waitForMessage(
-      client,
-      (m) => m.type === 'match.started' || m.type === 'error',
-      20000
-    );
-    client.send({
-      type: 'coin_flip.choose',
-      breakerSeat: Number(breakerSeat) === 2 ? 2 : 1
-    });
-    const msg = await startedP;
-    if (msg.type === 'error') {
-      const err = new Error(msg.reason || 'coin-flip-choose-failed');
+    try {
+      if (typeof client.connectWs === 'function' && !client.isConnected?.()) {
+        await client.connectWs();
+      }
+      const startedP = waitForMessage(
+        client,
+        (m) => m.type === 'match.started' || m.type === 'error',
+        20000
+      );
+      const payload = {
+        type: 'coin_flip.choose',
+        breakerSeat: Number(breakerSeat) === 2 ? 2 : 1
+      };
+      if (typeof client.sendReliable === 'function') await client.sendReliable(payload);
+      else client.send(payload);
+      const msg = await startedP;
+      if (msg.type === 'error') {
+        throw new Error(msg.reason || 'coin-flip-choose-failed');
+      }
+    } catch (err) {
       if (typeof onError === 'function') onError(err);
       throw err;
     }

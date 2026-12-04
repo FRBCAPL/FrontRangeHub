@@ -647,7 +647,17 @@
   justify-content: center;
   gap: 2px;
   padding: 4px 10px;
-  min-width: 88px;
+  min-width: 96px;
+}
+
+.sessionGameType {
+  color: #ffd700;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .sessionLabel {
@@ -1549,6 +1559,10 @@
 
   .sessionGames {
     font-size: 1rem;
+  }
+
+  .sessionGameType {
+    font-size: 0.78rem;
   }
 
   .sessionLabel {

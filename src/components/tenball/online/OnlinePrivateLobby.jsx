@@ -58,8 +58,13 @@ export default function OnlinePrivateLobby({ onBack }) {
           };
           if (msg.type === 'room.joined' || msg.type === 'room.state') {
             if (msg.room) {
+              // setActiveRoomId only when id changes — same id must not re-subscribe
+              // (that looped room.joined and flashed seat names).
+              if (roomIdRef.current !== msg.room.roomId) {
+                roomIdRef.current = msg.room.roomId;
+                clientRef.current?.setActiveRoomId?.(msg.room.roomId);
+              }
               setRoom(msg.room);
-              roomIdRef.current = msg.room.roomId;
             }
             if (msg.seat != null) setSeat(msg.seat);
             // Rematch → coin flip: drop finished-table snapshot so lobby leaves "playing".
@@ -112,6 +117,7 @@ export default function OnlinePrivateLobby({ onBack }) {
         await client.connectWs();
         if (cancelled) return;
         if (roomIdRef.current) {
+          client.setActiveRoomId?.(roomIdRef.current);
           client.send({ type: 'room.subscribe', roomId: roomIdRef.current });
         }
       } catch (err) {
@@ -130,6 +136,9 @@ export default function OnlinePrivateLobby({ onBack }) {
   const ensureWs = async () => {
     const client = clientRef.current;
     if (!client) throw new Error('client-missing');
+    if (roomIdRef.current) {
+      client.setActiveRoomId?.(roomIdRef.current);
+    }
     if (!client.isConnected()) {
       await client.connectWs();
       if (roomIdRef.current) {
@@ -150,6 +159,7 @@ export default function OnlinePrivateLobby({ onBack }) {
         displayName: displayName || identity.displayName
       });
       roomIdRef.current = created.room.roomId;
+      client.setActiveRoomId?.(created.room.roomId);
       setRoom(created.room);
       setSeat(1);
       client.send({ type: 'room.subscribe', roomId: created.room.roomId });
@@ -170,6 +180,7 @@ export default function OnlinePrivateLobby({ onBack }) {
         displayName: displayName || identity.displayName
       });
       roomIdRef.current = joined.room.roomId;
+      client.setActiveRoomId?.(joined.room.roomId);
       setRoom(joined.room);
       setSeat(joined.seat);
       client.send({ type: 'room.subscribe', roomId: joined.room.roomId });

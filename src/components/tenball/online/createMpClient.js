@@ -1,8 +1,14 @@
 /**
  * Thin HTTP + WebSocket client for play-pool-mp (Stage E lobby / sync).
  * Does not host GameSession — server is authority.
+ *
+ * Auto-reconnects after unexpected closes and re-subscribes once to the active
+ * room. Must NOT re-subscribe on every room.joined (that caused an infinite
+ * subscribe loop / flashing seat names).
  */
 import { getPlayPoolMpHttpUrl, getPlayPoolMpWsUrl } from './mpConfig.js';
+
+const MAX_RECONNECT_ATTEMPTS = 12;
 
 export function createMpClient({ token, displayName, onMessage, onStatus } = {}) {
   const httpBase = getPlayPoolMpHttpUrl();
@@ -12,6 +18,12 @@ export function createMpClient({ token, displayName, onMessage, onStatus } = {})
 
   let ws = null;
   let closed = false;
+  let activeRoomId = null;
+  let reconnectAttempt = 0;
+  let reconnectTimer = null;
+  let connecting = null;
+  /** When true, the next socket onclose should not schedule another reconnect. */
+  let suppressReconnect = false;
   const listeners = new Set();
   if (typeof onMessage === 'function') listeners.add(onMessage);
 
@@ -27,6 +39,31 @@ export function createMpClient({ token, displayName, onMessage, onStatus } = {})
         /* ignore listener errors */
       }
     }
+  }
+
+  function clearReconnectTimer() {
+    if (reconnectTimer != null) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+  }
+
+  function scheduleReconnect() {
+    if (closed || reconnectTimer != null || connecting) return;
+    if (ws && ws.readyState === WebSocket.OPEN) return;
+    if (reconnectAttempt >= MAX_RECONNECT_ATTEMPTS) {
+      emitStatus('ws-reconnect-gave-up', { attempts: reconnectAttempt });
+      return;
+    }
+    const delay = Math.min(15000, 800 + reconnectAttempt * 1200);
+    reconnectAttempt += 1;
+    emitStatus('ws-reconnecting', { attempt: reconnectAttempt, delay });
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      connectWs().catch(() => {
+        /* onclose / timeout will schedule the next attempt */
+      });
+    }, delay);
   }
 
   async function http(method, path, body) {
@@ -48,27 +85,70 @@ export function createMpClient({ token, displayName, onMessage, onStatus } = {})
     return json;
   }
 
+  function resubscribeActiveRoom() {
+    if (!activeRoomId || !ws || ws.readyState !== WebSocket.OPEN) return;
+    try {
+      ws.send(JSON.stringify({ type: 'room.subscribe', roomId: activeRoomId }));
+    } catch {
+      /* next reconnect will retry */
+    }
+  }
+
   function connectWs() {
     if (closed) return Promise.reject(new Error('client-closed'));
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      return Promise.resolve(ws);
+    }
+    if (connecting) return connecting;
+
     const url = getPlayPoolMpWsUrl(token);
-    return new Promise((resolve, reject) => {
+    connecting = new Promise((resolve, reject) => {
       const socket = new WebSocket(url);
+      let settled = false;
+
+      const fail = (err) => {
+        if (settled) return;
+        settled = true;
+        connecting = null;
+        clearTimeout(timer);
+        suppressReconnect = true;
+        try { socket.close(); } catch { /* ignore */ }
+        reject(err instanceof Error ? err : new Error(String(err || 'ws-failed')));
+        // Allow onclose to run, then arm a single reconnect.
+        setTimeout(() => {
+          suppressReconnect = false;
+          if (!closed) scheduleReconnect();
+        }, 0);
+      };
+
       const timer = setTimeout(() => {
-        socket.close();
-        reject(new Error('ws-hello-timeout'));
+        fail(new Error('ws-hello-timeout'));
       }, 10000);
+
       socket.onopen = () => {
         emitStatus('ws-open');
       };
+
       socket.onerror = () => {
-        clearTimeout(timer);
         emitStatus('ws-error');
-        reject(new Error('ws-error'));
       };
+
       socket.onclose = () => {
-        emitStatus('ws-closed');
+        clearTimeout(timer);
         if (ws === socket) ws = null;
+        emitStatus('ws-closed');
+        if (!settled) {
+          settled = true;
+          connecting = null;
+          reject(new Error('ws-closed-before-hello'));
+        }
+        // Only auto-reconnect unexpected drops of a live (or failed) socket —
+        // not when fail() already scheduled one.
+        if (!closed && !suppressReconnect) {
+          scheduleReconnect();
+        }
       };
+
       socket.onmessage = (ev) => {
         let msg;
         try {
@@ -77,14 +157,23 @@ export function createMpClient({ token, displayName, onMessage, onStatus } = {})
           return;
         }
         emitMessage(msg);
-        if (msg.type === 'hello') {
+        if (msg.type === 'hello' && !settled) {
+          settled = true;
           clearTimeout(timer);
+          clearReconnectTimer();
+          reconnectAttempt = 0;
+          suppressReconnect = false;
           ws = socket;
+          connecting = null;
           emitStatus('ws-ready', msg);
+          // One resubscribe after a fresh hello — not on every room.joined.
+          resubscribeActiveRoom();
           resolve(socket);
         }
       };
     });
+
+    return connecting;
   }
 
   function send(msg) {
@@ -94,19 +183,90 @@ export function createMpClient({ token, displayName, onMessage, onStatus } = {})
     ws.send(JSON.stringify(msg));
   }
 
+  function waitForRoomJoined(roomId, ms = 2500) {
+    return new Promise((resolve) => {
+      if (!roomId) {
+        resolve(false);
+        return;
+      }
+      const timer = setTimeout(() => {
+        off();
+        resolve(false);
+      }, ms);
+      const off = subscribe((m) => {
+        if (m.type === 'room.joined' && m.room?.roomId === roomId) {
+          clearTimeout(timer);
+          off();
+          resolve(true);
+        }
+      });
+    });
+  }
+
+  /**
+   * Ensure socket is up (reconnect if needed), wait for room channel if needed, then send.
+   * Prefer this for coin-flip / commands after a drop.
+   */
+  async function sendReliable(msg) {
+    if (closed) throw new Error('client-closed');
+    const wasDown = !ws || ws.readyState !== WebSocket.OPEN;
+    if (wasDown) {
+      await connectWs();
+      if (activeRoomId) {
+        // hello already triggered resubscribe — wait so coin_flip isn't "not-in-room".
+        await waitForRoomJoined(activeRoomId);
+      }
+    }
+    send(msg);
+  }
+
   function subscribe(fn) {
     listeners.add(fn);
     return () => listeners.delete(fn);
   }
 
+  /**
+   * Remember which room to rejoin after reconnect.
+   * Does NOT subscribe when the id is unchanged (avoids room.joined loops).
+   */
+  function setActiveRoomId(roomId) {
+    const next = roomId ? String(roomId) : null;
+    if (next === activeRoomId) return;
+    activeRoomId = next;
+    if (activeRoomId && ws && ws.readyState === WebSocket.OPEN) {
+      resubscribeActiveRoom();
+    }
+  }
+
   function close() {
     closed = true;
+    suppressReconnect = true;
+    clearReconnectTimer();
+    connecting = null;
+    activeRoomId = null;
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', onClientVisibility);
+    }
     try {
       ws?.close();
     } catch {
       /* ignore */
     }
     ws = null;
+  }
+
+  // Un-minimize: reconnect immediately instead of waiting on backoff.
+  const onClientVisibility = () => {
+    if (closed || (typeof document !== 'undefined' && document.hidden)) return;
+    if (ws && ws.readyState === WebSocket.OPEN) return;
+    clearReconnectTimer();
+    reconnectAttempt = Math.min(reconnectAttempt, 1);
+    connectWs().catch(() => {
+      scheduleReconnect();
+    });
+  };
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onClientVisibility);
   }
 
   return {
@@ -124,7 +284,10 @@ export function createMpClient({ token, displayName, onMessage, onStatus } = {})
     readyHttp: (roomId, ready = true) => http('POST', `/rooms/${encodeURIComponent(roomId)}/ready`, { ready }),
     connectWs,
     send,
+    sendReliable,
     subscribe,
+    setActiveRoomId,
+    getActiveRoomId: () => activeRoomId,
     close,
     isConnected: () => Boolean(ws && ws.readyState === WebSocket.OPEN)
   };

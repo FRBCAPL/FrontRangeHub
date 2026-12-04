@@ -7,7 +7,7 @@ export const NINE_BREAK_OPENING_TIP = 'Break from the kitchen. Hit the 1-ball fi
 
 export const EIGHT_BREAK_OPENING_TIP = 'Break from the kitchen. Hit the rack, then either pocket a ball or send four object balls to a rail. After a legal break the table is open — no push-out in 8-Ball.';
 
-export const ONE_POCKET_BREAK_OPENING_TIP = 'Choose your foot-corner pocket, then break from the kitchen. Pocket in your hole or send a ball (or the cue) to a rail after contact.';
+export const ONE_POCKET_BREAK_OPENING_TIP = 'The flip winner picks a foot-corner pocket; the other seat takes the opposite. Then break from the kitchen. Score in your pocket, or send a ball (or the cue) to a rail after contact.';
 
 export const TUTORIAL_STEPS = [
   {

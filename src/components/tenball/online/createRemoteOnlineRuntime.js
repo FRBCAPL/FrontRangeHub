@@ -94,13 +94,15 @@ function snapshotForHost(leanSnap, leanTable) {
     pushOutAvailable: Boolean(leanSnap?.pushOutAvailable),
     scores: leanSnap?.scores || null,
     consecutiveFouls: leanSnap?.consecutiveFouls || null,
+    onePocket: leanSnap?.onePocket || null,
     rules: {
       shooter: leanSnap?.shooter ?? 1,
       phase: leanSnap?.phase || 'break',
       ballInHand: leanSnap?.ballInHand || null,
       pushOut: { available: Boolean(leanSnap?.pushOutAvailable) },
       scores: leanSnap?.scores || null,
-      consecutiveFouls: leanSnap?.consecutiveFouls || null
+      consecutiveFouls: leanSnap?.consecutiveFouls || null,
+      onePocket: leanSnap?.onePocket || null
     },
     table,
     lastResolvedStrike: leanSnap?.lastResolvedStrike || null
@@ -387,7 +389,8 @@ export function createRemoteOnlineRuntime({
           match: snap.match,
           pushOutAvailable: deferUi ? false : Boolean(snap.pushOutAvailable),
           scores: snap.scores || null,
-          consecutiveFouls: snap.consecutiveFouls || snap.rules?.consecutiveFouls || null
+          consecutiveFouls: snap.consecutiveFouls || snap.rules?.consecutiveFouls || null,
+          onePocket: snap.onePocket || snap.rules?.onePocket || null
         });
       } catch {
         /* isolate */
@@ -435,24 +438,94 @@ export function createRemoteOnlineRuntime({
   }
 
   function waitCommandResult(commandId) {
+    // Pause the deadline while the tab is hidden — Chrome freezes timers / WS in
+    // background, which was causing command-timeout right after un-minimize.
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
+      const BUDGET_MS = 25000;
+      const WAKE_GRACE_MS = 8000;
+      let remaining = BUDGET_MS;
+      let sliceStart = Date.now();
+      let timer = null;
+      let done = false;
+
+      const cleanup = () => {
+        if (timer != null) clearTimeout(timer);
+        timer = null;
+        if (typeof document !== 'undefined') {
+          document.removeEventListener('visibilitychange', onVisibility);
+        }
+      };
+
+      const finish = (fn, arg) => {
+        if (done) return;
+        done = true;
+        cleanup();
         pendingCommands.delete(commandId);
-        reject(new Error('command-timeout'));
-      }, 20000);
-      pendingCommands.set(commandId, (msg) => {
-        clearTimeout(timer);
-        pendingCommands.delete(commandId);
-        resolve(msg);
-      });
+        fn(arg);
+      };
+
+      const arm = () => {
+        if (done) return;
+        if (typeof document !== 'undefined' && document.hidden) return;
+        if (timer != null) clearTimeout(timer);
+        sliceStart = Date.now();
+        const wait = Math.max(remaining, 0);
+        timer = setTimeout(() => {
+          finish(reject, new Error('command-timeout'));
+        }, wait);
+      };
+
+      const onVisibility = () => {
+        if (typeof document === 'undefined') return;
+        if (document.hidden) {
+          remaining -= Date.now() - sliceStart;
+          if (timer != null) clearTimeout(timer);
+          timer = null;
+          return;
+        }
+        // Fresh budget slice after wake so a shot right after un-minimize can finish.
+        remaining = Math.max(remaining, WAKE_GRACE_MS);
+        arm();
+      };
+
+      pendingCommands.set(commandId, (msg) => finish(resolve, msg));
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', onVisibility);
+      }
+      arm();
     });
+  }
+
+  function rejectAllPendingCommands(reason) {
+    const errMsg = reason || 'connection-reset';
+    for (const [id, fn] of [...pendingCommands.entries()]) {
+      pendingCommands.delete(id);
+      try {
+        // Resolvers expect a command.result-shaped object; reject via thrown path
+        // by calling with ok:false so commitAndBeginShot unlocks the host.
+        fn({
+          ok: false,
+          reason: errMsg,
+          errors: [errMsg],
+          commandId: id
+        });
+      } catch {
+        /* isolate */
+      }
+    }
+  }
+
+  async function ensureCommandChannel() {
+    if (client.isConnected?.()) return false;
+    await client.connectWs();
+    // Re-subscribe completes on hello; wait briefly for room.joined.
+    await new Promise((r) => setTimeout(r, 120));
+    return true;
   }
 
   async function sendCommand(type, payload = {}) {
     assertLive();
-    if (!client.isConnected?.()) {
-      await client.connectWs();
-    }
+    await ensureCommandChannel();
     const commandId = nextCommandId(type.toLowerCase());
     const expectedStateVersion = Number(leanSnap?.stateVersion ?? 0);
     const envelope = {
@@ -462,10 +535,19 @@ export function createRemoteOnlineRuntime({
       payload: payload && typeof payload === 'object' ? payload : {}
     };
     const resultP = waitCommandResult(commandId);
-    client.send({ type: 'command', command: envelope });
+    try {
+      if (typeof client.sendReliable === 'function') {
+        await client.sendReliable({ type: 'command', command: envelope });
+      } else {
+        client.send({ type: 'command', command: envelope });
+      }
+    } catch (err) {
+      pendingCommands.delete(commandId);
+      throw err;
+    }
     const msg = await resultP;
-    // BEGIN_SHOT command.result is already the settled table (physics ran on server).
-    // Presentation must follow shot.began → local flight → shot.settled, not snap early.
+    // BEGIN_SHOT command.result arrives before server physics (shot.began only).
+    // Presentation: local flight from began → apply authority on shot.settled.
     if (!(type === 'BEGIN_SHOT' && msg.shotBegan)) {
       if (msg.snapshot) leanSnap = msg.snapshot;
       if (msg.table && !animating) applyLean(null, msg.table, { forceTable: true });
@@ -478,12 +560,13 @@ export function createRemoteOnlineRuntime({
         tableBefore: msg.shotBegan.tableBefore,
         snapshot: msg.shotBegan.snapshot
       });
-      if (msg.shotSettled || msg.snapshot) {
-        // Settle often arrives in the same result; buffer like shot.settled.
+      // Only authority post-physics settle — never treat pre-physics snapshot as settle
+      // (server now replies before runPhysicsUntilRest so long racks don't command-timeout).
+      if (msg.shotSettled) {
         pendingSettle = {
           shotId: msg.shotBegan.shotId,
-          snapshot: msg.snapshot || msg.shotSettled?.snapshot || null,
-          table: msg.table || msg.shotSettled?.table || null
+          snapshot: msg.shotSettled.snapshot || null,
+          table: msg.shotSettled.table || null
         };
       }
     }
@@ -576,10 +659,15 @@ export function createRemoteOnlineRuntime({
 
     const tableBefore = msg.tableBefore || leanTable;
     const strike = { ...(msg.strike || {}), shotId: msg.shotId || msg.strike?.shotId };
+    // Non-shooter often receives settle before/with began — slight catch-up closes the gap.
+    const shooterSeat = Number(leanSnap?.rules?.shooter ?? leanSnap?.shooter) === 2 ? 2 : 1;
+    const isSpectatorFlight = mySeat != null && shooterSeat !== mySeat;
+    const catchUp = isSpectatorFlight && Boolean(pendingSettle) ? 2 : 1;
 
     cancelFlight = playOnlineFlight({
       tableBefore,
       strike,
+      framesPerTick: catchUp,
       onFrame: (flight) => {
         if (!animating) return;
         const h = host();
@@ -706,6 +794,9 @@ export function createRemoteOnlineRuntime({
         || Boolean(pendingSettle);
       const isPostShot = POST_SHOT_PRESENTATION_EVENTS.has(evType);
       const decisionPayload = payload?.decision || leanSnap?.pendingDecision || null;
+      const choosePocketEvent = (
+        (decisionPayload?.kind || payload?.kind || '') === 'choose-pocket'
+      );
       // Illegal-pocket / push-out / etc. racing ahead of began (choose-pocket excluded).
       const decisionRacedAhead = evType === 'decision-required'
         && isPostShotDecision(decisionPayload)
@@ -718,14 +809,15 @@ export function createRemoteOnlineRuntime({
         || evType === 'match-complete'
         || decisionRacedAhead
       ) && !animating && !activeShotId;
-      const shouldDefer = (isPostShot && inFlight) || settleBeforeBegan;
+      // Rack-start choose-pocket must never wait on a stroke flight.
+      const shouldDefer = !choosePocketEvent && ((isPostShot && inFlight) || settleBeforeBegan);
       if (shouldDefer) {
         expectLocalFlight = true;
         if (settleBeforeBegan) armFlightExpectTimeout();
       }
       queuePresentationPlans(plans, { forceDefer: shouldDefer });
 
-      if (evType === 'decision-resolved' && !shouldDefer) {
+      if (evType === 'decision-resolved' && (!shouldDefer || choosePocketEvent)) {
         expectLocalFlight = false;
         clearSettleWaitTimer();
         // Drop any stale decision-card plans queued from the prior settle.
@@ -838,6 +930,22 @@ export function createRemoteOnlineRuntime({
 
   const unsub = client.subscribe(handleMessage);
 
+  // After a minimize / sleep, WS often drops. Wake → reconnect and drop stale waiters
+  // so Shoot is not stuck on command-timeout from a dead socket.
+  const onTabVisible = () => {
+    if (disposed) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (client.isConnected?.()) return;
+    // Unlock any in-flight command waiters; commitAndBeginShot will surface ok:false.
+    rejectAllPendingCommands('connection-reset');
+    ensureCommandChannel().catch(() => {
+      /* reconnect may still be in backoff */
+    });
+  };
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onTabVisible);
+  }
+
   // Seed presentation from room match payload.
   publishHostFromAuthority({ clearFlight: true });
 
@@ -919,11 +1027,13 @@ export function createRemoteOnlineRuntime({
               tableBefore: b.shotBegan.tableBefore,
               snapshot: b.shotBegan.snapshot
             });
-            if (b.table || b.snapshot) {
+            // Post-physics settle only (shot.settled broadcast or embedded shotSettled).
+            // Pre-physics snapshot on command.result must not become pendingSettle.
+            if (b.shotSettled) {
               pendingSettle = {
                 shotId: b.shotBegan.shotId,
-                snapshot: b.snapshot || null,
-                table: b.table || null
+                snapshot: b.shotSettled.snapshot || null,
+                table: b.shotSettled.table || null
               };
             }
           }
@@ -1057,6 +1167,9 @@ export function createRemoteOnlineRuntime({
     if (aimFlushTimer) {
       clearTimeout(aimFlushTimer);
       aimFlushTimer = null;
+    }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', onTabVisible);
     }
     try {
       unsub?.();
