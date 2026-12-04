@@ -24,7 +24,7 @@ export function writeMutedTipSeats(seats) {
   localStorage.setItem(TIP_MUTE_KEY, JSON.stringify([...seats]));
 }
 
-const TipManager = forwardRef(({ onTipShown, gameType }, ref) => {
+const TipManager = forwardRef(({ onTipShown, gameType, audienceSeat = null }, ref) => {
   const openingTip = {
     key: 'break-open',
     text: gameType === GAME_NINE
@@ -43,6 +43,8 @@ const TipManager = forwardRef(({ onTipShown, gameType }, ref) => {
   const [isTipVisible, setIsTipVisible] = useState(false);
   const [tipsAllowed, setTipsAllowed] = useState(true);
   const seen = useRef(new Set([openingTip.key]));
+  const audienceSeatRef = useRef(audienceSeat);
+  audienceSeatRef.current = audienceSeat;
 
   const enqueue = (tip) => {
     if (window.__tenballTipAllow === false) return;
@@ -76,12 +78,10 @@ const TipManager = forwardRef(({ onTipShown, gameType }, ref) => {
   }, []);
 
   useEffect(() => {
+    // Local mute: drop pending tips only. Never force-close a tip the player is reading
+    // (and never sync dismiss across online seats — each client has its own TipManager).
     if (!tipsAllowed) {
-      if (isTipVisible || queue.length > 0) {
-        setQueue([]);
-        setCurrentTip(null);
-        setIsTipVisible(false);
-      }
+      setQueue([]);
       return;
     }
     if (isTipVisible || queue.length === 0) return;
@@ -132,7 +132,10 @@ const TipManager = forwardRef(({ onTipShown, gameType }, ref) => {
         setCurrentTip(null);
       }}
       onStopTips={() => {
-        window.dispatchEvent(new CustomEvent('tableTipMute'));
+        const seat = Number(audienceSeatRef.current);
+        window.dispatchEvent(new CustomEvent('tableTipMute', {
+          detail: { seat: (seat === 1 || seat === 2) ? seat : undefined }
+        }));
       }}
     />
   );

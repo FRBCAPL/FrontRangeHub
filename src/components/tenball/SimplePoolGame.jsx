@@ -491,6 +491,15 @@ const SimplePoolGame = ({
   const flightPaintRef = useRef(null);
   /** Sync hide for aim/ghost — React isAnimating lags the first flight frames. */
   const strokeActiveRef = useRef(false);
+  /** Survives clearFlightRender so missed-call chrome still clears after settle. */
+  const callClearPendingRef = useRef(false);
+  /** Turn / handoff splash held until local balls stop (online settle-before-began). */
+  const pendingTurnSplashRef = useRef(null);
+  const flushPendingTurnSplashRef = useRef(() => {});
+  /** Decision card held while local flight is still painting. */
+  const pendingDecisionWhileMovingRef = useRef(null);
+  /** Online: unlock if shot.began / reject never arrives after commitAndBeginShot. */
+  const onlineShotWatchdogRef = useRef(null);
   const gameStateRef = useRef(null);
   const drawRef = useRef(null);
   const getSessionPresentationHost = useCallback(
@@ -551,6 +560,8 @@ const SimplePoolGame = ({
   const [showAimLine, setShowAimLine] = useState(true);
   const [highlightedPocket, setHighlightedPocket] = useState(null); // Pocket being aimed at
   const [aimLocked, setAimLocked] = useState(false); // Lock aim when ready to shoot
+  /** Angle frozen at Lock Aim / meter open — shoot must use this, not a retargeted line. */
+  const lockedShotAimRef = useRef(null);
   const [lastAimAngle, setLastAimAngle] = useState(0); // For smoothing aim changes
   // Human strike timing meter (−1…1 offset captured on commit).
   const [powerMeterOpen, setPowerMeterOpen] = useState(false);
@@ -660,7 +671,11 @@ const SimplePoolGame = ({
     return (playerNamesRef.current[id] || '').trim() || `Player ${id}`;
   };
   const otherName = (id) => nameFor(id === 1 ? 2 : 1);
-  const tipSeat = (vsComputer && gameState.currentPlayer === 2) ? 1 : gameState.currentPlayer;
+  // Online: tips/mute belong to THIS client's seat — never the current shooter.
+  // Using currentPlayer made one seat's tip dismiss / mute wipe the other's tips.
+  const tipSeat = onlineRemoteActive && myOnlineSeat != null
+    ? myOnlineSeat
+    : ((vsComputer && gameState.currentPlayer === 2) ? 1 : gameState.currentPlayer);
   window.__tenballTipSeat = tipSeat;
   window.__tenballTipAllow = !mutedTipSeats.has(tipSeat);
 
@@ -720,7 +735,23 @@ const SimplePoolGame = ({
     };
   }, [sessionMode, sessionRuntimeRef]);
 
+  const ballsMovingOnClient = useCallback(
+    () => Boolean(
+      gameStateRef.current?.isAnimating
+      || strokeActiveRef.current
+      || callClearPendingRef.current
+      || flightPaintRef.current
+    ),
+    []
+  );
+
   const showSplash = useCallback((text, tone, next) => {
+    // Never show handoff / turn chrome while this client is still painting a stroke.
+    if (tone === 'turn' && ballsMovingOnClient()) {
+      pendingTurnSplashRef.current = { text, tone, next: next || null };
+      return;
+    }
+    if (tone === 'turn') pendingTurnSplashRef.current = null;
     const splashMs = (stepTone) => splashDuration(stepTone);
     splashOpenRef.current = true;
     setTurnSplash({ text, tone });
@@ -737,16 +768,46 @@ const SimplePoolGame = ({
       };
       advance(next);
     }, splashMs(tone));
-  }, []);
+  }, [ballsMovingOnClient]);
+
+  const flushPendingTurnSplash = useCallback(() => {
+    const pending = pendingTurnSplashRef.current;
+    if (!pending) return;
+    if (ballsMovingOnClient()) return;
+    pendingTurnSplashRef.current = null;
+    showSplash(pending.text, pending.tone || 'turn', pending.next || undefined);
+  }, [ballsMovingOnClient, showSplash]);
 
   useEffect(() => {
     if (suppressTurnSplash.current) {
       suppressTurnSplash.current = false;
+      // Keep pendingTurnSplashRef — presentation plans may have queued the handoff.
+      return undefined;
+    }
+    // Online spectators often get shooter/phase before local flight ends (settle-before-began).
+    // Never announce the turn while balls are still moving on this client.
+    if (ballsMovingOnClient()) {
+      pendingTurnSplashRef.current = {
+        text: `${nameFor(gameState.currentPlayer)}'s turn`,
+        tone: 'turn',
+        next: null
+      };
       return undefined;
     }
     showSplash(`${nameFor(gameState.currentPlayer)}'s turn`, 'turn');
     return undefined;
-  }, [gameState.currentPlayer, turnCue, showSplash]);
+  }, [gameState.currentPlayer, turnCue, showSplash, gameState.isAnimating, ballsMovingOnClient]);
+
+  flushPendingTurnSplashRef.current = flushPendingTurnSplash;
+
+  // When local flight ends, release any turn splash that arrived early.
+  useEffect(() => {
+    if (gameState.isAnimating) return undefined;
+    const id = requestAnimationFrame(() => {
+      flushPendingTurnSplashRef.current?.();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [gameState.isAnimating]);
   const [computerArmed, setComputerArmed] = useState(false);
   const computerBusy = useRef(false);
   /** True after AI onAiTelegraph — hide stale human aim during computer think/splash. */
@@ -878,6 +939,7 @@ const SimplePoolGame = ({
   const [shotProcessed, setShotProcessed] = useState(false); // Prevent processing the same shot multiple times
   const [shotPlayer, setShotPlayer] = useState(null); // Track which player took the current shot
   const shotCallRef = useRef({ ball: null, pocket: null });
+  const resetCallAfterStrokeRef = useRef(() => {});
   const [objectBallsHitCushions, setObjectBallsHitCushions] = useState(0); // Distinct object balls that reached a cushion on the break
   const breakCushionBallsRef = useRef(new Set());
   const cueRailBeforeContactRef = useRef(false);
@@ -975,7 +1037,39 @@ const SimplePoolGame = ({
     }));
   }, []);
 
+  const clearOnlineShotWatchdog = useCallback(() => {
+    if (onlineShotWatchdogRef.current != null) {
+      clearTimeout(onlineShotWatchdogRef.current);
+      onlineShotWatchdogRef.current = null;
+    }
+  }, []);
+
+  const unlockStuckOnlineShot = useCallback((reason) => {
+    clearOnlineShotWatchdog();
+    strokeActiveRef.current = false;
+    const msg = reason
+      || 'Shot did not start — try Lock Aim and Shoot again.';
+    setStrokeHint(msg);
+    setShowAimLine(true);
+    setGameState((prev) => (prev.isAnimating ? { ...prev, isAnimating: false } : prev));
+    offerTableTip('shot-watchdog', msg, { repeat: true });
+  }, [clearOnlineShotWatchdog, offerTableTip]);
+
+  const armOnlineShotWatchdog = useCallback(() => {
+    clearOnlineShotWatchdog();
+    onlineShotWatchdogRef.current = setTimeout(() => {
+      onlineShotWatchdogRef.current = null;
+      // Only unlock if we never entered local flight presentation.
+      if (strokeActiveRef.current && !gameStateRef.current?.isAnimating) {
+        unlockStuckOnlineShot(
+          'Shot timed out waiting for the server. Check the online connection, then Lock Aim and Shoot again.'
+        );
+      }
+    }, 7000);
+  }, [clearOnlineShotWatchdog, unlockStuckOnlineShot]);
+
   remoteRejectRef.current = (result) => {
+    clearOnlineShotWatchdog();
     const reason = result?.errors?.join?.(', ') || result?.reason || 'unknown';
     const isDecision = String(reason).includes('decision')
       || String(reason).includes('lifecycle-awaiting')
@@ -1023,6 +1117,8 @@ const SimplePoolGame = ({
     onFlightRender: (proj) => {
       if (!sessionMode || !proj) return false;
       strokeActiveRef.current = true;
+      // Both seats: mark call chrome to drop when balls stop (missed call highlight).
+      callClearPendingRef.current = true;
       const prevCue = gameStateRef.current?.cueBall || {};
       flightPaintRef.current = {
         cueBall: proj.cueBall
@@ -1065,6 +1161,14 @@ const SimplePoolGame = ({
       if (typeof preview.englishDirection === 'number' && Number.isFinite(preview.englishDirection)) {
         setEnglishDirection(preview.englishDirection);
       }
+      // Mirror call chrome so both seats agree on ball + pocket.
+      if ('calledBall' in preview) {
+        setCalledBall(preview.calledBall == null ? null : Number(preview.calledBall));
+      }
+      if ('calledPocket' in preview) {
+        setCalledPocket(preview.calledPocket ?? null);
+      }
+      if (preview.callCleared != null) setCallCleared(Boolean(preview.callCleared));
       if (preview.showAimLine !== false) setShowAimLine(true);
       drawRef.current?.();
     },
@@ -1078,6 +1182,19 @@ const SimplePoolGame = ({
       }
     },
     onDecision: (decision) => {
+      // Never open illegal-pocket / push-out cards while this client is still painting a stroke
+      // (authority settles early — resolving mid-flight caused place-cue finite-x-y errors).
+      const moving = Boolean(
+        gameStateRef.current?.isAnimating
+        || strokeActiveRef.current
+        || callClearPendingRef.current
+        || flightPaintRef.current
+      );
+      if (decision && moving) {
+        pendingDecisionWhileMovingRef.current = decision;
+        return;
+      }
+      pendingDecisionWhileMovingRef.current = null;
       const flags = mapPendingDecisionToHostFlags(decision);
       setShowPushOutDecision(flags.showPushOutDecision);
       setShowIllegalPocketOption(flags.showIllegalPocketOption);
@@ -1087,6 +1204,13 @@ const SimplePoolGame = ({
       if (flags.showPocketChoice) setShowPocketChoice(true);
       setShowOpeningBreakViolation(Boolean(flags.showOpeningBreakViolation) && isStraightPool);
       setShowDeliberateFoulChoice(Boolean(flags.showDeliberateFoulChoice) && isStraightPool);
+      if (flags.showIllegalPocketOption) {
+        const ids = decision?.payload?.balls || decision?.balls || [];
+        const idList = Array.isArray(ids) ? ids.map((id) => Number(id)).filter((n) => Number.isFinite(n)) : [];
+        setIllegallyPocketedBalls(idList.map((id) => ({ id })));
+      } else if (!decision) {
+        setIllegallyPocketedBalls([]);
+      }
       // Online: authority cleared the pending card — unlock stroke chrome.
       if (!decision || (!flags.showPushOutDecision
         && !flags.showIllegalPocketOption
@@ -1211,12 +1335,33 @@ const SimplePoolGame = ({
       setShowDeliberateFoulChoice(Boolean(flags.showDeliberateFoulChoice) && isStraightPool);
       const toSeat = Number(proj?.pendingDecision?.toPlayer);
       setPendingDecisionToPlayer(toSeat === 1 || toSeat === 2 ? toSeat : null);
+      if (flags.showIllegalPocketOption) {
+        const ids = proj?.pendingDecision?.payload?.balls || proj?.pendingDecision?.balls || [];
+        const idList = Array.isArray(ids) ? ids.map((id) => Number(id)).filter((n) => Number.isFinite(n)) : [];
+        setIllegallyPocketedBalls(idList.map((id) => ({ id })));
+      } else if (!proj?.pendingDecision) {
+        setIllegallyPocketedBalls([]);
+      }
       if (flags.showPocketChoice) setShowPocketChoice(true);
       else if (!proj?.pendingDecision) setShowPocketChoice(false);
       // After a shot settles, restore aim chrome (session shoot path skips legacy reset).
       if (proj?.lifecycle && proj.lifecycle !== 'shot_in_flight') {
         strokeActiveRef.current = false;
         setShowAimLine(true);
+        // clearFlightRender may already have cleared strokeActiveRef — use pending flag.
+        if (callClearPendingRef.current) resetCallAfterStrokeRef.current?.();
+        // Release any "X's turn" that arrived while balls were still moving.
+        flushPendingTurnSplashRef.current?.();
+        // Release illegal-pocket / push-out card held during flight.
+        const heldDecision = pendingDecisionWhileMovingRef.current;
+        if (heldDecision) {
+          pendingDecisionWhileMovingRef.current = null;
+          try {
+            sessionPresentationHostRef.current?.onDecision?.(heldDecision);
+          } catch {
+            /* isolate */
+          }
+        }
       }
       // 8-ball / One Pocket never offer push-out — ignore stray session flags.
       // Also clear the push-out chip when the post-break window closes (return/accept/consume).
@@ -1557,29 +1702,31 @@ const SimplePoolGame = ({
     setCalledBall(null);
     setCalledPocket(null);
     setCallCleared(true);
+    setHighlightedPocket(null);
   }, []);
+
+  /** After each stroke: drop the old call highlight so a miss cannot stick on the next turn. */
+  const resetCallAfterStroke = useCallback(() => {
+    callClearPendingRef.current = false;
+    if (!callShot && !(isEight && callEight)) return;
+    pocketLockRef.current = false;
+    ballLockRef.current = false;
+    holdEmptyCallRef.current = false;
+    setObviousCall(false);
+    setCalledBall(null);
+    setCalledPocket(null);
+    setCallCleared(false);
+    setHighlightedPocket(null);
+    shotCallRef.current = { ball: null, pocket: null };
+  }, [callShot, isEight, callEight]);
+  resetCallAfterStrokeRef.current = resetCallAfterStroke;
 
   const resumeCalledShot = useCallback(() => {
     holdEmptyCallRef.current = false;
     setCallCleared(false);
   }, []);
 
-  const handleTrackerBallClick = useCallback((id) => {
-    if (!callActive() || gameState.isAnimating || isBreak(gameState.gamePhase) || isPushOut) return;
-    if (isEight) {
-      if (isOnEight(gameState.balls, playerGroupsRef.current, gameState.currentPlayer)) {
-        if (id !== 8) return;
-      } else {
-        const legal = legalObjectBallIds(gameState.balls, playerGroupsRef.current, gameState.currentPlayer);
-        if (!legal.includes(id)) return;
-      }
-    }
-    const ball = gameState.balls.find((entry) => entry.id === id);
-    if (!ball?.visible || ball.pocketed) return;
-    ballLockRef.current = true;
-    resumeCalledShot();
-    setCalledBall(id);
-  }, [callActive, gameState.isAnimating, gameState.gamePhase, gameState.balls, isPushOut, isEight, gameState.currentPlayer, resumeCalledShot]);
+  const isTenBallCall = Boolean(callShot && !isEight && !isStraightPool);
 
   /** Peek 8-ball call from current aim refs (sync — safe to use inside shoot). */
   const peekEightCallFromAim = useCallback(() => {
@@ -1733,16 +1880,103 @@ const SimplePoolGame = ({
     return lowest;
   }, [gameState.balls]);
 
+  /** 10-Ball: legal object is always the lowest — keep calledBall filled unless cleared/locked otherwise. */
+  const ensureTenBallCalledBall = useCallback(() => {
+    if (!isTenBallCall || callCleared || holdEmptyCallRef.current) return null;
+    if (ballLockRef.current && calledBall != null) return calledBall;
+    const lowest = getLowestNumberedBall();
+    if (!lowest) return null;
+    if (calledBall !== lowest.id) setCalledBall(lowest.id);
+    return lowest.id;
+  }, [isTenBallCall, callCleared, calledBall, getLowestNumberedBall]);
+
+  /**
+   * 10-Ball Lock Aim / meter: fill lowest + obvious/aimed pocket so Shoot is not stuck on Call shot.
+   * Banks/kicks: player still clicks the pocket; this only fills what aim already implies.
+   */
+  const confirmTenBallCallFromAim = useCallback(() => {
+    if (!isTenBallCall) return null;
+    if (gameState.isAnimating || !isPlay(gameState.gamePhase) || isPushOut) return null;
+    if (callCleared || holdEmptyCallRef.current) return null;
+    const ballId = ensureTenBallCalledBall();
+    if (ballId == null) return null;
+    if (pocketLockRef.current && calledPocket) {
+      return { ball: ballId, pocket: calledPocket, fromObvious: false };
+    }
+    const obvious = obviousAimRef.current;
+    const aimedPocket = aimedPocketRef.current;
+    let pocket = null;
+    let fromObvious = false;
+    if (obvious?.pocketId && Number(obvious.ballId) === Number(ballId)) {
+      pocket = obvious.pocketId;
+      fromObvious = true;
+    } else if (aimedPocket) {
+      pocket = aimedPocket;
+    }
+    if (pocket && calledPocket !== pocket) {
+      setCalledPocket(pocket);
+      setObviousCall(fromObvious);
+    }
+    return { ball: ballId, pocket: pocket || calledPocket || null, fromObvious };
+  }, [
+    isTenBallCall,
+    gameState.isAnimating,
+    gameState.gamePhase,
+    isPushOut,
+    callCleared,
+    ensureTenBallCalledBall,
+    calledPocket
+  ]);
+
+  const handleTrackerBallClick = useCallback((id) => {
+    if (!callActive() || gameState.isAnimating || isBreak(gameState.gamePhase) || isPushOut) return;
+    if (humanControlsBlocked) return;
+    if (isEight) {
+      if (isOnEight(gameState.balls, playerGroupsRef.current, gameState.currentPlayer)) {
+        if (id !== 8) return;
+      } else {
+        const legal = legalObjectBallIds(gameState.balls, playerGroupsRef.current, gameState.currentPlayer);
+        if (!legal.includes(id)) return;
+      }
+    } else if (isTenBallCall) {
+      const lowest = getLowestNumberedBall();
+      if (!lowest || id !== lowest.id) return;
+    }
+    const ball = gameState.balls.find((entry) => entry.id === id);
+    if (!ball?.visible || ball.pocketed) return;
+    ballLockRef.current = true;
+    resumeCalledShot();
+    setCalledBall(id);
+  }, [
+    callActive,
+    gameState.isAnimating,
+    gameState.gamePhase,
+    gameState.balls,
+    isPushOut,
+    isEight,
+    isTenBallCall,
+    gameState.currentPlayer,
+    humanControlsBlocked,
+    getLowestNumberedBall,
+    resumeCalledShot
+  ]);
+
   useEffect(() => {
     // 10-Ball only — not 8-Ball (groups) and not Straight Pool (any object ball is legal).
-    if (!callShot || isEight || isStraightPool || gameState.isAnimating || !isPlay(gameState.gamePhase) || isPushOut) return;
-    if (callCleared) return;
-    const lowest = getLowestNumberedBall();
-    if (!lowest) return;
-    const called = gameState.balls.find((ball) => ball.id === calledBall);
-    if (called && called.visible && !called.pocketed) return;
-    setCalledBall(lowest.id);
-  }, [callShot, isEight, isStraightPool, gameState.isAnimating, gameState.gamePhase, gameState.balls, isPushOut, calledBall, callCleared, getLowestNumberedBall]);
+    if (!isTenBallCall || gameState.isAnimating || !isPlay(gameState.gamePhase) || isPushOut) return;
+    if (callCleared || holdEmptyCallRef.current) return;
+    ensureTenBallCalledBall();
+  }, [
+    isTenBallCall,
+    gameState.isAnimating,
+    gameState.gamePhase,
+    gameState.balls,
+    isPushOut,
+    calledBall,
+    calledPocket,
+    callCleared,
+    ensureTenBallCalledBall
+  ]);
 
   // 8-ball: only force the 8 when on it. Other calls come from aim-lock / tracker.
   useEffect(() => {
@@ -1760,6 +1994,7 @@ const SimplePoolGame = ({
     }
     if (isEight) confirmEightCallFromAim();
     else if (isStraightPool) confirmStraightCallFromAim();
+    else if (isTenBallCall) confirmTenBallCallFromAim();
   }, [
     aimLocked,
     aimAngle,
@@ -1772,8 +2007,10 @@ const SimplePoolGame = ({
     playerGroups,
     isEight,
     isStraightPool,
+    isTenBallCall,
     confirmEightCallFromAim,
-    confirmStraightCallFromAim
+    confirmStraightCallFromAim,
+    confirmTenBallCallFromAim
   ]);
 
   // Phase 3E: foul / illegal-call / break settle owned by discipline rules.evaluateShot
@@ -1845,17 +2082,22 @@ const SimplePoolGame = ({
        const adapter = runtime?.humanForSeat?.(gameState.currentPlayer);
        if (adapter && typeof adapter.placeCue === 'function') {
          const cue = gameState.cueBall;
-         const kitchenHand = (
-           (isBreak(gameState.gamePhase) && !gameState.ballInHand)
-           || gameState.scratchOccurred
-         );
-         const result = adapter.placeCue(cue.x, cue.y, {
-           region: kitchenHand ? 'kitchen' : 'anywhere',
-           requireBallInHand: true
-         });
-         if (!result?.ok) {
+         if (!Number.isFinite(cue?.x) || !Number.isFinite(cue?.y)) {
            // eslint-disable-next-line no-console
-           console.warn('[play-pool][session-engine] cue placement rejected', result);
+           console.warn('[play-pool][session-engine] cue placement skipped — non-finite x/y', cue);
+         } else {
+           const kitchenHand = (
+             (isBreak(gameState.gamePhase) && !gameState.ballInHand)
+             || gameState.scratchOccurred
+           );
+           const result = adapter.placeCue(cue.x, cue.y, {
+             region: kitchenHand ? 'kitchen' : 'anywhere',
+             requireBallInHand: true
+           });
+           if (!result?.ok) {
+             // eslint-disable-next-line no-console
+             console.warn('[play-pool][session-engine] cue placement rejected', result);
+           }
          }
        }
      }
@@ -2308,6 +2550,11 @@ const SimplePoolGame = ({
       }
       if (ballLockRef.current && calledBall) shootBall = calledBall;
       if (pocketLockRef.current && calledPocket) shootPocket = calledPocket;
+    } else if (isTenBallCall && mustCall) {
+      const resolved = confirmTenBallCallFromAim();
+      if (shootBall == null) shootBall = resolved?.ball ?? ensureTenBallCalledBall();
+      if (shootPocket == null && resolved?.pocket) shootPocket = resolved.pocket;
+      if (pocketLockRef.current && calledPocket) shootPocket = calledPocket;
     }
     if (mustCall && (!shootBall || !shootPocket)) {
       // eslint-disable-next-line no-console
@@ -2349,11 +2596,19 @@ const SimplePoolGame = ({
           const kitchen = needsPlace
             ? (cue?.region === 'kitchen' || snap?.rules?.phase === 'break')
             : true;
-          adapter.placeCue(
-            gameState.cueBall?.x ?? cue?.x,
-            gameState.cueBall?.y ?? cue?.y,
-            { region: kitchen ? 'kitchen' : (cue?.region || 'anywhere') }
-          );
+          const placeX = Number(gameState.cueBall?.x ?? cue?.x);
+          const placeY = Number(gameState.cueBall?.y ?? cue?.y);
+          if (Number.isFinite(placeX) && Number.isFinite(placeY)) {
+            adapter.placeCue(placeX, placeY, {
+              region: kitchen ? 'kitchen' : (cue?.region || 'anywhere')
+            });
+          } else {
+            // eslint-disable-next-line no-console
+            console.warn('[play-pool][session-engine] skip PLACE_CUE — non-finite cue', {
+              placeX,
+              placeY
+            });
+          }
         }
         const shotCall = (shootBall != null && shootPocket)
           ? { ballId: shootBall, pocketId: shootPocket }
@@ -2364,7 +2619,7 @@ const SimplePoolGame = ({
         }
         const pushOutStroke = Boolean(isPushOut) && Boolean(pushOutAvailable) && Boolean(allowPushOut);
         const result = adapter.commitAndBeginShot({
-          angle: aimAngle,
+          angle: lockedShotAimRef.current ?? aimAngleRef.current ?? aimAngle,
           power,
           timingOffset: typeof timingOffset === 'number' ? timingOffset : 0,
           powerOffset: typeof powerOffset === 'number'
@@ -2420,19 +2675,22 @@ const SimplePoolGame = ({
       // Hide aim/ghost immediately (sync ref + state). Unlock turns the ghost white —
       // must not leave paintAimChrome on or a white ring stays at the contact spot.
       strokeActiveRef.current = true;
+      callClearPendingRef.current = true;
+      lockedShotAimRef.current = null;
       setAimLocked(false);
       setShowAimLine(false);
       setHighlightedPocket(null);
-      // Online: authority sets isAnimating on shot.began. Optimistic true here left Shoot
-      // dead (and looking enabled) when PLACE/SUBMIT/BEGIN hung or failed slowly.
+      // Online: authority sets isAnimating on shot.began. Keep a watchdog so a hung
+      // PLACE/SUBMIT/BEGIN cannot leave Shoot stuck on "Sending shot…".
       if (!onlineRemoteActive) {
         setGameState((prev) => ({ ...prev, isAnimating: true }));
       } else {
         setStrokeHint('Sending shot…');
+        armOnlineShotWatchdog();
       }
       return;
     }
-  }, [callShot, gameState.isAnimating, aimLocked, showPushOutOffer, gameState.cueBall, power, aimAngle, english, englishDirection, isPushOut, calledBall, calledPocket, gameState.gamePhase, pushOutAvailable, firstShotAfterBreak, vsComputer, humanControlsBlocked, gameState.currentPlayer, isEight, isStraightPool, confirmEightCallFromAim, peekEightCallFromAim, confirmStraightCallFromAim, peekStraightCallFromAim, settlementFault, sessionMode, sessionRuntimeRef, offerTableTip, clearFoulNotice, resetStrokeControls, onlineRemoteActive]);
+  }, [callShot, gameState.isAnimating, aimLocked, showPushOutOffer, gameState.cueBall, power, aimAngle, english, englishDirection, isPushOut, calledBall, calledPocket, gameState.gamePhase, pushOutAvailable, firstShotAfterBreak, vsComputer, humanControlsBlocked, gameState.currentPlayer, isEight, isStraightPool, isTenBallCall, confirmEightCallFromAim, peekEightCallFromAim, confirmStraightCallFromAim, peekStraightCallFromAim, confirmTenBallCallFromAim, ensureTenBallCalledBall, settlementFault, sessionMode, sessionRuntimeRef, offerTableTip, clearFoulNotice, resetStrokeControls, onlineRemoteActive, armOnlineShotWatchdog]);
 
   const decisionLock = useRef(false);
   const takeDecision = useCallback((action) => {
@@ -2569,11 +2827,14 @@ const SimplePoolGame = ({
   }, [tipSeat, mutedTipSeats]);
 
   useEffect(() => {
-    const onMute = () => {
-      const seat = window.__tenballTipSeat || 1;
+    const onMute = (event) => {
+      const fromDetail = Number(event?.detail?.seat);
+      const seat = (fromDetail === 1 || fromDetail === 2)
+        ? fromDetail
+        : (myOnlineSeatRef.current || window.__tenballTipSeat || 1);
       setMutedTipSeats((prev) => {
         const next = new Set(prev);
-        next.add(seat);
+        next.add(Number(seat) === 2 ? 2 : 1);
         writeMutedTipSeats(next);
         return next;
       });
@@ -2647,10 +2908,13 @@ const SimplePoolGame = ({
     }
 
     if (callActive() && clickedPocket) {
+      if (humanControlsBlocked) return;
       pocketLockRef.current = true;
       resumeCalledShot();
       setObviousCall(false);
       setCalledPocket(clickedPocket.id);
+      // 10-Ball: calling a pocket always includes the lowest ball.
+      if (isTenBallCall) ensureTenBallCalledBall();
       return;
     }
 
@@ -2664,10 +2928,30 @@ const SimplePoolGame = ({
       if (next) {
         holdEmptyCallRef.current = false;
         setCallCleared(false);
+        lockedShotAimRef.current = aimAngleRef.current;
+      } else {
+        lockedShotAimRef.current = null;
       }
       return next;
     });
-  }, [callActive, vsComputer, gameState.currentPlayer, gameState.isAnimating, meterOpen, gameState.ballInHand, gameState.gamePhase, gameState.cueBall, isClickOnCueBall, startDraggingCueBall, isPushOut, pocketPositions, resumeCalledShot]);
+  }, [
+    callActive,
+    vsComputer,
+    gameState.currentPlayer,
+    gameState.isAnimating,
+    meterOpen,
+    gameState.ballInHand,
+    gameState.gamePhase,
+    gameState.cueBall,
+    isClickOnCueBall,
+    startDraggingCueBall,
+    isPushOut,
+    pocketPositions,
+    resumeCalledShot,
+    humanControlsBlocked,
+    isTenBallCall,
+    ensureTenBallCalledBall
+  ]);
 
   const handlePointerUp = useCallback((e) => {
     const touch = touchAimRef.current;
@@ -2686,16 +2970,22 @@ const SimplePoolGame = ({
         setAimAngle(settled);
         setLastAimAngle(settled);
       } else if (callActive() && touch.pocketId) {
-        pocketLockRef.current = true;
-        resumeCalledShot();
-        setObviousCall(false);
-        setCalledPocket(touch.pocketId);
+        if (!humanControlsBlocked) {
+          pocketLockRef.current = true;
+          resumeCalledShot();
+          setObviousCall(false);
+          setCalledPocket(touch.pocketId);
+          if (isTenBallCall) ensureTenBallCalledBall();
+        }
       } else {
         setAimLocked((locked) => {
           const next = !locked;
           if (next) {
             holdEmptyCallRef.current = false;
             setCallCleared(false);
+            lockedShotAimRef.current = aimAngleRef.current;
+          } else {
+            lockedShotAimRef.current = null;
           }
           return next;
         });
@@ -2703,7 +2993,15 @@ const SimplePoolGame = ({
     }
     draggingCueStick.current = false;
     if (isDraggingCueBall) stopDraggingCueBall();
-  }, [callActive, isDraggingCueBall, stopDraggingCueBall, resumeCalledShot]);
+  }, [
+    callActive,
+    isDraggingCueBall,
+    stopDraggingCueBall,
+    resumeCalledShot,
+    humanControlsBlocked,
+    isTenBallCall,
+    ensureTenBallCalledBall
+  ]);
   
   const handlePointerMove = useCallback((e) => {
     if (humanControlsBlocked) return;
@@ -2773,6 +3071,7 @@ const SimplePoolGame = ({
     const degrees = (fine ? 0.012 : 0.03) * notches;
     const next = aimAngleRef.current + (degrees * Math.PI) / 180;
     aimAngleRef.current = next;
+    lockedShotAimRef.current = next;
     setAimAngle(next);
     setLastAimAngle(next);
   }, [gameState.isAnimating, aimLocked]);
@@ -2791,6 +3090,7 @@ const SimplePoolGame = ({
     const apply = () => {
       const next = wrapAimDelta(aimAngleRef.current + step);
       aimAngleRef.current = next;
+      lockedShotAimRef.current = next;
       setAimAngle(next);
       setLastAimAngle(next);
     };
@@ -2849,7 +3149,7 @@ const SimplePoolGame = ({
   const rackCueRef = useRef(null);
 
   // Point the cue at the lowest ball after a shot, a cue-ball placement, or a new rack.
-  // Leave the aim alone once the player has moved it.
+  // Leave the aim alone once the player has moved it — and never while Lock Aim / meters own the shot.
   useEffect(() => {
     const shotJustEnded = wasAnimatingRef.current && !gameState.isAnimating;
     const placeJustEnded = wasDraggingCueRef.current && !isDraggingCueBall;
@@ -2861,14 +3161,21 @@ const SimplePoolGame = ({
     // After any stroke settles, start the next at 30% / no spin (AI telegraph overwrites if needed).
     if (shotJustEnded) {
       resetStrokeControls();
+      // Session/online shoot path used to leave the prior call ball/pocket glowing
+      // after a miss — clear it for both seats when local flight ends.
+      resetCallAfterStroke();
     }
 
     if (gameState.isAnimating || isDraggingCueBall) return;
+    // Locked aim / open meters: the stroke angle is committed — do not retarget.
+    if (aimLocked || meterOpen) return;
     if (humanControlsBlocked) return;
     if (!gameState.cueBall.visible) return;
     if (!gameState.balls.some((ball) => ball.visible && !ball.pocketed)) return;
 
     const untouched = autoAimRef.current == null || aimAngleRef.current === autoAimRef.current;
+    // Cue drag must not wipe a manual aim (common on the break: aim, then nudge the cue).
+    if (placeJustEnded && !untouched) return;
     if (!shotJustEnded && !placeJustEnded && !rackChanged && !untouched) return;
 
     const angle = getDefaultAimAngle();
@@ -2885,8 +3192,11 @@ const SimplePoolGame = ({
     gameState.balls,
     vsComputer,
     turnCue,
+    aimLocked,
+    meterOpen,
     getDefaultAimAngle,
-    resetStrokeControls
+    resetStrokeControls,
+    resetCallAfterStroke
   ]);
   
   // Legacy rack seed + host rAF physics loop removed (4F.5 step 2).
@@ -2937,7 +3247,10 @@ const SimplePoolGame = ({
       power,
       english,
       englishDirection,
-      showAimLine
+      showAimLine,
+      calledBall,
+      calledPocket,
+      callCleared
     });
   }, [
     onlineRemoteActive,
@@ -2949,6 +3262,9 @@ const SimplePoolGame = ({
     english,
     englishDirection,
     showAimLine,
+    calledBall,
+    calledPocket,
+    callCleared,
     sessionRuntimeRef
   ]);
   
@@ -3591,7 +3907,8 @@ const SimplePoolGame = ({
       return;
     }
     // 10-Ball only past here (callShot rotation) — never 9-Ball.
-    if (!callShot) return;
+    if (!isTenBallCall) return;
+    ensureTenBallCalledBall();
     if (!calledPocket && pocketLockRef.current && !holdEmptyCallRef.current) {
       pocketLockRef.current = false;
     }
@@ -3604,17 +3921,42 @@ const SimplePoolGame = ({
       obvious
       && obvious.pocketId
       && targetId
-      && obvious.ballId === targetId
-      && (!calledBall || calledBall === targetId)
+      && Number(obvious.ballId) === Number(targetId)
+      && (!calledBall || Number(calledBall) === Number(targetId))
     );
     if (straightIn) {
+      if (calledBall !== targetId) setCalledBall(targetId);
       setCalledPocket((current) => (current === obvious.pocketId ? current : obvious.pocketId));
       setObviousCall(true);
       return;
     }
     setObviousCall(false);
     setCalledPocket((current) => (current == null ? current : null));
-  }, [callActive, callShot, gameState.isAnimating, gameState.gamePhase, gameState.currentPlayer, gameState.balls, isPushOut, vsComputer, aimAngle, power, english, englishDirection, calledBall, calledPocket, callCleared, getLowestNumberedBall, isEight, isStraightPool, aimLocked, confirmEightCallFromAim, confirmStraightCallFromAim, meterOpen]);
+  }, [
+    callActive,
+    isTenBallCall,
+    gameState.isAnimating,
+    gameState.gamePhase,
+    gameState.currentPlayer,
+    gameState.balls,
+    isPushOut,
+    vsComputer,
+    aimAngle,
+    power,
+    english,
+    englishDirection,
+    calledBall,
+    calledPocket,
+    callCleared,
+    getLowestNumberedBall,
+    ensureTenBallCalledBall,
+    isEight,
+    isStraightPool,
+    aimLocked,
+    confirmEightCallFromAim,
+    confirmStraightCallFromAim,
+    meterOpen
+  ]);
   
   const [tableReady, setTableReady] = useState(Boolean(tableImageCache.current));
   const [tableReveal, setTableReveal] = useState(Boolean(tableImageCache.current));
@@ -4110,12 +4452,16 @@ const SimplePoolGame = ({
     || showPushOutDecision
     || showOpeningBreakViolation
     || showDeliberateFoulChoice;
+  // 10-Ball: lowest is always the called object once a pocket is chosen (or auto-filled).
+  const effectiveCalledBall = isTenBallCall
+    ? (calledBall ?? getLowestNumberedBall()?.id ?? null)
+    : calledBall;
   const needsCall = !tableLocked
     && callActive()
     && isPlay(gameState.gamePhase)
     && !isPushOut
     && !((isStraightPool || isEight) && safetyIntent)
-    && !(calledBall && calledPocket);
+    && !(effectiveCalledBall && calledPocket);
   const sessionLeader = scores[1] === scores[2]
     ? null
     : ((scores[1] || 0) > (scores[2] || 0) ? 1 : 2);
@@ -4159,8 +4505,13 @@ const SimplePoolGame = ({
   }, [aimLocked]);
 
   useEffect(() => {
-    if (gameState.isAnimating) setStrokeHint(null);
-  }, [gameState.isAnimating]);
+    if (gameState.isAnimating) {
+      clearOnlineShotWatchdog();
+      setStrokeHint(null);
+    }
+  }, [gameState.isAnimating, clearOnlineShotWatchdog]);
+
+  useEffect(() => () => clearOnlineShotWatchdog(), [clearOnlineShotWatchdog]);
 
   const openPowerMeter = () => {
     if (humanControlsBlocked) {
@@ -4186,7 +4537,9 @@ const SimplePoolGame = ({
     if (!aimLocked) {
       if (isEight) confirmEightCallFromAim();
       else if (isStraightPool) confirmStraightCallFromAim();
+      else if (isTenBallCall) confirmTenBallCallFromAim();
       scoreLockedShotDifficulty();
+      lockedShotAimRef.current = aimAngleRef.current;
       setAimLocked(true);
       setStrokeHint('Aim locked — tap Shoot again for the stroke meter.');
       return;
@@ -4205,6 +4558,11 @@ const SimplePoolGame = ({
       const resolved = confirmStraightCallFromAim() || peekStraightCallFromAim();
       if (!ballLockRef.current && resolved?.ball != null) shootBall = resolved.ball;
       if (!pocketLockRef.current && resolved?.pocket) shootPocket = resolved.pocket;
+    } else if (isTenBallCall && mustCall) {
+      const resolved = confirmTenBallCallFromAim();
+      shootBall = resolved?.ball ?? ensureTenBallCalledBall() ?? shootBall;
+      if (!pocketLockRef.current && resolved?.pocket) shootPocket = resolved.pocket;
+      if (pocketLockRef.current && calledPocket) shootPocket = calledPocket;
     } else if (mustCall && !(calledBall && calledPocket)) {
       const msg = 'Aim at an object ball (or pick one in the tracker), then Lock Aim and Shoot.';
       setStrokeHint(msg);
@@ -4213,7 +4571,9 @@ const SimplePoolGame = ({
     }
     if (mustCall && (shootBall == null || !shootPocket)) {
       const msg = shootBall == null
-        ? 'Aim at an object ball (or pick one in the tracker), then Lock Aim and Shoot.'
+        ? (isTenBallCall
+          ? 'The lowest ball is your call — click the pocket you’re shooting at, then Shoot.'
+          : 'Aim at an object ball (or pick one in the tracker), then Lock Aim and Shoot.')
         : 'Click the pocket you’re shooting at, or line up the straight-in and Lock Aim again.';
       setStrokeHint(msg);
       offerTableTip('need-call', msg, { repeat: true });
@@ -4222,6 +4582,8 @@ const SimplePoolGame = ({
     // Freeze the call for Strike — mid-meter aim sync must not wipe it.
     // Also snap on break so a lined-up opening pocket can score (CSI 6-3).
     shotCallRef.current = { ball: shootBall ?? null, pocket: shootPocket ?? null };
+    // Freeze aim again at meter open (fine-aim after lock still counts).
+    lockedShotAimRef.current = aimAngleRef.current;
     pendingPowerOffsetRef.current = 0;
     setKickRailsBeforeObject(kickRailsBeforeObjectRef.current || 0);
     // Refresh difficulty with the final call (fine-aim after lock still counts).
@@ -4439,39 +4801,39 @@ const SimplePoolGame = ({
             && !((isEight || isStraightPool) && safetyIntent)
             && (
             <div className={styles.callShotNotice}>
-              {calledBall && (
-                <img src={ballImages[calledBall]} alt="" className={styles.callBadgeBall} />
+              {effectiveCalledBall && (
+                <img src={ballImages[effectiveCalledBall]} alt="" className={styles.callBadgeBall} />
               )}
               <strong>
-                {callCleared && !calledBall && !calledPocket
+                {callCleared && !effectiveCalledBall && !calledPocket
                   ? 'Call cleared'
-                  : (calledBall ? `${calledBall}-ball` : 'Call your shot')}
+                  : (effectiveCalledBall ? `${effectiveCalledBall}-ball` : 'Call your shot')}
               </strong>
               <span className={styles.callDetail}>
-                {callCleared && !calledBall && !calledPocket
+                {callCleared && !effectiveCalledBall && !calledPocket
                   ? (isEight || isStraightPool
                     ? 'pick a ball, click a pocket, or lock aim to call again'
-                    : 'pick a ball in the tracker, then click a pocket')
-                  : calledBall && calledPocket
+                    : 'click the pocket you’re shooting at (lowest ball is automatic)')
+                  : effectiveCalledBall && calledPocket
                     ? `in the ${POCKET_LABELS[calledPocket] || calledPocket}${obviousCall ? ' — aimed / obvious' : ''}${(isEight || isStraightPool) ? ' — clear call to change ball or pocket' : ''}`
-                    : calledBall
+                    : effectiveCalledBall
                       ? (isEight || isStraightPool
                         ? (aimLocked
                           ? 'aimed ball locked — click a pocket, or pick another ball'
                           : 'lock aim to confirm the pocket, or click a pocket')
                         : 'is called — click a pocket for a bank, kick, or combination')
                       : calledPocket
-                        ? `${POCKET_LABELS[calledPocket] || calledPocket} — pick a ball in the tracker`
+                        ? `${POCKET_LABELS[calledPocket] || calledPocket} — lowest ball is your call`
                         : (isEight || isStraightPool
                           ? 'Lock aim to call what you’re aiming at, or pick a ball'
-                          : 'Pick a ball in the tracker, then click a pocket')}
+                          : 'Click the pocket you’re shooting at (lowest ball is automatic)')}
               </span>
               <span className={styles.callDetailShort}>
-                {callCleared && !calledBall && !calledPocket
+                {callCleared && !effectiveCalledBall && !calledPocket
                   ? 'pick ball & pocket'
-                  : calledBall && calledPocket
+                  : effectiveCalledBall && calledPocket
                     ? `${POCKET_LABELS[calledPocket] || calledPocket}${obviousCall ? ' · aimed' : ''}`
-                    : calledBall
+                    : effectiveCalledBall
                       ? 'call a pocket'
                       : calledPocket
                         ? (POCKET_LABELS[calledPocket] || calledPocket)

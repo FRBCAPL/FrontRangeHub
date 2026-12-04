@@ -139,6 +139,7 @@ export function createRemoteOnlineRuntime({
   let animating = false;
   let lastTerminalKey = null;
   let aimFlushTimer = null;
+  let settleWaitTimer = null;
   let pendingAimPreview = null;
   let lastAimSentAt = 0;
   let pendingPresentationPlans = [];
@@ -156,10 +157,27 @@ export function createRemoteOnlineRuntime({
     'match-complete',
     'rules-evaluated'
   ]);
+  /** Post-shot cards that must wait for local flight (not rack-start choose-pocket). */
+  const POST_SHOT_DECISION_KINDS = new Set([
+    'illegal-pocket-accept',
+    'illegal_pocket',
+    'illegal_table',
+    'push-out-accept-return',
+    'push_out_choice',
+    'push-out',
+    'illegal-break-rerack',
+    'opening-break-violation',
+    'deliberate-foul-choice'
+  ]);
   const seatNames = {
     1: (names?.[1] || '').trim() || 'Player 1',
     2: (names?.[2] || '').trim() || 'Player 2'
   };
+
+  function isPostShotDecision(decision) {
+    const kind = decision?.kind || decision?.type || '';
+    return POST_SHOT_DECISION_KINDS.has(kind);
+  }
 
   const host = () => (typeof getPresentationHost === 'function' ? getPresentationHost() : null);
 
@@ -189,7 +207,33 @@ export function createRemoteOnlineRuntime({
     if (!pendingPresentationPlans.length) return;
     const plans = pendingPresentationPlans;
     pendingPresentationPlans = [];
+    // Turn / foul plans own the handoff copy — block the currentPlayer effect duplicate.
+    if (plans.some((p) => p?.tipId === 'turn-switch' || p?.tone === 'turn' || p?.kind === 'foul')) {
+      try {
+        host()?.suppressNextTurnSplash?.();
+      } catch {
+        /* isolate */
+      }
+    }
     applyRemotePresentationPlans(plans, host());
+  }
+
+  /** Hold post-shot popups until this client has finished (or timed out) local flight. */
+  function armFlightExpectTimeout() {
+    clearSettleWaitTimer();
+    settleWaitTimer = setTimeout(() => {
+      settleWaitTimer = null;
+      if (animating) return;
+      if (pendingSettle) {
+        applyAuthoritySettle(pendingSettle);
+        return;
+      }
+      if (expectLocalFlight) {
+        expectLocalFlight = false;
+        flushPresentationPlans();
+        publishHostFromAuthority({ clearFlight: true });
+      }
+    }, 2500);
   }
 
   function resolveWinner(snap) {
@@ -278,6 +322,10 @@ export function createRemoteOnlineRuntime({
     const bih = Boolean(table.cueBall?.ballInHand);
     const scratch = bih && table.cueBall?.region === 'kitchen' && phase !== 'break';
     const nextBalls = Array.isArray(table.balls) ? table.balls : null;
+    // Settle often arrives before shot.began on the non-shooting seat. Freeze
+    // turn chrome / resting table until local flight finishes so "X's turn"
+    // cannot beat the moving balls.
+    const deferTurn = !clearFlight && presentationDeferred();
 
     if (clearFlight) {
       try {
@@ -290,24 +338,29 @@ export function createRemoteOnlineRuntime({
     setGameState((prev) => ({
       ...prev,
       // Keep prior object balls if authority briefly publishes an empty list.
-      balls: nextBalls && nextBalls.length > 0
-        ? nextBalls.map((b) => ({ ...b }))
-        : (Array.isArray(prev.balls) && prev.balls.length ? prev.balls : (nextBalls || [])),
-      cueBall: table.cueBall
-        ? {
-          ...(prev.cueBall || {}),
-          ...table.cueBall,
-          vx: 0,
-          vy: 0,
-          isMoving: false,
-          visible: table.cueBall.visible !== false
-        }
-        : prev.cueBall,
-      isAnimating: animating || snap.lifecycle === 'shot_in_flight',
-      currentPlayer: shooter,
-      gamePhase: phase,
-      ballInHand: bih,
-      scratchOccurred: scratch
+      // While a flight is owed, do not snap to the settled rack (rewind flash).
+      balls: deferTurn
+        ? prev.balls
+        : (nextBalls && nextBalls.length > 0
+          ? nextBalls.map((b) => ({ ...b }))
+          : (Array.isArray(prev.balls) && prev.balls.length ? prev.balls : (nextBalls || []))),
+      cueBall: deferTurn
+        ? prev.cueBall
+        : (table.cueBall
+          ? {
+            ...(prev.cueBall || {}),
+            ...table.cueBall,
+            vx: 0,
+            vy: 0,
+            isMoving: false,
+            visible: table.cueBall.visible !== false
+          }
+          : prev.cueBall),
+      isAnimating: animating || snap.lifecycle === 'shot_in_flight' || deferTurn,
+      currentPlayer: deferTurn ? prev.currentPlayer : shooter,
+      gamePhase: deferTurn ? prev.gamePhase : phase,
+      ballInHand: deferTurn ? prev.ballInHand : bih,
+      scratchOccurred: deferTurn ? prev.scratchOccurred : scratch
     }));
 
     const h = host();
@@ -359,7 +412,10 @@ export function createRemoteOnlineRuntime({
         power: preview.power,
         english: preview.english,
         englishDirection: preview.englishDirection,
-        showAimLine: preview.showAimLine !== false
+        showAimLine: preview.showAimLine !== false,
+        calledBall: preview.calledBall ?? null,
+        calledPocket: preview.calledPocket ?? null,
+        callCleared: Boolean(preview.callCleared)
       });
     } catch {
       /* ignore send errors */
@@ -481,12 +537,20 @@ export function createRemoteOnlineRuntime({
     flushPresentationPlans();
   }
 
+  function clearSettleWaitTimer() {
+    if (settleWaitTimer) {
+      clearTimeout(settleWaitTimer);
+      settleWaitTimer = null;
+    }
+  }
+
   function handleShotBegan(msg) {
     const shotId = msg.shotId || msg.strike?.shotId || null;
     // Ignore duplicate began for the same shot (command.result + broadcast).
     if (animating && shotId && activeShotId && shotId === activeShotId) {
       return;
     }
+    clearSettleWaitTimer();
     // Keep any settlement popups that arrived before began; flush after settle.
     flightDone = false;
     animating = true;
@@ -549,9 +613,19 @@ export function createRemoteOnlineRuntime({
           applyAuthoritySettle(pendingSettle);
           return;
         }
+        // session.update may have carried settle with no shot.settled frame left.
+        if (expectLocalFlight && leanSnap) {
+          applyAuthoritySettle({
+            shotId: activeShotId,
+            snapshot: leanSnap,
+            table: leanTable
+          });
+          return;
+        }
         // Flight finished before settle (or failed) — keep animating until settle arrives.
         if (!result?.ok) {
           animating = false;
+          expectLocalFlight = false;
           setGameState((prev) => ({ ...prev, isAnimating: false }));
           try {
             host()?.clearFlightRender?.();
@@ -584,7 +658,10 @@ export function createRemoteOnlineRuntime({
             power: msg.power,
             english: msg.english,
             englishDirection: msg.englishDirection,
-            showAimLine: msg.showAimLine
+            showAimLine: msg.showAimLine,
+            calledBall: msg.calledBall,
+            calledPocket: msg.calledPocket,
+            callCleared: msg.callCleared
           });
         } catch {
           /* isolate */
@@ -616,21 +693,41 @@ export function createRemoteOnlineRuntime({
         }
       }
       // Same foul/warning/decision/terminal plans as offline presentation bridge.
-      // Only defer while a local flight is actually painting — never leave
-      // expectLocalFlight stuck true after a late decision-required/resolved.
+      // settlement-committed / illegal-pocket decision-required often arrive BEFORE
+      // shot.began on the opposite seat — hold those until local flight ends.
       const plans = plansFromSessionEvent({
         event: msg.event,
         leanSnapshot: leanSnap,
         names: resolveNames()
       });
-      const inFlight = animating || Boolean(activeShotId && !flightDone);
+      const inFlight = animating
+        || Boolean(activeShotId && !flightDone)
+        || expectLocalFlight
+        || Boolean(pendingSettle);
       const isPostShot = POST_SHOT_PRESENTATION_EVENTS.has(evType);
-      const shouldDefer = isPostShot && inFlight;
-      if (shouldDefer) expectLocalFlight = true;
+      const decisionPayload = payload?.decision || leanSnap?.pendingDecision || null;
+      // Illegal-pocket / push-out / etc. racing ahead of began (choose-pocket excluded).
+      const decisionRacedAhead = evType === 'decision-required'
+        && isPostShotDecision(decisionPayload)
+        && !animating
+        && !activeShotId;
+      const settleBeforeBegan = (
+        evType === 'settlement-committed'
+        || evType === 'rules-evaluated'
+        || evType === 'game-complete'
+        || evType === 'match-complete'
+        || decisionRacedAhead
+      ) && !animating && !activeShotId;
+      const shouldDefer = (isPostShot && inFlight) || settleBeforeBegan;
+      if (shouldDefer) {
+        expectLocalFlight = true;
+        if (settleBeforeBegan) armFlightExpectTimeout();
+      }
       queuePresentationPlans(plans, { forceDefer: shouldDefer });
 
-      if (evType === 'decision-resolved' && !inFlight) {
+      if (evType === 'decision-resolved' && !shouldDefer) {
         expectLocalFlight = false;
+        clearSettleWaitTimer();
         // Drop any stale decision-card plans queued from the prior settle.
         pendingPresentationPlans = pendingPresentationPlans.filter(
           (p) => p?.kind !== 'decision-card'
@@ -646,6 +743,7 @@ export function createRemoteOnlineRuntime({
         publishHostFromAuthority({ clearFlight: true });
         return;
       }
+      // Never publish an illegal-pocket / push-out card while a stroke is owed or painting.
       if (evType === 'decision-required' && !shouldDefer) {
         publishHostFromAuthority();
       }
@@ -673,19 +771,35 @@ export function createRemoteOnlineRuntime({
     }
 
     if (msg.type === 'session.update') {
-      applyLean(msg.snapshot || null, msg.table || null, { forceTable: false });
-      if (!animating) publishHostFromAuthority();
-      else if (msg.snapshot) {
-        // Keep shooter/phase HUD current without snapping balls mid-flight.
-        const shooter = Number(msg.snapshot.shooter) === 2 ? 2 : 1;
-        setGameState((prev) => ({
-          ...prev,
-          currentPlayer: shooter,
-          gamePhase: mapHostPhase(msg.snapshot) === 'end'
-            ? 'end'
-            : (msg.snapshot.phase === 'play' ? 'play' : (msg.snapshot.phase || prev.gamePhase))
-        }));
+      const prevShooter = Number(leanSnap?.rules?.shooter) === 2 ? 2 : 1;
+      const incoming = msg.snapshot || null;
+      const nextShooter = Number((incoming || leanSnap)?.rules?.shooter) === 2 ? 2 : 1;
+      applyLean(incoming, msg.table || null, { forceTable: false });
+      // While balls are moving (or settle raced ahead of began), do NOT patch
+      // currentPlayer — that fired the turn splash before flight ended for spectators.
+      if (animating || expectLocalFlight || pendingSettle) {
+        // Keep the freshest settle payload for applyAuthoritySettle after flight.
+        if ((animating || expectLocalFlight) && (incoming || msg.table)) {
+          pendingSettle = {
+            shotId: pendingSettle?.shotId || incoming?.lastShotId || activeShotId || null,
+            snapshot: incoming || pendingSettle?.snapshot || leanSnap,
+            table: msg.table || pendingSettle?.table || leanTable
+          };
+        }
+        return;
       }
+      // Authority advanced the shooter before shot.began — hold turn until flight.
+      if (incoming && nextShooter !== prevShooter) {
+        expectLocalFlight = true;
+        pendingSettle = {
+          shotId: incoming?.lastShotId || null,
+          snapshot: incoming,
+          table: msg.table || leanTable
+        };
+        armFlightExpectTimeout();
+        return;
+      }
+      publishHostFromAuthority();
       return;
     }
 
@@ -700,10 +814,18 @@ export function createRemoteOnlineRuntime({
         snapshot: msg.snapshot || null,
         table: msg.table || null
       };
-      // Buffer authority table until local flight finishes — applying leanSnap here
-      // used to flip lifecycle off shot_in_flight and blank the animation.
+      // Buffer until local flight finishes. Also buffer when settled arrives
+      // BEFORE began (common on the non-shooting seat) so we don't apply the
+      // next shooter / turn splash while the break is still animating.
       if (animating && !flightDone) {
         pendingSettle = settle;
+        return;
+      }
+      if (!animating && !flightDone) {
+        pendingSettle = settle;
+        expectLocalFlight = true;
+        // If began never shows up, still apply so the table cannot soft-lock.
+        armFlightExpectTimeout();
         return;
       }
       if (cancelFlight) {
@@ -749,14 +871,28 @@ export function createRemoteOnlineRuntime({
           const kitchen = needsPlace
             ? (cue?.region === 'kitchen' || snap?.rules?.phase === 'break')
             : true;
-          const placed = await sendCommand('PLACE_CUE', {
-            x: cue?.x,
-            y: cue?.y,
-            region: kitchen ? 'kitchen' : (cue?.region || 'anywhere')
-          });
-          if (!placed.ok && needsPlace) {
-            rejectToHost(placed);
-            return placed;
+          const placeX = Number(cue?.x ?? leanTable?.cueBall?.x);
+          const placeY = Number(cue?.y ?? leanTable?.cueBall?.y);
+          if (!Number.isFinite(placeX) || !Number.isFinite(placeY)) {
+            const bad = {
+              ok: false,
+              reason: 'place-cue-requires-finite-x-y',
+              errors: ['place-cue-requires-finite-x-y']
+            };
+            if (needsPlace) {
+              rejectToHost(bad);
+              return bad;
+            }
+          } else {
+            const placed = await sendCommand('PLACE_CUE', {
+              x: placeX,
+              y: placeY,
+              region: kitchen ? 'kitchen' : (cue?.region || 'anywhere')
+            });
+            if (!placed.ok && needsPlace) {
+              rejectToHost(placed);
+              return placed;
+            }
           }
         }
         const a = await sendCommand('SUBMIT_SHOT_INTENT', { ...safe });
@@ -771,6 +907,35 @@ export function createRemoteOnlineRuntime({
           expectLocalFlight = false;
           rejectToHost(b);
           return b;
+        }
+        // sendCommand should start local flight via shotBegan. If it did not,
+        // unlock the host — otherwise SPG stays on "Sending shot…" forever.
+        if (!animating) {
+          if (b.shotBegan) {
+            handleShotBegan({
+              type: 'shot.began',
+              shotId: b.shotBegan.shotId,
+              strike: b.shotBegan.strike,
+              tableBefore: b.shotBegan.tableBefore,
+              snapshot: b.shotBegan.snapshot
+            });
+            if (b.table || b.snapshot) {
+              pendingSettle = {
+                shotId: b.shotBegan.shotId,
+                snapshot: b.snapshot || null,
+                table: b.table || null
+              };
+            }
+          }
+          if (!animating) {
+            expectLocalFlight = false;
+            rejectToHost({
+              ok: false,
+              reason: 'shot-began-missing',
+              errors: ['shot-began-missing']
+            });
+            return { ok: false, reason: 'shot-began-missing' };
+          }
         }
         return b;
       } catch (err) {
@@ -787,10 +952,13 @@ export function createRemoteOnlineRuntime({
 
   function placeCue(x, y, opts = {}) {
     assertLive();
+    if (!Number.isFinite(Number(x)) || !Number.isFinite(Number(y))) {
+      return { ok: false, reason: 'place-cue-requires-finite-x-y', errors: ['place-cue-requires-finite-x-y'] };
+    }
     enqueue(async () => {
       const result = await sendCommand('PLACE_CUE', {
-        x,
-        y,
+        x: Number(x),
+        y: Number(y),
         region: opts.region,
         requireBallInHand: opts.requireBallInHand
       });
@@ -885,6 +1053,7 @@ export function createRemoteOnlineRuntime({
     if (disposed) return;
     disposed = true;
     pendingPresentationPlans = [];
+    clearSettleWaitTimer();
     if (aimFlushTimer) {
       clearTimeout(aimFlushTimer);
       aimFlushTimer = null;

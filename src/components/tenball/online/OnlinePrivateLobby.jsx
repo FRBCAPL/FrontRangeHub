@@ -276,8 +276,12 @@ export default function OnlinePrivateLobby({ onBack }) {
             room
           }}
         />
-        {/* Room discipline may differ from the parent menu gameType — tip copy must match. */}
-        <TipManager gameType={gameType} />
+        {/* Per-seat TipManager — dismiss/mute on this client must not affect the opponent. */}
+        <TipManager
+          key={`tips-seat-${seat || 0}-${gameType}`}
+          gameType={gameType}
+          audienceSeat={Number(seat) === 2 ? 2 : 1}
+        />
         {error && <p className={styles.error}>{error}</p>}
       </div>
     );
