@@ -19,12 +19,12 @@ const DISCIPLINES = [
 /**
  * Online lobby + live table once the server match is playing.
  */
-export default function OnlinePrivateLobby({ onBack }) {
+export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NINE }) {
   const identity = useMemo(() => getPlayPoolMpDevIdentity(), []);
   const clientRef = useRef(null);
   const roomIdRef = useRef(null);
   const [client, setClient] = useState(null);
-  const [discipline, setDiscipline] = useState(GAME_NINE);
+  const [discipline, setDiscipline] = useState(initialDiscipline || GAME_NINE);
   const [joinCode, setJoinCode] = useState('');
   const [displayName, setDisplayName] = useState(identity.displayName);
   const [busy, setBusy] = useState(false);
@@ -34,6 +34,11 @@ export default function OnlinePrivateLobby({ onBack }) {
   const [snapshot, setSnapshot] = useState(null);
   const [table, setTable] = useState(null);
   const [status, setStatus] = useState('idle');
+
+  useEffect(() => {
+    if (roomIdRef.current || room?.roomId || snapshot?.discipline) return;
+    setDiscipline(initialDiscipline || GAME_NINE);
+  }, [initialDiscipline, room, snapshot]);
 
   useEffect(() => {
     let client;

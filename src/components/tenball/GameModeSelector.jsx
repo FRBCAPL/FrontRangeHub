@@ -168,13 +168,13 @@ const GameModeSelector = ({
     icon: FaPlay,
     color: '#6c3483'
   };
-  const onlinePrivate = {
-    id: 'online-private',
-    title: 'Online private match',
-    description: 'Invite a friend with a room code. Server-owned match.',
+  const onlinePrivateFor = (disciplineId, title) => ({
+    id: `${disciplineId}-online-private`,
+    title: `Online ${title}`,
+    description: 'Private room code match.',
     icon: FaGlobe,
     color: '#00897b'
-  };
+  });
 
   const renderLauncher = (mode, className) => {
     const IconComponent = mode.icon;
@@ -276,6 +276,7 @@ const GameModeSelector = ({
               <div className={styles.launcherStack}>
                 {renderLauncher(eightTutorial, `${styles.modeCard} ${styles.eightCard}`)}
                 {renderLauncher(eightPlay, `${styles.modeCard} ${styles.eightPlayCard}`)}
+                {renderLauncher(onlinePrivateFor(GAME_EIGHT, '8-Ball'), `${styles.modeCard} ${styles.onlineCard}`)}
               </div>
             </div>
           </div>
@@ -299,6 +300,7 @@ const GameModeSelector = ({
               <div className={styles.launcherStack}>
                 {renderLauncher(nineTutorial, `${styles.modeCard} ${styles.nineCard}`)}
                 {renderLauncher(ninePlay, `${styles.modeCard} ${styles.ninePlayCard}`)}
+                {renderLauncher(onlinePrivateFor(GAME_NINE, '9-Ball'), `${styles.modeCard} ${styles.onlineCard}`)}
               </div>
             </div>
           </div>
@@ -322,6 +324,7 @@ const GameModeSelector = ({
               <div className={styles.launcherStack}>
                 {renderLauncher(tenTutorial, styles.modeCard)}
                 {renderLauncher(tenPlay, `${styles.modeCard} ${styles.playCard}`)}
+                {renderLauncher(onlinePrivateFor(GAME_TEN, '10-Ball'), `${styles.modeCard} ${styles.onlineCard}`)}
               </div>
             </div>
           </div>
@@ -348,6 +351,7 @@ const GameModeSelector = ({
                 <div className={styles.launcherStack}>
                   {renderLauncher(onePocketTutorial, `${styles.modeCard} ${styles.onePocketCard}`)}
                   {renderLauncher(onePocketPlay, `${styles.modeCard} ${styles.onePocketPlayCard}`)}
+                  {renderLauncher(onlinePrivateFor(GAME_ONE_POCKET, 'One Pocket'), `${styles.modeCard} ${styles.onlineCard}`)}
                 </div>
               </div>
             </div>
@@ -371,16 +375,13 @@ const GameModeSelector = ({
                 <div className={styles.launcherStack}>
                   {renderLauncher(straightTutorial, `${styles.modeCard} ${styles.straightCard || ''}`)}
                   {renderLauncher(straightPlay, `${styles.modeCard} ${styles.straightPlayCard || ''}`)}
+                  {renderLauncher(onlinePrivateFor(GAME_STRAIGHT, 'Straight Pool'), `${styles.modeCard} ${styles.onlineCard}`)}
                 </div>
               </div>
             </div>
           )}
         </div>
       )}
-
-      <div className={styles.onlineStrip}>
-        {renderLauncher(onlinePrivate, `${styles.modeCard} ${styles.onlineCard}`)}
-      </div>
 
       <LearnTopicModal topic={openTopic} onClose={() => setOpenTopicId(null)} />
       {openCsiSection && (

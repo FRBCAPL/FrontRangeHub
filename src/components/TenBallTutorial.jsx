@@ -46,6 +46,11 @@ function modeToDiscipline(mode) {
   if (mode === 'eight-tutorial' || mode === 'eight-play') return GAME_EIGHT;
   if (mode === 'onepocket-tutorial' || mode === 'onepocket-play') return GAME_ONE_POCKET;
   if (mode === 'straightpool-tutorial' || mode === 'straightpool-play') return GAME_STRAIGHT;
+  if (mode === `${GAME_TEN}-online-private`) return GAME_TEN;
+  if (mode === `${GAME_NINE}-online-private`) return GAME_NINE;
+  if (mode === `${GAME_EIGHT}-online-private`) return GAME_EIGHT;
+  if (mode === `${GAME_ONE_POCKET}-online-private`) return GAME_ONE_POCKET;
+  if (mode === `${GAME_STRAIGHT}-online-private`) return GAME_STRAIGHT;
   return null;
 }
 
@@ -137,11 +142,13 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   });
 
   const handleGameModeSelect = (mode) => {
-    if (mode === 'online-private') {
+    if (mode === 'online-private' || String(mode).endsWith('-online-private')) {
+      const discipline = modeToDiscipline(mode) || gameType || GAME_TEN;
       setResumeCheckpoint(null);
       setReplayMode(false);
       setSetupOpen(false);
       setFlipOpen(false);
+      setGameType(discipline);
       setCurrentMode('online');
       return;
     }
@@ -411,7 +418,10 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
 
       case 'online':
         return (
-          <OnlinePrivateLobby onBack={() => setCurrentMode('menu')} />
+          <OnlinePrivateLobby
+            onBack={() => setCurrentMode('menu')}
+            initialDiscipline={gameType}
+          />
         );
 
       case 'tutorial':
