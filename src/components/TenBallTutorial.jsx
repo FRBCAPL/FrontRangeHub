@@ -29,6 +29,7 @@ import {
   MAX_ACTIVE_SAVES_PER_DISCIPLINE
 } from './tenball/session/persist/index.js';
 import ResumeMatchPanel from './tenball/persist/ResumeMatchPanel.jsx';
+import OnlinePrivateLobby from './tenball/online/OnlinePrivateLobby.jsx';
 import styles from './tenball/TenBallTutorial.module.css';
 
 const DISCIPLINE_LABEL = {
@@ -136,6 +137,14 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   });
 
   const handleGameModeSelect = (mode) => {
+    if (mode === 'online-private') {
+      setResumeCheckpoint(null);
+      setReplayMode(false);
+      setSetupOpen(false);
+      setFlipOpen(false);
+      setCurrentMode('online');
+      return;
+    }
     const discipline = modeToDiscipline(mode);
     if (!discipline) return;
 
@@ -373,8 +382,10 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   const rulesOpen = currentMode === 'tutorial' && showRules;
   // Pro tips wait until the rules tutorial is dismissed and the table is live.
   const tipsReady = lessonOn && playing && !rulesOpen && adminSettings.tipsEnabled !== false;
-  // Keep the window flag in sync during render so TipManager mounts with tips allowed.
-  window.__tenballTipAllow = tipsReady;
+  // Online mounts its own TipManager (room discipline). Allow tips there even when
+  // the local table TipManager is not mounted — otherwise shoot failures are silent.
+  window.__tenballTipAllow = tipsReady
+    || (currentMode === 'online' && adminSettings.tipsEnabled !== false);
 
   useEffect(() => {
     if (!tipsReady) {
@@ -396,6 +407,11 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
             canAdmin={canAdmin}
             renderDisciplineResume={renderDisciplineResume}
           />
+        );
+
+      case 'online':
+        return (
+          <OnlinePrivateLobby onBack={() => setCurrentMode('menu')} />
         );
 
       case 'tutorial':

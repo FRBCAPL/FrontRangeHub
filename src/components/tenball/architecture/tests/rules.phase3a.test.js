@@ -312,9 +312,10 @@ describe('Phase 3A three-foul & push-out primitives', () => {
       isPushOutAvailableAfterBreak({ allowPushOut: true, previousPhase: 'break', allStopped: true }),
       true
     );
+    // CSI §3-4: break foul → BIH only; never push-out.
     assert.equal(
       isPushOutAvailableAfterBreakFoul({ allowPushOut: true, wasBreakRelated: true }),
-      true
+      false
     );
     assert.equal(isBreakRelatedFoul('break_cushion_first', {}), true);
     assert.equal(isBreakRelatedFoul('scratch', { phase: 'break' }), true);

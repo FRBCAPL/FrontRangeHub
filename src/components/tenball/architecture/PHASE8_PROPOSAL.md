@@ -1,11 +1,13 @@
 # Phase 8 Proposal — Private Online Multiplayer
 
-**Status:** **Proposal ready for operator review** — planning only; **do not implement until explicitly authorized**  
+**Status:** **Foundation in progress** (operator authorized 2026-12-03) — Stages A–E under `services/play-pool-mp/` + thin FrontEnd lobby  
 **Prerequisite:** Phase 7 Accepted (`PHASE7_REPORT.md`) — baseline **460** tests preserved  
 **Preserve:** Five shipping disciplines · GameSession sole local authority · computer opponents · coaching · Phase 6 save/resume/replay · existing Git checkpoints  
 **Out of scope:** Ranked play · public matchmaking · tournaments · entry fees · cash prizes · player progression · a second gameplay / physics / rules engine  
 
 **Operator framing (2026-12-02):** Two people on separate devices create/join a private match via invitation link or room code, play any of the five shipping disciplines, and finish with shared authoritative outcomes. Reconnect after disconnect. No ladders or money features yet.
+
+**Safety rule:** Do not change the local browser GameSession host path while building MP. FrontEnd Online UI comes only after room + command proxy smokes are green.
 
 ---
 

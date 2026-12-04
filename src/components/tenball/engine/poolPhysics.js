@@ -22,7 +22,7 @@ import {
   MAX_SPIN
 } from '../constants.js';
 
-export const PHYSICS_ENGINE_VERSION = '2a.0.1';
+export const PHYSICS_ENGINE_VERSION = '2a.0.2';
 
 /** Live animation frame substeps (preserve — do not “fix” to match prediction). */
 export const LIVE_SUBSTEPS = 16;
@@ -86,7 +86,14 @@ export function isInPocket(ball) {
   });
 }
 
-/** Same hit the live shot uses. The aim line calls this on every small step. */
+/**
+ * Same hit the live shot uses. The aim line calls this on every small step.
+ *
+ * Resting / separating overlaps are positionally separated but do NOT count as a
+ * hit. The old `impulse = -relVel || 0.01` invented a cue contact whenever two
+ * balls were slightly nested after settle — that falsely fouled rotation games
+ * ("must hit lowest first") even when the cue clearly struck the lowest ball next.
+ */
 export function resolveEqualBallHit(a, b) {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
@@ -96,6 +103,7 @@ export function resolveEqualBallHit(a, b) {
   const overlap = BALL_SIZE - dist + 0.01;
   const nx = dx / dist;
   const ny = dy / dist;
+  // Always unstick overlaps so balls cannot remain nested.
   a.x -= nx * (overlap / 2);
   a.y -= ny * (overlap / 2);
   b.x += nx * (overlap / 2);
@@ -103,8 +111,13 @@ export function resolveEqualBallHit(a, b) {
 
   const preVx = a.vx;
   const preVy = a.vy;
+  // n points a→b; (va−vb)·n > 0 means a is approaching b.
   const relVel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
-  const impulse = -relVel || 0.01;
+  if (relVel <= 1e-8) {
+    return false;
+  }
+
+  const impulse = -relVel;
   a.vx += impulse * nx;
   a.vy += impulse * ny;
   b.vx -= impulse * nx;
@@ -319,19 +332,50 @@ export function simulateFrame(cueBall, balls, opts = {}) {
     });
 
     if (cueBall.visible) {
+      // Prefer the geometrically earliest cue→object contact this substep when a
+      // cluster produces multiple overlaps (array order used to invent wrong first ball).
+      let bestFirstId = null;
+      let bestFirstDist = Infinity;
+      if (!firstContactDetected) {
+        const speed = Math.hypot(cueBall.vx, cueBall.vy);
+        for (let i = 0; i < balls.length; i += 1) {
+          const ball = balls[i];
+          if (!ball?.visible) continue;
+          const dx = ball.x - cueBall.x;
+          const dy = ball.y - cueBall.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist === 0 || dist >= BALL_SIZE) continue;
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const relVel = (cueBall.vx - ball.vx) * nx + (cueBall.vy - ball.vy) * ny;
+          if (relVel <= 1e-8) continue;
+          // Along the cue path: smaller projection = earlier contact.
+          const along = speed > 1e-8
+            ? (dx * cueBall.vx + dy * cueBall.vy) / speed
+            : dist;
+          if (along < bestFirstDist) {
+            bestFirstDist = along;
+            bestFirstId = ball.id;
+          }
+        }
+      }
+      const hitIds = [];
       balls.forEach((ball) => {
         if (!ball.visible) return;
         const collisionOccurred = resolveEqualBallHit(cueBall, ball);
         if (collisionOccurred) {
           contactMade = true;
+          hitIds.push(ball.id);
           pushEvent(events, { type: 'collision', a: 'cue', b: ball.id });
-          if (!firstContactDetected && cueBall.isMoving) {
-            firstBallHit = ball.id;
-            firstContactDetected = true;
-            pushEvent(events, { type: 'first-contact', ballId: ball.id });
-          }
         }
       });
+      if (!firstContactDetected && hitIds.length) {
+        firstBallHit = (bestFirstId != null && hitIds.includes(bestFirstId))
+          ? bestFirstId
+          : hitIds[0];
+        firstContactDetected = true;
+        pushEvent(events, { type: 'first-contact', ballId: firstBallHit });
+      }
     }
 
     balls.forEach((ball1, i) => {

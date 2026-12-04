@@ -12,6 +12,7 @@
  * @param {string} args.fouledName
  * @param {string} args.incomingName
  * @param {number|null} [args.nextBallId]
+ * @param {number|null} [args.firstBallHitId] object ball the cue contacted first
  * @param {boolean} [args.threeFoulLoss]
  * @param {boolean} [args.threeFoulWarnNow]
  * @param {boolean} [args.allowPushOutAfterBreakFoul]
@@ -27,6 +28,7 @@ export function buildFoulInstruction({
   fouledName,
   incomingName,
   nextBallId = null,
+  firstBallHitId = null,
   threeFoulLoss = false,
   threeFoulWarnNow = false,
   allowPushOutAfterBreakFoul = false,
@@ -73,7 +75,9 @@ export function buildFoulInstruction({
   else if (foulCode === 'wrong_ball_first' || foulCode === 'break_wrong_ball_first') {
     foulReason = isEight
       ? 'The wrong ball was hit first'
-      : (nextBallId ? `The ${nextBallId}-ball had to be hit first` : 'The wrong ball was hit first');
+      : (nextBallId && firstBallHitId != null && firstBallHitId !== nextBallId
+        ? `Hit the ${firstBallHitId}-ball first — must hit the ${nextBallId} first`
+        : (nextBallId ? `The ${nextBallId}-ball had to be hit first` : 'The wrong ball was hit first'));
   } else if (foulCode === 'break_cushion_first') {
     foulReason = isEight
       ? 'The cue ball hit a rail before the rack'
@@ -101,9 +105,11 @@ export function buildFoulInstruction({
   } else if (foulCode === 'wrong_ball_first' || foulCode === 'break_wrong_ball_first') {
     foulTip = isEight
       ? `Wrong ball first. ${incomingName} has ball in hand.${ballNote}`
-      : (nextBallId
-        ? `The ${nextBallId}-ball had to be hit first. Hitting another ball is a foul, and ${incomingName} has ball in hand.`
-        : `The wrong ball was hit first. ${incomingName} has ball in hand.`);
+      : (nextBallId && firstBallHitId != null && firstBallHitId !== nextBallId
+        ? `Cue hit the ${firstBallHitId}-ball first; the ${nextBallId}-ball must be first. ${incomingName} has ball in hand.`
+        : (nextBallId
+          ? `The ${nextBallId}-ball had to be hit first. Hitting another ball is a foul, and ${incomingName} has ball in hand.`
+          : `The wrong ball was hit first. ${incomingName} has ball in hand.`));
   } else if (foulCode === 'break_cushion_first') {
     foulTip = isEight
       ? `Break foul: the cue ball hit a cushion before the rack. ${incomingName} has ball in hand.`
@@ -149,7 +155,11 @@ export function buildFoulInstruction({
     headline: threeFoulLoss
       ? 'Three fouls'
       : (threeFoulWarnNow ? 'Two-foul warning' : (isBreakFoul ? 'Break foul' : 'Foul')),
-    splashPrimary: isBreakFoul ? 'Break foul' : shortLabel(foulCode, { isEight, isOnePocket }),
+    splashPrimary: isBreakFoul
+      ? 'Break foul'
+      : ((foulCode === 'wrong_ball_first' || foulCode === 'break_wrong_ball_first') && !isEight
+        ? foulReason
+        : shortLabel(foulCode, { isEight, isOnePocket })),
     handLine: !isOnePocket || foulCode === 'scratch'
       ? (isOnePocket && foulCode === 'scratch'
         ? `${incomingName} — ball in hand behind the head string`
@@ -224,6 +234,7 @@ function shortLabel(foulType, { isEight = false, isOnePocket = false } = {}) {
     case 'break_wrong_ball_first':
     case 'wrong_ball_first':
       return isEight ? 'Wrong ball first' : 'Must hit lowest first';
+    // Note: splash uses buildFoulInstruction.foulReason when available (includes ball #s).
     case 'no_contact':
       return 'No contact';
     case 'no_rail_contact':

@@ -60,7 +60,10 @@ export function applyPresentationPlan(plan, host = {}) {
     }
     // Turn-switch (and similar) use splash so the seat change is obvious after a dry break.
     if (typeof host.showSplash === 'function' && plan.splashPrimary) {
-      host.showSplash([plan.splashPrimary], plan.tone || 'turn');
+      const follow = plan.splashFollow
+        ? { text: plan.splashFollow, tone: plan.tone || 'turn' }
+        : undefined;
+      host.showSplash([plan.splashPrimary], plan.tone || 'turn', follow);
     }
     return { ok: true, kind: 'info' };
   }

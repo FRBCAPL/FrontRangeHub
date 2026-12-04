@@ -1003,13 +1003,17 @@ export function createGameSession(config = {}) {
 
       bus.emit(SESSION_EVENT_TYPES.DECISION_RESOLVED, {
         decisionId,
+        kind: pending?.kind ?? null,
         option: payload?.option ?? null,
+        toPlayer: pending?.toPlayer ?? null,
+        shooter: auth.rules?.shooter ?? null,
         gameId: auth.match.gameId,
         outcomeTypes: (prepared.proposal.outcomes || []).map((o) => o.type)
       });
       appendHistory({
         type: 'decision-resolved',
         decisionId,
+        kind: pending?.kind ?? null,
         option: payload?.option ?? null,
         gameId: auth.match.gameId
       });

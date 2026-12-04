@@ -43,6 +43,7 @@ export function mapEventToPresentation({ event, snapshot, names = {} }) {
           fouledName: names[fouled] || `Player ${fouled}`,
           incomingName: names[otherSeat(fouled)] || `Player ${otherSeat(fouled)}`,
           nextBallId: outcome.detail?.nextBallId ?? outcome.nextBallId ?? null,
+          firstBallHitId: outcome.detail?.firstBallHitId ?? outcome.firstBallHitId ?? null,
           threeFoulWarnNow: Boolean(outcome.detail?.threeFoulWarnNow),
           threeFoulLoss: Boolean(outcome.detail?.threeFoulLoss),
           illegalBreak: Boolean(outcome.detail?.illegalBreak),
@@ -128,6 +129,36 @@ export function mapEventToPresentation({ event, snapshot, names = {} }) {
       kind: 'decision-card',
       decision: d ? Object.freeze(structuredCloneSafe(d)) : null
     }));
+  }
+
+  if (type === SESSION_EVENT_TYPES.DECISION_RESOLVED) {
+    const kind = payload.kind || '';
+    const option = payload.option || '';
+    const shooterSeat = Number(payload.shooter ?? snapshot?.rules?.shooter) === 2 ? 2 : 1;
+    const shooterName = names[shooterSeat] || `Player ${shooterSeat}`;
+    if (kind === 'push-out-accept-return') {
+      if (option === 'return-shot') {
+        plans.push(Object.freeze({
+          kind: 'info',
+          tipId: 'push-out-returned',
+          tip: `Shot returned — ${shooterName} shoots again.`,
+          splashPrimary: 'Shot returned',
+          splashFollow: `${shooterName} shoots again`,
+          tone: 'turn',
+          repeat: false
+        }));
+      } else if (option === 'accept-table') {
+        plans.push(Object.freeze({
+          kind: 'info',
+          tipId: 'push-out-accepted',
+          tip: `Push out accepted — ${shooterName}'s turn.`,
+          splashPrimary: 'Push out accepted',
+          splashFollow: `${shooterName}'s turn`,
+          tone: 'turn',
+          repeat: false
+        }));
+      }
+    }
   }
 
   if (type === SESSION_EVENT_TYPES.GAME_COMPLETE) {

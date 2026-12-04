@@ -28,7 +28,23 @@ function fairSeat(random) {
   return fairCoinSide(random) === 'heads' ? 1 : 2;
 }
 
-const CoinFlipBreak = ({ name1, name2, vsComputer, onDone, random = null }) => {
+const CoinFlipBreak = ({
+  name1,
+  name2,
+  vsComputer,
+  onDone,
+  random = null,
+  /** Online: seat 1 calls; seat 2 watches. Default true (offline). */
+  canCall = true,
+  /** Online: only toss winner chooses breaker. Default true (offline). */
+  canChooseBreak = true,
+  /** Online: async (call) => ({ land, flipWinner }) from server. */
+  resolveFlip = null,
+  /** Online spectator: { call, land, flipWinner, key } drives the same animation. */
+  externalFlip = null,
+  /** Online: async (breakerSeat) => {} before onDone (server start match). */
+  onChooseBreak = null
+}) => {
   const [phase, setPhase] = useState('call'); // call | flipping | choose | computerPicked | done
   const [call, setCall] = useState(null);
   const [result, setResult] = useState(null);
@@ -36,8 +52,10 @@ const CoinFlipBreak = ({ name1, name2, vsComputer, onDone, random = null }) => {
   const [computerBreaker, setComputerBreaker] = useState(null);
   const [spinClass, setSpinClass] = useState('');
   const [spinKey, setSpinKey] = useState(0);
+  const [busy, setBusy] = useState(false);
   const finishedRef = useRef(false);
   const timersRef = useRef([]);
+  const externalKeyRef = useRef(null);
 
   const label1 = seatName(1, name1, name2, vsComputer);
   const label2 = seatName(2, name1, name2, vsComputer);
@@ -53,33 +71,38 @@ const CoinFlipBreak = ({ name1, name2, vsComputer, onDone, random = null }) => {
     return id;
   };
 
-  const finish = (breaker) => {
-    if (finishedRef.current) return;
+  const finish = async (breaker) => {
+    if (finishedRef.current || busy) return;
     finishedRef.current = true;
     setPhase('done');
+    try {
+      if (typeof onChooseBreak === 'function') {
+        setBusy(true);
+        await onChooseBreak(breaker);
+      }
+    } catch {
+      finishedRef.current = false;
+      setPhase('choose');
+      setBusy(false);
+      return;
+    }
+    setBusy(false);
     // Start immediately — no delayed callback that can get stranded.
-    onDone(breaker);
+    onDone?.(breaker);
   };
 
-  const flip = (chosen) => {
-    if (phase !== 'call') return;
+  const runFlipAnimation = (chosen, land, winner) => {
     setCall(chosen);
     setPhase('flipping');
-    const land = fairCoinSide(random);
-    // Force a fresh animation element even if the same side lands twice in a row.
     setSpinKey((k) => k + 1);
     setSpinClass(land === 'heads' ? styles.spinHeads : styles.spinTails);
     later(() => {
       setResult(land);
-      // Lock the settled face so the final pose matches the announced side.
       setSpinClass(land === 'heads' ? styles.landedHeads : styles.landedTails);
-      const winner = land === chosen ? 1 : 2;
       setFlipWinner(winner);
       if (vsComputer && winner === 2) {
-        // Fair choice — previous 75% self-break felt stacked after a lost toss.
         const breaker = fairSeat(random);
         setPhase('choose');
-        // Pause so the user sees who won, then show the pick as a Start button.
         later(() => {
           setComputerBreaker(breaker);
           setPhase('computerPicked');
@@ -88,6 +111,43 @@ const CoinFlipBreak = ({ name1, name2, vsComputer, onDone, random = null }) => {
       }
       setPhase('choose');
     }, 1200);
+  };
+
+  // Spectator / remote seat: play the same flip when the server result arrives.
+  useEffect(() => {
+    if (!externalFlip?.land || !externalFlip?.call) return;
+    if (externalKeyRef.current === externalFlip.key) return;
+    if (phase !== 'call' && phase !== 'flipping') return;
+    externalKeyRef.current = externalFlip.key;
+    const land = externalFlip.land === 'tails' ? 'tails' : 'heads';
+    const chosen = externalFlip.call === 'tails' ? 'tails' : 'heads';
+    const winner = Number(externalFlip.flipWinner) === 2 ? 2 : 1;
+    runFlipAnimation(chosen, land, winner);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- drive once per server result key
+  }, [externalFlip, phase]);
+
+  const flip = async (chosen) => {
+    if (phase !== 'call' || !canCall || busy) return;
+    if (typeof resolveFlip === 'function') {
+      setBusy(true);
+      try {
+        const resolved = await resolveFlip(chosen);
+        const land = resolved?.land === 'tails' ? 'tails' : 'heads';
+        const winner = Number(resolved?.flipWinner) === 2
+          ? 2
+          : (land === chosen ? 1 : 2);
+        setBusy(false);
+        runFlipAnimation(chosen, land, winner);
+      } catch {
+        setBusy(false);
+        setPhase('call');
+        setCall(null);
+      }
+      return;
+    }
+    const land = fairCoinSide(random);
+    const winner = land === chosen ? 1 : 2;
+    runFlipAnimation(chosen, land, winner);
   };
 
   const coinPose = result
@@ -105,10 +165,17 @@ const CoinFlipBreak = ({ name1, name2, vsComputer, onDone, random = null }) => {
       <div className={styles.card}>
         <h2>Coin flip</h2>
         <p className={styles.copy}>
-          {phase === 'call' && `${label1} calls it — heads or tails. Winner chooses who breaks.`}
+          {phase === 'call' && canCall && `${label1} calls it — heads or tails. Winner chooses who breaks.`}
+          {phase === 'call' && !canCall && `Waiting for ${label1} to call heads or tails…`}
           {phase === 'flipping' && 'Flipping…'}
-          {phase === 'choose' && flipWinner && !vsComputer && (
-            <>{seatName(flipWinner, name1, name2, vsComputer)} won the toss.</>
+          {phase === 'choose' && flipWinner && !vsComputer && canChooseBreak && (
+            <>{seatName(flipWinner, name1, name2, vsComputer)} won the toss — choose who breaks.</>
+          )}
+          {phase === 'choose' && flipWinner && !vsComputer && !canChooseBreak && (
+            <>
+              {seatName(flipWinner, name1, name2, vsComputer)} won the toss
+              {' '}and is choosing who breaks…
+            </>
           )}
           {phase === 'choose' && flipWinner === 1 && vsComputer && (
             <>{label1} won the toss — choose who breaks.</>
@@ -143,34 +210,34 @@ const CoinFlipBreak = ({ name1, name2, vsComputer, onDone, random = null }) => {
           )}
         </div>
 
-        {phase === 'call' && (
+        {phase === 'call' && canCall && (
           <div className={styles.actions}>
-            <button type="button" className={styles.headsBtn} onClick={() => flip('heads')}>
+            <button type="button" className={styles.headsBtn} disabled={busy} onClick={() => flip('heads')}>
               Heads
             </button>
-            <button type="button" className={styles.tailsBtn} onClick={() => flip('tails')}>
+            <button type="button" className={styles.tailsBtn} disabled={busy} onClick={() => flip('tails')}>
               Tails
             </button>
           </div>
         )}
 
-        {phase === 'choose' && flipWinner === 1 && (
+        {phase === 'choose' && flipWinner === 1 && canChooseBreak && (
           <div className={styles.actions}>
-            <button type="button" className={styles.headsBtn} onClick={() => finish(1)}>
+            <button type="button" className={styles.headsBtn} disabled={busy} onClick={() => finish(1)}>
               {label1} breaks
             </button>
-            <button type="button" className={styles.tailsBtn} onClick={() => finish(2)}>
+            <button type="button" className={styles.tailsBtn} disabled={busy} onClick={() => finish(2)}>
               {label2} breaks
             </button>
           </div>
         )}
 
-        {phase === 'choose' && flipWinner === 2 && !vsComputer && (
+        {phase === 'choose' && flipWinner === 2 && !vsComputer && canChooseBreak && (
           <div className={styles.actions}>
-            <button type="button" className={styles.headsBtn} onClick={() => finish(2)}>
+            <button type="button" className={styles.headsBtn} disabled={busy} onClick={() => finish(2)}>
               {label2} breaks
             </button>
-            <button type="button" className={styles.tailsBtn} onClick={() => finish(1)}>
+            <button type="button" className={styles.tailsBtn} disabled={busy} onClick={() => finish(1)}>
               {label1} breaks
             </button>
           </div>
@@ -181,6 +248,7 @@ const CoinFlipBreak = ({ name1, name2, vsComputer, onDone, random = null }) => {
             <button
               type="button"
               className={styles.computerChoiceBtn}
+              disabled={busy}
               onClick={() => finish(computerBreaker)}
             >
               {computerPickLabel}

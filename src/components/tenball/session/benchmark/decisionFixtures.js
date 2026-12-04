@@ -64,12 +64,13 @@ function eightBalls() {
 }
 
 function leaveBreak(harness, balls) {
+  // Legal 9-Ball break (no pocket): ≥4 object cushions so push-out can open.
   return harness.injectPhysicalAndSettle({
     physical: {
       contactMade: true,
       firstBallHitId: 1,
       railAfterContact: true,
-      objectCushionIds: [1],
+      objectCushionIds: [1, 2, 3, 4],
       pocketed: [],
       table: { cueBall: { visible: true }, balls }
     },

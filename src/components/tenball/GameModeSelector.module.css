@@ -29,6 +29,15 @@ div[class*="gameModeSelector"],
   grid-template-columns: 1fr;
 }
 
+.onlineStrip {
+  margin-top: 14px;
+}
+
+.onlineCard {
+  border-color: rgba(0, 137, 123, 0.55) !important;
+  box-shadow: 0 0 0 1px rgba(0, 137, 123, 0.25);
+}
+
 @media (max-width: 900px) {
   .bundlesRow {
     grid-template-columns: 1fr;

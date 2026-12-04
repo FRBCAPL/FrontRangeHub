@@ -305,6 +305,7 @@ import {
 } from './engine/poolPhysics.js';
 import { useSessionEngineHost } from './session/host/useSessionEngineHost.js';
 import { mapPendingDecisionToHostFlags } from './session/host/syncHostViewFromSession.js';
+import { useRemoteOnlineHost } from './online/useRemoteOnlineHost.js';
 import ReplayControls from './persist/ReplayControls.jsx';
 import { clearActiveMatchSaveForSession } from './session/persist/localMatchStore.js';
 import { pauseAndSaveMatch, pauseBlockedMessage } from './session/persist/pauseMatch.js';
@@ -385,7 +386,13 @@ const SimplePoolGame = ({
   /** Phase 6 — isolated replay session (no AI / no autosave). */
   replayMode = false,
   /** Phase 6 — presentation metadata for autosave. */
-  getPresentationMeta = null
+  getPresentationMeta = null,
+  /**
+   * Online multiplayer: mount presentation-only against play-pool-mp.
+   * When set, local GameSession host is disabled; aim/UI chrome stays identical.
+   * Shape: { client, seat, initialSnapshot, initialTable, room }
+   */
+  onlineRemote = null
 }) => {
   const location = useLocation();
   // Only the standalone /simple-pool route; TenBallTutorial tracks its own sessions.
@@ -548,6 +555,8 @@ const SimplePoolGame = ({
   // Human strike timing meter (−1…1 offset captured on commit).
   const [powerMeterOpen, setPowerMeterOpen] = useState(false);
   const [timingMeterOpen, setTimingMeterOpen] = useState(false);
+  /** Always-visible shoot feedback (online has no TipManager unless parent mounts one). */
+  const [strokeHint, setStrokeHint] = useState(null);
   const powerMeterRef = useRef(null);
   const timingMeterRef = useRef(null);
   const pendingPowerOffsetRef = useRef(0);
@@ -626,10 +635,24 @@ const SimplePoolGame = ({
     return { clinched, format, wins: next };
   };
   const playerNames = playerNamesProp ?? localNames;
-  const vsComputer = vsComputerProp !== undefined ? vsComputerProp : localVsComputer;
+  const onlineRemoteActive = Boolean(onlineRemote?.client);
+  const myOnlineSeat = onlineRemoteActive && onlineRemote.seat != null
+    ? Number(onlineRemote.seat)
+    : null;
+  // Online never runs local AI — opponent turn blocks human controls separately.
+  const vsComputer = onlineRemoteActive
+    ? false
+    : (vsComputerProp !== undefined ? vsComputerProp : localVsComputer);
+  const humanControlsBlocked = (vsComputer && Number(gameState.currentPlayer) === 2)
+    || (onlineRemoteActive
+      && myOnlineSeat != null
+      && Number(gameState.currentPlayer) !== myOnlineSeat);
   const [mutedTipSeats, setMutedTipSeats] = useState(() => readMutedTipSeats());
   const playerNamesRef = useRef(playerNames);
   const vsComputerRef = useRef(vsComputer);
+  const remoteRejectRef = useRef(null);
+  const myOnlineSeatRef = useRef(myOnlineSeat);
+  myOnlineSeatRef.current = myOnlineSeat;
   playerNamesRef.current = playerNames;
   vsComputerRef.current = vsComputer;
   const nameFor = (id) => {
@@ -641,16 +664,16 @@ const SimplePoolGame = ({
   window.__tenballTipSeat = tipSeat;
   window.__tenballTipAllow = !mutedTipSeats.has(tipSeat);
 
-  const sessionRuntimeRef = useSessionEngineHost({
-    enabled: true,
-    mountKey: sessionMountKey || null,
+  const localSessionRuntimeRef = useSessionEngineHost({
+    enabled: !onlineRemoteActive,
+    mountKey: onlineRemoteActive ? null : (sessionMountKey || null),
     discipline: rulesDisciplineId,
     vsComputer,
     matchFormat: match,
     breakerSeat: initialBreaker === 2 ? 2 : 1,
     matchSeed,
-    resumeCheckpoint,
-    replayMode,
+    resumeCheckpoint: onlineRemoteActive ? null : resumeCheckpoint,
+    replayMode: onlineRemoteActive ? false : replayMode,
     getPresentationMeta,
     names: {
       1: (playerNames[1] || '').trim() || 'Player 1',
@@ -660,6 +683,18 @@ const SimplePoolGame = ({
     getPresentationHost: getSessionPresentationHost
   });
 
+  const remoteSessionRuntimeRef = useRemoteOnlineHost({
+    enabled: onlineRemoteActive,
+    onlineRemote,
+    setGameState,
+    getPresentationHost: getSessionPresentationHost,
+    onCommandRejected: (result) => {
+      if (typeof remoteRejectRef.current === 'function') remoteRejectRef.current(result);
+    }
+  });
+
+  const sessionRuntimeRef = onlineRemoteActive ? remoteSessionRuntimeRef : localSessionRuntimeRef;
+
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     window.__playPoolEngineMode = 'session';
@@ -668,7 +703,7 @@ const SimplePoolGame = ({
     window.__playPoolIsPhysicsActive = () => {
       if (sessionMode) {
         const rt = sessionRuntimeRef.current;
-        const life = rt?.session?.getLifecycle?.();
+        const life = rt?.session?.getLifecycle?.() ?? rt?.getLifecycle?.();
         if (life === 'shot_in_flight') return true;
         if (rt?.bridge?.isAnimating?.()) return true;
       }
@@ -749,6 +784,8 @@ const SimplePoolGame = ({
   const legalIdsAtShotStartRef = useRef([]);
   const [pushOutAvailable, setPushOutAvailable] = useState(false); // Push out available after break
   const [showPushOutOffer, setShowPushOutOffer] = useState(false); // Choose push out vs normal shot
+  /** Online spectator: opponent declared push-out before stroking. */
+  const [remotePushOutNotice, setRemotePushOutNotice] = useState(false);
   const pushOutOfferShown = useRef(false);
   useEffect(() => {
     // Push-out is 9/10-Ball only (gameRules.pushOut).
@@ -758,14 +795,17 @@ const SimplePoolGame = ({
       if (!allowPushOut && pushOutAvailable) setPushOutAvailable(false);
       return;
     }
+    // Online spectator / computer turn: never show the offer card.
+    if (humanControlsBlocked) {
+      setShowPushOutOffer(false);
+      return;
+    }
     if (isBreak(gameState.gamePhase) || pushOutOfferShown.current) return;
-    // Computer decides via its planner — no human offer card.
-    if (vsComputer && gameState.currentPlayer === 2) return;
     // Pro tip / turn splash first — don't cover them with the Push Out? card.
     if (tipBlockingComputer || tipOpenRef.current || turnSplash || splashOpenRef.current) return;
     pushOutOfferShown.current = true;
     setShowPushOutOffer(true);
-  }, [allowPushOut, pushOutAvailable, gameState.gamePhase, gameState.currentPlayer, vsComputer, tipBlockingComputer, turnSplash]);
+  }, [allowPushOut, pushOutAvailable, gameState.gamePhase, gameState.currentPlayer, vsComputer, humanControlsBlocked, tipBlockingComputer, turnSplash]);
 
   // Straight Pool: drop the "break from the kitchen" tip once opening is done (phase → play).
   useEffect(() => {
@@ -853,9 +893,12 @@ const SimplePoolGame = ({
   const [sessionOver, setSessionOver] = useState(false);
   const [lastRackWinner, setLastRackWinner] = useState(null);
   const [lastWinReason, setLastWinReason] = useState(null);
+  /** Online rematch votes mirrored from play-pool-mp ({1,2} → true|false|null). */
+  const [rematchVotes, setRematchVotes] = useState({ 1: null, 2: null });
   const playAgainTimer = useRef(null);
   const queuePlayAgain = (delay) => {
     setAwaitingPlayAgain(true);
+    setRematchVotes({ 1: null, 2: null });
     if (playAgainTimer.current) clearTimeout(playAgainTimer.current);
     playAgainTimer.current = setTimeout(() => {
       setPlayAgainOpen(true);
@@ -872,6 +915,42 @@ const SimplePoolGame = ({
     }, splashDuration('win') + 400);
     return () => clearTimeout(timer);
   }, [awaitingPlayAgain, playAgainOpen, scores]);
+
+  // Online rematch: sync votes + accept/decline from the MP server.
+  useEffect(() => {
+    if (!onlineRemoteActive || !onlineRemote?.client?.subscribe) return undefined;
+    return onlineRemote.client.subscribe((msg) => {
+      if (msg?.type === 'rematch.votes' && msg.votes) {
+        setRematchVotes({
+          1: msg.votes[1] === true ? true : msg.votes[1] === false ? false : null,
+          2: msg.votes[2] === true ? true : msg.votes[2] === false ? false : null
+        });
+        return;
+      }
+      if (msg?.type === 'rematch.accepted') {
+        setPlayAgainOpen(false);
+        setAwaitingPlayAgain(false);
+        setRematchVotes({ 1: null, 2: null });
+        // Lobby switches to coin flip via room.state — keep table locked until unmount.
+        gameOverRef.current = true;
+        return;
+      }
+      if (msg?.type === 'rematch.declined') {
+        setPlayAgainOpen(false);
+        setAwaitingPlayAgain(false);
+        setRematchVotes({ 1: null, 2: null });
+        try {
+          clearActiveMatchSaveForSession(sessionRuntimeRef.current?.getSnapshot?.());
+        } catch { /* isolate */ }
+        clearFoulNotice();
+        gameOverRef.current = true;
+        rackWinRecordedRef.current = true;
+        setComputerArmed(false);
+        computerBusy.current = false;
+        setSessionOver(true);
+      }
+    });
+  }, [onlineRemoteActive, onlineRemote?.client, sessionRuntimeRef, clearFoulNotice]);
   useEffect(() => {
     // Session scores in single-game mode must not freeze the table.
     if ((match?.type || 'single') === 'single') return;
@@ -886,19 +965,44 @@ const SimplePoolGame = ({
   const tableTipForShot = useRef(null);
 
   const offerTableTip = useCallback((key, text, options = {}) => {
-    if (!key || !text || tableTipForShot.current) return;
+    if (!key || !text) return;
+    // repeat: true must always surface (e.g. need-call / shot-rejected), even if a
+    // prior tip already filled tableTipForShot for this stroke.
+    if (tableTipForShot.current && !options.repeat) return;
     tableTipForShot.current = key;
     window.dispatchEvent(new CustomEvent('tableTip', {
       detail: { key, text, repeat: Boolean(options.repeat) }
     }));
   }, []);
 
+  remoteRejectRef.current = (result) => {
+    const reason = result?.errors?.join?.(', ') || result?.reason || 'unknown';
+    const isDecision = String(reason).includes('decision')
+      || String(reason).includes('lifecycle-awaiting')
+      || reason === 'not-your-decision';
+    const msg = isDecision
+      ? `Decision did not apply (${reason}). Try again.`
+      : `Shot did not start (${reason}). Try Lock Aim and Shoot again.`;
+    setStrokeHint(msg);
+    strokeActiveRef.current = false;
+    offerTableTip(
+      isDecision ? 'decision-rejected' : 'shot-rejected',
+      msg,
+      { repeat: true }
+    );
+  };
+
   // Keep session presentation host late-bound so tips/splash work after mount.
   sessionPresentationHostRef.current = {
     offerTableTip,
+    playerNames,
     showSplash: (lines, tone, next) => {
       const text = Array.isArray(lines) ? lines.filter(Boolean).join(' ') : String(lines || '');
       if (text) showSplash(text, tone || 'foul', next);
+    },
+    /** Online push-out return/accept: keep "Shot returned" from being replaced by "X's turn". */
+    suppressNextTurnSplash: () => {
+      suppressTurnSplash.current = true;
     },
     // Block AI stroke/telegraph while splash, tip, or coin-flip owns the table.
     canAiAct: () => !(
@@ -940,6 +1044,39 @@ const SimplePoolGame = ({
       flightPaintRef.current = null;
       strokeActiveRef.current = false;
     },
+    /** Online spectator: mirror the shooter's aim chrome (presentation only). */
+    onRemoteAim: (preview) => {
+      if (!preview || gameStateRef.current?.isAnimating) return;
+      const mySeat = myOnlineSeatRef.current;
+      const shooter = Number(gameStateRef.current?.currentPlayer);
+      if (mySeat != null && shooter === mySeat) return;
+      if (typeof preview.angle === 'number' && Number.isFinite(preview.angle)) {
+        aimAngleRef.current = preview.angle;
+        setAimAngle(preview.angle);
+        setLastAimAngle(preview.angle);
+      }
+      if (preview.aimLocked != null) setAimLocked(Boolean(preview.aimLocked));
+      if (typeof preview.power === 'number' && Number.isFinite(preview.power)) {
+        setPower(preview.power);
+      }
+      if (typeof preview.english === 'number' && Number.isFinite(preview.english)) {
+        setEnglish(preview.english);
+      }
+      if (typeof preview.englishDirection === 'number' && Number.isFinite(preview.englishDirection)) {
+        setEnglishDirection(preview.englishDirection);
+      }
+      if (preview.showAimLine !== false) setShowAimLine(true);
+      drawRef.current?.();
+    },
+    onRemotePushOutDeclare: (active) => {
+      if (active) {
+        suppressTurnSplash.current = true;
+        showSplash('Push out called', 'turn');
+        setRemotePushOutNotice(true);
+      } else {
+        setRemotePushOutNotice(false);
+      }
+    },
     onDecision: (decision) => {
       const flags = mapPendingDecisionToHostFlags(decision);
       setShowPushOutDecision(flags.showPushOutDecision);
@@ -950,6 +1087,19 @@ const SimplePoolGame = ({
       if (flags.showPocketChoice) setShowPocketChoice(true);
       setShowOpeningBreakViolation(Boolean(flags.showOpeningBreakViolation) && isStraightPool);
       setShowDeliberateFoulChoice(Boolean(flags.showDeliberateFoulChoice) && isStraightPool);
+      // Online: authority cleared the pending card — unlock stroke chrome.
+      if (!decision || (!flags.showPushOutDecision
+        && !flags.showIllegalPocketOption
+        && !flags.showIllegalBreakOption
+        && !flags.showOpeningBreakViolation
+        && !flags.showDeliberateFoulChoice)) {
+        pushOutPendingRef.current = false;
+        setPushOutResult(null);
+        setIsPushOut(false);
+        setRemotePushOutNotice(false);
+        setAimLocked(false);
+        setShowAimLine(true);
+      }
     },
     onGameTerminal: (plan) => {
       const winner = Number(
@@ -1073,7 +1223,14 @@ const SimplePoolGame = ({
       if (proj?.pushOutAvailable != null) {
         const nextAvail = Boolean(allowPushOut) && Boolean(proj.pushOutAvailable);
         setPushOutAvailable(nextAvail);
-        if (!nextAvail) setIsPushOut(false);
+        if (!nextAvail) {
+          setIsPushOut(false);
+          setRemotePushOutNotice(false);
+        }
+      }
+      if (proj?.lifecycle === 'shot_in_flight' || proj?.lifecycle === 'awaiting_decision') {
+        // Stroke started or push-out result pending — declare banner is done.
+        if (proj.lifecycle === 'shot_in_flight') setRemotePushOutNotice(false);
       }
       if (isEight && proj?.eightGroups) {
         const nextGroups = {
@@ -1480,7 +1637,7 @@ const SimplePoolGame = ({
   const confirmEightCallFromAim = useCallback(() => {
     if (!isEight || !callShot) return null;
     if (gameState.isAnimating || !isPlay(gameState.gamePhase) || isPushOut) return null;
-    if (vsComputer && gameState.currentPlayer === 2) return null;
+    if (humanControlsBlocked) return null;
     if (safetyIntentRef.current) return null;
     // Cleared call stays empty until the player picks a ball/pocket or re-locks aim.
     if (callCleared || holdEmptyCallRef.current) return null;
@@ -1509,6 +1666,7 @@ const SimplePoolGame = ({
     gameState.gamePhase,
     isPushOut,
     vsComputer,
+    humanControlsBlocked,
     callCleared,
     calledBall,
     calledPocket,
@@ -1521,7 +1679,7 @@ const SimplePoolGame = ({
     if (gameState.isAnimating || isPushOut) return null;
     // Opening break also needs a call to score a pocket (CSI 6-3 / 6-12).
     if (!isPlay(gameState.gamePhase) && !isBreak(gameState.gamePhase)) return null;
-    if (vsComputer && gameState.currentPlayer === 2) return null;
+    if (humanControlsBlocked) return null;
     if (callCleared || holdEmptyCallRef.current) return null;
     if (safetyIntentRef.current) return null;
 
@@ -1549,6 +1707,7 @@ const SimplePoolGame = ({
     gameState.gamePhase,
     isPushOut,
     vsComputer,
+    humanControlsBlocked,
     callCleared,
     calledBall,
     calledPocket,
@@ -2098,21 +2257,32 @@ const SimplePoolGame = ({
   // Legacy animateBalls / host settle removed (4F.5 step 2) — session bridge owns physics.
 
   const handleShoot = useCallback((timingOffset = null, powerOffset = null) => {
-    if (
-      gameOverRef.current
-      || isSettlementLocked(settlementFault)
-      || gameState.isAnimating
-      || !aimLocked
-      || showPushOutOffer
-    ) return;
+    if (gameOverRef.current || isSettlementLocked(settlementFault)) {
+      setStrokeHint('Table is locked — finish the prompt or start a new rack.');
+      return;
+    }
+    if (gameState.isAnimating) {
+      setStrokeHint('Wait for the balls to stop before shooting.');
+      return;
+    }
+    if (!aimLocked) {
+      setStrokeHint('Lock aim first, then tap Shoot for the stroke meter.');
+      return;
+    }
+    if (showPushOutOffer) {
+      setStrokeHint('Choose Push Out or Shoot Normally first.');
+      return;
+    }
     tableTipForShot.current = null;
+    setStrokeHint(null);
     setPowerMeterOpen(false);
     setTimingMeterOpen(false);
 
     const safetyOn = (isStraightPool || isEight) && safetyIntentRef.current;
-    // Call shot for scoring strokes — not break, push-out, or declared safety.
+    // Call shot only while the rack is in play — never on break, and never when
+    // phase is unknown/end ( !isBreak was too broad and silently blocked 8-Ball).
     const mustCall = callShot
-      && !isBreak(gameState.gamePhase)
+      && isPlay(gameState.gamePhase)
       && !isPushOut
       && !safetyOn;
 
@@ -2142,15 +2312,32 @@ const SimplePoolGame = ({
     if (mustCall && (!shootBall || !shootPocket)) {
       // eslint-disable-next-line no-console
       console.warn('[play-pool] shot blocked — missing call', { shootBall, shootPocket });
+      const needCallMsg = shootBall == null
+        ? 'Aim at an object ball (or pick one in the tracker), then Lock Aim and Shoot.'
+        : 'Click the pocket you’re shooting at, or line up the straight-in and Lock Aim again.';
+      setStrokeHint(needCallMsg);
+      offerTableTip('need-call', needCallMsg, { repeat: true });
       return;
     }
 
     // Phase 4F.3 — session authority: intent → shipping-local policy → BEGIN_SHOT.
     // Do not apply host-side jitter/strike (policy owns that once).
     if (sessionMode) {
-      if (vsComputer && gameState.currentPlayer === 2) return;
+      if (humanControlsBlocked) {
+        setStrokeHint('Wait for your turn to shoot.');
+        offerTableTip('not-your-turn', 'Wait for your turn to shoot.', { repeat: true });
+        return;
+      }
       const runtime = sessionRuntimeRef.current;
-      if (!runtime || runtime.isDisposed()) return;
+      if (!runtime || runtime.isDisposed()) {
+        setStrokeHint('Match connection is not ready — wait a second and try Shoot again.');
+        offerTableTip(
+          'session-missing',
+          'Match connection is not ready — wait a second and try Shoot again.',
+          { repeat: true }
+        );
+        return;
+      }
       try {
         const adapter = runtime.humanForSeat(gameState.currentPlayer);
         // Break / kitchen BIH: commit cue pose if the player never dragged (default spot).
@@ -2194,17 +2381,21 @@ const SimplePoolGame = ({
         if (!result?.ok) {
           // eslint-disable-next-line no-console
           console.warn('[play-pool][session-engine] shot rejected', result);
-          offerTableTip(
-            'shot-rejected',
-            `Shot did not start (${result?.errors?.join?.(', ') || result?.reason || 'unknown'}). Try Lock Aim and Shoot again.`,
-            { repeat: true }
-          );
+          const rejectMsg = `Shot did not start (${result?.errors?.join?.(', ') || result?.reason || 'unknown'}). Try Lock Aim and Shoot again.`;
+          setStrokeHint(rejectMsg);
+          offerTableTip('shot-rejected', rejectMsg, { repeat: true });
           return;
         }
       } catch (err) {
         // Never let a disposed bridge / adapter throw blank the whole hub.
         // eslint-disable-next-line no-console
         console.error('[play-pool][session-engine] shot failed', err);
+        setStrokeHint(`Shot failed (${err?.message || 'error'}). Try Lock Aim and Shoot again.`);
+        offerTableTip(
+          'shot-failed',
+          `Shot failed (${err?.message || 'error'}). Try Lock Aim and Shoot again.`,
+          { repeat: true }
+        );
         return;
       }
       shotCallRef.current = { ball: null, pocket: null };
@@ -2232,10 +2423,16 @@ const SimplePoolGame = ({
       setAimLocked(false);
       setShowAimLine(false);
       setHighlightedPocket(null);
-      setGameState((prev) => ({ ...prev, isAnimating: true }));
+      // Online: authority sets isAnimating on shot.began. Optimistic true here left Shoot
+      // dead (and looking enabled) when PLACE/SUBMIT/BEGIN hung or failed slowly.
+      if (!onlineRemoteActive) {
+        setGameState((prev) => ({ ...prev, isAnimating: true }));
+      } else {
+        setStrokeHint('Sending shot…');
+      }
       return;
     }
-  }, [callShot, gameState.isAnimating, aimLocked, showPushOutOffer, gameState.cueBall, power, aimAngle, english, englishDirection, isPushOut, calledBall, calledPocket, gameState.gamePhase, pushOutAvailable, firstShotAfterBreak, vsComputer, gameState.currentPlayer, isEight, isStraightPool, confirmEightCallFromAim, peekEightCallFromAim, confirmStraightCallFromAim, peekStraightCallFromAim, settlementFault, sessionMode, sessionRuntimeRef, offerTableTip, clearFoulNotice, resetStrokeControls]);
+  }, [callShot, gameState.isAnimating, aimLocked, showPushOutOffer, gameState.cueBall, power, aimAngle, english, englishDirection, isPushOut, calledBall, calledPocket, gameState.gamePhase, pushOutAvailable, firstShotAfterBreak, vsComputer, humanControlsBlocked, gameState.currentPlayer, isEight, isStraightPool, confirmEightCallFromAim, peekEightCallFromAim, confirmStraightCallFromAim, peekStraightCallFromAim, settlementFault, sessionMode, sessionRuntimeRef, offerTableTip, clearFoulNotice, resetStrokeControls, onlineRemoteActive]);
 
   const decisionLock = useRef(false);
   const takeDecision = useCallback((action) => {
@@ -2251,35 +2448,47 @@ const SimplePoolGame = ({
   }, [showPushOutDecision, showIllegalPocketOption, showIllegalBreakOption,
     showOpeningBreakViolation, showDeliberateFoulChoice]);
 
-  const acceptPushOut = useCallback(() => {
+  const applyLocalPushOutDecisionClear = useCallback(() => {
     pushOutPendingRef.current = false;
     setPushOutResult(null);
     setShowPushOutDecision(false);
     setIsPushOut(false);
     setPushOutAvailable(false);
+    setRemotePushOutNotice(false);
     setAimLocked(false);
     setShowAimLine(true);
     setTurnCue((cue) => cue + 1);
+  }, []);
+
+  const acceptPushOut = useCallback(() => {
+    // Online: keep the card until authority session.update clears pendingDecision.
+    if (!onlineRemoteActive) applyLocalPushOutDecisionClear();
     const runtime = sessionRuntimeRef.current;
     const seat = seatForPendingDecision();
     const adapter = runtime?.humanForSeat?.(seat) || runtime?.human;
     adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.acceptPushOut);
-  }, [sessionRuntimeRef, seatForPendingDecision]);
+  }, [sessionRuntimeRef, seatForPendingDecision, onlineRemoteActive, applyLocalPushOutDecisionClear]);
 
   const declinePushOut = useCallback(() => {
-    pushOutPendingRef.current = false;
-    setPushOutResult(null);
-    setShowPushOutDecision(false);
-    setIsPushOut(false);
-    setPushOutAvailable(false);
-    setAimLocked(false);
-    setShowAimLine(true);
-    setTurnCue((cue) => cue + 1);
+    if (!onlineRemoteActive) applyLocalPushOutDecisionClear();
     const runtime = sessionRuntimeRef.current;
     const seat = seatForPendingDecision();
     const adapter = runtime?.humanForSeat?.(seat) || runtime?.human;
     adapter?.resolveDecision?.(HOST_DECISION_ACTION_OPTIONS.declinePushOut);
-  }, [sessionRuntimeRef, seatForPendingDecision]);
+  }, [sessionRuntimeRef, seatForPendingDecision, onlineRemoteActive, applyLocalPushOutDecisionClear]);
+
+  const setPushOutDeclared = useCallback((active) => {
+    const next = Boolean(active);
+    setIsPushOut(next);
+    setRemotePushOutNotice(false);
+    if (onlineRemoteActive) {
+      try {
+        sessionRuntimeRef.current?.publishPushOutDeclare?.(next);
+      } catch {
+        /* isolate */
+      }
+    }
+  }, [onlineRemoteActive, sessionRuntimeRef]);
 
   const acceptIllegalTable = useCallback(() => {
     setShowIllegalPocketOption(false);
@@ -2387,7 +2596,7 @@ const SimplePoolGame = ({
   // Session AI adapter owns computer strokes and decisions.
 
   const handlePointerDown = useCallback((e) => {
-    if (vsComputer && gameState.currentPlayer === 2) return;
+    if (humanControlsBlocked) return;
     if (meterOpen || gameState.isAnimating || e.button === 2) return;
 
     const rect = canvasRef.current.getBoundingClientRect();
@@ -2497,7 +2706,7 @@ const SimplePoolGame = ({
   }, [callActive, isDraggingCueBall, stopDraggingCueBall, resumeCalledShot]);
   
   const handlePointerMove = useCallback((e) => {
-    if (vsComputer && gameState.currentPlayer === 2) return;
+    if (humanControlsBlocked) return;
     if (gameState.isAnimating) return;
     
     const rect = canvasRef.current.getBoundingClientRect();
@@ -2576,7 +2785,7 @@ const SimplePoolGame = ({
     fineAimTimer.current = null;
   }, []);
   const startFineAim = useCallback((direction) => {
-    if (gameState.isAnimating || (vsComputer && gameState.currentPlayer === 2)) return;
+    if (gameState.isAnimating || humanControlsBlocked) return;
     stopFineAim();
     const step = direction * (0.03 * Math.PI) / 180;
     const apply = () => {
@@ -2655,7 +2864,7 @@ const SimplePoolGame = ({
     }
 
     if (gameState.isAnimating || isDraggingCueBall) return;
-    if (vsComputer && gameState.currentPlayer === 2) return;
+    if (humanControlsBlocked) return;
     if (!gameState.cueBall.visible) return;
     if (!gameState.balls.some((ball) => ball.visible && !ball.pocketed)) return;
 
@@ -2684,7 +2893,7 @@ const SimplePoolGame = ({
 
   useEffect(() => {
     const onKey = (event) => {
-      if (vsComputer && gameState.currentPlayer === 2) return;
+      if (humanControlsBlocked) return;
       if (event.key === 'Escape') {
         if (meterOpen) return;
         if (calledBall || calledPocket || callCleared) {
@@ -2707,7 +2916,7 @@ const SimplePoolGame = ({
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
     const onWheel = (event) => {
-      if (vsComputer && gameState.currentPlayer === 2) return;
+      if (humanControlsBlocked) return;
       if (!aimLocked || gameState.isAnimating) return;
       event.preventDefault();
       const pixels = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
@@ -2716,6 +2925,32 @@ const SimplePoolGame = ({
     canvas.addEventListener('wheel', onWheel, { passive: false });
     return () => canvas.removeEventListener('wheel', onWheel);
   }, [vsComputer, gameState.currentPlayer, aimLocked, gameState.isAnimating, nudgeAim]);
+
+  // Online: share shooter aim chrome with the other seat (presentation only).
+  useEffect(() => {
+    if (!onlineRemoteActive || humanControlsBlocked || gameState.isAnimating) return;
+    const rt = sessionRuntimeRef.current;
+    if (!rt || typeof rt.publishAimPreview !== 'function') return;
+    rt.publishAimPreview({
+      angle: aimAngle,
+      aimLocked,
+      power,
+      english,
+      englishDirection,
+      showAimLine
+    });
+  }, [
+    onlineRemoteActive,
+    humanControlsBlocked,
+    gameState.isAnimating,
+    aimAngle,
+    aimLocked,
+    power,
+    english,
+    englishDirection,
+    showAimLine,
+    sessionRuntimeRef
+  ]);
   
   // Draw function
   const draw = useCallback(() => {
@@ -2736,7 +2971,11 @@ const SimplePoolGame = ({
       flightPaintRef.current = null;
       strokeActiveRef.current = false;
     }
-    const flight = authorityInFlight ? flightPaintRef.current : null;
+    // Online remote: server settle can flip lifecycle before local rAF flight ends.
+    // Keep painting flight frames while isAnimating / strokeActive even if lifecycle lagged.
+    const flight = (authorityInFlight || Boolean(baseState.isAnimating) || strokeActiveRef.current)
+      ? flightPaintRef.current
+      : null;
     const hideAimChrome = Boolean(baseState.isAnimating)
       || authorityInFlight
       || strokeActiveRef.current
@@ -3337,7 +3576,7 @@ const SimplePoolGame = ({
 
   useEffect(() => {
     if (!callActive() || gameState.isAnimating || !isPlay(gameState.gamePhase) || isPushOut) return;
-    if (vsComputer && gameState.currentPlayer === 2) return;
+    if (humanControlsBlocked) return;
     // Freeze call while a meter is open — clearing pocket here aborted Strike.
     if (meterOpen) return;
     // Cleared call stays empty until the player chooses again.
@@ -3484,7 +3723,7 @@ const SimplePoolGame = ({
     const el = spinBallRef.current;
     if (!el) return undefined;
     const onWheel = (event) => {
-      if (vsComputer && gameState.currentPlayer === 2) return;
+      if (humanControlsBlocked) return;
       if (gameState.isAnimating || meterOpen || sessionOver || playAgainOpen || awaitingPlayAgain) return;
       event.preventDefault();
       event.stopPropagation();
@@ -3581,7 +3820,7 @@ const SimplePoolGame = ({
   }, []);
 
   const setPowerFromPointer = (event) => {
-    if (vsComputer && gameState.currentPlayer === 2) return;
+    if (humanControlsBlocked) return;
     const bars = event.currentTarget.querySelectorAll('[data-from-bottom]');
     const y = event.clientY;
     let closest = 0;
@@ -3794,6 +4033,8 @@ const SimplePoolGame = ({
   };
 
   const answerPlayAgain = (votes) => {
+    // Online rematch is server-driven (rematch.accepted / rematch.declined).
+    if (onlineRemoteActive) return;
     setPlayAgainOpen(false);
     setAwaitingPlayAgain(false);
     const next = nextGameAfterVotes({ votes, vsComputer, names: playerNames });
@@ -3829,12 +4070,36 @@ const SimplePoolGame = ({
     });
   };
 
+  const sendOnlineRematchVote = useCallback((seat, yes) => {
+    if (!onlineRemoteActive || !onlineRemote?.client) return;
+    try {
+      onlineRemote.client.send({
+        type: 'rematch.vote',
+        yes: Boolean(yes),
+        seat: Number(seat) === 2 ? 2 : 1
+      });
+    } catch (err) {
+      offerTableTip(
+        'rematch-vote-failed',
+        `Could not send rematch vote (${err?.message || 'error'}).`,
+        { repeat: true }
+      );
+    }
+  }, [onlineRemoteActive, onlineRemote?.client, offerTableTip]);
+
   // Race/best-of can be decided; single-game mode keeps a running session score.
   const matchDecided = (match?.type || 'single') === 'single' ? null : leadingWinner(scores, match);
   const boardLabel = (match?.type || 'single') === 'single'
     ? 'Session'
     : matchLabel(match);
   const computerTurn = vsComputer && gameState.currentPlayer === 2;
+  // Online: only the pending.toPlayer seat may act on decision cards (accept/return, etc.).
+  const waitingOnOpponentDecision = onlineRemoteActive
+    && myOnlineSeat != null
+    && (pendingDecisionToPlayer === 1 || pendingDecisionToPlayer === 2)
+    && Number(pendingDecisionToPlayer) !== myOnlineSeat;
+  const decisionActorIsComputer = vsComputer && pendingDecisionToPlayer === 2;
+  const showDecisionActions = !decisionActorIsComputer && !waitingOnOpponentDecision;
   const tableLocked = sessionOver
     || playAgainOpen
     || awaitingPlayAgain
@@ -3893,21 +4158,46 @@ const SimplePoolGame = ({
     if (!aimLocked) setLockedShotDifficulty(null);
   }, [aimLocked]);
 
+  useEffect(() => {
+    if (gameState.isAnimating) setStrokeHint(null);
+  }, [gameState.isAnimating]);
+
   const openPowerMeter = () => {
-    if (computerTurn || gameState.isAnimating || meterOpen || sessionOver || playAgainOpen || awaitingPlayAgain) return;
+    if (humanControlsBlocked) {
+      setStrokeHint('Wait for your turn to shoot.');
+      offerTableTip('not-your-turn', 'Wait for your turn to shoot.', { repeat: true });
+      return;
+    }
+    if (sessionOver || playAgainOpen || awaitingPlayAgain) {
+      setStrokeHint('This rack is finished.');
+      return;
+    }
+    if (computerTurn) {
+      setStrokeHint('Computer is shooting.');
+      return;
+    }
+    if (gameState.isAnimating || strokeActiveRef.current) {
+      setStrokeHint(strokeActiveRef.current && !gameState.isAnimating
+        ? 'Sending shot…'
+        : 'Wait for the balls to stop before shooting.');
+      return;
+    }
+    if (meterOpen) return;
     if (!aimLocked) {
       if (isEight) confirmEightCallFromAim();
       else if (isStraightPool) confirmStraightCallFromAim();
       scoreLockedShotDifficulty();
       setAimLocked(true);
+      setStrokeHint('Aim locked — tap Shoot again for the stroke meter.');
       return;
     }
     // Validate call before opening the meter so Cancel isn't stuck on a bad shot.
+    // Use isPlay (not !isBreak) so break / unknown phase never demands a call for 8-Ball.
     const safetyOn = (isStraightPool || isEight) && safetyIntent;
-    const mustCall = callShot && !isBreak(gameState.gamePhase) && !isPushOut && !safetyOn;
+    const mustCall = callShot && isPlay(gameState.gamePhase) && !isPushOut && !safetyOn;
     let shootBall = calledBall;
     let shootPocket = calledPocket;
-    if (isEight && !safetyOn) {
+    if (isEight && !safetyOn && isPlay(gameState.gamePhase)) {
       const resolved = confirmEightCallFromAim() || peekEightCallFromAim();
       if (!ballLockRef.current && resolved?.ball) shootBall = resolved.ball;
       if (!pocketLockRef.current && resolved?.pocket) shootPocket = resolved.pocket;
@@ -3916,16 +4206,17 @@ const SimplePoolGame = ({
       if (!ballLockRef.current && resolved?.ball != null) shootBall = resolved.ball;
       if (!pocketLockRef.current && resolved?.pocket) shootPocket = resolved.pocket;
     } else if (mustCall && !(calledBall && calledPocket)) {
+      const msg = 'Aim at an object ball (or pick one in the tracker), then Lock Aim and Shoot.';
+      setStrokeHint(msg);
+      offerTableTip('need-call', msg, { repeat: true });
       return;
     }
     if (mustCall && (shootBall == null || !shootPocket)) {
-      offerTableTip(
-        'need-call',
-        shootBall == null
-          ? 'Aim at an object ball (or pick one in the tracker), then Lock Aim and Shoot.'
-          : 'Click the pocket you’re shooting at, or line up the straight-in and Lock Aim again.',
-        { repeat: true }
-      );
+      const msg = shootBall == null
+        ? 'Aim at an object ball (or pick one in the tracker), then Lock Aim and Shoot.'
+        : 'Click the pocket you’re shooting at, or line up the straight-in and Lock Aim again.';
+      setStrokeHint(msg);
+      offerTableTip('need-call', msg, { repeat: true });
       return;
     }
     // Freeze the call for Strike — mid-meter aim sync must not wipe it.
@@ -3935,18 +4226,49 @@ const SimplePoolGame = ({
     setKickRailsBeforeObject(kickRailsBeforeObjectRef.current || 0);
     // Refresh difficulty with the final call (fine-aim after lock still counts).
     scoreLockedShotDifficulty(shootBall ?? null, shootPocket ?? null);
+    setStrokeHint(null);
     setPowerMeterOpen(true);
   };
   const pressShoot = () => {
-    if (computerTurn || gameState.isAnimating || sessionOver || playAgainOpen || awaitingPlayAgain) return;
+    if (humanControlsBlocked) {
+      setStrokeHint('Wait for your turn to shoot.');
+      offerTableTip('not-your-turn', 'Wait for your turn to shoot.', { repeat: true });
+      return;
+    }
+    if (sessionOver || playAgainOpen || awaitingPlayAgain) {
+      setStrokeHint('This rack is finished.');
+      return;
+    }
+    if (computerTurn) {
+      setStrokeHint('Computer is shooting.');
+      return;
+    }
+    if (gameState.isAnimating || strokeActiveRef.current) {
+      setStrokeHint(strokeActiveRef.current && !gameState.isAnimating
+        ? 'Sending shot…'
+        : 'Wait for the balls to stop before shooting.');
+      return;
+    }
     if (performance.now() < suppressShootUntilRef.current) return;
     // Same button stops the active meter at the current marker position.
     if (timingMeterOpen) {
-      timingMeterRef.current?.commit?.();
+      if (typeof timingMeterRef.current?.commit === 'function') {
+        timingMeterRef.current.commit();
+      } else {
+        setStrokeHint('Timing meter did not load — Cancel and try Shoot again.');
+        offerTableTip('meter-missing', 'Timing meter did not load — Cancel and try Shoot again.', { repeat: true });
+        setTimingMeterOpen(false);
+      }
       return;
     }
     if (powerMeterOpen) {
-      powerMeterRef.current?.commit?.();
+      if (typeof powerMeterRef.current?.commit === 'function') {
+        powerMeterRef.current.commit();
+      } else {
+        setStrokeHint('Stroke meter did not load — Cancel and try Shoot again.');
+        offerTableTip('meter-missing', 'Stroke meter did not load — Cancel and try Shoot again.', { repeat: true });
+        setPowerMeterOpen(false);
+      }
       return;
     }
     openPowerMeter();
@@ -4166,17 +4488,28 @@ const SimplePoolGame = ({
               )}
             </div>
           )}
-          {canShowPushOut(gameState.gamePhase, pushOutAvailable) && !showPushOutOffer && (
+          {canShowPushOut(gameState.gamePhase, pushOutAvailable)
+            && !showPushOutOffer
+            && !humanControlsBlocked && (
             <button
               type="button"
               className={isPushOut ? styles.pushOutChipOn : styles.pushOutChip}
-              onClick={() => setIsPushOut((on) => !on)}
+              onClick={() => setPushOutDeclared(!isPushOut)}
               title={isPushOut
                 ? 'Push out is on — click to shoot normally'
                 : 'Change your mind — take the push out'}
             >
               {isPushOut ? 'Push out on' : 'Push out?'}
             </button>
+          )}
+          {remotePushOutNotice && humanControlsBlocked && (
+            <span
+              className={styles.pushOutChipOn}
+              style={{ cursor: 'default' }}
+              title="Opponent declared a push out"
+            >
+              Push out called
+            </span>
           )}
           {(isStraightPool || isEight) && isPlay(gameState.gamePhase) && !tableLocked && !computerTurn && (
             <button
@@ -4521,6 +4854,9 @@ const SimplePoolGame = ({
               vsComputer={vsComputer}
               keepSessionScores={(match?.type || 'single') === 'single'}
               onDone={answerPlayAgain}
+              voteSeat={onlineRemoteActive ? myOnlineSeat : null}
+              externalVotes={onlineRemoteActive ? rematchVotes : null}
+              onVote={onlineRemoteActive ? sendOnlineRematchVote : null}
             />
           )}
           {pauseConfirmOpen && !sessionOver && !playAgainOpen && (
@@ -4632,7 +4968,7 @@ const SimplePoolGame = ({
               onChoose={chooseOnePocket}
             />
           )}
-          {showPushOutOffer && (
+          {showPushOutOffer && !humanControlsBlocked && (
             <TableDecisionCard>
               <h3>Push Out?</h3>
               <p>
@@ -4651,7 +4987,7 @@ const SimplePoolGame = ({
                   onPointerUp={(event) => {
                     event.preventDefault();
                     event.stopPropagation();
-                    setIsPushOut(true);
+                    setPushOutDeclared(true);
                     setShowPushOutOffer(false);
                   }}
                 >
@@ -4667,7 +5003,7 @@ const SimplePoolGame = ({
                   onPointerUp={(event) => {
                     event.preventDefault();
                     event.stopPropagation();
-                    setIsPushOut(false);
+                    setPushOutDeclared(false);
                     setShowPushOutOffer(false);
                   }}
                 >
@@ -4679,8 +5015,12 @@ const SimplePoolGame = ({
           {showPushOutDecision && (
             <TableDecisionCard>
                 <h3>Push Out Result</h3>
-                {vsComputer && pendingDecisionToPlayer === 2 ? (
-                  <p>Computer is deciding whether to take this leave or give the shot back.</p>
+                {!showDecisionActions ? (
+                  <p>
+                    {decisionActorIsComputer
+                      ? 'Computer is deciding whether to take this leave or give the shot back.'
+                      : `${nameFor(pendingDecisionToPlayer)} is deciding whether to take this leave or give the shot back.`}
+                  </p>
                 ) : (
                   <>
                     <p>
@@ -4734,8 +5074,12 @@ const SimplePoolGame = ({
           {showIllegalPocketOption && (
             <TableDecisionCard>
                 <h3>Illegally Pocketed Balls</h3>
-                {vsComputer && pendingDecisionToPlayer === 2 ? (
-                  <p>Computer is deciding whether to accept the table or require a re-shot.</p>
+                {!showDecisionActions ? (
+                  <p>
+                    {decisionActorIsComputer
+                      ? 'Computer is deciding whether to accept the table or require a re-shot.'
+                      : `${nameFor(pendingDecisionToPlayer)} is deciding whether to accept the table or require a re-shot.`}
+                  </p>
                 ) : (
                   <>
                     <p>{nameFor(pendingDecisionToPlayer === 1 || pendingDecisionToPlayer === 2
@@ -4788,8 +5132,12 @@ const SimplePoolGame = ({
           {showOpeningBreakViolation && (
             <TableDecisionCard>
               <h3>Opening Break Violation</h3>
-              {vsComputer && pendingDecisionToPlayer === 2 ? (
-                <p>Computer is deciding…</p>
+              {!showDecisionActions ? (
+                <p>
+                  {decisionActorIsComputer
+                    ? 'Computer is deciding…'
+                    : `${nameFor(pendingDecisionToPlayer)} is deciding…`}
+                </p>
               ) : (
                 <>
                   <p>
@@ -4840,8 +5188,12 @@ const SimplePoolGame = ({
           {showDeliberateFoulChoice && (
             <TableDecisionCard>
               <h3>Deliberate Foul — Your Choice</h3>
-              {vsComputer && pendingDecisionToPlayer === 2 ? (
-                <p>Computer is deciding…</p>
+              {!showDecisionActions ? (
+                <p>
+                  {decisionActorIsComputer
+                    ? 'Computer is deciding…'
+                    : `${nameFor(pendingDecisionToPlayer)} is deciding…`}
+                </p>
               ) : (
                 <>
                   <p>
@@ -4907,8 +5259,12 @@ const SimplePoolGame = ({
           {showIllegalBreakOption && (
             <TableDecisionCard>
               <h3>Illegal Break</h3>
-              {vsComputer && pendingDecisionToPlayer === 2 ? (
-                <p>Computer is choosing who breaks the re-rack.</p>
+              {!showDecisionActions ? (
+                <p>
+                  {decisionActorIsComputer
+                    ? 'Computer is choosing who breaks the re-rack.'
+                    : `${nameFor(pendingDecisionToPlayer)} is choosing who breaks the re-rack.`}
+                </p>
               ) : (
                 <>
                   <p>
@@ -5015,7 +5371,7 @@ const SimplePoolGame = ({
           type="button"
           className={`${styles.fineAimButton} ${styles.fineAimLeft}`}
           aria-label="Aim left"
-          disabled={tableLocked || gameState.isAnimating || (vsComputer && gameState.currentPlayer === 2)}
+          disabled={tableLocked || gameState.isAnimating || humanControlsBlocked}
           onPointerDown={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -5031,7 +5387,7 @@ const SimplePoolGame = ({
           type="button"
           className={`${styles.fineAimButton} ${styles.fineAimRight}`}
           aria-label="Aim right"
-          disabled={tableLocked || gameState.isAnimating || (vsComputer && gameState.currentPlayer === 2)}
+          disabled={tableLocked || gameState.isAnimating || humanControlsBlocked}
           onPointerDown={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -5065,6 +5421,9 @@ const SimplePoolGame = ({
               ? 'Locked'
               : (sessionOver || playAgainOpen || awaitingPlayAgain ? 'Finished' : shootLabel)}
           </button>
+          {strokeHint && (
+            <p className={styles.strokeHint} role="status">{strokeHint}</p>
+          )}
         </div>
         </div>
 

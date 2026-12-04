@@ -58,13 +58,28 @@
 .clusterShoot {
   grid-area: shoot;
   display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
+  gap: 4px;
   width: 100%;
   min-width: 0;
 }
 
 .clusterShoot .shootButton {
   width: min(100%, 220px);
+}
+
+.strokeHint {
+  margin: 0;
+  max-width: min(100%, 280px);
+  padding: 0 6px;
+  color: #fbbf24;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
 }
 
 
@@ -858,10 +873,11 @@
 }
 
 .shootButton:disabled {
-  background: linear-gradient(45deg, #4CAF50, #45a049);
-  color: white;
-  opacity: 1;
-  cursor: pointer;
+  background: linear-gradient(45deg, #6b7280, #4b5563);
+  color: rgba(255, 255, 255, 0.85);
+  opacity: 0.72;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 
 .buttonRow {

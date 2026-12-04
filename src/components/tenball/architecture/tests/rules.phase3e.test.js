@@ -288,11 +288,13 @@ describe('Phase 3E One Pocket production regressions', () => {
 
   it('break insufficient cushions is foul without BIH', () => {
     const state = withTargets(rules.createInitialState({ phase: 'break', shooter: 1 }));
+    // One Pocket legal break needs ≥1 object cushion (or own-pocket score / cue rail).
+    // Zero object cushions + no cue rail = insufficient.
     const outcomes = rules.evaluateShot(state, phys({
       firstBallHitId: 1,
       contactMade: true,
       railAfterContact: false,
-      objectCushionIds: [1]
+      objectCushionIds: []
     }), { isBreakShot: true, shooterTargetPocket: FOOT_POCKET_TOP });
     assert.ok(outcomes.some((o) => o.type === OUTCOME_TYPES.FOUL));
     assert.ok(!outcomes.some((o) => o.type === OUTCOME_TYPES.BALL_IN_HAND));

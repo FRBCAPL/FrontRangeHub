@@ -101,6 +101,8 @@ export function evaluateRotationShot(state, physical, ctx) {
       threeFoulRule: ctx.threeFoulRule,
       moneyDown,
       moneyBall: ctx.moneyBall,
+      firstBallHitId: physical.firstBallHitId ?? null,
+      nextBallId: foulInput.lowestBallId ?? ctx.lowestIdAtStrokeStart ?? null,
       // First play stroke consumes the window; CSI: break fouls do not re-offer push-out.
       consumePushOut: phase === 'play'
     });
@@ -282,6 +284,8 @@ function buildFoulOutcomes(state, {
   threeFoulRule,
   moneyDown,
   moneyBall,
+  firstBallHitId = null,
+  nextBallId = null,
   consumePushOut = false
 }) {
   const progress = evaluateThreeFoulProgress({
@@ -289,11 +293,16 @@ function buildFoulOutcomes(state, {
     consecutiveBefore: state.consecutiveFouls?.[shooter] || 0,
     warnedBefore: Boolean(state.threeFoulWarned?.[shooter])
   });
+  const foulDetail = {
+    phase,
+    firstBallHitId: firstBallHitId ?? null,
+    nextBallId: nextBallId ?? null
+  };
 
   if (progress.loss) {
     const outcomes = [
       ...(consumePushOut ? [clearPushOutOffer()] : []),
-      foul(foulCode, shooter, { phase }),
+      foul(foulCode, shooter, foulDetail),
       setConsecutiveFouls({
         ...state.consecutiveFouls,
         [shooter]: progress.consecutive
@@ -307,7 +316,7 @@ function buildFoulOutcomes(state, {
 
   const outcomes = [
     ...(consumePushOut ? [clearPushOutOffer()] : []),
-    foul(foulCode, shooter, { phase }),
+    foul(foulCode, shooter, foulDetail),
     setConsecutiveFouls({
       ...state.consecutiveFouls,
       [shooter]: progress.consecutive

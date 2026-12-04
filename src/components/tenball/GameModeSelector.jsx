@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FaGraduationCap, FaPlay } from 'react-icons/fa';
+import { FaGraduationCap, FaPlay, FaGlobe } from 'react-icons/fa';
 import styles from './GameModeSelector.module.css';
 import {
   EIGHT_LEARN_TOPICS,
@@ -167,6 +167,13 @@ const GameModeSelector = ({
     description: 'Race to points vs computer or a friend.',
     icon: FaPlay,
     color: '#6c3483'
+  };
+  const onlinePrivate = {
+    id: 'online-private',
+    title: 'Online private match',
+    description: 'Invite a friend with a room code. Server-owned match.',
+    icon: FaGlobe,
+    color: '#00897b'
   };
 
   const renderLauncher = (mode, className) => {
@@ -370,6 +377,10 @@ const GameModeSelector = ({
           )}
         </div>
       )}
+
+      <div className={styles.onlineStrip}>
+        {renderLauncher(onlinePrivate, `${styles.modeCard} ${styles.onlineCard}`)}
+      </div>
 
       <LearnTopicModal topic={openTopic} onClose={() => setOpenTopicId(null)} />
       {openCsiSection && (

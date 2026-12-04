@@ -1,0 +1,58 @@
+.wrap {
+  width: min(980px, 100%);
+  margin: 0 auto;
+  color: #f2f2f2;
+}
+
+.hud {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 0.95rem;
+}
+
+.meta {
+  color: #9ad7ff;
+  font-size: 0.88rem;
+}
+
+.tableShell {
+  width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 215, 106, 0.18);
+  background: #120e0b;
+  box-shadow:
+    0 10px 32px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  height: auto;
+  touch-action: none;
+  cursor: crosshair;
+  background: #120e0b;
+}
+
+.wait {
+  margin: 10px 0 0;
+  color: #bbb;
+  text-align: center;
+}
+
+.hint {
+  margin: 8px 0 0;
+  color: #c8e6c9;
+  font-size: 0.88rem;
+}
+
+.error {
+  margin: 8px 0 0;
+  color: #ef9a9a;
+  font-size: 0.9rem;
+}
