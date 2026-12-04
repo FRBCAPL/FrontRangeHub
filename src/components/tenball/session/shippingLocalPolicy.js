@@ -14,9 +14,13 @@ import {
   SHOT_ANGLE_JITTER,
   englishFromControl
 } from '../constants.js';
-import { applyPowerAccuracy, scaleEnglishAmountForSpeed } from '../shotPowerDifficulty.js';
+import {
+  applyAimMissToEnglish,
+  applyPowerAccuracy,
+  scaleEnglishAmountForSpeed
+} from '../shotPowerDifficulty.js';
 
-export const SHIPPING_LOCAL_POLICY_VERSION = '4f.1-power-meter';
+export const SHIPPING_LOCAL_POLICY_VERSION = '4f.1-aim-tip';
 export const SHIPPING_LOCAL_PROFILE = 'shipping-local';
 
 /** Human / computer strike paths in shipping handleShoot. */
@@ -125,9 +129,14 @@ export function createShippingLocalPolicy({ random = Math.random, seedRef = null
       return { ok: false, errors: ['invalid-englishDirection'] };
     }
 
+    // Aim miss (outside green) soft-scrubs tip english; green keeps the dial.
+    const timingOffset = typeof intent.timingOffset === 'number' ? intent.timingOffset : 0;
+    const tipped = ap.strikeKind === STRIKE_KIND.HUMAN
+      ? applyAimMissToEnglish(english, englishDirection, timingOffset)
+      : { english, englishDirection };
     // Faster stroke keeps less english; softer stroke keeps more.
-    const speedScaledEnglish = scaleEnglishAmountForSpeed(english, ap.strikePower);
-    const shotEnglish = englishFromControl(speedScaledEnglish, englishDirection);
+    const speedScaledEnglish = scaleEnglishAmountForSpeed(tipped.english, ap.strikePower);
+    const shotEnglish = englishFromControl(speedScaledEnglish, tipped.englishDirection);
 
     return {
       ok: true,
@@ -209,8 +218,11 @@ export function legacyHandleShootStrikeReference(input, random = Math.random) {
   }
 
   const speed = Math.max(0.05, strikePower) * MAX_SHOT_SPEED;
-  const speedScaledEnglish = scaleEnglishAmountForSpeed(english, strikePower);
-  const shotEnglish = englishFromControl(speedScaledEnglish, englishDirection);
+  const tipped = computerShooting
+    ? { english, englishDirection }
+    : applyAimMissToEnglish(english, englishDirection, timingOffset);
+  const speedScaledEnglish = scaleEnglishAmountForSpeed(tipped.english, strikePower);
+  const shotEnglish = englishFromControl(speedScaledEnglish, tipped.englishDirection);
   return {
     strikeAngle,
     strikePower,

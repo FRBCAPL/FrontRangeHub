@@ -4,7 +4,6 @@
  */
 import { isStableLifecycle } from './snapshotVersion.js';
 import { isResumableActiveCheckpoint } from './sessionSnapshot.js';
-import { peekActiveMatchSummary } from './localMatchStore.js';
 
 /**
  * @param {object|null|undefined} runtime — session match runtime
@@ -39,7 +38,9 @@ export function pauseAndSaveMatch(runtime) {
   if (wrote.cleared || wrote.reason === 'not-resumable') {
     return { ok: false, reason: 'not-resumable', lifecycle: life };
   }
-  const summary = peekActiveMatchSummary();
+  const summary = wrote.summary?.ok
+    ? wrote.summary
+    : null;
   if (!summary?.ok) {
     return { ok: false, reason: 'save-missing-after-write', lifecycle: life };
   }

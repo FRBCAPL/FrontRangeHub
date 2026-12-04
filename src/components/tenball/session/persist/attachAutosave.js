@@ -10,7 +10,7 @@ import { exportAuthorityCheckpoint, isResumableActiveCheckpoint } from './sessio
 import {
   autosaveActiveMatch,
   saveReplayMatch,
-  clearActiveMatchSave
+  clearActiveMatchSaveForSession
 } from './localMatchStore.js';
 import { isStableLifecycle } from './snapshotVersion.js';
 
@@ -23,6 +23,13 @@ const AUTOSAVE_EVENTS = new Set([
   SESSION_EVENT_TYPES.GAME_STARTED,
   SESSION_EVENT_TYPES.NEXT_GAME_STARTED
 ]);
+
+function clearCurrent(session, checkpoint) {
+  if (checkpoint) return clearActiveMatchSaveForSession(checkpoint);
+  const snap = typeof session.getSnapshot === 'function' ? session.getSnapshot() : null;
+  if (snap?.sessionId) return clearActiveMatchSaveForSession(snap);
+  return { ok: false, reason: 'missing-sessionId' };
+}
 
 /**
  * @param {object} args
@@ -67,7 +74,7 @@ export function attachAutosave({
     }
     // Never keep finished singles / clinched matches in the resume slot.
     if (!isResumableActiveCheckpoint(cap.checkpoint)) {
-      clearActiveMatchSave();
+      clearCurrent(session, cap.checkpoint);
       lastError = null;
       return { ok: true, cleared: true, reason: 'not-resumable' };
     }
@@ -85,9 +92,10 @@ export function attachAutosave({
       const cap = capture({ forReplay: true });
       if (cap.ok) {
         saveReplayMatch(cap.checkpoint);
+        clearCurrent(session, cap.checkpoint);
+      } else {
+        clearCurrent(session);
       }
-      // Always drop active resume — even if replay capture failed.
-      clearActiveMatchSave();
       lastError = cap.ok ? null : cap;
       return;
     }
@@ -102,7 +110,7 @@ export function attachAutosave({
       if (type === 'single'
         || life === SESSION_LIFECYCLE.MATCH_COMPLETE
         || snap?.match?.complete) {
-        clearActiveMatchSave();
+        clearCurrent(session, snap);
         lastError = null;
         return;
       }

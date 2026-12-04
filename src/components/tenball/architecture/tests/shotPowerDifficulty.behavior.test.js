@@ -73,7 +73,7 @@ describe('power accuracy meter', () => {
     assert.ok(soft <= 1 && hard >= 0.65);
   });
 
-  it('shipping policy: powerOffset changes speed; timingOffset changes aim only', () => {
+  it('shipping policy: powerOffset → speed; timingOffset → aim (+ soft tip outside green)', () => {
     const policy = createShippingLocalPolicy({ random: () => 0.5 });
     const base = policy.resolveStrike({
       angle: 0.4,
@@ -139,5 +139,41 @@ describe('power accuracy meter', () => {
     const softMag = Math.hypot(softSpin.strike.spinFollow, softSpin.strike.spinSide);
     const hardMag = Math.hypot(hardSpin.strike.spinFollow, hardSpin.strike.spinSide);
     assert.ok(softMag > hardMag, `soft should keep more spin (${softMag} vs ${hardMag})`);
+
+    // Green aim miss keeps tip; outside-green aim miss soft-scrubs tip.
+    const tipClean = policy.resolveStrike({
+      angle: 0,
+      power: 0.5,
+      timingOffset: 0,
+      powerOffset: 0,
+      english: 1,
+      englishDirection: 0,
+      strikeKind: STRIKE_KIND.HUMAN
+    });
+    const tipGreen = policy.resolveStrike({
+      angle: 0,
+      power: 0.5,
+      timingOffset: 0.08,
+      powerOffset: 0,
+      english: 1,
+      englishDirection: 0,
+      strikeKind: STRIKE_KIND.HUMAN
+    });
+    const tipOutside = policy.resolveStrike({
+      angle: 0,
+      power: 0.5,
+      timingOffset: 0.55,
+      powerOffset: 0,
+      english: 1,
+      englishDirection: 0,
+      strikeKind: STRIKE_KIND.HUMAN
+    });
+    assert.equal(tipClean.ok && tipGreen.ok && tipOutside.ok, true);
+    const cleanMag = Math.hypot(tipClean.strike.spinFollow, tipClean.strike.spinSide);
+    const greenMag = Math.hypot(tipGreen.strike.spinFollow, tipGreen.strike.spinSide);
+    const outsideMag = Math.hypot(tipOutside.strike.spinFollow, tipOutside.strike.spinSide);
+    assert.ok(Math.abs(cleanMag - greenMag) < 1e-9, 'green aim should keep tip english');
+    assert.ok(outsideMag < cleanMag, `outside aim should scrub tip (${outsideMag} vs ${cleanMag})`);
+    assert.notEqual(tipOutside.strike.spinSide, tipClean.strike.spinSide);
   });
 });

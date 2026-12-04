@@ -353,7 +353,7 @@ describe('Phase 6 — interrupted shot, multi-game, bounds, replace confirm', ()
     assert.ok(session.getAuthorityHistory().length <= MAX_HISTORY_ENTRIES);
   });
 
-  it('requires confirmation path before replacing a different unfinished save', () => {
+  it('allows other disciplines freely; caps same discipline until replace', () => {
     const uninstall = installMemoryStorage();
     try {
       clearActiveMatchSave();
@@ -362,13 +362,26 @@ describe('Phase 6 — interrupted shot, multi-game, bounds, replace confirm', ()
       assert.equal(ea.ok, true);
       assert.equal(saveActiveMatch(ea.checkpoint).ok, true);
 
+      // Different discipline does not collide.
       const b = boot('nineball', `${SEED}-replace-b`);
       const eb = exportAuthorityCheckpoint(b);
       assert.equal(eb.ok, true);
-      const blocked = saveActiveMatch(eb.checkpoint);
+      assert.equal(saveActiveMatch(eb.checkpoint).ok, true);
+
+      // Fill tenball to the per-discipline cap (already 1).
+      for (let i = 0; i < 2; i += 1) {
+        const s = boot('tenball', `${SEED}-cap-${i}`);
+        const ex = exportAuthorityCheckpoint(s);
+        assert.equal(ex.ok, true);
+        assert.equal(saveActiveMatch(ex.checkpoint).ok, true);
+      }
+      const overflow = boot('tenball', `${SEED}-overflow`);
+      const eo = exportAuthorityCheckpoint(overflow);
+      assert.equal(eo.ok, true);
+      const blocked = saveActiveMatch(eo.checkpoint);
       assert.equal(blocked.ok, false);
-      assert.equal(blocked.reason, 'active-save-exists');
-      const forced = saveActiveMatch(eb.checkpoint, { replace: true });
+      assert.equal(blocked.reason, 'discipline-save-full');
+      const forced = saveActiveMatch(eo.checkpoint, { replace: true });
       assert.equal(forced.ok, true);
     } finally {
       uninstall();

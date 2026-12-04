@@ -13,7 +13,11 @@ import {
   SHOT_ANGLE_JITTER,
   englishFromControl
 } from '../constants.js';
-import { applyPowerAccuracy, scaleEnglishAmountForSpeed } from '../shotPowerDifficulty.js';
+import {
+  applyAimMissToEnglish,
+  applyPowerAccuracy,
+  scaleEnglishAmountForSpeed
+} from '../shotPowerDifficulty.js';
 import {
   createShippingLocalPolicy,
   SHIPPING_LOCAL_PROFILE,
@@ -190,8 +194,9 @@ export function resolveStrikeFromIntent(intent, policyContext = {}) {
     return { ok: false, errors: ['resolved-velocity-not-finite'] };
   }
 
-  const speedScaledEnglish = scaleEnglishAmountForSpeed(i.english || 0, strikePower);
-  const shotEnglish = englishFromControl(speedScaledEnglish, i.englishDirection ?? 90);
+  const tipped = applyAimMissToEnglish(i.english || 0, i.englishDirection ?? 90, t);
+  const speedScaledEnglish = scaleEnglishAmountForSpeed(tipped.english, strikePower);
+  const shotEnglish = englishFromControl(speedScaledEnglish, tipped.englishDirection);
 
   return {
     ok: true,

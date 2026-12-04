@@ -27,7 +27,13 @@ import straightPoolImg from '../../assets/ball14.svg';
 
 const CsiRulesViewer = lazy(() => import('./CsiRulesViewer'));
 
-const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false }) => {
+const GameModeSelector = ({
+  onModeSelect,
+  fromLogin = false,
+  canAdmin = false,
+  resumeByDiscipline = null,
+  renderDisciplineResume = null
+}) => {
   const [openTopicId, setOpenTopicId] = useState(null);
   const [openCsiSection, setOpenCsiSection] = useState(null);
   const adminSettings = usePlayPoolAdminSettings();
@@ -182,6 +188,16 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
     );
   };
 
+  const renderCardResume = (discipline) => {
+    if (typeof renderDisciplineResume !== 'function') {
+      void resumeByDiscipline;
+      return null;
+    }
+    const node = renderDisciplineResume(discipline);
+    if (!node) return null;
+    return <div className={styles.cardResumeSlot}>{node}</div>;
+  };
+
   return (
     <div className={styles.gameModeSelector}>
       <div className={styles.header}>
@@ -210,9 +226,9 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
           );
         })()}
         <p className={styles.welcomeNote}>
-          Welcome.
+          Welcome.<br />
           {' '}
-          Play Pool uses CSI / BCA Pool League / USA Pool League rules.
+          Play Pool uses CSI / BCA Pool League / USA Pool League rules.<br />
           {' '}
           Use each game’s Official CSI Rules button to open that game’s section of the rulebook.
         </p>
@@ -248,9 +264,12 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
                 ))}
               </ul>
             </div>
-            <div className={styles.launcherStack}>
-              {renderLauncher(eightTutorial, `${styles.modeCard} ${styles.eightCard}`)}
-              {renderLauncher(eightPlay, `${styles.modeCard} ${styles.eightPlayCard}`)}
+            <div className={styles.cardFooter}>
+              {renderCardResume(GAME_EIGHT)}
+              <div className={styles.launcherStack}>
+                {renderLauncher(eightTutorial, `${styles.modeCard} ${styles.eightCard}`)}
+                {renderLauncher(eightPlay, `${styles.modeCard} ${styles.eightPlayCard}`)}
+              </div>
             </div>
           </div>
         )}
@@ -268,9 +287,12 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
                 ))}
               </ul>
             </div>
-            <div className={styles.launcherStack}>
-              {renderLauncher(nineTutorial, `${styles.modeCard} ${styles.nineCard}`)}
-              {renderLauncher(ninePlay, `${styles.modeCard} ${styles.ninePlayCard}`)}
+            <div className={styles.cardFooter}>
+              {renderCardResume(GAME_NINE)}
+              <div className={styles.launcherStack}>
+                {renderLauncher(nineTutorial, `${styles.modeCard} ${styles.nineCard}`)}
+                {renderLauncher(ninePlay, `${styles.modeCard} ${styles.ninePlayCard}`)}
+              </div>
             </div>
           </div>
         )}
@@ -288,9 +310,12 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
                 ))}
               </ul>
             </div>
-            <div className={styles.launcherStack}>
-              {renderLauncher(tenTutorial, styles.modeCard)}
-              {renderLauncher(tenPlay, `${styles.modeCard} ${styles.playCard}`)}
+            <div className={styles.cardFooter}>
+              {renderCardResume(GAME_TEN)}
+              <div className={styles.launcherStack}>
+                {renderLauncher(tenTutorial, styles.modeCard)}
+                {renderLauncher(tenPlay, `${styles.modeCard} ${styles.playCard}`)}
+              </div>
             </div>
           </div>
         )}
@@ -311,9 +336,12 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
                   ))}
                 </ul>
               </div>
-              <div className={styles.launcherStack}>
-                {renderLauncher(onePocketTutorial, `${styles.modeCard} ${styles.onePocketCard}`)}
-                {renderLauncher(onePocketPlay, `${styles.modeCard} ${styles.onePocketPlayCard}`)}
+              <div className={styles.cardFooter}>
+                {renderCardResume(GAME_ONE_POCKET)}
+                <div className={styles.launcherStack}>
+                  {renderLauncher(onePocketTutorial, `${styles.modeCard} ${styles.onePocketCard}`)}
+                  {renderLauncher(onePocketPlay, `${styles.modeCard} ${styles.onePocketPlayCard}`)}
+                </div>
               </div>
             </div>
           )}
@@ -331,9 +359,12 @@ const GameModeSelector = ({ onModeSelect, fromLogin = false, canAdmin = false })
                   ))}
                 </ul>
               </div>
-              <div className={styles.launcherStack}>
-                {renderLauncher(straightTutorial, `${styles.modeCard} ${styles.straightCard || ''}`)}
-                {renderLauncher(straightPlay, `${styles.modeCard} ${styles.straightPlayCard || ''}`)}
+              <div className={styles.cardFooter}>
+                {renderCardResume(GAME_STRAIGHT)}
+                <div className={styles.launcherStack}>
+                  {renderLauncher(straightTutorial, `${styles.modeCard} ${styles.straightCard || ''}`)}
+                  {renderLauncher(straightPlay, `${styles.modeCard} ${styles.straightPlayCard || ''}`)}
+                </div>
               </div>
             </div>
           )}

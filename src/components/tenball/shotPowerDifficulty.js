@@ -111,6 +111,44 @@ export function scaleEnglishAmountForSpeed(englishAmount, strikePower) {
   return clamp(amount * spinScaleFromDeliveredPower(strikePower), 0, 1);
 }
 
+/** Aim-meter green half-width (matches soft aim band in shipping policy). */
+export const AIM_SWEET_HALF = 0.1;
+
+/**
+ * Soft tip error from Aim meter miss.
+ * Inside green: keep dialed english.
+ * Outside green: slight tip-amount loss + small direction drift with miss side.
+ * Zero dial english stays zero (no invented spin).
+ *
+ * @param {number} englishAmount 0…1
+ * @param {number} englishDirectionDegrees tip compass
+ * @param {number} timingOffset Aim meter −1…1
+ * @returns {{ english: number, englishDirection: number }}
+ */
+export function applyAimMissToEnglish(englishAmount, englishDirectionDegrees, timingOffset) {
+  const amount = clamp(Number(englishAmount) || 0, 0, 1);
+  let degrees = Number(englishDirectionDegrees);
+  if (!Number.isFinite(degrees)) degrees = 90;
+  const t = clamp(Number(timingOffset) || 0, -1, 1);
+  const err = Math.abs(t);
+  if (!(amount > 0) || err <= AIM_SWEET_HALF) {
+    return { english: amount, englishDirection: degrees };
+  }
+  const outside = clamp(
+    (err - AIM_SWEET_HALF) / Math.max(1 - AIM_SWEET_HALF, 0.001),
+    0,
+    1
+  );
+  // Cap: ~15% tip loss and ~10° tip compass drift at a full miss.
+  const nextAmount = amount * (1 - 0.15 * outside);
+  const side = t === 0 ? 0 : Math.sign(t);
+  const nextDegrees = degrees + side * (10 * outside);
+  return {
+    english: clamp(nextAmount, 0, 1),
+    englishDirection: ((nextDegrees % 360) + 360) % 360
+  };
+}
+
 export function isPerfectPower(miss) {
   return Math.abs(Number(miss) || 0) < 1e-6;
 }

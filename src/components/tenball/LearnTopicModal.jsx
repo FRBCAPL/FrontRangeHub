@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FaLightbulb } from 'react-icons/fa';
+import { FaChevronLeft, FaChevronRight, FaLightbulb } from 'react-icons/fa';
 import eightBallImg from '../../assets/8ball.svg';
 import nineBallImg from '../../assets/ball9.svg';
 import tenBallImg from '../../assets/tenball.svg';
@@ -10,6 +10,9 @@ import styles from './LearnTopicModal.module.css';
 
 function resolveTopicVisual(topicId = '') {
   const id = String(topicId);
+  if (id === 'how-to-play' || id.includes('how-to') || id.includes('howto')) {
+    return { accent: 'howto', icon: tenBallImg, alt: 'Controls' };
+  }
   if (id.startsWith('eight') || id.includes('eight')) {
     return { accent: 'eight', icon: eightBallImg, alt: '8-Ball' };
   }
@@ -22,33 +25,78 @@ function resolveTopicVisual(topicId = '') {
   if (id.startsWith('sp-') || id.includes('straight')) {
     return { accent: 'straight', icon: straightPoolImg, alt: 'Straight Pool' };
   }
-  // Default / How to Play / 10-Ball topics
-  if (id === 'howto' || id.includes('how-to') || id.includes('howto')) {
-    return { accent: 'ten', icon: tenBallImg, alt: 'Play Pool' };
-  }
   return { accent: 'ten', icon: tenBallImg, alt: '10-Ball' };
 }
 
+function StepBody({ item, index, total, compact }) {
+  return (
+    <section className={`${styles.section} ${compact ? styles.sectionFocus : ''}`}>
+      <div className={styles.sectionHead}>
+        <span className={styles.stepIndex}>
+          {String(index + 1).padStart(2, '0')}
+          {total > 1 ? (
+            <span className={styles.stepOf}>/{String(total).padStart(2, '0')}</span>
+          ) : null}
+        </span>
+        <h3>{item.title}</h3>
+      </div>
+      <p className={styles.content}>{item.content}</p>
+      {item.proTip && (
+        <div className={styles.tip}>
+          <FaLightbulb className={styles.tipIcon} aria-hidden />
+          <div>
+            <h4>Tip</h4>
+            <p>{item.proTip}</p>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 const LearnTopicModal = ({ topic, onClose }) => {
+  const steps = (topic?.steps || []).filter(Boolean);
+  const moreTips = topic?.moreTips || [];
+  const paged = Boolean(topic?.paged) && steps.length > 1;
+  const [stepIndex, setStepIndex] = useState(0);
+
+  useEffect(() => {
+    setStepIndex(0);
+  }, [topic?.id]);
+
   useEffect(() => {
     if (!topic) return undefined;
     const onKey = (event) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (!paged) return;
+      if (event.key === 'ArrowRight' || event.key === 'Enter') {
+        event.preventDefault();
+        if (stepIndex >= steps.length - 1) onClose();
+        else setStepIndex((i) => i + 1);
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        setStepIndex((i) => Math.max(0, i - 1));
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [topic, onClose]);
+  }, [topic, onClose, paged, steps.length, stepIndex]);
 
   if (!topic) return null;
 
-  const steps = (topic.steps || []).filter(Boolean);
-  const moreTips = topic.moreTips || [];
   const visual = resolveTopicVisual(topic.id);
+  const safeIndex = Math.min(stepIndex, Math.max(0, steps.length - 1));
+  const current = steps[safeIndex];
+  const progress = steps.length ? ((safeIndex + 1) / steps.length) * 100 : 0;
+  const isLast = safeIndex >= steps.length - 1;
 
   return createPortal(
     <div className={styles.overlay} onClick={onClose}>
       <div
-        className={`${styles.card} ${styles[`accent_${visual.accent}`] || ''}`}
+        className={`${styles.card} ${paged ? styles.cardPaged : ''} ${styles[`accent_${visual.accent}`] || ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="learn-topic-title"
@@ -69,39 +117,79 @@ const LearnTopicModal = ({ topic, onClose }) => {
           </button>
         </header>
 
-        <div className={styles.body}>
-          {steps.map((item, index) => (
-            <section key={item.title} className={styles.section}>
-              <div className={styles.sectionHead}>
-                <span className={styles.stepIndex}>
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-                <h3>{item.title}</h3>
-              </div>
-              <p className={styles.content}>{item.content}</p>
-              {item.proTip && (
-                <div className={styles.tip}>
-                  <FaLightbulb className={styles.tipIcon} aria-hidden />
-                  <div>
-                    <h4>Tip</h4>
-                    <p>{item.proTip}</p>
-                  </div>
-                </div>
-              )}
-            </section>
-          ))}
-
-          {moreTips.length > 0 && (
-            <aside className={styles.alsoKnow}>
-              <h3>Also know</h3>
-              <ul>
-                {moreTips.map((tip) => (
-                  <li key={tip}>{tip}</li>
+        {paged && (
+          <div className={styles.progressBlock} aria-hidden={false}>
+            <div className={styles.progressTrack}>
+              <div className={styles.progressFill} style={{ width: `${progress}%` }} />
+            </div>
+            <div className={styles.progressMeta}>
+              <span>Step {safeIndex + 1} of {steps.length}</span>
+              <div className={styles.progressDots} role="tablist" aria-label="Guide steps">
+                {steps.map((step, index) => (
+                  <button
+                    key={step.title}
+                    type="button"
+                    role="tab"
+                    aria-selected={index === safeIndex}
+                    aria-label={`Go to step ${index + 1}: ${step.title}`}
+                    className={`${styles.progressDot} ${index === safeIndex ? styles.progressDotOn : ''} ${index < safeIndex ? styles.progressDotDone : ''}`}
+                    onClick={() => setStepIndex(index)}
+                  />
                 ))}
-              </ul>
-            </aside>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className={`${styles.body} ${paged ? styles.bodyPaged : ''}`}>
+          {paged && current ? (
+            <StepBody item={current} index={safeIndex} total={steps.length} compact />
+          ) : (
+            <>
+              {steps.map((item, index) => (
+                <StepBody key={item.title} item={item} index={index} total={steps.length} />
+              ))}
+              {moreTips.length > 0 && (
+                <aside className={styles.alsoKnow}>
+                  <h3>Also know</h3>
+                  <ul>
+                    {moreTips.map((tip) => (
+                      <li key={tip}>{tip}</li>
+                    ))}
+                  </ul>
+                </aside>
+              )}
+            </>
           )}
         </div>
+
+        {paged && (
+          <footer className={styles.footer}>
+            <button
+              type="button"
+              className={styles.navBtn}
+              onClick={() => setStepIndex((i) => Math.max(0, i - 1))}
+              disabled={safeIndex === 0}
+            >
+              <FaChevronLeft aria-hidden />
+              Back
+            </button>
+            {isLast ? (
+              <button type="button" className={styles.navBtnPrimary} onClick={onClose}>
+                Got it
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={styles.navBtnPrimary}
+                onClick={() => setStepIndex((i) => Math.min(steps.length - 1, i + 1))}
+              >
+                Next
+                <FaChevronRight aria-hidden />
+              </button>
+            )}
+          </footer>
+        )}
       </div>
     </div>,
     document.body

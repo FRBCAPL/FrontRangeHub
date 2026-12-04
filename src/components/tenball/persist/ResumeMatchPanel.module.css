@@ -1,90 +1,113 @@
 .panel {
-  /* Match GameModeSelector: menu `.container > * { width:100% }` otherwise stretches full page */
-  max-width: 100% !important;
-  width: min(980px, 100%) !important;
-  margin: 0 auto 14px !important;
+  max-width: 100%;
+  width: 100%;
+  margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
   padding: 0;
-  box-sizing: border-box !important;
+  box-sizing: border-box;
+  position: relative;
+  z-index: 1;
+}
+
+.panelCompact {
+  gap: 4px;
 }
 
 .resumeBanner {
   position: relative;
   display: flex;
+  flex-direction: column;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: 8px;
   border: 1.5px solid rgba(255, 213, 74, 0.42);
   background:
-    radial-gradient(120% 140% at 0% 0%, rgba(255, 213, 74, 0.16), transparent 45%),
-    linear-gradient(180deg, rgba(28, 28, 34, 0.96), rgba(16, 16, 22, 0.96));
-  box-shadow:
-    0 2px 8px rgba(255, 213, 74, 0.1),
-    0 10px 28px rgba(0, 0, 0, 0.35);
+    radial-gradient(120% 140% at 0% 0%, rgba(255, 213, 74, 0.14), transparent 45%),
+    linear-gradient(180deg, rgba(28, 28, 34, 0.98), rgba(16, 16, 22, 0.98));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
   color: #f5f7fa;
 }
 
 .resumeAccent {
-  flex: 0 0 5px;
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
   background: linear-gradient(180deg, #ffe082 0%, #ffd54a 45%, #f9a825 100%);
-  box-shadow: 0 0 18px rgba(255, 213, 74, 0.35);
 }
 
 .resumeBody {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: row;
   align-items: center;
-  gap: 12px;
-  padding: 14px 16px 14px 14px;
+  gap: 8px;
+  padding: 6px 8px 6px 10px;
+  min-width: 0;
+}
+
+.panelCompact .resumeBody {
+  padding: 5px 8px 5px 10px;
 }
 
 .resumeCopy {
-  grid-column: 2;
+  flex: 1 1 auto;
   min-width: 0;
-  max-width: min(34rem, 100%);
-  text-align: center;
-  justify-self: center;
+  text-align: left;
 }
 
 .resumeEyebrow {
-  margin: 0 0 4px;
-  font-size: 0.72rem;
+  margin: 0;
+  font-size: 0.6rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #ffd54a;
+  line-height: 1.2;
+}
+
+.saveCount {
+  margin: 1px 0 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #fff;
+}
+
+.panelCompact .saveCount {
+  font-size: 0.82rem;
 }
 
 .resumeHeadline {
-  margin: 0;
-  font-size: 1.22rem;
+  margin: 0 0 4px;
+  font-size: 1.05rem;
   font-weight: 700;
   letter-spacing: 0.01em;
-  line-height: 1.2;
+  line-height: 1.25;
   color: #fff;
-  text-shadow: 0 0 10px rgba(255, 213, 74, 0.18);
 }
 
 .resumeDetails {
-  margin: 8px 0 0;
+  margin: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 6px 0;
-  font-size: 0.9rem;
+  gap: 4px 0;
+  font-size: 0.78rem;
   color: rgba(245, 247, 250, 0.78);
   line-height: 1.35;
+}
+
+.panelCompact .resumeDetails {
+  font-size: 0.7rem;
 }
 
 .sep {
   display: inline-block;
   width: 3px;
   height: 3px;
-  margin: 0 0.55rem;
+  margin: 0 0.45rem;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.4);
   vertical-align: middle;
@@ -94,7 +117,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.15rem;
-  padding: 0.12rem 0.5rem;
+  padding: 0.1rem 0.45rem;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.05);
@@ -113,18 +136,16 @@
 }
 
 .resumeActions {
-  grid-column: 3;
+  flex: 0 0 auto;
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-self: end;
-  gap: 6px;
-  min-width: 148px;
+  align-items: center;
+  gap: 4px;
 }
 
 .continueBtn,
-.discardBtn {
-  border-radius: 10px;
+.discardBtn,
+.expandBtn {
+  border-radius: 8px;
   cursor: pointer;
   font-weight: 650;
   line-height: 1.2;
@@ -132,11 +153,15 @@
 }
 
 .continueBtn {
-  padding: 10px 16px;
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 5px 10px;
   border: 1.5px solid #ffd54a;
   background: rgba(255, 213, 74, 0.16);
   color: #ffd54a;
-  font-size: 0.95rem;
+  font-size: 0.78rem;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .continueBtn:hover {
@@ -149,12 +174,37 @@
   transform: translateY(1px);
 }
 
+.expandBtn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(245, 247, 250, 0.78);
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.expandBtn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
 .discardBtn {
-  padding: 6px 10px;
+  flex: 0 0 auto;
+  padding: 4px 6px;
   border: none;
   background: transparent;
   color: rgba(245, 247, 250, 0.55);
-  font-size: 0.8rem;
+  font-size: 0.72rem;
   font-weight: 550;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -164,6 +214,51 @@
 .discardBtn:hover {
   color: rgba(245, 247, 250, 0.9);
   text-decoration-color: rgba(245, 247, 250, 0.55);
+}
+
+.matchList {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border-top: 1px solid rgba(255, 213, 74, 0.18);
+  padding: 0 8px 8px 10px;
+}
+
+.matchRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0 0;
+  min-width: 0;
+}
+
+.matchRow + .matchRow {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.matchRowCopy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.matchIndex {
+  margin: 0 0 2px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 213, 74, 0.85);
+}
+
+.matchRowActions {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
 }
 
 .replayRow {
@@ -202,32 +297,18 @@
 }
 
 @media (max-width: 700px) {
-  .resumeBody {
-    grid-template-columns: 1fr;
-    padding: 14px;
+  .matchRow {
+    flex-direction: column;
+    align-items: stretch;
   }
 
-  .resumeCopy,
-  .resumeActions {
-    grid-column: 1;
-  }
-
-  .resumeActions {
-    min-width: 0;
-    width: 100%;
-    justify-self: stretch;
+  .matchRowActions {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
   }
 
   .continueBtn {
-    width: 100%;
-    text-align: center;
-  }
-
-  .discardBtn {
-    text-align: center;
-  }
-
-  .resumeHeadline {
-    font-size: 1.1rem;
+    flex: 1 1 auto;
   }
 }

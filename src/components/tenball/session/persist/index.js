@@ -4,7 +4,9 @@
 export {
   SESSION_SNAPSHOT_VERSION,
   LOCAL_ACTIVE_MATCH_KEY,
+  LOCAL_ACTIVE_MATCHES_KEY,
   LOCAL_REPLAY_MATCH_KEY,
+  MAX_ACTIVE_SAVES_PER_DISCIPLINE,
   MAX_HISTORY_ENTRIES,
   STABLE_LIFECYCLES,
   isStableLifecycle
@@ -19,10 +21,15 @@ export {
 
 export {
   loadActiveMatchSave,
+  listActiveMatchSummaries,
+  listActiveMatchSummariesByDiscipline,
   peekActiveMatchSummary,
+  countActiveSavesForDiscipline,
   saveActiveMatch,
   autosaveActiveMatch,
   clearActiveMatchSave,
+  clearActiveMatchSaveForSession,
+  checkpointIdentity,
   loadReplayMatchSave,
   peekReplayMatchSummary,
   saveReplayMatch,

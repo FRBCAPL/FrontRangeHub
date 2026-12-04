@@ -21,14 +21,32 @@ import {
   freshMatchSeed
 } from './tenball/session/rng/sessionRng.js';
 import {
-  peekActiveMatchSummary,
+  listActiveMatchSummariesByDiscipline,
+  countActiveSavesForDiscipline,
   loadActiveMatchSave,
   clearActiveMatchSave,
-  peekReplayMatchSummary,
-  loadReplayMatchSave
+  loadReplayMatchSave,
+  MAX_ACTIVE_SAVES_PER_DISCIPLINE
 } from './tenball/session/persist/index.js';
 import ResumeMatchPanel from './tenball/persist/ResumeMatchPanel.jsx';
 import styles from './tenball/TenBallTutorial.module.css';
+
+const DISCIPLINE_LABEL = {
+  [GAME_TEN]: '10-Ball',
+  [GAME_NINE]: '9-Ball',
+  [GAME_EIGHT]: '8-Ball',
+  [GAME_ONE_POCKET]: 'One Pocket',
+  [GAME_STRAIGHT]: 'Straight Pool'
+};
+
+function modeToDiscipline(mode) {
+  if (mode === 'tutorial' || mode === 'play') return GAME_TEN;
+  if (mode === 'nine-tutorial' || mode === 'nine-play') return GAME_NINE;
+  if (mode === 'eight-tutorial' || mode === 'eight-play') return GAME_EIGHT;
+  if (mode === 'onepocket-tutorial' || mode === 'onepocket-play') return GAME_ONE_POCKET;
+  if (mode === 'straightpool-tutorial' || mode === 'straightpool-play') return GAME_STRAIGHT;
+  return null;
+}
 
 function sessionMountKeyFor(gameKey) {
   return `pp-match-${gameKey}`;
@@ -73,16 +91,14 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   const [resumeCheckpoint, setResumeCheckpoint] = useState(null);
   const [replayMode, setReplayMode] = useState(false);
   const [saveSummaries, setSaveSummaries] = useState(() => ({
-    active: peekActiveMatchSummary(),
-    replay: peekReplayMatchSummary()
+    byDiscipline: listActiveMatchSummariesByDiscipline()
   }));
   const pendingMatchStartRef = useRef(false);
   pendingMatchStartRef.current = pendingMatchStart;
 
   const refreshSaveSummaries = useCallback(() => {
     setSaveSummaries({
-      active: peekActiveMatchSummary(),
-      replay: peekReplayMatchSummary()
+      byDiscipline: listActiveMatchSummariesByDiscipline()
     });
   }, []);
 
@@ -120,66 +136,40 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   });
 
   const handleGameModeSelect = (mode) => {
-    const startFresh = () => {
-      setResumeCheckpoint(null);
-      setReplayMode(false);
-      const existing = peekActiveMatchSummary();
-      if (existing?.ok) {
-        const replace = window.confirm(
-          'You already have an unfinished saved match. Start a new match and replace that save?'
-        );
-        if (!replace) return false;
-        clearActiveMatchSave();
-        refreshSaveSummaries();
-      }
-      return true;
-    };
+    const discipline = modeToDiscipline(mode);
+    if (!discipline) return;
 
-    if (mode === 'tutorial' || mode === 'play') {
-      if (!startFresh()) return;
-      setGameType(GAME_TEN);
-      setLessonOn(mode === 'tutorial');
-      setSetupOpen(true);
-      return;
+    setResumeCheckpoint(null);
+    setReplayMode(false);
+    const savedCount = countActiveSavesForDiscipline(discipline);
+    if (savedCount >= MAX_ACTIVE_SAVES_PER_DISCIPLINE) {
+      const label = DISCIPLINE_LABEL[discipline] || 'this game';
+      const proceed = window.confirm(
+        `You already have ${MAX_ACTIVE_SAVES_PER_DISCIPLINE} saved ${label} matches. `
+        + 'Starting a new match will replace the oldest save when this match is saved. Continue?'
+      );
+      if (!proceed) return;
     }
-    if (mode === 'nine-tutorial' || mode === 'nine-play') {
-      if (!startFresh()) return;
-      setGameType(GAME_NINE);
-      setLessonOn(mode === 'nine-tutorial');
-      setSetupOpen(true);
-      return;
-    }
-    if (mode === 'eight-tutorial' || mode === 'eight-play') {
-      if (!startFresh()) return;
-      setGameType(GAME_EIGHT);
-      setLessonOn(mode === 'eight-tutorial');
-      setSetupOpen(true);
-      return;
-    }
-    if (mode === 'onepocket-tutorial' || mode === 'onepocket-play') {
-      if (!startFresh()) return;
-      setGameType(GAME_ONE_POCKET);
-      setLessonOn(mode === 'onepocket-tutorial');
-      setSetupOpen(true);
-      return;
-    }
-    if (mode === 'straightpool-tutorial' || mode === 'straightpool-play') {
-      if (!startFresh()) return;
-      setGameType(GAME_STRAIGHT);
-      setLessonOn(mode === 'straightpool-tutorial');
-      setSetupOpen(true);
-    }
+
+    setGameType(discipline);
+    setLessonOn(String(mode).includes('tutorial'));
+    setSetupOpen(true);
   };
 
-  const continueSavedMatch = () => {
-    const loaded = loadActiveMatchSave();
+  const continueSavedMatch = (summary) => {
+    const selector = summary?.sessionId
+      ? { sessionId: summary.sessionId, matchId: summary.matchId || undefined }
+      : { discipline: summary?.discipline };
+    const loaded = loadActiveMatchSave(selector);
     if (!loaded.ok) {
       window.alert(
         loaded.reason === 'storage-unavailable'
           ? 'Browser storage is unavailable, so the saved match cannot be opened.'
           : 'The saved match could not be loaded. It may be corrupt or from an incompatible version.'
       );
-      if (loaded.discardSuggested) clearActiveMatchSave();
+      if (loaded.discardSuggested && selector.sessionId) {
+        clearActiveMatchSave(selector);
+      }
       refreshSaveSummaries();
       return;
     }
@@ -208,10 +198,29 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
     setShowRules(false);
   };
 
-  const discardSavedMatch = () => {
-    if (!window.confirm('Discard the unfinished saved match?')) return;
-    clearActiveMatchSave();
+  const discardSavedMatch = (summary) => {
+    if (!window.confirm('Discard this unfinished saved match?')) return;
+    if (summary?.sessionId) {
+      clearActiveMatchSave({
+        sessionId: summary.sessionId,
+        matchId: summary.matchId || undefined
+      });
+    }
     refreshSaveSummaries();
+  };
+
+  const renderDisciplineResume = (discipline) => {
+    const list = saveSummaries.byDiscipline?.[discipline] || [];
+    if (!list.length) return null;
+    return (
+      <ResumeMatchPanel
+        summaries={list}
+        compact
+        hideDisciplineInHeadline
+        onContinue={continueSavedMatch}
+        onDiscardActive={discardSavedMatch}
+      />
+    );
   };
 
   const replayLastMatch = () => {
@@ -381,20 +390,12 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
     switch (currentMode) {
       case 'menu':
         return (
-          <>
-            <ResumeMatchPanel
-              activeSummary={saveSummaries.active}
-              replaySummary={saveSummaries.replay}
-              onContinue={continueSavedMatch}
-              onDiscardActive={discardSavedMatch}
-              onReplay={replayLastMatch}
-            />
-            <GameModeSelector
-              onModeSelect={handleGameModeSelect}
-              fromLogin={fromLogin}
-              canAdmin={canAdmin}
-            />
-          </>
+          <GameModeSelector
+            onModeSelect={handleGameModeSelect}
+            fromLogin={fromLogin}
+            canAdmin={canAdmin}
+            renderDisciplineResume={renderDisciplineResume}
+          />
         );
 
       case 'tutorial':
@@ -457,19 +458,11 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
 
       default:
         return (
-          <>
-            <ResumeMatchPanel
-              activeSummary={saveSummaries.active}
-              replaySummary={saveSummaries.replay}
-              onContinue={continueSavedMatch}
-              onDiscardActive={discardSavedMatch}
-              onReplay={replayLastMatch}
-            />
-            <GameModeSelector
-              onModeSelect={handleGameModeSelect}
-              canAdmin={canAdmin}
-            />
-          </>
+          <GameModeSelector
+            onModeSelect={handleGameModeSelect}
+            canAdmin={canAdmin}
+            renderDisciplineResume={renderDisciplineResume}
+          />
         );
     }
   };

@@ -306,7 +306,7 @@ import {
 import { useSessionEngineHost } from './session/host/useSessionEngineHost.js';
 import { mapPendingDecisionToHostFlags } from './session/host/syncHostViewFromSession.js';
 import ReplayControls from './persist/ReplayControls.jsx';
-import { clearActiveMatchSave } from './session/persist/localMatchStore.js';
+import { clearActiveMatchSaveForSession } from './session/persist/localMatchStore.js';
 import { pauseAndSaveMatch, pauseBlockedMessage } from './session/persist/pauseMatch.js';
 
 function lowestBallOnTable(balls) {
@@ -3800,7 +3800,9 @@ const SimplePoolGame = ({
     if (!next.play) {
       // Keep the finished rack locked — do not revive call/shoot UI.
       // Declining ends the session: never leave a completed single as "saved match".
-      try { clearActiveMatchSave(); } catch { /* isolate */ }
+      try {
+        clearActiveMatchSaveForSession(sessionRuntimeRef.current?.getSnapshot?.());
+      } catch { /* isolate */ }
       clearFoulNotice();
       gameOverRef.current = true;
       rackWinRecordedRef.current = true;
@@ -4611,7 +4613,9 @@ const SimplePoolGame = ({
                     if (event.button > 0) return;
                     event.preventDefault();
                     event.stopPropagation();
-                    try { clearActiveMatchSave(); } catch { /* isolate */ }
+                    try {
+                      clearActiveMatchSaveForSession(sessionRuntimeRef.current?.getSnapshot?.());
+                    } catch { /* isolate */ }
                     if (onLeaveMatch) onLeaveMatch();
                     else if (onEditPlayers) onEditPlayers();
                     else setLocalSetupOpen(true);

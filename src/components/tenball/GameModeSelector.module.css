@@ -128,6 +128,21 @@ div[class*="gameModeSelector"],
   margin-top: 10px;
 }
 
+.resumeSlot {
+  width: 100%;
+  margin: 0 0 12px;
+}
+
+.cardResumeSlot {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  width: 100%;
+  padding: 0 8px 8px;
+  box-sizing: border-box;
+  isolation: isolate;
+}
+
 .howToPlayButton {
   display: inline-flex;
   align-items: center;
@@ -206,10 +221,17 @@ div[class*="gameModeSelector"],
   display: flex;
   flex-direction: column;
   min-width: 0;
+  height: 100%;
 }
 
-.tutorialBundle .launcherStack {
+/* Keep Tutorial/Play rows aligned across cards even when one has a save banner. */
+.cardFooter {
   margin-top: auto;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
 }
 
 .tutorialIntro {
@@ -586,8 +608,11 @@ div[class*="gameModeSelector"],
     order: 1;
   }
 
-  .tutorialBundle .launcherStack {
+  .tutorialBundle .cardFooter {
     order: 2;
+  }
+
+  .tutorialBundle .launcherStack {
     border-top: none;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   }
