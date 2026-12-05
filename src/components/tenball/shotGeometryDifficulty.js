@@ -1,6 +1,9 @@
 /**
  * Estimate lined-up shot difficulty (0…1) from table geometry at Lock Aim.
  * Used to pace power + hit meters. Higher = harder / faster meters.
+ *
+ * Intention: safeties / push-outs use a milder leave curve.
+ * Shot type: banks / kicks / combos raise make difficulty.
  */
 import { BALL_RADIUS } from './constants.js';
 
@@ -64,17 +67,22 @@ function pickAimedBall(cue, aimAngle, balls) {
 }
 
 /**
- * Milder leave / safety pacing (One Pocket when not shooting your pocket).
+ * Milder leave / safety / push-out pacing.
  * No cut-to-pocket make geometry — safeties were getting scored as hard makes.
  */
-function estimateSafetyLeaveDifficulty(cue, ball, rails) {
+function estimateSafetyLeaveDifficulty(cue, ball, rails, extras = {}) {
+  const kick = clamp(Math.floor(Number(rails) || 0), 0, 4);
+  const objectRails = clamp(Math.floor(Number(extras.objectRails) || 0), 0, 4);
   if (!ball) {
-    return clamp(0.4 + rails * 0.06, 0.3, 0.68);
+    return clamp(0.4 + kick * 0.06 + (extras.isCombo ? 0.06 : 0), 0.3, 0.72);
   }
   const cueDist = Math.hypot(cue.x - ball.x, cue.y - ball.y);
   const distPart = clamp(cueDist / 420, 0, 1);
-  const railPart = clamp(rails / 3, 0, 1);
-  return clamp(0.2 + distPart * 0.28 + railPart * 0.16, 0.16, 0.58);
+  const railPart = clamp(kick / 3, 0, 1);
+  let d = clamp(0.2 + distPart * 0.28 + railPart * 0.16, 0.16, 0.58);
+  if (extras.isCombo) d = clamp(d + 0.08, 0.16, 0.72);
+  if (objectRails > 0) d = clamp(d + 0.04 + Math.min(objectRails, 2) * 0.03, 0.16, 0.72);
+  return d;
 }
 
 function estimateMakeDifficulty(cue, ball, pocket, rails) {
@@ -91,6 +99,29 @@ function estimateMakeDifficulty(cue, ball, pocket, rails) {
   return clamp(cutPart * 0.55 + distPart * 0.3 + railPart * 0.25, 0.08, 1);
 }
 
+/** Raise make difficulty for banks / kicks / combos. */
+export function applyShotTypeModifier(baseDifficulty, {
+  kind = 'direct',
+  kickRails = 0,
+  objectRails = 0,
+  isCombo = false
+} = {}) {
+  let d = clamp(Number(baseDifficulty) || 0, 0, 1);
+  const kick = clamp(Math.floor(Number(kickRails) || 0), 0, 4);
+  const banks = clamp(Math.floor(Number(objectRails) || 0), 0, 4);
+  const combo = Boolean(isCombo) || kind === 'combo';
+
+  if (kick > 0 || kind === 'kick') {
+    d += 0.1 + Math.min(kick || 1, 3) * 0.07;
+  }
+  if (combo) {
+    d += 0.16;
+  } else if (banks > 0 || kind === 'bank') {
+    d += 0.08 + Math.min(banks || 1, 3) * 0.06;
+  }
+  return clamp(d, 0.08, 1);
+}
+
 /**
  * @param {object} opts
  * @param {{x:number,y:number}} [opts.cueBall]
@@ -104,6 +135,12 @@ function estimateMakeDifficulty(cue, ball, pocket, rails) {
  * @param {boolean} [opts.isOnePocket] When true, no nearest-pocket make fallback;
  *   full make curve only if pocketId matches ownPocketId.
  * @param {string|null} [opts.ownPocketId] Shooter's scoring pocket (One Pocket).
+ * @param {boolean} [opts.safetyIntent] Declared safety (8-Ball / Straight Pool).
+ * @param {boolean} [opts.isPushOut] Push-out after break (9/10-Ball).
+ * @param {boolean} [opts.allowNearestPocketFallback] Invent nearest pocket when no call.
+ * @param {string|null} [opts.shotKind] 'direct'|'bank'|'kick'|'combo'
+ * @param {number} [opts.objectRailsBeforePocket] Object-ball cushions before pocket
+ * @param {boolean} [opts.isCombo]
  * @returns {number} 0…1
  */
 export function estimateShotDifficulty({
@@ -116,9 +153,23 @@ export function estimateShotDifficulty({
   railsBeforeObject = 0,
   isBreak = false,
   isOnePocket = false,
-  ownPocketId = null
+  ownPocketId = null,
+  safetyIntent = false,
+  isPushOut = false,
+  allowNearestPocketFallback = true,
+  shotKind = null,
+  objectRailsBeforePocket = 0,
+  isCombo = false
 } = {}) {
   const rails = clamp(Math.floor(Number(railsBeforeObject) || 0), 0, 4);
+  const objectRails = clamp(Math.floor(Number(objectRailsBeforePocket) || 0), 0, 4);
+  const combo = Boolean(isCombo) || shotKind === 'combo';
+  const typeExtras = {
+    kind: shotKind || (rails > 0 ? 'kick' : combo ? 'combo' : objectRails > 0 ? 'bank' : 'direct'),
+    kickRails: rails,
+    objectRails,
+    isCombo: combo
+  };
 
   if (isBreak) {
     return clamp(0.4 + rails * 0.05, 0.35, 0.72);
@@ -135,6 +186,11 @@ export function estimateShotDifficulty({
   }
   if (!ball) ball = pickAimedBall(cue, aimAngle, balls);
 
+  // Intention: declared safety / push-out → leave curve (not a make).
+  if (safetyIntent || isPushOut) {
+    return estimateSafetyLeaveDifficulty(cue, ball, rails, typeExtras);
+  }
+
   // One Pocket: only score a make when the aimed/called pocket is yours.
   // Otherwise treat as safety/leave — never invent a nearest-pocket make.
   if (isOnePocket) {
@@ -142,28 +198,41 @@ export function estimateShotDifficulty({
       ownPocketId && pocketId && String(pocketId) === String(ownPocketId)
     );
     if (!aimingOwnMake) {
-      return estimateSafetyLeaveDifficulty(cue, ball, rails);
+      return estimateSafetyLeaveDifficulty(cue, ball, rails, typeExtras);
     }
     const ownPocket = (pockets || []).find((p) => p && p.id === ownPocketId) || null;
     if (!ball || !ownPocket) {
-      return estimateSafetyLeaveDifficulty(cue, ball, rails);
+      return estimateSafetyLeaveDifficulty(cue, ball, rails, typeExtras);
     }
-    return estimateMakeDifficulty(cue, ball, ownPocket, rails);
+    return applyShotTypeModifier(
+      estimateMakeDifficulty(cue, ball, ownPocket, rails),
+      typeExtras
+    );
   }
 
   if (!ball) {
     // No clear object on the line — treat as tougher (kick / safety / thin hope).
-    return clamp(0.55 + rails * 0.08, 0.42, 0.9);
+    return applyShotTypeModifier(
+      clamp(0.55 + rails * 0.08, 0.42, 0.9),
+      typeExtras
+    );
   }
 
   let pocket = null;
   if (pocketId) {
     pocket = (pockets || []).find((p) => p && p.id === pocketId) || null;
   }
-  if (!pocket) pocket = nearestPocket(ball, pockets);
-  if (!pocket) return clamp(0.5 + rails * 0.06, 0.4, 0.85);
+  const canFallback = allowNearestPocketFallback && !safetyIntent && !isPushOut;
+  if (!pocket && canFallback) pocket = nearestPocket(ball, pockets);
+  if (!pocket) {
+    // No called/aimed pocket — leave/contact difficulty, not an invented make.
+    return estimateSafetyLeaveDifficulty(cue, ball, rails, typeExtras);
+  }
 
-  return estimateMakeDifficulty(cue, ball, pocket, rails);
+  return applyShotTypeModifier(
+    estimateMakeDifficulty(cue, ball, pocket, rails),
+    typeExtras
+  );
 }
 
 export function shotDifficultyLabel(difficulty) {

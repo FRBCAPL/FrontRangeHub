@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { classifyAimShot } from '../../shotAimClassification.js';
 import {
+  applyShotTypeModifier,
   cutAngle,
   estimateShotDifficulty,
   shotDifficultyLabel
@@ -152,5 +154,118 @@ describe('shot geometry difficulty', () => {
       'One Pocket null pocket should use safety curve, not nearest make'
     );
     assert.ok(onePocketNoPocket <= 0.58);
+  });
+
+  it('safety intent and push-out use leave curve, not make', () => {
+    const cue = { x: 100, y: 150 };
+    const ball = { id: 1, x: 250, y: 150, visible: true, pocketed: false };
+    const thinPocket = { id: 'thin', x: 250, y: 24.5 };
+    const make = estimateShotDifficulty({
+      cueBall: cue,
+      balls: [ball],
+      ballId: 1,
+      pocketId: 'thin',
+      pockets: [thinPocket, ...pockets]
+    });
+    const safety = estimateShotDifficulty({
+      cueBall: cue,
+      balls: [ball],
+      ballId: 1,
+      pocketId: 'thin',
+      pockets: [thinPocket, ...pockets],
+      safetyIntent: true
+    });
+    const push = estimateShotDifficulty({
+      cueBall: cue,
+      balls: [ball],
+      ballId: 1,
+      pocketId: 'thin',
+      pockets: [thinPocket, ...pockets],
+      isPushOut: true
+    });
+    assert.ok(safety < make, `safety (${safety}) should be milder than make (${make})`);
+    assert.ok(push < make, `push-out (${push}) should be milder than make (${make})`);
+    assert.ok(safety <= 0.58);
+    assert.ok(push <= 0.58);
+  });
+
+  it('bank and combo raise make difficulty over a direct cut', () => {
+    const cue = { x: 100, y: 150 };
+    const ball = { id: 1, x: 250, y: 150, visible: true, pocketed: false };
+    const pocket = { id: 'line', x: 500, y: 150 };
+    const direct = estimateShotDifficulty({
+      cueBall: cue,
+      balls: [ball],
+      ballId: 1,
+      pocketId: 'line',
+      pockets: [pocket],
+      shotKind: 'direct'
+    });
+    const bank = estimateShotDifficulty({
+      cueBall: cue,
+      balls: [ball],
+      ballId: 1,
+      pocketId: 'line',
+      pockets: [pocket],
+      shotKind: 'bank',
+      objectRailsBeforePocket: 1
+    });
+    const combo = estimateShotDifficulty({
+      cueBall: cue,
+      balls: [ball],
+      ballId: 1,
+      pocketId: 'line',
+      pockets: [pocket],
+      shotKind: 'combo',
+      isCombo: true
+    });
+    assert.ok(bank > direct, `bank (${bank}) > direct (${direct})`);
+    assert.ok(combo > direct, `combo (${combo}) > direct (${direct})`);
+    assert.ok(applyShotTypeModifier(0.4, { kind: 'kick', kickRails: 2 }) > 0.4);
+  });
+
+  it('classifyAimShot tags kick, bank, and combo from trajectory hints', () => {
+    const kick = classifyAimShot({
+      cueRailsBeforeObject: 2,
+      ballId: 1,
+      trajectories: { firstObjectId: 1, 1: { points: [{ x: 1, y: 1 }] } }
+    });
+    assert.equal(kick.kind, 'kick');
+
+    const bank = classifyAimShot({
+      cueRailsBeforeObject: 0,
+      ballId: 3,
+      trajectories: {
+        firstObjectId: 3,
+        3: { points: [{ x: 1, y: 1, bounced: true }, { x: 2, y: 2, pocketed: true }] }
+      }
+    });
+    assert.equal(bank.kind, 'bank');
+    assert.ok(bank.objectRails >= 1);
+
+    const combo = classifyAimShot({
+      cueRailsBeforeObject: 0,
+      ballId: 5,
+      trajectories: {
+        firstObjectId: 2,
+        5: { points: [{ x: 1, y: 1, collision: true }, { x: 2, y: 2, pocketed: true }] }
+      }
+    });
+    assert.equal(combo.kind, 'combo');
+    assert.equal(combo.isCombo, true);
+  });
+
+  it('without pocket and without nearest fallback, uses leave curve', () => {
+    const cue = { x: 100, y: 150 };
+    const ball = { id: 1, x: 250, y: 150, visible: true, pocketed: false };
+    const leave = estimateShotDifficulty({
+      cueBall: cue,
+      balls: [ball],
+      ballId: 1,
+      pocketId: null,
+      pockets,
+      allowNearestPocketFallback: false
+    });
+    assert.ok(leave <= 0.58);
   });
 });

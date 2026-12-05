@@ -46,6 +46,7 @@ import PlayAgainPrompt from './PlayAgainPrompt';
 import PlayerSetupModal from './PlayerSetupModal';
 import ShotTimingMeter from './ShotTimingMeter';
 import ShotPowerMeter from './ShotPowerMeter';
+import { classifyAimShot } from './shotAimClassification.js';
 import { estimateShotDifficulty } from './shotGeometryDifficulty.js';
 import { readMutedTipSeats, writeMutedTipSeats } from './TipManager';
 import { DEFAULT_MATCH, leadingWinner, matchLabel, matchWinLine, matchWonLabel, nextBreaker } from './matchFormat';
@@ -161,6 +162,29 @@ function cueStickHit(x, y, cue, angle) {
   return null;
 }
 
+function drawCueButtAimArrows(ctx, buttX, buttY, px, py, locked) {
+  const reach = 12.5;
+  const depth = 4.2;
+  const half = 3.4;
+  const drawChevron = (dirX, dirY) => {
+    const tipX = buttX + dirX * reach;
+    const tipY = buttY + dirY * reach;
+    const baseX = tipX - dirX * depth;
+    const baseY = tipY - dirY * depth;
+    const wx = -dirY * half;
+    const wy = dirX * half;
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(baseX + wx, baseY + wy);
+    ctx.lineTo(baseX - wx, baseY - wy);
+    ctx.closePath();
+    ctx.fill();
+  };
+  ctx.fillStyle = locked ? 'rgba(255, 244, 176, 0.9)' : 'rgba(255, 255, 255, 0.82)';
+  drawChevron(px, py);
+  drawChevron(-px, -py);
+}
+
 function drawCueStick(ctx, cue, angle, locked) {
   const stick = cueStickGeometry(cue, angle);
   const dx = stick.buttX - stick.tipX;
@@ -190,6 +214,8 @@ function drawCueStick(ctx, cue, angle, locked) {
   ctx.arc(stick.tipX, stick.tipY, 2.4, 0, Math.PI * 2);
   ctx.fillStyle = '#2f9ed8';
   ctx.fill();
+  // Side arrows — cue butt is a drag handle for aim.
+  drawCueButtAimArrows(ctx, stick.buttX, stick.buttY, px, py, locked);
   ctx.beginPath();
   ctx.arc(stick.buttX, stick.buttY, 6, 0, Math.PI * 2);
   ctx.fillStyle = locked ? '#ffd700' : '#3b2415';
@@ -576,6 +602,7 @@ const SimplePoolGame = ({
   /** Ignore Shoot briefly after meter Cancel so pointerup/click cannot reopen it. */
   const suppressShootUntilRef = useRef(0);
   const kickRailsBeforeObjectRef = useRef(0);
+  const aimTrajectoriesRef = useRef(null);
   const [kickRailsBeforeObject, setKickRailsBeforeObject] = useState(0);
   /** Geometry difficulty (0…1) captured at Lock Aim — paces both meters. */
   const [lockedShotDifficulty, setLockedShotDifficulty] = useState(null);
@@ -1334,10 +1361,15 @@ const SimplePoolGame = ({
           const runtime = sessionRuntimeRef.current;
           const started = runtime?.bridge?.requestPlayAgainNextGame?.({ breakerSeat: breaker })
             || runtime?.bridge?.applyCoinFlipBreaker?.(breaker);
+          // Online may return pending/already while the peer/server racks; only bail when
+          // authority is still stuck on a finished rack.
           if (!started?.ok) {
-            // eslint-disable-next-line no-console
-            console.warn('[play-pool][session-engine] START_NEXT_GAME failed', started);
-            return;
+            const life = runtime?.getLifecycle?.();
+            if (life === 'game_complete' || life === 'match_complete' || !life) {
+              // eslint-disable-next-line no-console
+              console.warn('[play-pool][session-engine] START_NEXT_GAME failed', started);
+              return;
+            }
           }
           rackWinRecordedRef.current = false;
           gameOverRef.current = false;
@@ -2979,6 +3011,9 @@ const SimplePoolGame = ({
       : null;
     const aimWithStick = () => {
       draggingCueStick.current = true;
+      // Re-aim from the butt / shaft — unlock until pointer up locks again.
+      lockedShotAimRef.current = null;
+      setAimLocked(false);
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* keep the drag local */ }
       const angle = Math.atan2(gameState.cueBall.y - y, gameState.cueBall.x - x);
       aimAngleRef.current = angle;
@@ -3037,6 +3072,7 @@ const SimplePoolGame = ({
   ]);
 
   const handlePointerUp = useCallback((e) => {
+    const wasDraggingStick = draggingCueStick.current;
     const touch = touchAimRef.current;
     if (touch && (!e || e.pointerId == null || e.pointerId === touch.pointerId)) {
       touchAimRef.current = null;
@@ -3075,6 +3111,18 @@ const SimplePoolGame = ({
       }
     }
     draggingCueStick.current = false;
+    // Dragging the cue butt/shaft: release locks aim (same as Lock Aim).
+    if (
+      wasDraggingStick
+      && !humanControlsBlocked
+      && !meterOpen
+      && !gameState.isAnimating
+    ) {
+      holdEmptyCallRef.current = false;
+      setCallCleared(false);
+      lockedShotAimRef.current = aimAngleRef.current;
+      setAimLocked(true);
+    }
     if (isDraggingCueBall) stopDraggingCueBall();
   }, [
     callActive,
@@ -3083,7 +3131,9 @@ const SimplePoolGame = ({
     resumeCalledShot,
     humanControlsBlocked,
     isTenBallCall,
-    ensureTenBallCalledBall
+    ensureTenBallCalledBall,
+    meterOpen,
+    gameState.isAnimating
   ]);
   
   const handlePointerMove = useCallback((e) => {
@@ -3627,6 +3677,7 @@ const SimplePoolGame = ({
         spinSide: aimEnglish.side
       });
       kickRailsBeforeObjectRef.current = Number(allTrajectories.cueRailsBeforeObject) || 0;
+      aimTrajectoriesRef.current = allTrajectories;
       obviousAimRef.current = allTrajectories.obvious || null;
       aimedBallRef.current = allTrajectories.firstObjectId ?? null;
       if (allTrajectories.firstObjectId != null) {
@@ -4263,6 +4314,34 @@ const SimplePoolGame = ({
     setPower((closest + 1) / POWER_BAR_COUNT);
   };
 
+  const powerTrackRef = useRef(null);
+  // Mouse wheel / trackpad on the Power ladder: scroll up = harder, down = softer.
+  useEffect(() => {
+    const el = powerTrackRef.current;
+    if (!el) return undefined;
+    const onWheel = (event) => {
+      if (humanControlsBlocked) return;
+      if (gameState.isAnimating || meterOpen || sessionOver || playAgainOpen || awaitingPlayAgain) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const rawY = Number(event.deltaY) || 0;
+      if (!rawY) return;
+      // One notch ≈ one bar; Shift ≈ half bar. Invert so wheel-up raises power.
+      const step = (event.shiftKey ? 0.5 : 1) / POWER_BAR_COUNT;
+      const dir = rawY < 0 ? 1 : -1;
+      setPower((prev) => Math.max(1 / POWER_BAR_COUNT, Math.min(1, (Number(prev) || 0) + dir * step)));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [
+    humanControlsBlocked,
+    gameState.isAnimating,
+    meterOpen,
+    sessionOver,
+    playAgainOpen,
+    awaitingPlayAgain
+  ]);
+
   const [matchMenuOpen, setMatchMenuOpen] = useState(false);
   const [pauseConfirmOpen, setPauseConfirmOpen] = useState(false);
   const matchMenuRef = useRef(null);
@@ -4591,17 +4670,32 @@ const SimplePoolGame = ({
     const ownPocketId = isOnePocket
       ? (targetPocketsRef.current?.[shooter] || targetPockets?.[shooter] || null)
       : null;
+    const resolvedBallId = ballId ?? calledBall ?? aimedBallRef.current;
+    const resolvedPocketId = pocketId ?? calledPocket ?? aimedPocketRef.current;
+    const aimClass = classifyAimShot({
+      trajectories: aimTrajectoriesRef.current,
+      ballId: resolvedBallId,
+      cueRailsBeforeObject: kickRailsBeforeObjectRef.current || 0
+    });
+    const leaveIntent = Boolean(safetyIntentRef.current) || Boolean(isPushOut);
     const difficulty = estimateShotDifficulty({
       cueBall: gameState.cueBall,
       balls: gameState.balls,
       aimAngle: aimAngleRef.current,
-      ballId: ballId ?? calledBall ?? aimedBallRef.current,
-      pocketId: pocketId ?? calledPocket ?? aimedPocketRef.current,
+      ballId: resolvedBallId,
+      pocketId: resolvedPocketId,
       pockets: pocketPositions,
-      railsBeforeObject: kickRailsBeforeObjectRef.current || 0,
+      railsBeforeObject: aimClass.kickRails || kickRailsBeforeObjectRef.current || 0,
       isBreak: isBreak(gameState.gamePhase),
       isOnePocket,
-      ownPocketId
+      ownPocketId,
+      safetyIntent: Boolean(safetyIntentRef.current),
+      isPushOut: Boolean(isPushOut),
+      // No invented make when declaring a leave, or when nothing is aimed/called at a pocket.
+      allowNearestPocketFallback: !leaveIntent && Boolean(resolvedPocketId || resolvedBallId),
+      shotKind: aimClass.kind,
+      objectRailsBeforePocket: aimClass.objectRails,
+      isCombo: aimClass.isCombo
     });
     setLockedShotDifficulty(difficulty);
     return difficulty;
@@ -4614,7 +4708,8 @@ const SimplePoolGame = ({
     calledPocket,
     pocketPositions,
     isOnePocket,
-    targetPockets
+    targetPockets,
+    isPushOut
   ]);
 
   useEffect(() => {
@@ -4837,23 +4932,27 @@ const SimplePoolGame = ({
           >
             Save & pause
           </button>
-          <button type="button" role="menuitem" onClick={() => startFreshRack({ clearScores: false, requestFlip: false })}>
-            Reset game
-          </button>
-          <button type="button" role="menuitem" onClick={() => startFreshRack({ clearScores: true, requestFlip: true })}>
-            Reset match
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setMatchMenuOpen(false);
-              if (onEditPlayers) onEditPlayers();
-              else setLocalSetupOpen(true);
-            }}
-          >
-            Edit match
-          </button>
+          {!onlineRemoteActive && (
+            <>
+              <button type="button" role="menuitem" onClick={() => startFreshRack({ clearScores: false, requestFlip: false })}>
+                Reset game
+              </button>
+              <button type="button" role="menuitem" onClick={() => startFreshRack({ clearScores: true, requestFlip: true })}>
+                Reset match
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMatchMenuOpen(false);
+                  if (onEditPlayers) onEditPlayers();
+                  else setLocalSetupOpen(true);
+                }}
+              >
+                Edit match
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -4886,25 +4985,18 @@ const SimplePoolGame = ({
           }}
         />
       )}
-      {/* Aiming Instructions moved above the table */}
+      {/* Compact aim tip — full detail lives in How to Play. */}
       <div className={styles.aimingInstructions}>
         <div className={styles.instructions}>
           <div className={styles.aimDesktop}>
-            <strong>How To Aim:</strong><br/>
+            <strong>Aim:</strong>
+            {' '}
             {isStraightPool
-              ? 'Any object ball is legal • Aim at the ball and Lock Aim — a lined-up / straight-in fills the call for you • Or tap a ball in the tracker and click a pocket for banks, kicks, and combos • Then Shoot'
-              : 'The cue starts pointed at the lowest ball • Move the mouse to aim, or drag the cue stick from behind the cue ball • Use the ‹ › arrows or the mouse wheel to fine-tune • Click the felt or Lock Aim • A straight-in pocket fills in by itself • Click a pocket for a bank, kick, or combination • Then press Shoot'}
-            <br/>
-            <small style={{color: '#888', fontSize: '12px'}}>
-              {isStraightPool
-                ? 'Lock Aim calls what you’re aiming at (CSI call shot). Banks / kicks / combos: pick ball + pocket yourself. Escape or Clear call cancels. Use Safety? to declare a safety instead.'
-                : isEight
-                  ? 'Lock Aim calls what you’re aiming at. Banks / kicks / combos: pick ball + pocket yourself. Use Safety? for a pocket safety — make a ball and still give up the table.'
-                  : 'The cue ball path stays white. The ghost ball is where the cue ball meets the object ball. Shift makes the wheel nudge smaller. Escape or Clear call cancels the call until you pick again.'}
-            </small>
+              ? 'Aim at any ball, Lock Aim, then Shoot. Banks / kicks / combos: pick ball + pocket in the tracker first.'
+              : 'Move the mouse or drag the cue to aim. ‹ › or the wheel fine-tune. Lock Aim, then Shoot. Banks / kicks / combos: tap ball + pocket first.'}
           </div>
           <div className={styles.aimPhone}>
-            <strong>How to aim:</strong> Drag the felt to aim. The arrows nudge it. Tap Lock Aim or the felt to lock. Tap a pocket for a bank or kick, then Shoot.
+            <strong>Aim:</strong> Drag to aim, Lock Aim, then Shoot. Tap a pocket for banks or kicks.
           </div>
         </div>
       </div>
@@ -5169,49 +5261,14 @@ const SimplePoolGame = ({
         })}
       </div>
 
-      {settlementFault && (
-        <div className={styles.foulNotice} role="alert">
-          <strong>Settlement locked</strong>
-          <span>{settlementFaultTip(settlementFault)}</span>
-          <button
-            type="button"
-            className={styles.foulNoticeDismiss}
-            onClick={() => startFreshRack(false)}
-            aria-label="Restart rack after settlement fault"
-          >
-            Restart rack
-          </button>
-        </div>
-      )}
-
-      <div className={styles.foulNoticeSlot} aria-live="polite">
-        {lastFoulNotice && (
-          <div className={styles.foulNotice} role="status">
-            <strong>{lastFoulNotice.headline || 'Foul'}</strong>
-            <span>
-              {[
-                lastFoulNotice.foulReason || lastFoulNotice.detail || lastFoulNotice.short,
-                lastFoulNotice.handLine || lastFoulNotice.optionsLine
-              ].filter(Boolean).join(' — ')}
-            </span>
-            <button
-              type="button"
-              className={styles.foulNoticeDismiss}
-              onClick={() => clearFoulNotice()}
-              aria-label="Dismiss foul notice"
-            >
-              OK
-            </button>
-          </div>
-        )}
-      </div>
-
       <div className={styles.tableRow}>
         <div className={styles.playCluster}>
         <div className={styles.powerControl}>
           <span className={styles.powerHeading}>Power</span>
           <div
+            ref={powerTrackRef}
             className={styles.powerTrack}
+            title="Scroll to adjust power"
             onPointerDown={(event) => {
               event.preventDefault();
               window.getSelection()?.removeAllRanges();
@@ -5327,6 +5384,59 @@ const SimplePoolGame = ({
               onCancel={cancelTimingShot}
             />
           )}
+          {settlementFault && (
+            <TableDecisionCard>
+              <h3 className={styles.foulDialogTitle}>Settlement locked</h3>
+              <p>{settlementFaultTip(settlementFault)}</p>
+              <div className={styles.pushOutButtons}>
+                <button
+                  type="button"
+                  className={styles.acceptButton}
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                  }}
+                  onPointerUp={(event) => {
+                    if (event.button > 0) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    startFreshRack(false);
+                  }}
+                >
+                  Restart rack
+                </button>
+              </div>
+            </TableDecisionCard>
+          )}
+          {lastFoulNotice && !settlementFault && (
+            <TableDecisionCard>
+              <h3 className={styles.foulDialogTitle}>{lastFoulNotice.headline || 'Foul'}</h3>
+              <p>
+                {[
+                  lastFoulNotice.foulReason || lastFoulNotice.detail || lastFoulNotice.short,
+                  lastFoulNotice.handLine || lastFoulNotice.optionsLine
+                ].filter(Boolean).join(' — ')}
+              </p>
+              <div className={styles.pushOutButtons}>
+                <button
+                  type="button"
+                  className={styles.acceptButton}
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                  }}
+                  onPointerUp={(event) => {
+                    if (event.button > 0) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    clearFoulNotice();
+                  }}
+                >
+                  OK
+                </button>
+              </div>
+            </TableDecisionCard>
+          )}
           {playAgainOpen && (
             <PlayAgainPrompt
               playerOne={nameFor(1)}
@@ -5409,6 +5519,13 @@ const SimplePoolGame = ({
                     if (event.button > 0) return;
                     event.preventDefault();
                     event.stopPropagation();
+                    // Online: re-open the rematch vote card (server owns the rematch).
+                    if (onlineRemoteActive) {
+                      setRematchVotes({ 1: null, 2: null });
+                      setSessionOver(false);
+                      setPlayAgainOpen(true);
+                      return;
+                    }
                     const singleSession = (match?.type || 'single') === 'single';
                     startFreshRack({
                       clearScores: !singleSession,
@@ -5432,8 +5549,13 @@ const SimplePoolGame = ({
                     try {
                       clearActiveMatchSaveForSession(sessionRuntimeRef.current?.getSnapshot?.());
                     } catch { /* isolate */ }
-                    if (onLeaveMatch) onLeaveMatch();
-                    else if (onEditPlayers) onEditPlayers();
+                    if (onLeaveMatch) {
+                      onLeaveMatch();
+                      return;
+                    }
+                    // Offline only — never open Edit match as a fake "menu" online.
+                    if (onlineRemoteActive) return;
+                    if (onEditPlayers) onEditPlayers();
                     else setLocalSetupOpen(true);
                   }}
                 >
@@ -5969,7 +6091,7 @@ const SimplePoolGame = ({
       </div>
 
       {menuSlot ? createPortal(gameMenu, menuSlot) : gameMenu}
-      {!onEditPlayers && localSetupOpen && (
+      {!onlineRemoteActive && !onEditPlayers && localSetupOpen && (
         <PlayerSetupModal
           initialNames={playerNames}
           initialVsComputer={vsComputer}

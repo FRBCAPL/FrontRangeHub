@@ -1,21 +1,33 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GAME_EIGHT, GAME_NINE, GAME_ONE_POCKET, GAME_STRAIGHT, GAME_TEN } from '../gameRules';
+import { DEFAULT_MATCH, matchLabel } from '../matchFormat';
 import { getPlayPoolMpHttpUrl } from './mpConfig.js';
 import { getPlayPoolMpDevIdentity } from './mpIdentity.js';
 import { createMpClient } from './createMpClient.js';
 import SimplePoolGame from '../SimplePoolGame.jsx';
 import OnlineCoinFlip from './OnlineCoinFlip.jsx';
+import OnlineMatchFormatFields from './OnlineMatchFormatFields.jsx';
 import OnlineTableErrorBoundary from './OnlineTableErrorBoundary.jsx';
+import OnlineWaitingRoom from './OnlineWaitingRoom.jsx';
 import TipManager from '../TipManager.jsx';
+import eightBallImg from '../../../assets/8ball.svg';
+import nineBallImg from '../../../assets/ball9.svg';
+import tenBallImg from '../../../assets/tenball.svg';
+import onePocketImg from '../../../assets/ball1.svg';
+import straightPoolImg from '../../../assets/ball14.svg';
 import styles from './OnlinePrivateLobby.module.css';
 
 const DISCIPLINES = [
-  { id: GAME_EIGHT, label: '8-Ball' },
-  { id: GAME_NINE, label: '9-Ball' },
-  { id: GAME_TEN, label: '10-Ball' },
-  { id: GAME_ONE_POCKET, label: 'One Pocket' },
-  { id: GAME_STRAIGHT, label: 'Straight Pool' }
+  { id: GAME_EIGHT, label: '8-Ball', icon: eightBallImg },
+  { id: GAME_NINE, label: '9-Ball', icon: nineBallImg },
+  { id: GAME_TEN, label: '10-Ball', icon: tenBallImg },
+  { id: GAME_ONE_POCKET, label: 'One Pocket', icon: onePocketImg },
+  { id: GAME_STRAIGHT, label: 'Straight Pool', icon: straightPoolImg }
 ];
+
+function disciplineLabel(id) {
+  return DISCIPLINES.find((d) => d.id === id)?.label || 'Pool';
+}
 
 /**
  * Online lobby + live table once the server match is playing.
@@ -26,6 +38,8 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
   const roomIdRef = useRef(null);
   const [client, setClient] = useState(null);
   const [discipline, setDiscipline] = useState(initialDiscipline || GAME_NINE);
+  const [matchFormat, setMatchFormat] = useState(DEFAULT_MATCH);
+  const [formatInvalid, setFormatInvalid] = useState(false);
   const [joinCode, setJoinCode] = useState('');
   const [displayName, setDisplayName] = useState(identity.displayName);
   const [busy, setBusy] = useState(false);
@@ -35,6 +49,12 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
   const [snapshot, setSnapshot] = useState(null);
   const [table, setTable] = useState(null);
   const [status, setStatus] = useState('idle');
+  const [copied, setCopied] = useState(false);
+
+  const onMatchFormatChange = useCallback(({ match, invalid }) => {
+    setMatchFormat(match || DEFAULT_MATCH);
+    setFormatInvalid(Boolean(invalid));
+  }, []);
 
   useEffect(() => {
     if (roomIdRef.current || room?.roomId || snapshot?.discipline) return;
@@ -156,14 +176,30 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
     return client;
   };
 
+  const copyInvite = useCallback(async (code) => {
+    const text = String(code || '').trim();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setError('Could not copy code');
+    }
+  }, []);
+
   const createRoom = async () => {
+    if (formatInvalid) {
+      setError('Fix match format before creating a table.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       const client = await ensureWs();
       const created = await client.createRoom({
         discipline,
-        matchFormat: { type: 'single' },
+        matchFormat: matchFormat || DEFAULT_MATCH,
         displayName: displayName || identity.displayName
       });
       roomIdRef.current = created.room.roomId;
@@ -171,6 +207,7 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
       setRoom(created.room);
       setSeat(1);
       client.send({ type: 'room.subscribe', roomId: created.room.roomId });
+      void copyInvite(created.room.code);
     } catch (err) {
       setError(err?.message || String(err));
     } finally {
@@ -214,16 +251,21 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
     }
   };
 
-  const copyInvite = async () => {
-    if (!room?.code) return;
+  const leaveTable = () => {
+    roomIdRef.current = null;
+    setRoom(null);
+    setSeat(null);
+    setSnapshot(null);
+    setTable(null);
+    setCopied(false);
+    setError(null);
     try {
-      await navigator.clipboard.writeText(room.code);
+      clientRef.current?.setActiveRoomId?.(null);
     } catch {
-      setError('Could not copy code');
+      /* isolate */
     }
   };
 
-  const me = room?.seats?.find((s) => s.userId === identity.userId);
   const coinFlip = room?.status === 'coin_flip';
   // Prefer room.status — a leftover game_complete snapshot must not keep the table mounted.
   const playing = !coinFlip && (room?.status === 'playing' || Boolean(snapshot?.lifecycle));
@@ -234,6 +276,7 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
     1: room?.seats?.find((s) => Number(s.seat) === 1)?.displayName || 'Player 1',
     2: room?.seats?.find((s) => Number(s.seat) === 2)?.displayName || 'Player 2'
   };
+  const roomDiscipline = room?.discipline || discipline;
 
   // Seat missed match.started / table payload — re-subscribe so room.joined brings lean table.
   const resubscribeRoom = useCallback(() => {
@@ -266,7 +309,7 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
         <button type="button" className={styles.back} onClick={onBack}>← Leave online</button>
         <div className={styles.liveBanner}>
           Online · code <strong>{room?.code}</strong> · seat {seat}
-          {' · '}WS: {status}
+          {room?.matchFormat ? <> · {matchLabel(room.matchFormat)}</> : null}
           {' · '}Coin flip
         </div>
         <OnlineTableErrorBoundary onRetry={resubscribeRoom}>
@@ -289,7 +332,6 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
         <button type="button" className={styles.back} onClick={onBack}>← Leave online</button>
         <div className={styles.liveBanner}>
           Online · code <strong>{room?.code}</strong> · seat {seat}
-          {' · '}WS: {status}
         </div>
         <p className={styles.note}>Loading table…</p>
         <button type="button" className={styles.linkish} onClick={resubscribeRoom}>
@@ -303,12 +345,13 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
   if (playing && client && tableReady) {
     const gameType = snapshot?.discipline || room?.discipline || discipline || GAME_NINE;
     const breaker = Number(snapshot?.shooter) === 2 ? 2 : 1;
+    const liveFormat = snapshot?.matchFormat || room?.matchFormat || matchFormat || DEFAULT_MATCH;
     return (
       <div className={styles.wrapWide}>
         <button type="button" className={styles.back} onClick={onBack}>← Leave online</button>
         <div className={styles.liveBanner}>
           Online · code <strong>{room?.code}</strong> · seat {seat}
-          {' · '}WS: {status}
+          {' · '}{matchLabel(liveFormat)}
         </div>
         <OnlineTableErrorBoundary onRetry={resubscribeRoom}>
           <SimplePoolGame
@@ -316,8 +359,10 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
             vsComputer={false}
             playerNames={playerNames}
             initialBreaker={breaker}
+            matchFormat={liveFormat}
             coinFlipOpen={false}
             sessionMountKey={null}
+            onLeaveMatch={onBack}
             onlineRemote={{
               client,
               seat,
@@ -341,77 +386,111 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
   return (
     <div className={styles.wrap}>
       <button type="button" className={styles.back} onClick={onBack}>← Back</button>
-      <h2>Online private match</h2>
-      <p className={styles.note}>
-        Talking to <code>{mpUrl}</code>. If Create/Join fails, start the MP server:
-        {' '}<code>cd services/play-pool-mp</code> then <code>npm run dev</code>.
-      </p>
 
-      <label className={styles.field}>
-        Display name
+      <header className={styles.hero}>
+        <h1 className={styles.brand}>Private match</h1>
+        <p className={styles.tagline}>Share a code. Ready up. First table wins the night.</p>
+      </header>
+
+      <label className={styles.nameField}>
+        Your name at the table
         <input
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value.slice(0, 40))}
           maxLength={40}
+          placeholder="Display name"
         />
       </label>
 
       {!room && (
-        <>
-          <label className={styles.field}>
-            Discipline
-            <select value={discipline} onChange={(e) => setDiscipline(e.target.value)}>
-              {DISCIPLINES.map((d) => (
-                <option key={d.id} value={d.id}>{d.label}</option>
-              ))}
-            </select>
-          </label>
-          <div className={styles.row}>
-            <button type="button" disabled={busy} onClick={createRoom}>
-              Create room
-            </button>
-          </div>
-          <div className={styles.row}>
-            <input
-              className={styles.codeInput}
-              placeholder="Room code"
-              value={joinCode}
-              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              maxLength={8}
-            />
-            <button type="button" disabled={busy || !joinCode.trim()} onClick={joinRoom}>
-              Join
-            </button>
-          </div>
-        </>
-      )}
+        <div className={styles.panels}>
+          <section className={styles.panel} aria-label="Create a table">
+            <h2 className={styles.panelTitle}>Create a table</h2>
+            <p className={styles.panelHint}>Pick the game and format, then invite your opponent.</p>
 
-      {room && (
-        <div className={styles.roomCard}>
-          <div className={styles.roomMeta}>
-            <span>Code <strong>{room.code}</strong></span>
-            <button type="button" className={styles.linkish} onClick={copyInvite}>Copy</button>
-            <span className={styles.pill}>{room.status}</span>
-            {seat != null && <span className={styles.pill}>Seat {seat}</span>}
-          </div>
-          <ul className={styles.seats}>
-            {(room.seats || []).map((s) => (
-              <li key={s.seat}>
-                Seat {s.seat}: {s.displayName || '—'}
-                {s.ready ? ' · ready' : ''}
-                {s.connected ? '' : ' · offline'}
-              </li>
-            ))}
-          </ul>
-          <p className={styles.note}>{readyCount}/2 ready</p>
-          <button type="button" disabled={busy} onClick={toggleReady}>
-            {me?.ready ? 'Unready' : 'Ready up'}
-          </button>
+            <div className={styles.chipRow} role="group" aria-label="Discipline">
+              {DISCIPLINES.map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  className={discipline === d.id ? styles.chipOn : styles.chip}
+                  onClick={() => setDiscipline(d.id)}
+                >
+                  <img src={d.icon} alt="" />
+                  {d.label}
+                </button>
+              ))}
+            </div>
+
+            <OnlineMatchFormatFields
+              key={discipline}
+              discipline={discipline}
+              initialMatch={matchFormat}
+              onChange={onMatchFormatChange}
+            />
+
+            <button
+              type="button"
+              className={styles.primaryBtn}
+              disabled={busy || formatInvalid}
+              onClick={createRoom}
+            >
+              Create table
+            </button>
+          </section>
+
+          <section className={`${styles.panel} ${styles.panelJoin}`} aria-label="Join a table">
+            <h2 className={styles.panelTitle}>Join a table</h2>
+            <p className={styles.panelHint}>Enter the invite code your opponent shared.</p>
+            <div className={styles.joinRow}>
+              <input
+                className={styles.codeInput}
+                placeholder="CODE"
+                value={joinCode}
+                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                maxLength={8}
+                aria-label="Room code"
+              />
+              <button
+                type="button"
+                className={styles.joinBtn}
+                disabled={busy || !joinCode.trim()}
+                onClick={joinRoom}
+              >
+                Join
+              </button>
+            </div>
+          </section>
         </div>
       )}
 
+      {room && (
+        <OnlineWaitingRoom
+          room={room}
+          seat={seat}
+          myUserId={identity.userId}
+          disciplineLabel={disciplineLabel(roomDiscipline)}
+          readyCount={readyCount}
+          busy={busy}
+          copied={copied}
+          onCopy={() => copyInvite(room.code)}
+          onToggleReady={toggleReady}
+          onLeave={leaveTable}
+        />
+      )}
+
       {error && <p className={styles.error}>{error}</p>}
-      <p className={styles.status}>WS: {status}</p>
+
+      <details className={styles.connection}>
+        <summary>Connection details</summary>
+        <div className={styles.connectionBody}>
+          Server <code>{mpUrl}</code>
+          <br />
+          Link status: {status}
+          <br />
+          If Create/Join fails locally: <code>cd services/play-pool-mp</code> then <code>npm run dev</code>.
+        </div>
+      </details>
     </div>
   );
 }

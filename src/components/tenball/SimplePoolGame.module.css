@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 0;
   background: #1a1a2e;
   height: 100%;
@@ -13,13 +13,17 @@
 
 .tableRow {
   display: flex;
-  align-items: center;
+  /* Pack toward the top so Lock Aim / Shoot clears the ball tracker. */
+  align-items: flex-start;
   justify-content: center;
   gap: 12px;
   width: 100%;
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
+  padding-top: 2px;
+  padding-bottom: 10px;
+  box-sizing: border-box;
 }
 
 .playCluster {
@@ -31,7 +35,8 @@
   align-items: center;
   justify-content: center;
   justify-items: center;
-  gap: 12px;
+  column-gap: 12px;
+  row-gap: 10px;
   min-width: 0;
 }
 
@@ -64,6 +69,9 @@
   gap: 4px;
   width: 100%;
   min-width: 0;
+  position: relative;
+  z-index: 6;
+  margin-bottom: 2px;
 }
 
 .clusterShoot .shootButton {
@@ -153,8 +161,9 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  max-width: 760px;
-  padding: 4px 6px;
+  max-width: min(960px, 100%);
+  padding: 8px 6px 4px;
+  margin-top: 2px;
   flex: 0 0 auto;
   position: relative;
   z-index: 5;
@@ -322,7 +331,8 @@
   -moz-user-select: none;
   -ms-user-select: none;
   touch-action: none; /* Prevent default touch behaviors */
-  width: 720px;
+  /* Grow with the viewport; leave room for power/spin, Lock Aim, and ball tracker. */
+  width: min(960px, calc(100vw - 220px), calc((100dvh - 300px) * 2));
   max-width: 100%;
   height: auto;
   aspect-ratio: 2 / 1;
@@ -486,14 +496,14 @@
 }
 
 .aimingInstructions {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 10px;
-  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  padding: 4px 12px;
   margin-bottom: 0;
   text-align: center;
-  color: white;
-  max-width: 800px;
+  color: rgba(255, 255, 255, 0.92);
+  max-width: min(960px, 100%);
   width: 100%;
   flex: 0 0 auto;
   box-sizing: border-box;
@@ -531,8 +541,8 @@
 }
 
 .instructions {
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 1.35;
 }
 
 .controls {
@@ -543,7 +553,7 @@
   z-index: 3;
   gap: 8px;
   width: 100%;
-  max-width: 760px;
+  max-width: min(960px, 100%);
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 10px;
@@ -579,11 +589,11 @@
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: stretch;
   gap: 10px;
-  width: min(720px, 100%);
+  width: min(960px, 100%);
   flex: 0 0 auto;
   position: relative;
   z-index: 1;
-  padding: 6px 8px;
+  padding: 4px 8px;
   box-sizing: border-box;
 }
 
@@ -764,35 +774,10 @@
   text-align: right;
 }
 
-/* Zero-height host so the banner overlays instead of shoving the table down. */
-.foulNoticeSlot {
-  flex: 0 0 0;
-  width: min(720px, 100%);
-  height: 0;
-  position: relative;
-  z-index: 7;
-  align-self: center;
-}
-
-.foulNotice {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 138, 128, 0.55);
-  background: rgba(80, 20, 20, 0.96);
-  color: #ffebee;
-  font-size: 0.9rem;
-  line-height: 1.35;
-  box-sizing: border-box;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+.foulDialogTitle {
+  color: #ff8a80 !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .sessionWinReason {
@@ -800,36 +785,6 @@
   color: rgba(255, 255, 255, 0.88);
   font-size: 0.92rem;
   line-height: 1.4;
-}
-
-.foulNotice strong {
-  color: #ff8a80;
-  font-size: 0.8rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.foulNotice span {
-  flex: 1 1 160px;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.foulNoticeDismiss {
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  background: transparent;
-  color: #fff;
-  border-radius: 6px;
-  padding: 4px 10px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.foulNoticeDismiss:hover {
-  background: rgba(255, 255, 255, 0.1);
 }
 
 .tipsOff {
@@ -1701,17 +1656,6 @@
 
   .ballTracker {
     display: none;
-  }
-
-  .foulNoticeSlot {
-    width: 100%;
-  }
-
-  .foulNotice {
-    width: 100%;
-    margin: 0;
-    padding: 2px 8px;
-    font-size: 0.72rem;
   }
 
   .controls {

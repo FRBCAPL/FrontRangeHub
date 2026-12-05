@@ -863,9 +863,31 @@ export function createRemoteOnlineRuntime({
     }
 
     if (msg.type === 'session.update') {
+      const prevLife = leanSnap?.lifecycle || null;
       const prevShooter = Number(leanSnap?.rules?.shooter) === 2 ? 2 : 1;
       const incoming = msg.snapshot || null;
       const nextShooter = Number((incoming || leanSnap)?.rules?.shooter) === 2 ? 2 : 1;
+      const nextLife = incoming?.lifecycle || leanSnap?.lifecycle || null;
+      const isNextGame = Boolean(
+        msg.nextGame
+        || msg.commandType === 'START_NEXT_GAME'
+        || (prevLife === 'game_complete' && nextLife === 'rack_active')
+      );
+
+      // Race / best-of re-rack: force the new table and clear end-of-rack gates.
+      if (isNextGame) {
+        clearSettleWaitTimer();
+        animating = false;
+        expectLocalFlight = false;
+        pendingSettle = null;
+        activeShotId = null;
+        flightDone = false;
+        lastTerminalKey = null;
+        applyLean(incoming, msg.table || null, { forceTable: true });
+        publishHostFromAuthority({ clearFlight: true });
+        return;
+      }
+
       applyLean(incoming, msg.table || null, { forceTable: false });
       // While balls are moving (or settle raced ahead of began), do NOT patch
       // currentPlayer — that fired the turn splash before flight ended for spectators.
@@ -1134,6 +1156,60 @@ export function createRemoteOnlineRuntime({
     }
   }
 
+  /**
+   * Local SPG calls this after a non-clinching rack win (race / best-of).
+   * Sync API: returns immediately; server START_NEXT_GAME lands via command.result / session.update.
+   */
+  function requestPlayAgainNextGame(payload = {}) {
+    assertLive();
+    const life = leanSnap?.lifecycle;
+    if (life === 'match_complete' || leanSnap?.match?.complete) {
+      return { ok: false, reason: 'match-complete-use-rematch' };
+    }
+    if (
+      life === 'rack_active'
+      || life === 'intent_accepted'
+      || life === 'awaiting_decision'
+    ) {
+      return { ok: true, already: true };
+    }
+    void enqueue(async () => {
+      try {
+        await ensureCommandChannel();
+        const commandId = nextCommandId('next_game');
+        const resultP = waitCommandResult(commandId);
+        if (typeof client.sendReliable === 'function') {
+          await client.sendReliable({
+            type: 'match.next_game',
+            commandId,
+            breakerSeat: payload?.breakerSeat
+          });
+        } else {
+          client.send({
+            type: 'match.next_game',
+            commandId,
+            breakerSeat: payload?.breakerSeat
+          });
+        }
+        const msg = await resultP;
+        if (msg?.ok) {
+          lastTerminalKey = null;
+          if (msg.snapshot) leanSnap = msg.snapshot;
+          if (msg.table) applyLean(null, msg.table, { forceTable: true });
+          publishHostFromAuthority({ clearFlight: true });
+        }
+      } catch {
+        /* isolate — peer may still advance the rack */
+      }
+    });
+    return { ok: true, pending: true };
+  }
+
+  const bridge = {
+    requestPlayAgainNextGame,
+    applyCoinFlipBreaker: (breakerSeat) => requestPlayAgainNextGame({ breakerSeat })
+  };
+
   const human = {
     version: REMOTE_RUNTIME_VERSION,
     seat: mySeat,
@@ -1193,7 +1269,7 @@ export function createRemoteOnlineRuntime({
     human,
     human2: null,
     ai: null,
-    bridge: null,
+    bridge,
     humanForSeat,
     publishAimPreview,
     publishPushOutDeclare,
