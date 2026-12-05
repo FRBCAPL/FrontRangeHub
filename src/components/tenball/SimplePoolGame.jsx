@@ -1247,13 +1247,25 @@ const SimplePoolGame = ({
         setCalledPocket(preview.calledPocket ?? null);
       }
       if (preview.callCleared != null) setCallCleared(Boolean(preview.callCleared));
+      if ('isPushOut' in preview) {
+        const declared = Boolean(preview.isPushOut);
+        setRemotePushOutNotice((prev) => {
+          if (declared && !prev) {
+            queueMicrotask(() => {
+              suppressTurnSplash.current = true;
+              showSplash('Opponent called a push out', 'turn');
+            });
+          }
+          return declared;
+        });
+      }
       if (preview.showAimLine !== false) setShowAimLine(true);
       drawRef.current?.();
     },
     onRemotePushOutDeclare: (active) => {
       if (active) {
         suppressTurnSplash.current = true;
-        showSplash('Push out called', 'turn');
+        showSplash('Opponent called a push out', 'turn');
         setRemotePushOutNotice(true);
       } else {
         setRemotePushOutNotice(false);
@@ -3383,7 +3395,8 @@ const SimplePoolGame = ({
       showAimLine,
       calledBall,
       calledPocket,
-      callCleared
+      callCleared,
+      isPushOut
     });
   }, [
     onlineRemoteActive,
@@ -3398,8 +3411,17 @@ const SimplePoolGame = ({
     calledBall,
     calledPocket,
     callCleared,
+    isPushOut,
     sessionRuntimeRef
   ]);
+
+  // Spectator push-out banner: clear once the stroke starts or it becomes our shot.
+  useEffect(() => {
+    if (!remotePushOutNotice) return;
+    if (gameState.isAnimating || !humanControlsBlocked) {
+      setRemotePushOutNotice(false);
+    }
+  }, [remotePushOutNotice, gameState.isAnimating, humanControlsBlocked]);
   
   // Draw function
   const draw = useCallback(() => {
@@ -5073,13 +5095,12 @@ const SimplePoolGame = ({
               {isPushOut ? 'Push out on' : 'Push out?'}
             </button>
           )}
-          {remotePushOutNotice && humanControlsBlocked && (
+          {remotePushOutNotice && humanControlsBlocked && !gameState.isAnimating && (
             <span
-              className={styles.pushOutChipOn}
-              style={{ cursor: 'default' }}
-              title="Opponent declared a push out"
+              className={styles.remotePushOutNotice}
+              title="Opponent declared a push out on this shot"
             >
-              Push out called
+              Opponent called a <strong>push out</strong>
             </span>
           )}
           {(isStraightPool || isEight) && isPlay(gameState.gamePhase) && !tableLocked && !computerTurn && (

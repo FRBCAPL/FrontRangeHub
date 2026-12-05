@@ -418,7 +418,8 @@ export function createRemoteOnlineRuntime({
         showAimLine: preview.showAimLine !== false,
         calledBall: preview.calledBall ?? null,
         calledPocket: preview.calledPocket ?? null,
-        callCleared: Boolean(preview.callCleared)
+        callCleared: Boolean(preview.callCleared),
+        isPushOut: Boolean(preview.isPushOut)
       });
     } catch {
       /* ignore send errors */
@@ -749,7 +750,8 @@ export function createRemoteOnlineRuntime({
             showAimLine: msg.showAimLine,
             calledBall: msg.calledBall,
             calledPocket: msg.calledPocket,
-            callCleared: msg.callCleared
+            callCleared: msg.callCleared,
+            isPushOut: Boolean(msg.isPushOut)
           });
         } catch {
           /* isolate */
@@ -1148,9 +1150,17 @@ export function createRemoteOnlineRuntime({
 
   /** Presentation-only: tell the other seat a push-out was declared before the stroke. */
   function publishPushOutDeclare(active) {
-    if (disposed || !client?.isConnected?.()) return;
+    if (disposed) return;
+    const payload = { type: 'push_out.declare', active: Boolean(active) };
     try {
-      client.send({ type: 'push_out.declare', active: Boolean(active) });
+      if (typeof client?.sendReliable === 'function') {
+        void client.sendReliable(payload).catch(() => {
+          try { client.send?.(payload); } catch { /* ignore */ }
+        });
+        return;
+      }
+      if (!client?.isConnected?.()) return;
+      client.send(payload);
     } catch {
       /* ignore */
     }

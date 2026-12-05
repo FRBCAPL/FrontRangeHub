@@ -292,7 +292,11 @@ export function createRoomHub(rooms) {
         power: typeof msg.power === 'number' ? msg.power : null,
         english: typeof msg.english === 'number' ? msg.english : null,
         englishDirection: typeof msg.englishDirection === 'number' ? msg.englishDirection : null,
-        showAimLine: msg.showAimLine !== false
+        showAimLine: msg.showAimLine !== false,
+        calledBall: msg.calledBall == null ? null : Number(msg.calledBall),
+        calledPocket: msg.calledPocket ?? null,
+        callCleared: Boolean(msg.callCleared),
+        isPushOut: Boolean(msg.isPushOut)
       }, socket);
       return;
     }
