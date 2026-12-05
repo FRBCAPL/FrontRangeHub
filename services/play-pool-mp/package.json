@@ -1,0 +1,23 @@
+{
+  "name": "play-pool-mp",
+  "version": "0.1.0",
+  "description": "Play Pool private online multiplayer — server-owned GameSession rooms",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "smoke:session": "node scripts/smoke-session.mjs",
+    "smoke:rooms": "node scripts/smoke-rooms.mjs",
+    "smoke:commands": "node scripts/smoke-commands.mjs",
+    "smoke:shot-sync": "node scripts/smoke-shot-sync.mjs",
+    "test": "node --test test/roomStore.test.js test/commandProxy.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^4.22.2",
+    "ws": "^8.18.0"
+  }
+}

@@ -1,0 +1,529 @@
+/**
+ * WebSocket room channel — subscribe, broadcast, command proxy.
+ */
+import {
+  dispatchHostNextGame,
+  dispatchPlayerCommand,
+  runBeginShotPhysics
+} from './commandProxy.js';
+import { leanSessionSnapshot, leanTableBalls } from './snapshotView.js';
+import { startRoomMatch } from './matchRuntime.js';
+
+function send(socket, msg) {
+  if (!socket || socket.readyState !== 1) return;
+  try {
+    socket.send(JSON.stringify(msg));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function createRoomHub(rooms) {
+  /** @type {Map<string, Set<{ socket: import('ws').WebSocket, userId: string }>>} */
+  const channels = new Map();
+  /** @type {WeakMap<import('ws').WebSocket, { userId: string, roomId: string|null }>} */
+  const meta = new WeakMap();
+
+  function broadcast(roomId, message, exceptSocket = null) {
+    const set = channels.get(roomId);
+    if (!set) return;
+    for (const entry of set) {
+      if (exceptSocket && entry.socket === exceptSocket) continue;
+      send(entry.socket, message);
+    }
+  }
+
+  function ensureChannel(roomId) {
+    if (!channels.has(roomId)) channels.set(roomId, new Set());
+    return channels.get(roomId);
+  }
+
+  function bindSessionEvents(room) {
+    if (!room?.session || room._mpEventsBound) return;
+    room._mpEventsBound = true;
+    // High-frequency / redundant — clients already drive flight from shot.began.
+    const skipTypes = new Set([
+      'physics-stepped',
+      'shot-began',
+      'physical-shot-completed',
+      'command-accepted',
+      'shot-intent-recorded',
+      'state-committed',
+      'lifecycle-changed'
+    ]);
+    try {
+      room.session.subscribe((ev) => {
+        const type = ev?.type || null;
+        if (type && skipTypes.has(type)) return;
+        broadcast(room.roomId, {
+          type: 'session.event',
+          roomId: room.roomId,
+          event: {
+            type,
+            seq: ev?.seq ?? null,
+            payload: ev?.payload ?? null
+          },
+          snapshot: leanSessionSnapshot(room.session)
+        });
+      });
+    } catch {
+      room._mpEventsBound = false;
+    }
+  }
+
+  function registerSocket(socket, userId) {
+    meta.set(socket, { userId: String(userId), roomId: null });
+  }
+
+  /** Called when HTTP ready starts a match so WS subscribers get session events. */
+  function onMatchStarted(room) {
+    if (!room) return;
+    bindSessionEvents(room);
+  }
+
+  function leaveChannel(socket) {
+    const info = meta.get(socket);
+    if (!info?.roomId) return;
+    const set = channels.get(info.roomId);
+    if (set) {
+      for (const entry of [...set]) {
+        if (entry.socket === socket) set.delete(entry);
+      }
+      if (set.size === 0) channels.delete(info.roomId);
+    }
+    const room = rooms.get(info.roomId);
+    if (room) {
+      const seat = room.seats.find((s) => s.userId === info.userId);
+      if (seat) seat.connected = false;
+      room.updatedAt = Date.now();
+      broadcast(info.roomId, {
+        type: 'room.state',
+        room: rooms.publicRoom(room)
+      });
+    }
+    info.roomId = null;
+  }
+
+  async function handleMessage(socket, msg) {
+    const info = meta.get(socket);
+    if (!info) {
+      send(socket, { type: 'error', reason: 'unregistered-socket' });
+      return;
+    }
+
+    if (msg?.type === 'ping') {
+      send(socket, { type: 'pong', t: Date.now() });
+      return;
+    }
+
+    if (msg?.type === 'room.subscribe') {
+      const roomId = msg.roomId;
+      const room = rooms.get(roomId);
+      if (!room) {
+        send(socket, { type: 'error', reason: 'room-not-found' });
+        return;
+      }
+      const seat = room.seats.find((s) => s.userId === info.userId);
+      if (!seat) {
+        send(socket, { type: 'error', reason: 'not-a-seat' });
+        return;
+      }
+      leaveChannel(socket);
+      seat.connected = true;
+      info.roomId = roomId;
+      ensureChannel(roomId).add({ socket, userId: info.userId });
+      bindSessionEvents(room);
+      send(socket, {
+        type: 'room.joined',
+        room: rooms.publicRoom(room),
+        seat: seat.seat,
+        snapshot: leanSessionSnapshot(room.session),
+        table: leanTableBalls(room.session)
+      });
+      broadcast(roomId, {
+        type: 'room.state',
+        room: rooms.publicRoom(room)
+      }, socket);
+      return;
+    }
+
+    if (msg?.type === 'room.ready') {
+      if (!info.roomId) {
+        send(socket, { type: 'error', reason: 'not-in-room' });
+        return;
+      }
+      const ready = rooms.setReady({
+        roomId: info.roomId,
+        userId: info.userId,
+        ready: msg.ready !== false
+      });
+      if (!ready.ok) {
+        send(socket, { type: 'error', ...ready });
+        return;
+      }
+      const room = rooms.get(info.roomId);
+      // Both ready → coin flip first (same UX as offline). Match starts after choose.
+      if (ready.bothReady && room && !room.session && room.status !== 'coin_flip') {
+        room.status = 'coin_flip';
+        room.coinFlip = null;
+        room.matchSeed = `mp_${room.roomId}_${Date.now()}`;
+        room.updatedAt = Date.now();
+      }
+      broadcast(info.roomId, {
+        type: 'room.state',
+        room: rooms.publicRoom(room)
+      });
+      return;
+    }
+
+    if (msg?.type === 'coin_flip.call') {
+      if (!info.roomId) {
+        send(socket, { type: 'error', reason: 'not-in-room' });
+        return;
+      }
+      const room = rooms.get(info.roomId);
+      if (!room || room.status !== 'coin_flip') {
+        send(socket, { type: 'error', reason: 'coin-flip-not-active' });
+        return;
+      }
+      const seatInfo = room.seats.find((s) => s.userId === info.userId);
+      if (!seatInfo || Number(seatInfo.seat) !== 1) {
+        send(socket, { type: 'error', reason: 'seat1-calls-coin-flip' });
+        return;
+      }
+      if (room.coinFlip?.land) {
+        send(socket, { type: 'error', reason: 'coin-flip-already-called' });
+        return;
+      }
+      const call = msg.call === 'tails' ? 'tails' : 'heads';
+      const land = Math.random() < 0.5 ? 'heads' : 'tails';
+      const winnerSeat = land === call ? 1 : 2;
+      room.coinFlip = {
+        call,
+        land,
+        winnerSeat,
+        breakerSeat: null,
+        calledBy: info.userId,
+        at: Date.now()
+      };
+      room.updatedAt = Date.now();
+      broadcast(info.roomId, {
+        type: 'coin_flip.result',
+        call,
+        land,
+        winnerSeat,
+        room: rooms.publicRoom(room)
+      });
+      return;
+    }
+
+    if (msg?.type === 'coin_flip.choose') {
+      if (!info.roomId) {
+        send(socket, { type: 'error', reason: 'not-in-room' });
+        return;
+      }
+      const room = rooms.get(info.roomId);
+      if (!room || room.status !== 'coin_flip' || !room.coinFlip?.land) {
+        send(socket, { type: 'error', reason: 'coin-flip-not-ready' });
+        return;
+      }
+      const seatInfo = room.seats.find((s) => s.userId === info.userId);
+      if (!seatInfo || Number(seatInfo.seat) !== Number(room.coinFlip.winnerSeat)) {
+        send(socket, { type: 'error', reason: 'winner-chooses-breaker' });
+        return;
+      }
+      if (room.session) {
+        send(socket, { type: 'error', reason: 'match-already-started' });
+        return;
+      }
+      const breakerSeat = Number(msg.breakerSeat) === 2 ? 2 : 1;
+      room.coinFlip.breakerSeat = breakerSeat;
+      const match = await startRoomMatch(room, { breakerSeat });
+      if (!match.ok) {
+        send(socket, {
+          type: 'error',
+          reason: match?.reason || 'match-start-failed',
+          detail: match || null
+        });
+        return;
+      }
+      bindSessionEvents(room);
+      const startedSnap = leanSessionSnapshot(room.session);
+      const startedTable = leanTableBalls(room.session);
+      broadcast(info.roomId, {
+        type: 'room.state',
+        room: rooms.publicRoom(room),
+        match: {
+          ok: true,
+          lifecycle: match.lifecycle,
+          stateVersion: match.stateVersion,
+          sessionId: match.sessionId
+        },
+        snapshot: startedSnap,
+        table: startedTable
+      });
+      broadcast(info.roomId, {
+        type: 'match.started',
+        room: rooms.publicRoom(room),
+        snapshot: startedSnap,
+        table: startedTable,
+        breakerSeat,
+        coinFlip: {
+          call: room.coinFlip.call,
+          land: room.coinFlip.land,
+          winnerSeat: room.coinFlip.winnerSeat,
+          breakerSeat
+        }
+      });
+      return;
+    }
+
+    // Presentation-only aim preview (not authority). Relayed to the other seat.
+    if (msg?.type === 'aim.update') {
+      if (!info.roomId) return;
+      const room = rooms.get(info.roomId);
+      const seatInfo = room?.seats?.find((s) => s.userId === info.userId);
+      broadcast(info.roomId, {
+        type: 'aim.update',
+        byUserId: info.userId,
+        seat: seatInfo?.seat ?? null,
+        angle: typeof msg.angle === 'number' ? msg.angle : null,
+        aimLocked: Boolean(msg.aimLocked),
+        power: typeof msg.power === 'number' ? msg.power : null,
+        english: typeof msg.english === 'number' ? msg.english : null,
+        englishDirection: typeof msg.englishDirection === 'number' ? msg.englishDirection : null,
+        showAimLine: msg.showAimLine !== false
+      }, socket);
+      return;
+    }
+
+    // Presentation-only: shooter declared push-out before the stroke.
+    if (msg?.type === 'push_out.declare') {
+      if (!info.roomId) return;
+      const room = rooms.get(info.roomId);
+      const seatInfo = room?.seats?.find((s) => s.userId === info.userId);
+      broadcast(info.roomId, {
+        type: 'push_out.declare',
+        byUserId: info.userId,
+        seat: seatInfo?.seat ?? null,
+        active: msg.active !== false
+      }, socket);
+      return;
+    }
+
+    // Race / best-of: advance to the next rack (host START_NEXT_GAME).
+    if (msg?.type === 'match.next_game') {
+      if (!info.roomId) {
+        send(socket, { type: 'error', reason: 'not-in-room' });
+        return;
+      }
+      const room = rooms.get(info.roomId);
+      if (!room || room.status !== 'playing' || !room.session) {
+        send(socket, {
+          type: 'command.result',
+          commandId: msg.commandId || null,
+          ok: false,
+          reason: 'next-game-not-available'
+        });
+        return;
+      }
+      const seatInfo = room.seats.find((s) => s.userId === info.userId);
+      if (!seatInfo) {
+        send(socket, {
+          type: 'command.result',
+          commandId: msg.commandId || null,
+          ok: false,
+          reason: 'not-a-seat'
+        });
+        return;
+      }
+      const result = await dispatchHostNextGame(room, {
+        breakerSeat: msg.breakerSeat
+      });
+      send(socket, {
+        type: 'command.result',
+        commandId: msg.commandId || null,
+        ok: result.ok,
+        reason: result.reason || null,
+        errors: result.errors || null,
+        already: Boolean(result.already),
+        snapshot: result.snapshot || null,
+        table: result.table || null
+      });
+      if (result.ok && !result.already) {
+        // Both seats need the new rack (requester also gets it on command.result).
+        broadcast(info.roomId, {
+          type: 'session.update',
+          snapshot: result.snapshot,
+          table: result.table,
+          byUserId: info.userId,
+          commandType: 'START_NEXT_GAME',
+          nextGame: true
+        });
+      }
+      return;
+    }
+
+    // Post-match rematch votes — each seat answers only for itself.
+    if (msg?.type === 'rematch.vote') {
+      if (!info.roomId) {
+        send(socket, { type: 'error', reason: 'not-in-room' });
+        return;
+      }
+      const room = rooms.get(info.roomId);
+      if (!room || room.status !== 'playing' || !room.session) {
+        send(socket, { type: 'error', reason: 'rematch-not-available' });
+        return;
+      }
+      const life = typeof room.session.getLifecycle === 'function'
+        ? room.session.getLifecycle()
+        : room.session.getSnapshot?.()?.lifecycle;
+      if (life !== 'game_complete' && life !== 'match_complete') {
+        send(socket, { type: 'error', reason: 'match-not-finished' });
+        return;
+      }
+      const seatInfo = room.seats.find((s) => s.userId === info.userId);
+      if (!seatInfo) {
+        send(socket, { type: 'error', reason: 'not-a-seat' });
+        return;
+      }
+      const seat = Number(seatInfo.seat) === 2 ? 2 : 1;
+      if (!room.rematchVotes) {
+        room.rematchVotes = { 1: null, 2: null };
+      }
+      if (room.rematchVotes[seat] !== null && room.rematchVotes[seat] !== undefined) {
+        send(socket, { type: 'error', reason: 'already-voted' });
+        return;
+      }
+      room.rematchVotes[seat] = msg.yes !== false;
+      room.updatedAt = Date.now();
+      broadcast(info.roomId, {
+        type: 'rematch.votes',
+        votes: { ...room.rematchVotes },
+        room: rooms.publicRoom(room)
+      });
+
+      const v = room.rematchVotes;
+      if (v[1] === false || v[2] === false) {
+        room.rematchVotes = null;
+        broadcast(info.roomId, {
+          type: 'rematch.declined',
+          votes: { 1: v[1], 2: v[2] },
+          room: rooms.publicRoom(room)
+        });
+        return;
+      }
+      if (v[1] === true && v[2] === true) {
+        try {
+          room.session?.dispose?.();
+        } catch {
+          /* isolate */
+        }
+        room.session = null;
+        room._mpEventsBound = false;
+        room.coinFlip = null;
+        room.rematchVotes = null;
+        room.matchSeed = `mp_${room.roomId}_${Date.now()}`;
+        // Keep seats ready so coin_flip.choose → startRoomMatch still works.
+        room.seats.forEach((s) => {
+          if (s.userId) s.ready = true;
+        });
+        room.status = 'coin_flip';
+        room.updatedAt = Date.now();
+        broadcast(info.roomId, {
+          type: 'rematch.accepted',
+          room: rooms.publicRoom(room)
+        });
+        broadcast(info.roomId, {
+          type: 'room.state',
+          room: rooms.publicRoom(room),
+          snapshot: null,
+          table: null,
+          rematch: true
+        });
+      }
+      return;
+    }
+
+    if (msg?.type === 'command') {
+      if (!info.roomId) {
+        send(socket, { type: 'error', reason: 'not-in-room' });
+        return;
+      }
+      const room = rooms.get(info.roomId);
+      const result = await dispatchPlayerCommand(room, info.userId, msg.command || {});
+      // BEGIN_SHOT: broadcast shot.began first so the other seat can start flight
+      // in the same tick as the shooter (command.result used to lead by one RTT).
+      if (result.ok && result.shotBegan) {
+        broadcast(info.roomId, {
+          type: 'shot.began',
+          byUserId: info.userId,
+          shotId: result.shotBegan.shotId,
+          strike: result.shotBegan.strike,
+          tableBefore: result.shotBegan.tableBefore,
+          snapshot: result.shotBegan.snapshot
+        });
+      }
+      // Reply before physics so the shooter never hits command-timeout on a long rack.
+      send(socket, {
+        type: 'command.result',
+        commandId: msg.command?.commandId || null,
+        ok: result.ok,
+        reason: result.reason || null,
+        errors: result.errors || null,
+        physicsError: null,
+        dispatch: result.dispatch
+          ? {
+            ok: result.dispatch.ok,
+            reason: result.dispatch.reason || null,
+            stateVersion: result.dispatch.stateVersion ?? null
+          }
+          : null,
+        snapshot: result.snapshot || null,
+        table: result.needsPhysics ? null : (result.table || null),
+        shotBegan: result.shotBegan || null,
+        shotSettled: null
+      });
+      if (result.ok && result.shotBegan) {
+        const settled = runBeginShotPhysics(room, result.shotBegan);
+        broadcast(info.roomId, {
+          type: 'shot.settled',
+          byUserId: info.userId,
+          shotId: settled.shotId || result.shotBegan.shotId,
+          snapshot: settled.snapshot,
+          table: settled.table,
+          physicsError: settled.physicsError || null,
+          physicsOk: settled.physicsOk
+        });
+      } else if (result.ok) {
+        // Include the actor — decision clears / shooter changes must land on both seats.
+        broadcast(info.roomId, {
+          type: 'session.update',
+          snapshot: result.snapshot,
+          table: result.table,
+          byUserId: info.userId,
+          commandType: msg.command?.type || null
+        });
+      }
+      return;
+    }
+
+    send(socket, {
+      type: 'error',
+      reason: 'unsupported-message',
+      received: msg?.type || null
+    });
+  }
+
+  function onClose(socket) {
+    leaveChannel(socket);
+  }
+
+  return {
+    registerSocket,
+    handleMessage,
+    onClose,
+    onMatchStarted,
+    broadcast
+  };
+}

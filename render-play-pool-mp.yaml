@@ -1,0 +1,22 @@
+# Deploy Play Pool online match server from the FrontRangeHub (FrontEnd) repo.
+# In Render: New → Blueprint → this file, OR New Web Service with the settings below.
+#
+# After the service is live at https://frph-play-pool-mp.onrender.com,
+# rebuild/redeploy the static FrontEnd so VITE_PLAY_POOL_MP_URL matches
+# (already set in FrontEnd/.env.production).
+
+services:
+  - type: web
+    name: frph-play-pool-mp
+    runtime: node
+    plan: free
+    # Repo root = FrontEnd package; session modules live at src/components/tenball/session
+    rootDir: .
+    buildCommand: cd services/play-pool-mp && npm ci
+    startCommand: cd services/play-pool-mp && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PLAY_POOL_MP_ALLOW_DEV_AUTH
+        value: "1"

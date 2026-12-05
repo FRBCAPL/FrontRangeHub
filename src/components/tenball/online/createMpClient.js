@@ -6,9 +6,16 @@
  * room. Must NOT re-subscribe on every room.joined (that caused an infinite
  * subscribe loop / flashing seat names).
  */
-import { getPlayPoolMpHttpUrl, getPlayPoolMpWsUrl } from './mpConfig.js';
+import {
+  getPlayPoolMpHttpUrl,
+  getPlayPoolMpWsUrl,
+  isPlayPoolMpLocalhostUrl,
+  wakePlayPoolMpServer
+} from './mpConfig.js';
 
 const MAX_RECONNECT_ATTEMPTS = 12;
+const HELLO_TIMEOUT_LOCAL_MS = 10000;
+const HELLO_TIMEOUT_REMOTE_MS = 45000;
 
 export function createMpClient({ token, displayName, onMessage, onStatus } = {}) {
   const httpBase = getPlayPoolMpHttpUrl();
@@ -102,7 +109,16 @@ export function createMpClient({ token, displayName, onMessage, onStatus } = {})
     if (connecting) return connecting;
 
     const url = getPlayPoolMpWsUrl(token);
-    connecting = new Promise((resolve, reject) => {
+    const helloTimeoutMs = isPlayPoolMpLocalhostUrl()
+      ? HELLO_TIMEOUT_LOCAL_MS
+      : HELLO_TIMEOUT_REMOTE_MS;
+
+    connecting = (async () => {
+      emitStatus('mp-waking');
+      await wakePlayPoolMpServer();
+      if (closed) throw new Error('client-closed');
+
+      return new Promise((resolve, reject) => {
       const socket = new WebSocket(url);
       let settled = false;
 
@@ -123,7 +139,7 @@ export function createMpClient({ token, displayName, onMessage, onStatus } = {})
 
       const timer = setTimeout(() => {
         fail(new Error('ws-hello-timeout'));
-      }, 10000);
+      }, helloTimeoutMs);
 
       socket.onopen = () => {
         emitStatus('ws-open');
@@ -171,6 +187,11 @@ export function createMpClient({ token, displayName, onMessage, onStatus } = {})
           resolve(socket);
         }
       };
+      });
+    })();
+
+    connecting.catch(() => {
+      if (connecting) connecting = null;
     });
 
     return connecting;

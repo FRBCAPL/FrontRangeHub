@@ -1,17 +1,22 @@
 /**
  * Play Pool online multiplayer config.
- * Defaults to local play-pool-mp so the launcher can always open the lobby.
  *
- * Live / production must set VITE_PLAY_POOL_MP_URL to a deployed play-pool-mp
- * HTTPS origin at build time — otherwise the browser tries 127.0.0.1 and fails.
+ * Local: defaults to http://127.0.0.1:3091 (override with VITE_PLAY_POOL_MP_URL).
+ * Live: set VITE_PLAY_POOL_MP_URL at build time to the deployed HTTPS play-pool-mp origin.
  */
 
 const DEFAULT_MP_HTTP = 'http://127.0.0.1:3091';
+/** Production Render service (FrontRangeHub → services/play-pool-mp). */
+const PRODUCTION_MP_HTTP = 'https://frph-play-pool-mp.onrender.com';
 
 export function getPlayPoolMpHttpUrl() {
   const raw = import.meta.env?.VITE_PLAY_POOL_MP_URL;
   if (raw && typeof raw === 'string' && raw.trim()) {
     return raw.trim().replace(/\/$/, '');
+  }
+  // Production builds without an explicit env still need a real host — not localhost.
+  if (import.meta.env?.PROD) {
+    return PRODUCTION_MP_HTTP;
   }
   return DEFAULT_MP_HTTP;
 }
@@ -36,6 +41,31 @@ export function isPlayPoolMpMisconfiguredForHost() {
   return isPlayPoolMpLocalhostUrl();
 }
 
+/**
+ * Wake a sleeping free-tier host before opening the WebSocket.
+ * Safe no-op on localhost / network errors.
+ */
+export async function wakePlayPoolMpServer({ timeoutMs = 55000 } = {}) {
+  const http = getPlayPoolMpHttpUrl();
+  if (!http || isPlayPoolMpLocalhostUrl(http)) return { ok: true, skipped: true };
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl
+    ? setTimeout(() => ctrl.abort(), timeoutMs)
+    : null;
+  try {
+    const res = await fetch(`${http}/health`, {
+      method: 'GET',
+      signal: ctrl?.signal,
+      cache: 'no-store'
+    });
+    return { ok: res.ok, status: res.status };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export function friendlyPlayPoolMpError(err) {
   const raw = err?.message || String(err || 'connection-failed');
   if (isPlayPoolMpMisconfiguredForHost()) {
@@ -47,7 +77,7 @@ export function friendlyPlayPoolMpError(err) {
     || raw.includes('Failed to fetch')
     || raw.includes('NetworkError')
   ) {
-    return 'Could not reach the match server. Start play-pool-mp locally, or check Connection details below.';
+    return 'Could not reach the match server. If this is the first visit in a while, wait ~30s for the server to wake, then try again. Locally: cd services/play-pool-mp && npm run dev.';
   }
   return raw;
 }
