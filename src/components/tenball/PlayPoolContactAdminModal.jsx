@@ -175,8 +175,8 @@ export default function PlayPoolContactAdminModal({ isOpen, onClose }) {
               Message
               <textarea
                 value={message}
-                onChange={(ev) => setMessage(ev.target.value.slice(0, 4000))}
-                maxLength={4000}
+                onChange={(ev) => setMessage(ev.target.value.slice(0, 2000))}
+                maxLength={2000}
                 rows={5}
                 placeholder="What happened, which game mode, and anything that helps us reproduce it…"
                 required

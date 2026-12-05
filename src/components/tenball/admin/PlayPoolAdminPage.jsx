@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import PlayPoolAdminDifficulty from './PlayPoolAdminDifficulty';
+import PlayPoolAdminMessages from './PlayPoolAdminMessages';
 import PlayPoolAdminModes from './PlayPoolAdminModes';
 import PlayPoolAdminOverview from './PlayPoolAdminOverview';
 import PlayPoolAdminSettings from './PlayPoolAdminSettings';
@@ -11,6 +12,7 @@ import styles from './PlayPoolAdmin.module.css';
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
+  { id: 'messages', label: 'Messages' },
   { id: 'visitors', label: 'Visitors' },
   { id: 'modes', label: 'Modes' },
   { id: 'difficulty', label: 'Difficulty / XP' },
@@ -55,6 +57,7 @@ export default function PlayPoolAdminPage() {
       </div>
 
       {tab === 'overview' ? <PlayPoolAdminOverview settings={settings} /> : null}
+      {tab === 'messages' ? <PlayPoolAdminMessages /> : null}
       {tab === 'visitors' ? <PlayPoolAdminVisitors /> : null}
       {tab === 'modes' ? <PlayPoolAdminModes settings={settings} /> : null}
       {tab === 'difficulty' ? <PlayPoolAdminDifficulty settings={settings} /> : null}
