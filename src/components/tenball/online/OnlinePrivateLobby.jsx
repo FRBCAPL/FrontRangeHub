@@ -1,7 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GAME_EIGHT, GAME_NINE, GAME_ONE_POCKET, GAME_STRAIGHT, GAME_TEN } from '../gameRules';
 import { DEFAULT_MATCH, matchLabel } from '../matchFormat';
-import { getPlayPoolMpHttpUrl } from './mpConfig.js';
+import {
+  friendlyPlayPoolMpError,
+  getPlayPoolMpHttpUrl,
+  isPlayPoolMpMisconfiguredForHost
+} from './mpConfig.js';
 import { getPlayPoolMpDevIdentity } from './mpIdentity.js';
 import { createMpClient } from './createMpClient.js';
 import SimplePoolGame from '../SimplePoolGame.jsx';
@@ -134,11 +138,22 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
         }
       });
     } catch (err) {
-      setError(err?.message || String(err));
+      setError(friendlyPlayPoolMpError(err));
       return undefined;
     }
     clientRef.current = client;
     setClient(client);
+
+    // Live site with localhost MP URL cannot connect — skip the WS attempt.
+    if (isPlayPoolMpMisconfiguredForHost()) {
+      setError(friendlyPlayPoolMpError(new Error('ws-closed-before-hello')));
+      return () => {
+        cancelled = true;
+        client.close();
+        clientRef.current = null;
+        setClient(null);
+      };
+    }
 
     (async () => {
       try {
@@ -149,7 +164,7 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
           client.send({ type: 'room.subscribe', roomId: roomIdRef.current });
         }
       } catch (err) {
-        if (!cancelled) setError(err?.message || String(err));
+        if (!cancelled) setError(friendlyPlayPoolMpError(err));
       }
     })();
 
@@ -210,7 +225,7 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
       setSeat(1);
       client.send({ type: 'room.subscribe', roomId: created.room.roomId });
     } catch (err) {
-      setError(err?.message || String(err));
+      setError(friendlyPlayPoolMpError(err));
     } finally {
       setBusy(false);
     }
@@ -231,7 +246,7 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
       setSeat(joined.seat);
       client.send({ type: 'room.subscribe', roomId: joined.room.roomId });
     } catch (err) {
-      setError(err?.message || String(err));
+      setError(friendlyPlayPoolMpError(err));
     } finally {
       setBusy(false);
     }
@@ -246,7 +261,7 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
       const me = room.seats?.find((s) => s.userId === identity.userId);
       client.send({ type: 'room.ready', ready: !me?.ready });
     } catch (err) {
-      setError(err?.message || String(err));
+      setError(friendlyPlayPoolMpError(err));
     } finally {
       setBusy(false);
     }
@@ -272,6 +287,7 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
   const playing = !coinFlip && (room?.status === 'playing' || Boolean(snapshot?.lifecycle));
   const tableReady = Boolean(table?.cueBall) && Array.isArray(table?.balls) && table.balls.length > 0;
   const mpUrl = getPlayPoolMpHttpUrl();
+  const mpMisconfigured = isPlayPoolMpMisconfiguredForHost();
   const readyCount = (room?.seats || []).filter((s) => s.userId && s.ready).length;
   const playerNames = {
     1: room?.seats?.find((s) => Number(s.seat) === 1)?.displayName || 'Player 1',
@@ -294,7 +310,7 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
       }
       c.send({ type: 'room.subscribe', roomId: id });
     } catch (err) {
-      setError(err?.message || String(err));
+      setError(friendlyPlayPoolMpError(err));
     }
   }, [room?.roomId]);
 
@@ -319,7 +335,7 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
             seat={seat}
             name1={playerNames[1]}
             name2={playerNames[2]}
-            onError={(err) => setError(err?.message || String(err))}
+            onError={(err) => setError(friendlyPlayPoolMpError(err))}
           />
         </OnlineTableErrorBoundary>
         {error && <p className={styles.error}>{error}</p>}
@@ -482,14 +498,23 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
 
       {error && <p className={styles.error}>{error}</p>}
 
-      <details className={styles.connection}>
+      <details className={styles.connection} open={mpMisconfigured || undefined}>
         <summary>Connection details</summary>
         <div className={styles.connectionBody}>
           Server <code>{mpUrl}</code>
           <br />
           Link status: {status}
           <br />
-          If Create/Join fails locally: <code>cd services/play-pool-mp</code> then <code>npm run dev</code>.
+          {mpMisconfigured ? (
+            <>
+              This live page cannot use localhost. Deploy <code>services/play-pool-mp</code>, then rebuild
+              FrontEnd with <code>VITE_PLAY_POOL_MP_URL</code> set to that HTTPS URL.
+            </>
+          ) : (
+            <>
+              If Create/Join fails locally: <code>cd services/play-pool-mp</code> then <code>npm run dev</code>.
+            </>
+          )}
         </div>
       </details>
     </div>
