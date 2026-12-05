@@ -13,36 +13,57 @@ export async function startRoomMatch(room, { breakerSeat = 1 } = {}) {
 
   const breaker = Number(breakerSeat) === 2 ? 2 : 1;
 
-  const api = await loadSessionApi();
+  let api;
+  try {
+    api = await loadSessionApi();
+  } catch (err) {
+    return {
+      ok: false,
+      reason: 'session-import-failed',
+      detail: err?.message || String(err)
+    };
+  }
   const {
     createGameSession,
     createCommandEnvelope,
     COMMAND_TYPES,
     SHIPPING_LOCAL_PROFILE
   } = api;
+  if (typeof createGameSession !== 'function') {
+    return { ok: false, reason: 'session-api-incomplete' };
+  }
 
   const matchSeed = room.matchSeed || `mp_${room.roomId}_${Date.now()}`;
-  const session = createGameSession({
-    discipline: room.discipline,
-    matchSeed,
-    matchFormat: room.matchFormat,
-    policyProfile: SHIPPING_LOCAL_PROFILE,
-    players: [
-      {
-        id: room.seats[0].userId,
-        seat: 1,
-        controller: 'human',
-        displayName: room.seats[0].displayName
-      },
-      {
-        id: room.seats[1].userId,
-        seat: 2,
-        controller: 'human',
-        displayName: room.seats[1].displayName
-      }
-    ],
-    recoveryPolicy: { allowHostRestart: true }
-  });
+  let session;
+  try {
+    session = createGameSession({
+      discipline: room.discipline,
+      matchSeed,
+      matchFormat: room.matchFormat,
+      policyProfile: SHIPPING_LOCAL_PROFILE,
+      players: [
+        {
+          id: room.seats[0].userId,
+          seat: 1,
+          controller: 'human',
+          displayName: room.seats[0].displayName
+        },
+        {
+          id: room.seats[1].userId,
+          seat: 2,
+          controller: 'human',
+          displayName: room.seats[1].displayName
+        }
+      ],
+      recoveryPolicy: { allowHostRestart: true }
+    });
+  } catch (err) {
+    return {
+      ok: false,
+      reason: 'create-session-failed',
+      detail: err?.message || String(err)
+    };
+  }
 
   const started = session.dispatch(
     createCommandEnvelope({

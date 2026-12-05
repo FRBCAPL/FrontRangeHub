@@ -83,10 +83,11 @@ export default function OnlineCoinFlip({
       if (typeof client.connectWs === 'function' && !client.isConnected?.()) {
         await client.connectWs();
       }
+      // Free-tier wake + first session import can exceed 20s on live hosts.
       const startedP = waitForMessage(
         client,
         (m) => m.type === 'match.started' || m.type === 'error',
-        20000
+        60000
       );
       const payload = {
         type: 'coin_flip.choose',
