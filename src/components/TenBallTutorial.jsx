@@ -30,6 +30,7 @@ import {
 } from './tenball/session/persist/index.js';
 import ResumeMatchPanel from './tenball/persist/ResumeMatchPanel.jsx';
 import OnlinePrivateLobby from './tenball/online/OnlinePrivateLobby.jsx';
+import usePlayPoolAccount from './tenball/account/usePlayPoolAccount.js';
 import styles from './tenball/TenBallTutorial.module.css';
 
 const DISCIPLINE_LABEL = {
@@ -68,6 +69,7 @@ function clearPlayPoolFoulBanner() {
 
 const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false }) => {
   const adminSettings = usePlayPoolAdminSettings();
+  const playPoolAccount = usePlayPoolAccount();
   const [currentMode, setCurrentMode] = useState('menu'); // menu, tutorial, game
   const [gameType, setGameType] = useState(GAME_TEN);
   const [lessonOn, setLessonOn] = useState(true);
@@ -271,6 +273,15 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
     setLessonOn(false);
   };
 
+  // Prefer signed-in display name for seat 1 when opening setup (guest names unchanged).
+  useEffect(() => {
+    if (!playPoolAccount.signedIn || !playPoolAccount.account?.displayName) return;
+    setPlayerNames((prev) => {
+      if (prev?.[1]) return prev;
+      return { ...prev, 1: playPoolAccount.account.displayName };
+    });
+  }, [playPoolAccount.signedIn, playPoolAccount.account?.displayName]);
+
   const confirmSetup = ({ names, vsComputer: computer, match: nextMatch }) => {
     setPlayerNames(names);
     setVsComputer(computer);
@@ -413,6 +424,15 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
             fromLogin={fromLogin}
             canAdmin={canAdmin}
             renderDisciplineResume={renderDisciplineResume}
+            accountBarProps={{
+              account: playPoolAccount.account,
+              ready: playPoolAccount.ready,
+              busy: playPoolAccount.busy,
+              error: playPoolAccount.error,
+              onSignIn: playPoolAccount.signIn,
+              onSignOut: playPoolAccount.signOut,
+              onClearError: playPoolAccount.clearError
+            }}
           />
         );
 
@@ -421,6 +441,8 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
           <OnlinePrivateLobby
             onBack={() => setCurrentMode('menu')}
             initialDiscipline={gameType}
+            preferredDisplayName={playPoolAccount.account?.displayName || ''}
+            statsAccount={playPoolAccount.account}
           />
         );
 
@@ -478,6 +500,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
                 refreshSaveSummaries();
               }}
               menuSlot={gameMenuSlot}
+              statsAccount={playPoolAccount.account}
             />
           </div>
         );
@@ -488,6 +511,15 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
             onModeSelect={handleGameModeSelect}
             canAdmin={canAdmin}
             renderDisciplineResume={renderDisciplineResume}
+            accountBarProps={{
+              account: playPoolAccount.account,
+              ready: playPoolAccount.ready,
+              busy: playPoolAccount.busy,
+              error: playPoolAccount.error,
+              onSignIn: playPoolAccount.signIn,
+              onSignOut: playPoolAccount.signOut,
+              onClearError: playPoolAccount.clearError
+            }}
           />
         );
     }

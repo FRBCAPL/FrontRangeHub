@@ -69,6 +69,7 @@ import {
   subscribePlayPoolAdminSettings
 } from './admin/playPoolAdminStore';
 import usePlayPoolPageVisitTracker from './visits/usePlayPoolPageVisitTracker';
+import { recordFinishedPlayPoolMatch } from './stats/recordFinishedMatch.js';
 import { HOST_DECISION_ACTION_OPTIONS } from './session/host/decisionOptionCatalog.js';
 import {
   GROUP_SOLIDS,
@@ -418,7 +419,9 @@ const SimplePoolGame = ({
    * When set, local GameSession host is disabled; aim/UI chrome stays identical.
    * Shape: { client, seat, initialSnapshot, initialTable, room }
    */
-  onlineRemote = null
+  onlineRemote = null,
+  /** Optional signed-in hub account for stats only — never changes gameplay. */
+  statsAccount = null
 }) => {
   const location = useLocation();
   // Only the standalone /simple-pool route; TenBallTutorial tracks its own sessions.
@@ -679,6 +682,9 @@ const SimplePoolGame = ({
   const myOnlineSeat = onlineRemoteActive && onlineRemote.seat != null
     ? Number(onlineRemote.seat)
     : null;
+  const statsAccountRef = useRef(statsAccount);
+  statsAccountRef.current = statsAccount;
+  const statsRecordedMatchRef = useRef(null);
   // Online never runs local AI — opponent turn blocks human controls separately.
   const vsComputer = onlineRemoteActive
     ? false
@@ -1356,6 +1362,32 @@ const SimplePoolGame = ({
         tableTipForShot.current = null;
         offerTableTip('game-won', winTip);
         if (clinched || (format.type || 'single') === 'single') {
+          // Optional signed-in stats only — never blocks play-again / rematch.
+          try {
+            const account = statsAccountRef.current;
+            const matchId = sessionRuntimeRef.current?.getSnapshot?.()?.sessionId
+              || sessionRuntimeRef.current?.getSnapshot?.()?.match?.matchId
+              || `${Date.now()}`;
+            if (account?.userId && statsRecordedMatchRef.current !== matchId) {
+              statsRecordedMatchRef.current = matchId;
+              const mySeat = onlineRemoteActive && myOnlineSeatRef.current != null
+                ? Number(myOnlineSeatRef.current)
+                : 1;
+              void recordFinishedPlayPoolMatch({
+                account,
+                gameType: rulesDisciplineId || gameType,
+                vsComputer: Boolean(vsComputerRef.current),
+                online: Boolean(onlineRemoteActive),
+                mySeat,
+                winnerSeat: winner,
+                wins: scoresNow,
+                matchFormat: format,
+                playerNames: playerNamesRef.current || {}
+              });
+            }
+          } catch {
+            /* isolate stats */
+          }
           queuePlayAgain(splashChainMs(
             'win',
             ...(format.type !== 'single' && clinched ? ['win'] : [])

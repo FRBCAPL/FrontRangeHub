@@ -36,7 +36,12 @@ function disciplineLabel(id) {
 /**
  * Online lobby + live table once the server match is playing.
  */
-export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NINE }) {
+export default function OnlinePrivateLobby({
+  onBack,
+  initialDiscipline = GAME_NINE,
+  preferredDisplayName = '',
+  statsAccount = null
+}) {
   const identity = useMemo(() => getPlayPoolMpDevIdentity(), []);
   const clientRef = useRef(null);
   const roomIdRef = useRef(null);
@@ -45,7 +50,19 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
   const [matchFormat, setMatchFormat] = useState(DEFAULT_MATCH);
   const [formatInvalid, setFormatInvalid] = useState(false);
   const [joinCode, setJoinCode] = useState('');
-  const [displayName, setDisplayName] = useState(identity.displayName);
+  const [displayName, setDisplayName] = useState(
+    () => String(preferredDisplayName || '').trim() || identity.displayName
+  );
+
+  useEffect(() => {
+    const preferred = String(preferredDisplayName || '').trim();
+    if (!preferred) return;
+    setDisplayName((prev) => {
+      const current = String(prev || '').trim();
+      if (!current || current === identity.displayName) return preferred;
+      return prev;
+    });
+  }, [preferredDisplayName, identity.displayName]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [room, setRoom] = useState(null);
@@ -387,6 +404,7 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
               initialTable: table,
               room
             }}
+            statsAccount={statsAccount}
           />
           {/* Per-seat TipManager — dismiss/mute on this client must not affect the opponent. */}
           <TipManager

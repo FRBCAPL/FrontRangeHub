@@ -20,6 +20,7 @@ import {
   PLAY_POOL_BETA_LABEL
 } from './playPoolBeta';
 import PlayPoolContactAdminModal from './PlayPoolContactAdminModal.jsx';
+import PlayPoolAccountBar from './account/PlayPoolAccountBar.jsx';
 import tenBallImg from '../../assets/tenball.svg';
 import nineBallImg from '../../assets/ball9.svg';
 import eightBallImg from '../../assets/8ball.svg';
@@ -33,7 +34,8 @@ const GameModeSelector = ({
   fromLogin = false,
   canAdmin = false,
   resumeByDiscipline = null,
-  renderDisciplineResume = null
+  renderDisciplineResume = null,
+  accountBarProps = null
 }) => {
   const [openTopicId, setOpenTopicId] = useState(null);
   const [openCsiSection, setOpenCsiSection] = useState(null);
@@ -220,6 +222,7 @@ const GameModeSelector = ({
           </button>
         )}
         <h2>Play Pool</h2>
+        {accountBarProps ? <PlayPoolAccountBar {...accountBarProps} /> : null}
         {PLAY_POOL_BETA && (() => {
           const [betaLead, ...betaRest] = String(PLAY_POOL_BETA_BLURB).split('\n');
           return (

@@ -6,9 +6,16 @@ import HubSignupForm from './HubSignupForm.jsx';
 import './HubLoginModal.css';
 
 /** Sign-in from the nav bar on any page (Google or email + password), with a general sign-up view. */
-export default function HubLoginModal({ onClose, onLoginSuccess, startOnSignup = false }) {
+export default function HubLoginModal({
+  onClose,
+  onLoginSuccess,
+  startOnSignup = false,
+  /** Optional exact post-OAuth path (e.g. `/play-pool`). Defaults to current route. */
+  oauthReturnTo = null
+}) {
   const location = useLocation();
   const [signingUp, setSigningUp] = useState(startOnSignup);
+  const returnTo = oauthReturnTo || location.pathname || '/';
 
   useEffect(() => {
     const onKey = (e) => {
@@ -47,13 +54,13 @@ export default function HubLoginModal({ onClose, onLoginSuccess, startOnSignup =
           </button>
         </div>
         {signingUp ? (
-          <HubSignupForm onBack={() => setSigningUp(false)} returnTo={location.pathname || '/'} />
+          <HubSignupForm onBack={() => setSigningUp(false)} returnTo={returnTo} />
         ) : (
           <SupabaseLogin
             compact
             onSuccess={handleSuccess}
             onShowSignup={() => setSigningUp(true)}
-            oauthReturnTo={location.pathname || '/'}
+            oauthReturnTo={returnTo}
           />
         )}
       </div>
