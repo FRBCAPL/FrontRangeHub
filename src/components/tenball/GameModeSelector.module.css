@@ -123,6 +123,25 @@ div[class*="gameModeSelector"],
   flex-shrink: 0;
 }
 
+.betaMessageBtn {
+  align-self: center;
+  margin-top: 2px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(220, 252, 231, 0.55);
+  background: rgba(11, 26, 12, 0.35);
+  color: #dcfce7;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.betaMessageBtn:hover {
+  background: rgba(76, 175, 80, 0.28);
+  border-color: #dcfce7;
+}
+
 .welcomeNote {
   margin: 8px auto 0;
   max-width: 36rem;

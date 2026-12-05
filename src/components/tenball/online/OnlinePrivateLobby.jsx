@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GAME_EIGHT, GAME_NINE, GAME_ONE_POCKET, GAME_STRAIGHT, GAME_TEN } from '../gameRules';
 import { getPlayPoolMpHttpUrl } from './mpConfig.js';
 import { getPlayPoolMpDevIdentity } from './mpIdentity.js';
 import { createMpClient } from './createMpClient.js';
 import SimplePoolGame from '../SimplePoolGame.jsx';
 import OnlineCoinFlip from './OnlineCoinFlip.jsx';
+import OnlineTableErrorBoundary from './OnlineTableErrorBoundary.jsx';
 import TipManager from '../TipManager.jsx';
 import styles from './OnlinePrivateLobby.module.css';
 
@@ -72,8 +73,10 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
               setRoom(msg.room);
             }
             if (msg.seat != null) setSeat(msg.seat);
-            // Rematch → coin flip: drop finished-table snapshot so lobby leaves "playing".
-            if (msg.rematch || msg.room?.status === 'coin_flip' || msg.snapshot === null) {
+            // Rematch / coin flip: drop finished-table so lobby leaves "playing".
+            // Do NOT treat missing snapshot on ambient room.state as a wipe — that
+            // broadcast often omits snapshot/table and would unmount a live seat.
+            if (msg.rematch || msg.room?.status === 'coin_flip') {
               setSnapshot(null);
               setTable(null);
             } else {
@@ -232,6 +235,31 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
     2: room?.seats?.find((s) => Number(s.seat) === 2)?.displayName || 'Player 2'
   };
 
+  // Seat missed match.started / table payload — re-subscribe so room.joined brings lean table.
+  const resubscribeRoom = useCallback(() => {
+    const c = clientRef.current;
+    const id = roomIdRef.current || room?.roomId;
+    if (!c || !id) return;
+    try {
+      c.setActiveRoomId?.(id);
+      if (!c.isConnected?.()) {
+        void c.connectWs?.().then(() => {
+          c.send({ type: 'room.subscribe', roomId: id });
+        });
+        return;
+      }
+      c.send({ type: 'room.subscribe', roomId: id });
+    } catch (err) {
+      setError(err?.message || String(err));
+    }
+  }, [room?.roomId]);
+
+  useEffect(() => {
+    if (!playing || !client || tableReady) return undefined;
+    const t = window.setTimeout(() => resubscribeRoom(), 1200);
+    return () => window.clearTimeout(t);
+  }, [playing, client, tableReady, resubscribeRoom]);
+
   if (coinFlip && client) {
     return (
       <div className={styles.wrapWide}>
@@ -241,13 +269,15 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
           {' · '}WS: {status}
           {' · '}Coin flip
         </div>
-        <OnlineCoinFlip
-          client={client}
-          seat={seat}
-          name1={playerNames[1]}
-          name2={playerNames[2]}
-          onError={(err) => setError(err?.message || String(err))}
-        />
+        <OnlineTableErrorBoundary onRetry={resubscribeRoom}>
+          <OnlineCoinFlip
+            client={client}
+            seat={seat}
+            name1={playerNames[1]}
+            name2={playerNames[2]}
+            onError={(err) => setError(err?.message || String(err))}
+          />
+        </OnlineTableErrorBoundary>
         {error && <p className={styles.error}>{error}</p>}
       </div>
     );
@@ -262,6 +292,9 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
           {' · '}WS: {status}
         </div>
         <p className={styles.note}>Loading table…</p>
+        <button type="button" className={styles.linkish} onClick={resubscribeRoom}>
+          Retry sync
+        </button>
         {error && <p className={styles.error}>{error}</p>}
       </div>
     );
@@ -277,27 +310,29 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
           Online · code <strong>{room?.code}</strong> · seat {seat}
           {' · '}WS: {status}
         </div>
-        <SimplePoolGame
-          gameType={gameType}
-          vsComputer={false}
-          playerNames={playerNames}
-          initialBreaker={breaker}
-          coinFlipOpen={false}
-          sessionMountKey={null}
-          onlineRemote={{
-            client,
-            seat,
-            initialSnapshot: snapshot,
-            initialTable: table,
-            room
-          }}
-        />
-        {/* Per-seat TipManager — dismiss/mute on this client must not affect the opponent. */}
-        <TipManager
-          key={`tips-seat-${seat || 0}-${gameType}`}
-          gameType={gameType}
-          audienceSeat={Number(seat) === 2 ? 2 : 1}
-        />
+        <OnlineTableErrorBoundary onRetry={resubscribeRoom}>
+          <SimplePoolGame
+            gameType={gameType}
+            vsComputer={false}
+            playerNames={playerNames}
+            initialBreaker={breaker}
+            coinFlipOpen={false}
+            sessionMountKey={null}
+            onlineRemote={{
+              client,
+              seat,
+              initialSnapshot: snapshot,
+              initialTable: table,
+              room
+            }}
+          />
+          {/* Per-seat TipManager — dismiss/mute on this client must not affect the opponent. */}
+          <TipManager
+            key={`tips-seat-${seat || 0}-${gameType}`}
+            gameType={gameType}
+            audienceSeat={Number(seat) === 2 ? 2 : 1}
+          />
+        </OnlineTableErrorBoundary>
         {error && <p className={styles.error}>{error}</p>}
       </div>
     );

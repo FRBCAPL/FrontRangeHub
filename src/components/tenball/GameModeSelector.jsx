@@ -19,6 +19,7 @@ import {
   PLAY_POOL_BETA_BLURB,
   PLAY_POOL_BETA_LABEL
 } from './playPoolBeta';
+import PlayPoolContactAdminModal from './PlayPoolContactAdminModal.jsx';
 import tenBallImg from '../../assets/tenball.svg';
 import nineBallImg from '../../assets/ball9.svg';
 import eightBallImg from '../../assets/8ball.svg';
@@ -36,6 +37,7 @@ const GameModeSelector = ({
 }) => {
   const [openTopicId, setOpenTopicId] = useState(null);
   const [openCsiSection, setOpenCsiSection] = useState(null);
+  const [contactAdminOpen, setContactAdminOpen] = useState(false);
   const adminSettings = usePlayPoolAdminSettings();
   const allTopics = [HOW_TO_PLAY_TOPIC, ...LEARN_TOPICS, ...NINE_LEARN_TOPICS, ...EIGHT_LEARN_TOPICS, ...ONE_POCKET_LEARN_TOPICS, ...STRAIGHT_POOL_LEARN_TOPICS];
   const openTopic = allTopics.find((topic) => topic.id === openTopicId) || null;
@@ -229,6 +231,13 @@ const GameModeSelector = ({
               {betaRest.map((line) => (
                 <p key={line} className={styles.betaBannerSub}>{line}</p>
               ))}
+              <button
+                type="button"
+                className={styles.betaMessageBtn}
+                onClick={() => setContactAdminOpen(true)}
+              >
+                Message admin
+              </button>
             </div>
           );
         })()}
@@ -249,6 +258,15 @@ const GameModeSelector = ({
               How to Play / Controls
             </button>
           )}
+          {!PLAY_POOL_BETA && (
+            <button
+              type="button"
+              className={styles.howToPlayButton}
+              onClick={() => setContactAdminOpen(true)}
+            >
+              Message admin
+            </button>
+          )}
           {canAdmin && (
             <Link to="/play-pool/admin" className={styles.adminLink}>
               Admin
@@ -256,6 +274,11 @@ const GameModeSelector = ({
           )}
         </div>
       </div>
+
+      <PlayPoolContactAdminModal
+        isOpen={contactAdminOpen}
+        onClose={() => setContactAdminOpen(false)}
+      />
 
       <div className={styles.bundlesRow}>
         {showEight && (

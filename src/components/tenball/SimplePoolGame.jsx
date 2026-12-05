@@ -401,6 +401,8 @@ const SimplePoolGame = ({
   const [allowClassicGraphics, setAllowClassicGraphics] = useState(
     () => getPlayPoolAdminSettings().allowClassicGraphics === true
   );
+  // Online keeps Enhanced too — Classic canvas stays underneath until WebGL is ready,
+  // and webglcontextlost / init failure silently falls back (dual-tab safe).
   const [enhancedGraphics, setEnhancedGraphics] = useState(() => {
     if (getPlayPoolAdminSettings().allowClassicGraphics !== true) return true;
     return readEnhancedGraphicsFlag(location.search);

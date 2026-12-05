@@ -97,6 +97,12 @@ const EnhancedTableView = forwardRef(function EnhancedTableView({ onReady, onErr
       }
       byId.clear();
       if (renderer) {
+        try {
+          // Release the browser WebGL slot promptly (Chrome caps ~16 per origin).
+          renderer.forceContextLoss?.();
+        } catch {
+          /* ignore */
+        }
         renderer.dispose();
         if (renderer.domElement.parentNode === host) {
           host.removeChild(renderer.domElement);
@@ -139,6 +145,14 @@ const EnhancedTableView = forwardRef(function EnhancedTableView({ onReady, onErr
         height: '100%',
         borderRadius: '5px'
       });
+      // If Chrome reclaims this context (another tab / GPU pressure), fall back to Classic.
+      renderer.domElement.addEventListener('webglcontextlost', (ev) => {
+        ev.preventDefault();
+        if (disposed) return;
+        console.warn('[enhanced] WebGL context lost — Classic fallback');
+        cleanup();
+        onErrorRef.current?.(new Error('webgl-context-lost'));
+      }, { once: true });
 
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0x0a0d12);

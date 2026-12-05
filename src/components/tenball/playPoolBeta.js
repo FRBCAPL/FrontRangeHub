@@ -7,4 +7,4 @@ export const PLAY_POOL_BETA = true;
 export const PLAY_POOL_BETA_LABEL = 'Beta';
 
 export const PLAY_POOL_BETA_BLURB =
-  '\nSpot a quirk? Let us know.';
+  '\nSpot a quirk? Message admin — we read every note.';

@@ -223,6 +223,7 @@ const AdminMessagesModal = ({ isOpen, onClose }) => {
           >
             <option value="">All Types</option>
             <option value="ladder_admin_message">Ladder Admin</option>
+            <option value="play_pool_feedback">Play Pool</option>
             <option value="general_inquiry">General</option>
             <option value="technical_issue">Technical</option>
             <option value="payment_issue">Payment</option>
