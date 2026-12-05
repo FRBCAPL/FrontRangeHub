@@ -176,6 +176,7 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
     return client;
   };
 
+  // Only on explicit Copy tap — never auto-copy (avoids clipboard permission prompts).
   const copyInvite = useCallback(async (code) => {
     const text = String(code || '').trim();
     if (!text) return;
@@ -184,7 +185,8 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
-      setError('Could not copy code');
+      // Denied / unavailable — room is fine; user can still read the code on screen.
+      setCopied(false);
     }
   }, []);
 
@@ -207,7 +209,6 @@ export default function OnlinePrivateLobby({ onBack, initialDiscipline = GAME_NI
       setRoom(created.room);
       setSeat(1);
       client.send({ type: 'room.subscribe', roomId: created.room.roomId });
-      void copyInvite(created.room.code);
     } catch (err) {
       setError(err?.message || String(err));
     } finally {
