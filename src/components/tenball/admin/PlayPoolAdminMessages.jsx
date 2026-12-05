@@ -4,13 +4,25 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { BACKEND_URL } from '@shared/config/config.js';
+import { supabase } from '@shared/config/supabase.js';
 import styles from './PlayPoolAdmin.module.css';
 
 const TYPE = 'play_pool_feedback';
 
-function authHeaders() {
-  const token = localStorage.getItem('authToken') || localStorage.getItem('userToken') || '';
+/** Prefer live Supabase session (auto-refreshed); fall back to stored hub JWT. */
+async function authHeaders() {
   const headers = { 'Content-Type': 'application/json' };
+  try {
+    const { data } = await supabase.auth.getSession();
+    const access = data?.session?.access_token;
+    if (access) {
+      headers.Authorization = `Bearer ${access}`;
+      return headers;
+    }
+  } catch {
+    /* use stored token */
+  }
+  const token = localStorage.getItem('authToken') || localStorage.getItem('userToken') || '';
   if (token) headers.Authorization = `Bearer ${token}`;
   return headers;
 }
@@ -47,7 +59,7 @@ export default function PlayPoolAdminMessages() {
       const qs = new URLSearchParams({ type: TYPE, limit: '80' });
       if (statusFilter) qs.set('status', statusFilter);
       const res = await fetch(`${BACKEND_URL}/api/ladder/admin-messages?${qs}`, {
-        headers: authHeaders()
+        headers: await authHeaders()
       });
       if (!res.ok) {
         let detail = `Could not load messages (${res.status})`;
@@ -79,7 +91,7 @@ export default function PlayPoolAdminMessages() {
     try {
       const res = await fetch(`${BACKEND_URL}/api/ladder/admin-messages/${messageId}/${action}`, {
         method: 'PUT',
-        headers: authHeaders(),
+        headers: await authHeaders(),
         body: JSON.stringify(extra)
       });
       if (!res.ok) {
@@ -109,7 +121,7 @@ export default function PlayPoolAdminMessages() {
       try {
         await fetch(`${BACKEND_URL}/api/ladder/admin-messages/${msg._id}/read`, {
           method: 'PUT',
-          headers: authHeaders(),
+          headers: await authHeaders(),
           body: '{}'
         });
         setMessages((prev) => prev.map((m) => (
