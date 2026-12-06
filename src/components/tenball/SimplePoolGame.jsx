@@ -624,6 +624,11 @@ const SimplePoolGame = ({
   const splashTimer = useRef(null);
   const splashOpenRef = useRef(false);
   const suppressTurnSplash = useRef(false);
+  // Declared early — splash hooks below must not touch later useState (TDZ black screen).
+  const gameOverRef = useRef(false);
+  const playAgainOpenRef = useRef(false);
+  const awaitingPlayAgainRef = useRef(false);
+  const sessionOverRef = useRef(false);
   const externalScoresRef = useRef(matchScores);
   externalScoresRef.current = matchScores;
   const scores = matchScores ?? localScores;
@@ -813,14 +818,19 @@ const SimplePoolGame = ({
     const pending = pendingTurnSplashRef.current;
     if (!pending) return;
     // Never replace a win notice / play-again with a deferred turn splash.
-    if (gameOverRef.current || awaitingPlayAgain || playAgainOpen || sessionOver) {
+    if (
+      gameOverRef.current
+      || awaitingPlayAgainRef.current
+      || playAgainOpenRef.current
+      || sessionOverRef.current
+    ) {
       pendingTurnSplashRef.current = null;
       return;
     }
     if (ballsMovingOnClient()) return;
     pendingTurnSplashRef.current = null;
     showSplash(pending.text, pending.tone || 'turn', pending.next || undefined);
-  }, [ballsMovingOnClient, showSplash, awaitingPlayAgain, playAgainOpen, sessionOver]);
+  }, [ballsMovingOnClient, showSplash]);
 
   useEffect(() => {
     if (suppressTurnSplash.current) {
@@ -831,7 +841,12 @@ const SimplePoolGame = ({
       return undefined;
     }
     // Finished racks / play-again: do not announce a new shooter's turn.
-    if (gameOverRef.current || awaitingPlayAgain || playAgainOpen || sessionOver) {
+    if (
+      gameOverRef.current
+      || awaitingPlayAgainRef.current
+      || playAgainOpenRef.current
+      || sessionOverRef.current
+    ) {
       pendingTurnSplashRef.current = null;
       return undefined;
     }
@@ -847,16 +862,7 @@ const SimplePoolGame = ({
     }
     showSplash(`${nameFor(gameState.currentPlayer)}'s turn`, 'turn');
     return undefined;
-  }, [
-    gameState.currentPlayer,
-    turnCue,
-    showSplash,
-    gameState.isAnimating,
-    ballsMovingOnClient,
-    awaitingPlayAgain,
-    playAgainOpen,
-    sessionOver
-  ]);
+  }, [gameState.currentPlayer, turnCue, showSplash, gameState.isAnimating, ballsMovingOnClient]);
 
   flushPendingTurnSplashRef.current = flushPendingTurnSplash;
 
@@ -1004,15 +1010,17 @@ const SimplePoolGame = ({
   const breakCushionBallsRef = useRef(new Set());
   const cueRailBeforeContactRef = useRef(false);
   const contactMadeRef = useRef(false);
-  const gameOverRef = useRef(false);
   // Prevents the settle-frame win path from recording the same rack hundreds of times
   // when a score update recreates the animation callback while balls are still "animating".
   const rackWinRecordedRef = useRef(false);
   const [playAgainOpen, setPlayAgainOpen] = useState(false);
+  playAgainOpenRef.current = playAgainOpen;
   // Survives score-update re-renders that can cancel a lone timeout.
   const [awaitingPlayAgain, setAwaitingPlayAgain] = useState(false);
+  awaitingPlayAgainRef.current = awaitingPlayAgain;
   // Declining "another game" keeps the table finished (no live call/shoot UI).
   const [sessionOver, setSessionOver] = useState(false);
+  sessionOverRef.current = sessionOver;
   const [lastRackWinner, setLastRackWinner] = useState(null);
   const [lastWinReason, setLastWinReason] = useState(null);
   /** Online rematch votes mirrored from play-pool-mp ({1,2} → true|false|null). */

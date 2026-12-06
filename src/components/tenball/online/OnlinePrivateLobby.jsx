@@ -346,7 +346,7 @@ export default function OnlinePrivateLobby({
           {room?.matchFormat ? <> · {matchLabel(room.matchFormat)}</> : null}
           {' · '}Coin flip
         </div>
-        <OnlineTableErrorBoundary onRetry={resubscribeRoom}>
+        <OnlineTableErrorBoundary label="online" onRetry={resubscribeRoom}>
           <OnlineCoinFlip
             client={client}
             seat={seat}
@@ -387,7 +387,7 @@ export default function OnlinePrivateLobby({
           Online · code <strong>{room?.code}</strong> · seat {seat}
           {' · '}{matchLabel(liveFormat)}
         </div>
-        <OnlineTableErrorBoundary onRetry={resubscribeRoom}>
+        <OnlineTableErrorBoundary label="online" onRetry={resubscribeRoom}>
           <SimplePoolGame
             gameType={gameType}
             vsComputer={false}

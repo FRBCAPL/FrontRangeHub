@@ -30,6 +30,7 @@ import {
 } from './tenball/session/persist/index.js';
 import ResumeMatchPanel from './tenball/persist/ResumeMatchPanel.jsx';
 import OnlinePrivateLobby from './tenball/online/OnlinePrivateLobby.jsx';
+import PlayPoolTableErrorBoundary from './tenball/PlayPoolTableErrorBoundary.jsx';
 import usePlayPoolAccount from './tenball/account/usePlayPoolAccount.js';
 import styles from './tenball/TenBallTutorial.module.css';
 
@@ -450,58 +451,63 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
       case 'game':
         return (
           <div className={`${styles.tutorialContainer} pool-game-live`}>
-            <SimplePoolGame
-              key={gameKey}
-              gameType={gameType}
-              initialBreaker={openingBreaker}
-              sessionEngine
-              sessionMountKey={sessionMountKeyFor(gameKey)}
-              matchSeed={matchSeed}
-              resumeCheckpoint={resumeCheckpoint}
-              replayMode={replayMode}
-              getPresentationMeta={() => ({
-                playerNames,
-                vsComputer,
-                lessonOn
-              })}
-              onMatchWins={handleMatchWins}
-              playerNames={playerNames}
-              vsComputer={vsComputer}
-              matchScores={{ 1: gameState.player1Score, 2: gameState.player2Score }}
-              matchFormat={match}
-              onRestartMatch={() => setGameState((prev) => ({
-                ...prev,
-                player1Score: 0,
-                player2Score: 0
-              }))}
-              onRequestFirstBreak={() => {
-                // Never hydrate a finished/paused checkpoint into play-again.
-                setResumeCheckpoint(null);
-                setReplayMode(false);
-                setPendingMatchStart(false);
-                openCoinFlip();
-              }}
-              coinFlipOpen={flipOpen}
-              onEditPlayers={() => setSetupOpen(true)}
-              onContinue={({ names, vsComputer: computer }) => {
-                setPlayerNames(names);
-                setVsComputer(computer);
-              }}
-              onLeaveMatch={() => {
-                releaseSessionMount(sessionMountKeyFor(gameKey));
-                clearPlayPoolFoulBanner();
-                setResumeCheckpoint(null);
-                setReplayMode(false);
-                setCurrentMode('menu');
-                setShowRules(false);
-                setSetupOpen(false);
-                setFlipOpen(false);
-                setPendingMatchStart(false);
-                refreshSaveSummaries();
-              }}
-              menuSlot={gameMenuSlot}
-              statsAccount={playPoolAccount.account}
-            />
+            <PlayPoolTableErrorBoundary
+              label="offline"
+              onRetry={() => setGameKey((k) => k + 1)}
+            >
+              <SimplePoolGame
+                key={gameKey}
+                gameType={gameType}
+                initialBreaker={openingBreaker}
+                sessionEngine
+                sessionMountKey={sessionMountKeyFor(gameKey)}
+                matchSeed={matchSeed}
+                resumeCheckpoint={resumeCheckpoint}
+                replayMode={replayMode}
+                getPresentationMeta={() => ({
+                  playerNames,
+                  vsComputer,
+                  lessonOn
+                })}
+                onMatchWins={handleMatchWins}
+                playerNames={playerNames}
+                vsComputer={vsComputer}
+                matchScores={{ 1: gameState.player1Score, 2: gameState.player2Score }}
+                matchFormat={match}
+                onRestartMatch={() => setGameState((prev) => ({
+                  ...prev,
+                  player1Score: 0,
+                  player2Score: 0
+                }))}
+                onRequestFirstBreak={() => {
+                  // Never hydrate a finished/paused checkpoint into play-again.
+                  setResumeCheckpoint(null);
+                  setReplayMode(false);
+                  setPendingMatchStart(false);
+                  openCoinFlip();
+                }}
+                coinFlipOpen={flipOpen}
+                onEditPlayers={() => setSetupOpen(true)}
+                onContinue={({ names, vsComputer: computer }) => {
+                  setPlayerNames(names);
+                  setVsComputer(computer);
+                }}
+                onLeaveMatch={() => {
+                  releaseSessionMount(sessionMountKeyFor(gameKey));
+                  clearPlayPoolFoulBanner();
+                  setResumeCheckpoint(null);
+                  setReplayMode(false);
+                  setCurrentMode('menu');
+                  setShowRules(false);
+                  setSetupOpen(false);
+                  setFlipOpen(false);
+                  setPendingMatchStart(false);
+                  refreshSaveSummaries();
+                }}
+                menuSlot={gameMenuSlot}
+                statsAccount={playPoolAccount.account}
+              />
+            </PlayPoolTableErrorBoundary>
           </div>
         );
 
