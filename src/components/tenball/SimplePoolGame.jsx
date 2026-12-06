@@ -2111,7 +2111,9 @@ const SimplePoolGame = ({
   ]);
 
   const handleTrackerBallClick = useCallback((id) => {
-    if (!callActive() || gameState.isAnimating || isBreak(gameState.gamePhase) || isPushOut) return;
+    if (!callActive() || gameState.isAnimating || isPushOut) return;
+    // Straight Pool opening break still needs a called ball; other games call after the break.
+    if (isBreak(gameState.gamePhase) && !isStraightPool) return;
     if (humanControlsBlocked) return;
     if (isEight) {
       if (isOnEight(gameState.balls, playerGroupsRef.current, gameState.currentPlayer)) {
@@ -2120,10 +2122,8 @@ const SimplePoolGame = ({
         const legal = legalObjectBallIds(gameState.balls, playerGroupsRef.current, gameState.currentPlayer);
         if (!legal.includes(id)) return;
       }
-    } else if (isTenBallCall) {
-      const lowest = getLowestNumberedBall();
-      if (!lowest || id !== lowest.id) return;
     }
+    // 10-Ball: any remaining object ball (combos / banks); first contact must still be the lowest.
     const ball = gameState.balls.find((entry) => entry.id === id);
     if (!ball?.visible || ball.pocketed) return;
     ballLockRef.current = true;
@@ -2136,10 +2136,9 @@ const SimplePoolGame = ({
     gameState.balls,
     isPushOut,
     isEight,
-    isTenBallCall,
+    isStraightPool,
     gameState.currentPlayer,
     humanControlsBlocked,
-    getLowestNumberedBall,
     resumeCalledShot
   ]);
 
@@ -2168,12 +2167,15 @@ const SimplePoolGame = ({
     if (!ballLockRef.current && calledBall !== 8) setCalledBall(8);
   }, [isEight, callShot, gameState.isAnimating, gameState.gamePhase, gameState.balls, gameState.currentPlayer, playerGroups, isPushOut, calledBall, callCleared]);
 
-  // While aim is locked, keep the call matched to what you're aiming at (unless changed).
+  // Only drop a tracker ball pick when the player unlocks aim — not on every aim nudge
+  // while unlocked (that was wiping ballLockRef and making tracker clicks feel dead).
   useEffect(() => {
-    if (!aimLocked) {
-      ballLockRef.current = false;
-      return;
-    }
+    if (!aimLocked) ballLockRef.current = false;
+  }, [aimLocked]);
+
+  // While aim is locked, keep the call matched to what you're aiming at (unless tracker-locked).
+  useEffect(() => {
+    if (!aimLocked) return;
     if (isEight) confirmEightCallFromAim();
     else if (isStraightPool) confirmStraightCallFromAim();
     else if (isTenBallCall) confirmTenBallCallFromAim();
@@ -6146,10 +6148,11 @@ const SimplePoolGame = ({
               : lowest?.id === id);
           const canCall = !tableLocked
             && callShot
-            && isPlay(gameState.gamePhase)
+            && (isPlay(gameState.gamePhase) || (isStraightPool && isBreak(gameState.gamePhase)))
             && !isPushOut
             && !gameState.isAnimating
             && !made
+            && !humanControlsBlocked
             && (isStraightPool || !isEight || legalNow?.includes(id));
           const isStripeBall = isEight && id >= 9 && id <= 15;
           const isSolidBall = isEight && id >= 1 && id <= 7;
