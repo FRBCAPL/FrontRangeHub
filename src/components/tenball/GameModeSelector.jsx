@@ -105,7 +105,7 @@ const GameModeSelector = ({
   const tenTutorial = {
     id: 'tutorial',
     title: 'Interactive Tutorial',
-    description: 'CSI 10-Ball rules, tips, and a match.',
+    description: 'Learn the rules while you play against the computer or a friend.',
     icon: FaGraduationCap,
     color: '#42a5f5'
   };
