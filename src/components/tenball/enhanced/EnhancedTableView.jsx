@@ -301,9 +301,26 @@ const EnhancedTableView = forwardRef(function EnhancedTableView({ onReady, onErr
 
       function resize() {
         if (disposed || !renderer) return;
-        const w = Math.max(1, host.clientWidth);
-        const h = Math.max(1, host.clientHeight);
-        renderer.setSize(w, h, false);
+        const hostW = Math.max(1, host.clientWidth);
+        const hostH = Math.max(1, host.clientHeight);
+        const targetAr = TABLE_W / TABLE_H;
+        const hostAr = hostW / hostH;
+        let vw = hostW;
+        let vh = hostH;
+        let vx = 0;
+        let vy = 0;
+        // Letterbox if the host is not table aspect — never stretch balls into ovals.
+        if (hostAr > targetAr + 0.001) {
+          vw = hostH * targetAr;
+          vx = (hostW - vw) / 2;
+        } else if (hostAr < targetAr - 0.001) {
+          vh = hostW / targetAr;
+          vy = (hostH - vh) / 2;
+        }
+        renderer.setSize(hostW, hostH, false);
+        renderer.setViewport(vx, vy, vw, vh);
+        renderer.setScissor(vx, vy, vw, vh);
+        renderer.setScissorTest(true);
         camera.updateProjectionMatrix();
         requestRender();
       }

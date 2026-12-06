@@ -476,6 +476,7 @@ const SimplePoolGame = ({
   }, [allowClassicGraphics]);
   const handleEnhancedReady = useCallback(() => {
     setEnhancedReady(true);
+    fitTableStageRef.current?.();
     const base = gameStateRef.current;
     if (base) {
       enhancedViewRef.current?.sync({
@@ -548,6 +549,9 @@ const SimplePoolGame = ({
   const ballIds = rules.ballIds;
   // Remove the console.log that's causing spam
   const canvasRef = useRef(null);
+  const tableContainerRef = useRef(null);
+  const tableStageRef = useRef(null);
+  const fitTableStageRef = useRef(() => {});
   const lastBreakerRef = useRef(initialBreaker === 2 ? 2 : 1);
   const [gameState, setGameState] = useState({
     balls: [],
@@ -3455,6 +3459,40 @@ const SimplePoolGame = ({
     return () => canvas.removeEventListener('wheel', onWheel);
   }, [vsComputer, gameState.currentPlayer, aimLocked, gameState.isAnimating, nudgeAim]);
 
+  // Keep the felt stage at true TABLE_WIDTH:TABLE_HEIGHT so Enhanced + Classic never stretch.
+  useEffect(() => {
+    const container = tableContainerRef.current;
+    const stage = tableStageRef.current;
+    if (!container || !stage) return undefined;
+    const tableAr = TABLE_WIDTH / TABLE_HEIGHT;
+    const fit = () => {
+      const cw = container.clientWidth;
+      const ch = container.clientHeight;
+      if (cw < 2 || ch < 2) return;
+      let w = cw;
+      let h = w / tableAr;
+      if (h > ch) {
+        h = ch;
+        w = h * tableAr;
+      }
+      const pxW = Math.max(1, Math.floor(w));
+      const pxH = Math.max(1, Math.floor(h));
+      stage.style.width = `${pxW}px`;
+      stage.style.height = `${pxH}px`;
+      enhancedViewRef.current?.resize?.();
+    };
+    fitTableStageRef.current = fit;
+    const ro = new ResizeObserver(fit);
+    ro.observe(container);
+    fit();
+    window.addEventListener('orientationchange', fit);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('orientationchange', fit);
+      fitTableStageRef.current = () => {};
+    };
+  }, []);
+
   // Online: share shooter aim chrome with the other seat (presentation only).
   useEffect(() => {
     if (!onlineRemoteActive || humanControlsBlocked || gameState.isAnimating) return;
@@ -5428,8 +5466,8 @@ const SimplePoolGame = ({
           <span className={styles.powerValue}>{Math.round(power * 100)}%</span>
         </div>
 
-        <div className={styles.tableContainer}>
-          <div className={styles.tableStage}>
+        <div className={styles.tableContainer} ref={tableContainerRef}>
+          <div className={styles.tableStage} ref={tableStageRef}>
           {enhancedGraphics && (
             <Suspense fallback={null}>
               <EnhancedTableView
