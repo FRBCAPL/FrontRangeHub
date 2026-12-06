@@ -1401,9 +1401,12 @@ const SimplePoolGame = ({
           // Optional signed-in stats only — never blocks play-again / rematch.
           try {
             const account = statsAccountRef.current;
-            const matchId = sessionRuntimeRef.current?.getSnapshot?.()?.sessionId
-              || sessionRuntimeRef.current?.getSnapshot?.()?.match?.matchId
-              || `${Date.now()}`;
+            const snap = sessionRuntimeRef.current?.getSnapshot?.() || {};
+            const sessionKey = snap.sessionId || snap.match?.matchId || 'local';
+            const w1 = Number(scoresNow?.[1]) || 0;
+            const w2 = Number(scoresNow?.[2]) || 0;
+            // Include wins so rematches in the same session still record once each.
+            const matchId = `${sessionKey}:${w1}-${w2}:w${winner}`;
             if (account?.userId && statsRecordedMatchRef.current !== matchId) {
               statsRecordedMatchRef.current = matchId;
               const mySeat = onlineRemoteActive && myOnlineSeatRef.current != null
@@ -1411,6 +1414,7 @@ const SimplePoolGame = ({
                 : 1;
               void recordFinishedPlayPoolMatch({
                 account,
+                clientEventId: matchId,
                 gameType: rulesDisciplineId || gameType,
                 vsComputer: Boolean(vsComputerRef.current),
                 online: Boolean(onlineRemoteActive),

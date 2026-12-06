@@ -40,6 +40,7 @@ function resolveDiscipline(gameType) {
  * @param {object|null} args.wins
  * @param {object|null} args.matchFormat
  * @param {object} args.playerNames
+ * @param {string|null} [args.clientEventId]  stable id for write dedupe
  */
 export async function recordFinishedPlayPoolMatch(args = {}) {
   try {
@@ -71,6 +72,7 @@ export async function recordFinishedPlayPoolMatch(args = {}) {
 
     return await recordPlayPoolMatchResult({
       userId,
+      clientEventId: args.clientEventId || null,
       discipline,
       mode: resolveMode({ online: Boolean(args.online), vsComputer: Boolean(args.vsComputer) }),
       result,
