@@ -119,35 +119,35 @@ const GameModeSelector = ({
   const nineTutorial = {
     id: 'nine-tutorial',
     title: '9-Ball Tutorial',
-    description: 'CSI 9-Ball rules. No call shot.',
+    description: 'Learn the rules while you play against the computer or a friend.',
     icon: FaGraduationCap,
     color: '#ffd54a'
   };
   const ninePlay = {
     id: 'nine-play',
     title: 'Play 9-Ball',
-    description: 'Match vs computer or a friend.',
+    description: 'Play vs computer or a friend - tutorial & tips turned off.',
     icon: FaPlay,
     color: '#f9a825'
   };
   const eightTutorial = {
     id: 'eight-tutorial',
     title: '8-Ball Tutorial',
-    description: 'Solids, stripes, and calling the 8.',
+    description: 'Learn the rules while you play against the computer or a friend.',
     icon: FaGraduationCap,
     color: '#ef5350'
   };
   const eightPlay = {
     id: 'eight-play',
     title: 'Play 8-Ball',
-    description: 'Match vs computer or a friend.',
+    description: 'Play vs computer or a friend - tutorial & tips turned off.',
     icon: FaPlay,
     color: '#c62828'
   };
   const onePocketTutorial = {
     id: 'onepocket-tutorial',
     title: 'One Pocket Tutorial',
-    description: 'CSI foot-corner scoring. Race to 8.',
+    description: 'Learn the rules while you play against the computer or a friend.',
     icon: FaGraduationCap,
     color: '#66bb6a'
   };
@@ -161,7 +161,7 @@ const GameModeSelector = ({
   const straightTutorial = {
     id: 'straightpool-tutorial',
     title: 'Straight Pool Tutorial',
-    description: 'CSI 14.1 Continuous rules & tips.',
+    description: 'Learn the rules while you play against the computer or a friend.',
     icon: FaGraduationCap,
     color: '#8e44ad'
   };

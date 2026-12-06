@@ -26,13 +26,33 @@ const mounts = new Map();
  * @param {() => object} factory
  * @returns {{ runtime: object, created: boolean }}
  */
-export function acquireSessionMount(mountKey, factory) {
+export function acquireSessionMount(mountKey, factory, expectedDiscipline = null) {
   if (!mountKey) {
     throw new Error('acquireSessionMount requires mountKey');
   }
   const existing = mounts.get(mountKey);
   if (existing?.runtime && !existing.runtime.isDisposed?.()) {
-    return { runtime: existing.runtime, created: false };
+    // Never reattach an 8-Ball session under a 9-Ball (etc.) mount — wrong rack.
+    if (expectedDiscipline) {
+      let liveDiscipline = null;
+      try {
+        liveDiscipline = existing.runtime.getSnapshot?.()?.discipline || null;
+      } catch {
+        liveDiscipline = null;
+      }
+      if (liveDiscipline && liveDiscipline !== expectedDiscipline) {
+        try {
+          existing.runtime.dispose?.();
+        } catch {
+          /* ignore */
+        }
+        mounts.delete(mountKey);
+      } else {
+        return { runtime: existing.runtime, created: false };
+      }
+    } else {
+      return { runtime: existing.runtime, created: false };
+    }
   }
   const runtime = factory();
   mounts.set(mountKey, { runtime });

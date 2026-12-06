@@ -243,14 +243,18 @@ export function useSessionEngineHost({
     };
 
     if (mountKey) {
-      const acquired = acquireSessionMount(mountKey, () => {
-        resetLegacyAuthorityHits();
-        return createSessionMatchRuntime(runtimeArgs);
-      });
+      const acquired = acquireSessionMount(
+        mountKey,
+        () => {
+          resetLegacyAuthorityHits();
+          return createSessionMatchRuntime(runtimeArgs);
+        },
+        cfg.discipline || null
+      );
       runtime = acquired.runtime;
       created = acquired.created;
       if (!created && typeof console !== 'undefined' && console.info) {
-        console.info('[play-pool] reattached session mount', mountKey);
+        console.info('[play-pool] reattached session mount', mountKey, cfg.discipline);
       }
     } else {
       resetLegacyAuthorityHits();
@@ -285,7 +289,9 @@ export function useSessionEngineHost({
   }, [
     enabled,
     mountKey,
-    // Config is read via refs at create-time only; remounts reattach by mountKey.
+    // Remount when discipline changes so 9-Ball never keeps an 8-Ball rack.
+    discipline,
+    matchSeed,
     setGameState
   ]);
 

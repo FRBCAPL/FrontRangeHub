@@ -56,8 +56,10 @@ function modeToDiscipline(mode) {
   return null;
 }
 
-function sessionMountKeyFor(gameKey) {
-  return `pp-match-${gameKey}`;
+function sessionMountKeyFor(gameKey, discipline = '') {
+  // Include discipline so an 8-Ball mount can never be reattached as 9-Ball (HMR / leave bugs).
+  const d = discipline || 'unknown';
+  return `pp-match-${d}-${gameKey}`;
 }
 
 function clearPlayPoolFoulBanner() {
@@ -104,6 +106,15 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   }));
   const pendingMatchStartRef = useRef(false);
   pendingMatchStartRef.current = pendingMatchStart;
+  /** Exact mount key last handed to SimplePoolGame — release this, not a rebuilt key. */
+  const activeMountKeyRef = useRef(null);
+  const releaseActiveMount = useCallback(() => {
+    const key = activeMountKeyRef.current;
+    if (key) {
+      releaseSessionMount(key);
+      activeMountKeyRef.current = null;
+    }
+  }, []);
 
   const refreshSaveSummaries = useCallback(() => {
     setSaveSummaries({
@@ -195,7 +206,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
     const cp = loaded.checkpoint;
     const a = cp.authority;
     const p = cp.presentation || {};
-    releaseSessionMount(sessionMountKeyFor(gameKey));
+    releaseActiveMount();
     setResumeCheckpoint(cp);
     setReplayMode(false);
     setMatchSeed(a.matchSeed);
@@ -252,7 +263,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
     const cp = loaded.checkpoint;
     const a = cp.authority;
     const p = cp.presentation || {};
-    releaseSessionMount(sessionMountKeyFor(gameKey));
+    releaseActiveMount();
     setResumeCheckpoint(cp);
     setReplayMode(true);
     setMatchSeed(a.matchSeed);
@@ -298,7 +309,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   const finishFlip = (breaker) => {
     const startNew = pendingMatchStartRef.current || currentMode === 'menu';
     // Drop the previous latched session before remounting under a new gameKey.
-    releaseSessionMount(sessionMountKeyFor(gameKey));
+    releaseActiveMount();
     clearPlayPoolFoulBanner();
     setResumeCheckpoint(null);
     setReplayMode(false);
@@ -382,7 +393,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   };
 
   const cancelMatch = () => {
-    releaseSessionMount(sessionMountKeyFor(gameKey));
+    releaseActiveMount();
     clearPlayPoolFoulBanner();
     setSetupOpen(false);
     setFlipOpen(false);
@@ -398,6 +409,8 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
 
   const [gameMenuSlot, setGameMenuSlot] = useState(null);
   const playing = currentMode === 'tutorial' || currentMode === 'game';
+  const liveMountKey = playing ? sessionMountKeyFor(gameKey, gameType) : null;
+  if (liveMountKey) activeMountKeyRef.current = liveMountKey;
   const rulesOpen = currentMode === 'tutorial' && showRules;
   // Pro tips wait until the rules tutorial is dismissed and the table is live.
   const tipsReady = lessonOn && playing && !rulesOpen && adminSettings.tipsEnabled !== false;
@@ -456,11 +469,11 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
               onRetry={() => setGameKey((k) => k + 1)}
             >
               <SimplePoolGame
-                key={gameKey}
+                key={`${gameType}-${gameKey}`}
                 gameType={gameType}
                 initialBreaker={openingBreaker}
                 sessionEngine
-                sessionMountKey={sessionMountKeyFor(gameKey)}
+                sessionMountKey={liveMountKey}
                 matchSeed={matchSeed}
                 resumeCheckpoint={resumeCheckpoint}
                 replayMode={replayMode}
@@ -493,7 +506,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
                   setVsComputer(computer);
                 }}
                 onLeaveMatch={() => {
-                  releaseSessionMount(sessionMountKeyFor(gameKey));
+                  releaseActiveMount();
                   clearPlayPoolFoulBanner();
                   setResumeCheckpoint(null);
                   setReplayMode(false);
@@ -553,7 +566,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
             <button
               className={styles.backButton}
               onClick={() => {
-                releaseSessionMount(sessionMountKeyFor(gameKey));
+                releaseActiveMount();
                 setCurrentMode('menu');
               }}
             >

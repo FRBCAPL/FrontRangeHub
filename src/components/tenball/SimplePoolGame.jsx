@@ -506,15 +506,16 @@ const SimplePoolGame = ({
   const allowPushOut = rules.pushOut !== false;
   const threeFoulRule = rules.threeFoulRule !== false;
   const isStraightPool = gameType === GAME_STRAIGHT || rules.id === 'straightpool';
-  const isEight = gameType === GAME_EIGHT || rules.groups;
+  // Discipline follows gameType only — never infer 8-Ball from rules.groups (wrong rack).
+  const isEight = gameType === GAME_EIGHT;
   const isOnePocket = gameType === GAME_ONE_POCKET || !!rules.onePocket;
   const isRotation = !isEight && !isOnePocket && !isStraightPool;
   const isRulesDriven = isRotation || isEight || isOnePocket || isStraightPool;
-  const rulesDisciplineId = isEight
+  const rulesDisciplineId = gameType === GAME_EIGHT
     ? 'eightball'
-    : isOnePocket
+    : gameType === GAME_ONE_POCKET
       ? 'onepocket'
-      : isStraightPool
+      : gameType === GAME_STRAIGHT
         ? 'straightpool'
         : (gameType === GAME_NINE ? 'nineball' : 'tenball');
   const rotationDisciplineId = rulesDisciplineId;
@@ -549,6 +550,7 @@ const SimplePoolGame = ({
   const ballIds = rules.ballIds;
   // Remove the console.log that's causing spam
   const canvasRef = useRef(null);
+  const tableRowRef = useRef(null);
   const tableContainerRef = useRef(null);
   const tableStageRef = useRef(null);
   const fitTableStageRef = useRef(() => {});
@@ -3460,34 +3462,74 @@ const SimplePoolGame = ({
   }, [vsComputer, gameState.currentPlayer, aimLocked, gameState.isAnimating, nudgeAim]);
 
   // Keep the felt stage at true TABLE_WIDTH:TABLE_HEIGHT so Enhanced + Classic never stretch.
+  // Measure the flex ROW (bounded), never the stage's own fit-content box — that caused a
+  // grow loop (table ballooned until only the kitchen was on screen during tutorials).
   useEffect(() => {
     const container = tableContainerRef.current;
     const stage = tableStageRef.current;
+    const row = tableRowRef.current;
     if (!container || !stage) return undefined;
     const tableAr = TABLE_WIDTH / TABLE_HEIGHT;
+    let lastKey = '';
     const fit = () => {
-      const cw = container.clientWidth;
-      const ch = container.clientHeight;
-      if (cw < 2 || ch < 2) return;
-      let w = cw;
+      const rowEl = tableRowRef.current;
+      const cluster = container.parentElement;
+      const rowW = rowEl?.clientWidth || cluster?.clientWidth || 0;
+      const rowH = rowEl?.clientHeight || 0;
+
+      // Side rails (aim/power/spin) + shoot row — keep felt inside the visible play area.
+      const narrow = typeof window !== 'undefined' && window.matchMedia('(max-width: 960px)').matches;
+      const landscapeShort =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(orientation: landscape) and (max-height: 520px)').matches;
+      const sidePad = landscapeShort ? 140 : narrow ? 24 : 260;
+      const bottomPad = landscapeShort ? 40 : narrow ? 100 : 56;
+
+      let availW = Math.max(0, rowW - sidePad);
+      let availH = Math.max(0, rowH - bottomPad);
+      if (availH < 80) {
+        availH = Math.max(140, Math.floor((typeof window !== 'undefined' ? window.innerHeight : 600) * 0.42));
+      }
+
+      availW = Math.min(
+        availW,
+        960,
+        Math.max(160, Math.floor((typeof window !== 'undefined' ? window.innerWidth : 960) - 48))
+      );
+      availH = Math.min(
+        availH,
+        Math.floor((typeof window !== 'undefined' ? window.innerHeight : 800) * 0.72)
+      );
+
+      if (availW < 2 || availH < 2) return;
+
+      let w = availW;
       let h = w / tableAr;
-      if (h > ch) {
-        h = ch;
+      if (h > availH) {
+        h = availH;
         w = h * tableAr;
       }
       const pxW = Math.max(1, Math.floor(w));
       const pxH = Math.max(1, Math.floor(h));
+      const key = `${pxW}x${pxH}`;
+      if (key === lastKey) return;
+      lastKey = key;
       stage.style.width = `${pxW}px`;
       stage.style.height = `${pxH}px`;
       enhancedViewRef.current?.resize?.();
     };
     fitTableStageRef.current = fit;
-    const ro = new ResizeObserver(fit);
-    ro.observe(container);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
+    if (row) ro?.observe(row);
+    else ro?.observe(container);
+    const cluster = container.parentElement;
+    if (cluster) ro?.observe(cluster);
     fit();
+    window.addEventListener('resize', fit);
     window.addEventListener('orientationchange', fit);
     return () => {
-      ro.disconnect();
+      ro?.disconnect();
+      window.removeEventListener('resize', fit);
       window.removeEventListener('orientationchange', fit);
       fitTableStageRef.current = () => {};
     };
@@ -5424,7 +5466,7 @@ const SimplePoolGame = ({
         </span>
       </div>
 
-      <div className={styles.tableRow}>
+      <div className={styles.tableRow} ref={tableRowRef}>
         <div className={styles.playCluster}>
         <div className={styles.powerControl}>
           <span className={styles.powerHeading}>Power</span>

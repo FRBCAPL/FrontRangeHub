@@ -28,7 +28,7 @@
 
 .playCluster {
   display: grid;
-  grid-template-columns: 44px auto auto auto 44px;
+  grid-template-columns: 44px auto minmax(0, 1fr) auto 44px;
   grid-template-areas:
     "aimL power table spin aimR"
     ". . shoot . .";
@@ -37,7 +37,10 @@
   justify-items: center;
   column-gap: 12px;
   row-gap: 10px;
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
+  min-height: 0;
 }
 
 .playCluster .powerControl {
@@ -101,9 +104,12 @@
   flex: 0 1 auto;
   min-height: 0;
   min-width: 0;
-  width: fit-content;
+  /* Do not use fit-content here — JS stage sizing + fit-content caused an unbounded grow loop. */
+  width: auto;
   max-width: 100%;
   height: auto;
+  max-height: 100%;
+  overflow: hidden;
   justify-self: center;
   display: flex;
   flex-direction: column;
@@ -115,11 +121,12 @@
 
 .tableStage {
   position: relative;
-  width: fit-content;
+  width: min(960px, 100%);
   max-width: 100%;
   max-height: 100%;
   aspect-ratio: 2 / 1;
-  /* Inline width/height from fitTableStage when the container has a real size. */
+  /* Inline width/height from fitTableStage (row-bounded). */
+  overflow: hidden;
 }
 
 .turnSplash {
@@ -334,11 +341,11 @@
   -moz-user-select: none;
   -ms-user-select: none;
   touch-action: none; /* Prevent default touch behaviors */
-  /* Grow with the viewport; leave room for power/spin, Lock Aim, and ball tracker. */
-  width: min(960px, calc(100vw - 220px), calc((100dvh - 300px) * 2));
+  /* Stage owns the 2:1 box (JS fit); canvas fills it without a second size formula. */
+  width: 100%;
+  height: 100%;
   max-width: 100%;
-  height: auto;
-  aspect-ratio: 2 / 1;
+  max-height: 100%;
   position: relative;
   z-index: 1;
 }
