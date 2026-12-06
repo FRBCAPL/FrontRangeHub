@@ -973,6 +973,7 @@ html body .hub-navigation.homepage-nav .nav-content {
   font-size: 0.95rem;
 }
 
+/* Play Pool always fills the viewport under hub nav. */
 #root:has(.pool-game-shell) {
   padding: 0 !important;
   max-width: none !important;
@@ -983,7 +984,8 @@ html body .hub-navigation.homepage-nav .nav-content {
   overflow: hidden !important;
 }
 
-.main-content-wrapper.pool-game-shell {
+/* Live table: lock overflow so the canvas layout stays stable. */
+.main-content-wrapper.pool-game-shell:has(.pool-game-live) {
   padding-top: var(--hub-nav-h, 72px) !important;
   height: 100dvh !important;
   max-height: 100dvh !important;
@@ -993,11 +995,28 @@ html body .hub-navigation.homepage-nav .nav-content {
   box-sizing: border-box !important;
 }
 
+/*
+ * Launcher / lobby: this wrapper is the scrollport.
+ * (Earlier height:auto + #root overflow:hidden clipped content with nowhere to scroll.)
+ */
+.main-content-wrapper.pool-game-shell:not(:has(.pool-game-live)) {
+  padding-top: var(--hub-nav-h, 72px) !important;
+  padding-bottom: 28px !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  min-height: 0 !important;
+  max-width: none !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  box-sizing: border-box !important;
+  touch-action: pan-y;
+}
+
 @media (max-width: 900px) {
-  .main-content-wrapper.pool-game-shell {
-    height: auto !important;
-    min-height: 100dvh !important;
-    overflow: auto !important;
+  .main-content-wrapper.pool-game-shell:not(:has(.pool-game-live)) {
+    padding-bottom: 36px !important;
   }
 }
 
