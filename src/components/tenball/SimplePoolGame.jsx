@@ -410,6 +410,8 @@ const SimplePoolGame = ({
   matchSeed = null,
   /** Phase 6 — resume from local authority checkpoint (skips coin flip / START_MATCH). */
   resumeCheckpoint = null,
+  /** Called once after a resume checkpoint has been hydrated into the live session. */
+  onResumeHydrated = null,
   /** Phase 6 — isolated replay session (no AI / no autosave). */
   replayMode = false,
   /** Phase 6 — presentation metadata for autosave. */
@@ -734,6 +736,7 @@ const SimplePoolGame = ({
     breakerSeat: initialBreaker === 2 ? 2 : 1,
     matchSeed,
     resumeCheckpoint: onlineRemoteActive ? null : resumeCheckpoint,
+    onResumeHydrated: onlineRemoteActive ? null : onResumeHydrated,
     replayMode: onlineRemoteActive ? false : replayMode,
     getPresentationMeta,
     names: {

@@ -279,11 +279,11 @@ export function createGameSession(config = {}) {
       shotInFlight: auth.lifecycle === SESSION_LIFECYCLE.SHOT_IN_FLIGHT,
       lastPhysicalResult: auth.lastPhysicalResult
         ? {
-          shotId: auth.lastPhysicalResult.shotId,
-          frames: auth.lastPhysicalResult.frames,
-          tableHash: auth.lastPhysicalResult.tableHash,
-          physical: auth.lastPhysicalResult.physical,
-          preShotContext: auth.lastPhysicalResult.preShotContext
+          shotId: auth.lastPhysicalResult.shotId ?? null,
+          frames: auth.lastPhysicalResult.frames ?? null,
+          tableHash: auth.lastPhysicalResult.tableHash ?? null,
+          physical: auth.lastPhysicalResult.physical ?? null,
+          preShotContext: auth.lastPhysicalResult.preShotContext ?? null
         }
         : null,
       settlementHandoff: auth.settlementHandoff,
@@ -301,7 +301,7 @@ export function createGameSession(config = {}) {
         discipline: auth.discipline
       }),
       lastResolvedStrike: auth.lastResolvedStrike
-        ? structuredCloneSafe(auth.lastResolvedStrike)
+        ? structuredCloneSafe(auth.lastResolvedStrike) || null
         : null,
       rngDrawCounts: auth.rng ? { ...auth.rng.drawCounts } : null
     };

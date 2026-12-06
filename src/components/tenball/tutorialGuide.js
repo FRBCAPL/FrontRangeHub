@@ -132,27 +132,27 @@ export const EIGHTBALL_TUTORIAL_STEPS = [
   {
     title: 'The Goal',
     content: 'One player shoots solids (1–7), the other stripes (9–15). Clear your group, then legally pocket the 8 to win.',
-    proTip: 'Sometimes the best shot is the one that leaves your opponent nothing.'
+    proTip: 'Sometimes the best shot is a defensive play. \nA shot that leaves your opponent nothing easy to shoot at.'
   },
   {
     title: 'Rack & Break',
-    content: '8-ball is racked in the center, with one solid and one stripe in the back corners. Break from the kitchen: either pocket a ball or drive four object balls to a rail. An 8-ball on the break is spotted.',
-    proTip: '8 on the break and a scratch is not a loss - opponent gets ball in hand. No push-out in 8-Ball. After a legal break, the table is open.'
+    content: '8-ball is racked in the center, with one solid and one stripe in the back corners. Break from the kitchen: either pocket a ball or drive four object balls to a rail. \nAn 8-ball on the break is spotted.',
+    proTip: '8 on the break and a scratch is not a loss -\n opponent gets ball in hand. \nNo push-out in 8-Ball. \nAfter a legal break, the table is open.'
   },
   {
     title: 'Assigning Groups',
     content: 'The table stays open until someone legally pockets a solid or a stripe after the break. The opponent takes the other group. Keep shooting when you legally make one of yours.',
-    proTip: 'While the table is open, you may hit any ball except the 8 first.'
+    proTip: 'While the table is open, \nyou may hit any ball except the 8 first.'
   },
   {
     title: 'Calling Your Shot',
     content: 'Call the ball and the pocket. On an open table, call any solid or stripe. After groups are set, call one of your balls. Obvious shots do not need to be called; banks, kicks, and combinations must be called.',
-    proTip: 'If the shot is not obvious, call the ball and the pocket before you shoot.'
+    proTip: 'If the shot is not obvious, \ncall the ball and the pocket before you shoot.'
   },
   {
     title: 'Fouls',
     content: 'Almost every foul — including a scratch — gives your opponent ball in hand anywhere. There is no three-foul rule. If you foul while shooting the 8 but the 8 stays up, you only lose the turn (ball in hand), not the game.',
-    proTip: 'After groups are set, hitting any ball other than your group is a foul.'
+    proTip: 'After groups are set, you must hit one of your group ball first. Hitting any ball first, other than your group is a foul.'
   },
   {
     title: 'The 8-Ball',

@@ -476,6 +476,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
                 sessionMountKey={liveMountKey}
                 matchSeed={matchSeed}
                 resumeCheckpoint={resumeCheckpoint}
+                onResumeHydrated={() => setResumeCheckpoint(null)}
                 replayMode={replayMode}
                 getPresentationMeta={() => ({
                   playerNames,

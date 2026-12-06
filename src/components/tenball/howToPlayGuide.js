@@ -7,8 +7,8 @@ export const HOW_TO_PLAY_STEPS = [
   {
     title: 'Power and spin',
     content:
-      'The Power ladder beside the table sets how hard you intend to hit. \nThe Spin control sets english (follow, draw, left, right).\n\nWhen you Lock Aim, the game also scores the lined-up shot — cut angle, distance, banks, kicks, and combinations — and that geometry mainly paces the Stroke and Aim meters.\nPower and spin still nudge difficulty a little.\n\nSafeties and push-outs use a milder leave feel instead of a hard make.',
-    proTip: 'Hover the Power ladder and scroll the mouse wheel to nudge power \n(Shift for finer steps). You can still change power and spin after Lock Aim until the Stroke meter opens.'
+      'The Power ladder beside the table sets how hard you intend to hit. \nThe Spin control sets english (follow, draw, left, right).\n\nWhen you Lock Aim, the game scores the lined-up shot — cut angle, distance, banks, kicks, and combinations — factors that determine the difficulty of the shot and affect the speed and size of the Stroke and Aim meters. Power and Spin also effect the difficulty of the shot. \n\n',
+    proTip: 'Hover over the Power and Spin controls and scroll the mouse wheel. \n(Shift for finer steps). You can still change power and spin after Lock Aim until the Stroke meter opens.'
   },
   {
     title: 'Aiming',
@@ -19,7 +19,7 @@ export const HOW_TO_PLAY_STEPS = [
   {
     title: 'Lock Aim, then Shoot',
     content:
-      'Tap Lock Aim (or click / tap the felt) to freeze the aim line. \nThe main button becomes Shoot.\n\nPress Shoot to start the hit. \nthat opens the Stroke and Aim timing meters.\n\nTo unlock and re-aim anytime before Shoot, click or tap the felt.',
+      'Tap Lock Aim (or click / tap the felt) to freeze the aim line. \nThe main button becomes Shoot.\n\nPress Shoot to start the hit. \nthat opens the Stroke and Aim timing meters.\n\nTo unlock and re-aim anytime before Shoot, click cancel or tap the felt.',
     proTip: 'If the shot will not start, check that any required call is set, \nthen Lock Aim and Shoot again.'
   },
   
@@ -40,7 +40,7 @@ export const HOW_TO_PLAY_STEPS = [
     title: 'Table status and Game menu',
     content:
       'Player cards show names, whose turn it is (“to shoot”), \nand match or session score. \nThe ball tracker across the table shows which object balls are still up — tap a ball there when you need to call one.\n\nFoul notices open as a popup dialog (headline + short explanation). Tap OK when you are ready. A foul count can also show on a player’s card when consecutive fouls matter for that game.\n\nBottom of the screen: Back to Menu, Show Tutorial (that game’s rules), How to Play (this guide), and Game menu. Game menu offers Save & pause (when the table is idle — grayed out while balls are moving or the rack is over), Reset game, Reset match, and Edit match.',
-    proTip: 'Use each game’s tutorial or learn chips for CSI rules. Use this guide for the controls.'
+    proTip: 'Use each game’s tutorial or learn chips for CSI rules. \nUse this guide for the controls.'
   }
 ];
 

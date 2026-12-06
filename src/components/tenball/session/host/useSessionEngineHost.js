@@ -39,13 +39,15 @@ export function useSessionEngineHost({
   getPresentationHost,
   resumeCheckpoint = null,
   replayMode = false,
-  getPresentationMeta = null
+  getPresentationMeta = null,
+  onResumeHydrated = null
 }) {
   const runtimeRef = useRef(null);
   const hostRef = useRef(getPresentationHost);
   const namesRef = useRef(names);
   const matchFormatRef = useRef(matchFormat);
   const presentationMetaRef = useRef(getPresentationMeta);
+  const onResumeHydratedRef = useRef(onResumeHydrated);
   const configRef = useRef({
     discipline,
     vsComputer,
@@ -57,6 +59,7 @@ export function useSessionEngineHost({
   namesRef.current = names;
   matchFormatRef.current = matchFormat;
   presentationMetaRef.current = getPresentationMeta;
+  onResumeHydratedRef.current = onResumeHydrated;
   configRef.current = {
     discipline,
     vsComputer,
@@ -65,6 +68,7 @@ export function useSessionEngineHost({
     resumeCheckpoint,
     replayMode
   };
+  const resumeSessionId = resumeCheckpoint?.authority?.sessionId || null;
 
   useEffect(() => {
     hostRef.current = getPresentationHost;
@@ -189,8 +193,15 @@ export function useSessionEngineHost({
     };
 
     const seedHostFromSnapshot = (runtime) => {
-      const snap = runtime.getSnapshot();
-      const table = snap.table || {};
+      let snap;
+      try {
+        snap = runtime.getSnapshot();
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error('[play-pool] getSnapshot failed while seeding host', err);
+        return;
+      }
+      const table = snap?.table || {};
       setGameState((prev) => ({
         ...prev,
         balls: (table.balls || []).map((b) => ({ ...b })),
@@ -215,6 +226,7 @@ export function useSessionEngineHost({
 
     let runtime;
     let created = true;
+    const wantsResume = Boolean(cfg.resumeCheckpoint);
 
     const runtimeArgs = {
       discipline: cfg.discipline,
@@ -223,7 +235,7 @@ export function useSessionEngineHost({
       breakerSeat: cfg.breakerSeat,
       matchSeed: cfg.matchSeed,
       names: namesRef.current || {},
-      autoStartMatch: !cfg.resumeCheckpoint,
+      autoStartMatch: !wantsResume,
       resumeCheckpoint: cfg.resumeCheckpoint || null,
       replayMode: Boolean(cfg.replayMode),
       getPresentation: () => {
@@ -242,28 +254,45 @@ export function useSessionEngineHost({
       enableAutosave: !cfg.replayMode
     };
 
-    if (mountKey) {
-      const acquired = acquireSessionMount(
-        mountKey,
-        () => {
-          resetLegacyAuthorityHits();
-          return createSessionMatchRuntime(runtimeArgs);
-        },
-        cfg.discipline || null
-      );
-      runtime = acquired.runtime;
-      created = acquired.created;
-      if (!created && typeof console !== 'undefined' && console.info) {
-        console.info('[play-pool] reattached session mount', mountKey, cfg.discipline);
+    try {
+      // Hydrating a save must not reattach a leftover live session under the same key.
+      if (mountKey && wantsResume) {
+        releaseSessionMount(mountKey);
       }
-    } else {
-      resetLegacyAuthorityHits();
-      runtime = createSessionMatchRuntime(runtimeArgs);
+      if (mountKey) {
+        const acquired = acquireSessionMount(
+          mountKey,
+          () => {
+            resetLegacyAuthorityHits();
+            return createSessionMatchRuntime(runtimeArgs);
+          },
+          cfg.discipline || null
+        );
+        runtime = acquired.runtime;
+        created = acquired.created;
+        if (!created && typeof console !== 'undefined' && console.info) {
+          console.info('[play-pool] reattached session mount', mountKey, cfg.discipline);
+        }
+      } else {
+        resetLegacyAuthorityHits();
+        runtime = createSessionMatchRuntime(runtimeArgs);
+      }
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[play-pool] session host failed to start', err);
+      throw err;
     }
 
     bindHandlers(runtime);
     runtimeRef.current = runtime;
     seedHostFromSnapshot(runtime);
+    if (wantsResume && created && typeof onResumeHydratedRef.current === 'function') {
+      try {
+        onResumeHydratedRef.current();
+      } catch {
+        /* isolate */
+      }
+    }
 
     return () => {
       cancelled = true;
@@ -291,7 +320,8 @@ export function useSessionEngineHost({
     mountKey,
     // Remount when discipline changes so 9-Ball never keeps an 8-Ball rack.
     discipline,
-    matchSeed,
+    // Re-run once when a save is applied; cleared after hydrate via onResumeHydrated.
+    resumeSessionId,
     setGameState
   ]);
 
