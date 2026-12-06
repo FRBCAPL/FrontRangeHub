@@ -1656,45 +1656,47 @@
     min-height: 0;
     width: 100%;
     display: grid;
-    grid-template-columns: 40px minmax(0, 1fr) 40px;
-    grid-template-rows: minmax(0, 1fr) 34px;
+    /* Side rails own the gutters — power/spin never overlay aim arrows. */
+    grid-template-columns: 60px minmax(0, 1fr) 60px;
+    grid-template-rows: minmax(0, 1fr) 36px;
     grid-template-areas:
-      "table table table"
+      "power table spin"
       "aimL shoot aimR";
-    align-items: center;
-    justify-items: center;
-    gap: 2px 4px;
-    padding: 0 2px;
+    align-items: stretch;
+    justify-items: stretch;
+    gap: 2px 6px;
+    padding: 0 4px;
   }
 
   .fineAimButton {
     display: inline-flex;
-    width: 34px;
-    height: 34px;
-    font-size: 20px;
+    width: 36px;
+    height: 36px;
+    font-size: 22px;
+    justify-self: center;
+    align-self: center;
   }
 
   .fineAimLeft {
     grid-area: aimL;
-    align-self: center;
   }
 
   .fineAimRight {
     grid-area: aimR;
-    align-self: center;
   }
 
   .clusterShoot {
     grid-area: shoot;
     align-self: center;
+    justify-self: stretch;
   }
 
   .clusterShoot .shootButton {
     width: 100%;
     min-width: 0;
-    min-height: 34px;
+    min-height: 36px;
     padding: 4px 8px;
-    font-size: 12px;
+    font-size: 13px;
     letter-spacing: 0;
   }
 
@@ -1745,66 +1747,99 @@
     object-fit: fill;
   }
 
-  /* Overlay rails — do not steal layout width from the felt. */
-  .powerControl {
-    position: absolute;
-    left: 4px;
-    top: 50%;
-    transform: translateY(-55%);
+  /*
+   * Side rails in the black gutters — fixed grid cells so adjusting power
+   * cannot shift the control down onto the aim arrows.
+   */
+  .powerControl,
+  .englishControl {
+    position: relative;
+    left: auto;
+    right: auto;
+    top: auto;
+    transform: none;
     z-index: 5;
-    grid-area: unset;
-    justify-self: unset;
-    align-self: unset;
+    align-self: stretch;
+    justify-self: stretch;
+    width: 100%;
+    max-width: none;
     min-width: 0;
     min-height: 0;
-    gap: 1px;
-    padding: 4px 3px;
-    border-radius: 8px;
-    background: rgba(8, 12, 20, 0.55);
+    max-height: 100%;
+    height: 100%;
+    gap: 3px;
+    padding: 4px 2px;
+    border-radius: 10px;
+    background: rgba(8, 12, 20, 0.72);
+    box-sizing: border-box;
+    overflow: hidden;
     pointer-events: auto;
   }
 
+  .powerControl {
+    grid-area: power;
+  }
+
   .englishControl {
-    position: absolute;
-    right: 4px;
-    top: 50%;
-    transform: translateY(-55%);
-    z-index: 5;
-    grid-area: unset;
-    justify-self: unset;
-    align-self: unset;
-    min-width: 0;
-    min-height: 0;
-    padding: 4px 3px;
-    border-radius: 8px;
-    background: rgba(8, 12, 20, 0.55);
-    pointer-events: auto;
+    grid-area: spin;
   }
 
   .powerControl .powerHeading,
   .englishControl label,
   .powerControl label {
-    font-size: 0.5rem;
-    letter-spacing: 0;
-    opacity: 0.85;
+    flex: 0 0 auto;
+    font-size: 0.65rem;
+    letter-spacing: 0.02em;
+    opacity: 0.95;
+    line-height: 1.1;
   }
 
   .powerValue {
-    font-size: 0.55rem;
+    flex: 0 0 auto;
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+    min-height: 1em;
+    line-height: 1.1;
+  }
+
+  .englishBody {
+    flex: 1 1 auto;
+    min-height: 0;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .spinReadout {
+    font-size: 9px;
+    min-height: 12px;
+    line-height: 1.1;
+  }
+
+  .spinReset {
+    font-size: 9px;
+    padding: 2px 5px;
   }
 
   .powerTrack {
-    width: 18px;
-    height: min(88px, 38dvh);
+    flex: 1 1 auto;
+    width: 40px;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    padding: 6px 4px;
+    gap: 1px;
   }
 
   .powerBar {
-    height: 2px;
+    flex: 1 1 0;
+    height: auto;
+    min-height: 1px;
   }
 
   .spinBall {
-    width: 36px;
-    height: 36px;
+    width: 48px;
+    height: 48px;
+    flex: 0 0 auto;
   }
 
   .trackerBall {
