@@ -5356,6 +5356,36 @@ const SimplePoolGame = ({
         })}
       </div>
 
+      {/* Phone landscape only (CSS) — one thin status bar so the felt can stay 2:1. */}
+      <div className={styles.sessionBoardCompact} aria-label="Scoreboard">
+        <span
+          className={`${styles.compactSeat}${gameState.currentPlayer === 1 ? ` ${styles.compactSeatOn}` : ''}`}
+        >
+          {nameFor(1)}
+        </span>
+        <span className={styles.compactScore}>
+          {isStraightPool
+            ? `${straightPoolScores[1] ?? 0}–${straightPoolScores[2] ?? 0}`
+            : isOnePocket
+              ? `${pocketScores[1] || 0}–${pocketScores[2] || 0}`
+              : `${scores[1] ?? 0}–${scores[2] ?? 0}`}
+        </span>
+        <span className={styles.compactMid}>
+          {gameTypeLabel}
+          {boardLabel ? ` · ${boardLabel}` : ''}
+        </span>
+        <span
+          className={`${styles.compactSeat}${gameState.currentPlayer === 2 ? ` ${styles.compactSeatOn}` : ''}`}
+        >
+          {nameFor(2)}
+        </span>
+        <span className={styles.compactHint}>
+          {sessionOver && finishedWinner
+            ? `${nameFor(finishedWinner)} wins`
+            : `${nameFor(gameState.currentPlayer)} to shoot`}
+        </span>
+      </div>
+
       <div className={styles.tableRow}>
         <div className={styles.playCluster}>
         <div className={styles.powerControl}>

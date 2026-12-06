@@ -625,6 +625,66 @@
   box-sizing: border-box;
 }
 
+/* Phone landscape compact HUD — hidden until short-landscape media query. */
+.sessionBoardCompact {
+  display: none;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 2px 8px;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.35);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  z-index: 2;
+}
+
+.compactSeat {
+  color: #cfd8e3;
+  font-size: 11px;
+  font-weight: 700;
+  min-width: 0;
+  max-width: 22%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compactSeatOn {
+  color: #ffd54a;
+}
+
+.compactScore {
+  color: #ffd700;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.compactMid {
+  color: #9eb0c4;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 28%;
+}
+
+.compactHint {
+  color: #ffd54a;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 26%;
+}
+
 .sessionSeat,
 .sessionSeatOn {
   display: flex;
@@ -1507,8 +1567,10 @@
 }
 
 /*
- * Phone landscape: table-first.
- * Thin side rails for power/spin; felt uses remaining width; tracker stays usable.
+ * Phone landscape compact play mode.
+ * - One-line scoreboard (full board hidden)
+ * - Power/Spin overlaid on the felt (no side columns)
+ * - Canvas contained at true 2:1 (no stretch)
  */
 @media (orientation: landscape) and (max-height: 520px) {
   .simplePoolGame {
@@ -1516,15 +1578,23 @@
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 1px;
+    gap: 0;
     height: 100%;
     min-height: 0;
     overflow: hidden;
-    padding: 0 2px 2px;
+    padding: 0;
   }
 
   .aimingInstructions {
     display: none;
+  }
+
+  .sessionBoard {
+    display: none !important;
+  }
+
+  .sessionBoardCompact {
+    display: flex;
   }
 
   .tableNotices {
@@ -1533,7 +1603,7 @@
     flex: 0 0 auto;
     width: 100%;
     max-width: 100%;
-    height: 18px;
+    height: 16px;
     min-height: 0;
     z-index: 2;
     overflow: hidden;
@@ -1546,10 +1616,10 @@
   }
 
   .callShotNotice {
-    height: 18px;
+    height: 16px;
     max-width: 100%;
     white-space: nowrap;
-    font-size: 11px;
+    font-size: 10px;
     padding: 0 6px;
     gap: 4px;
   }
@@ -1564,39 +1634,6 @@
     text-overflow: ellipsis;
   }
 
-  .sessionBoard {
-    width: 100%;
-    flex: 0 0 auto;
-    gap: 3px;
-    padding: 0 2px;
-  }
-
-  .sessionSeat,
-  .sessionSeatOn {
-    padding: 1px 6px;
-  }
-
-  .sessionGames {
-    font-size: 0.9rem;
-  }
-
-  .sessionGameType {
-    font-size: 0.7rem;
-  }
-
-  .sessionLabel {
-    font-size: 0.52rem;
-  }
-
-  .sessionScoreLine {
-    font-size: 0.8rem;
-  }
-
-  .sessionSeat em,
-  .sessionWon {
-    font-size: 0.55rem;
-  }
-
   .tableRow {
     display: flex;
     flex: 1 1 0;
@@ -1604,31 +1641,33 @@
     width: 100%;
     overflow: hidden;
     padding: 0;
+    align-items: stretch;
   }
 
   .playCluster {
+    position: relative;
     flex: 1 1 0;
     height: 100%;
     max-height: none;
     min-height: 0;
     width: 100%;
     display: grid;
-    /* Narrow rails — give the felt almost the full width. */
-    grid-template-columns: 30px minmax(0, 1fr) 44px;
-    grid-template-rows: minmax(0, 1fr) 36px;
+    grid-template-columns: 40px minmax(0, 1fr) 40px;
+    grid-template-rows: minmax(0, 1fr) 34px;
     grid-template-areas:
-      "power table spin"
+      "table table table"
       "aimL shoot aimR";
     align-items: center;
     justify-items: center;
     gap: 2px 4px;
+    padding: 0 2px;
   }
 
   .fineAimButton {
     display: inline-flex;
-    width: 36px;
-    height: 36px;
-    font-size: 22px;
+    width: 34px;
+    height: 34px;
+    font-size: 20px;
   }
 
   .fineAimLeft {
@@ -1649,7 +1688,7 @@
   .clusterShoot .shootButton {
     width: 100%;
     min-width: 0;
-    min-height: 36px;
+    min-height: 34px;
     padding: 4px 8px;
     font-size: 12px;
     letter-spacing: 0;
@@ -1657,69 +1696,103 @@
 
   .tableContainer {
     grid-area: table;
+    position: relative;
     align-self: stretch;
+    justify-self: stretch;
     width: 100%;
     max-width: 100%;
     min-height: 0;
     height: 100%;
     padding: 0;
-    gap: 1px;
+    gap: 0;
     overflow: hidden;
     box-shadow: none;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .tableStage {
-    flex: 1 1 0;
+    position: relative;
     width: 100%;
+    height: 100%;
     max-width: 100%;
-    min-height: 0;
+    max-height: 100%;
     min-width: 0;
+    min-height: 0;
     display: flex;
     align-items: center;
     justify-content: center;
     overflow: hidden;
   }
 
+  /* Overlay rails — do not steal layout width from the felt. */
   .powerControl {
-    grid-area: power;
-    justify-self: center;
-    align-self: center;
+    position: absolute;
+    left: 4px;
+    top: 50%;
+    transform: translateY(-55%);
+    z-index: 5;
+    grid-area: unset;
+    justify-self: unset;
+    align-self: unset;
     min-width: 0;
     min-height: 0;
     gap: 1px;
-  }
-
-  .powerControl label,
-  .englishControl label {
-    font-size: 0.55rem;
-    letter-spacing: 0;
+    padding: 4px 3px;
+    border-radius: 8px;
+    background: rgba(8, 12, 20, 0.55);
+    pointer-events: auto;
   }
 
   .englishControl {
-    grid-area: spin;
-    justify-self: center;
-    align-self: center;
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-55%);
+    z-index: 5;
+    grid-area: unset;
+    justify-self: unset;
+    align-self: unset;
     min-width: 0;
     min-height: 0;
+    padding: 4px 3px;
+    border-radius: 8px;
+    background: rgba(8, 12, 20, 0.55);
+    pointer-events: auto;
+  }
+
+  .powerControl .powerHeading,
+  .englishControl label,
+  .powerControl label {
+    font-size: 0.5rem;
+    letter-spacing: 0;
+    opacity: 0.85;
+  }
+
+  .powerValue {
+    font-size: 0.55rem;
   }
 
   /*
-   * Size by available width first (fills gutters), then clamp by height
-   * so the 2:1 felt still fits under the shoot row + tracker.
+   * True contain: never force both axes to 100%.
+   * Browser picks the largest 2:1 box that fits the stage.
    */
   .tableCanvas {
-    width: 100%;
+    width: auto;
     height: auto;
     max-width: 100%;
-    max-height: calc(100dvh - 108px);
+    max-height: 100%;
     min-width: 0;
     min-height: 0;
     aspect-ratio: 2 / 1;
+    object-fit: contain;
   }
 
   .powerTrack {
-    width: 22px;
-    height: min(96px, 42dvh);
+    width: 18px;
+    height: min(88px, 38dvh);
   }
 
   .powerBar {
@@ -1727,30 +1800,36 @@
   }
 
   .spinBall {
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
   }
 
   .trackerBall {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
   }
 
-  /* Keep call-shot tracker reachable in landscape. */
   .ballTracker {
     display: flex;
     flex: 0 0 auto;
-    gap: 3px;
+    gap: 2px;
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     justify-content: center;
-    padding: 1px 0 0;
+    padding: 2px 4px 1px;
     max-width: 100%;
   }
 
   .controls {
     display: none;
+  }
+
+  .enhancedToggle {
+    top: 2px;
+    right: 2px;
+    padding: 2px 6px;
+    font-size: 10px;
   }
 }
 
