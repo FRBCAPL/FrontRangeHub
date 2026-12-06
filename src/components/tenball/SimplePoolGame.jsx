@@ -786,6 +786,10 @@ const SimplePoolGame = ({
       pendingTurnSplashRef.current = { text, tone, next: next || null };
       return;
     }
+    // Win / foul announcements own the table — drop any queued "X's turn".
+    if (tone === 'win' || tone === 'foul' || tone === 'foulReason') {
+      pendingTurnSplashRef.current = null;
+    }
     if (tone === 'turn') pendingTurnSplashRef.current = null;
     const splashMs = (stepTone) => splashDuration(stepTone);
     splashOpenRef.current = true;
@@ -808,15 +812,27 @@ const SimplePoolGame = ({
   const flushPendingTurnSplash = useCallback(() => {
     const pending = pendingTurnSplashRef.current;
     if (!pending) return;
+    // Never replace a win notice / play-again with a deferred turn splash.
+    if (gameOverRef.current || awaitingPlayAgain || playAgainOpen || sessionOver) {
+      pendingTurnSplashRef.current = null;
+      return;
+    }
     if (ballsMovingOnClient()) return;
     pendingTurnSplashRef.current = null;
     showSplash(pending.text, pending.tone || 'turn', pending.next || undefined);
-  }, [ballsMovingOnClient, showSplash]);
+  }, [ballsMovingOnClient, showSplash, awaitingPlayAgain, playAgainOpen, sessionOver]);
 
   useEffect(() => {
     if (suppressTurnSplash.current) {
       suppressTurnSplash.current = false;
-      // Keep pendingTurnSplashRef — presentation plans may have queued the handoff.
+      // Drop stale turn handoffs when a win/foul path asked to suppress.
+      // (Previously we kept pendingTurnSplashRef and it overwrote the win splash.)
+      pendingTurnSplashRef.current = null;
+      return undefined;
+    }
+    // Finished racks / play-again: do not announce a new shooter's turn.
+    if (gameOverRef.current || awaitingPlayAgain || playAgainOpen || sessionOver) {
+      pendingTurnSplashRef.current = null;
       return undefined;
     }
     // Online spectators often get shooter/phase before local flight ends (settle-before-began).
@@ -831,7 +847,16 @@ const SimplePoolGame = ({
     }
     showSplash(`${nameFor(gameState.currentPlayer)}'s turn`, 'turn');
     return undefined;
-  }, [gameState.currentPlayer, turnCue, showSplash, gameState.isAnimating, ballsMovingOnClient]);
+  }, [
+    gameState.currentPlayer,
+    turnCue,
+    showSplash,
+    gameState.isAnimating,
+    ballsMovingOnClient,
+    awaitingPlayAgain,
+    playAgainOpen,
+    sessionOver
+  ]);
 
   flushPendingTurnSplashRef.current = flushPendingTurnSplash;
 
@@ -1347,6 +1372,7 @@ const SimplePoolGame = ({
       if ((winner === 1 || winner === 2) && !rackWinRecordedRef.current) {
         rackWinRecordedRef.current = true;
         suppressTurnSplash.current = true;
+        pendingTurnSplashRef.current = null;
         const format = matchRef.current || DEFAULT_MATCH;
         const scoresNow = wins || authoritativeWinsRef.current;
         const clinched = (format.type || 'single') === 'single'
@@ -1361,6 +1387,8 @@ const SimplePoolGame = ({
         computerBusy.current = false;
         tableTipForShot.current = null;
         offerTableTip('game-won', winTip);
+        // Ensure the win splash lands even if a later projection flush races.
+        showSplash(winTip, 'win');
         if (clinched || (format.type || 'single') === 'single') {
           // Optional signed-in stats only — never blocks play-again / rematch.
           try {
