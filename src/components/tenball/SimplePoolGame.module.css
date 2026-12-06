@@ -1232,22 +1232,30 @@
 
 @media (max-width: 768px) {
   .simplePoolGame {
-    padding: 10px;
+    padding: 4px 6px 8px;
   }
   
   .tableContainer {
-    padding: 5px;
+    padding: 2px;
     transform: none;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .tableStage {
+    width: 100%;
+    max-width: 100%;
   }
   
+  /* Full-bleed felt on phones — do not cap at 500px. */
   .tableCanvas {
     width: 100%;
     height: auto;
-    max-width: 500px;
+    max-width: 100%;
   }
   
   .controls {
-    padding: 15px;
+    padding: 8px;
   }
   
   .gameInfo {
@@ -1273,13 +1281,17 @@
 }
 
 @media (max-width: 480px) {
+  .simplePoolGame {
+    padding: 2px 4px 6px;
+  }
+
   .tableContainer {
-    padding: 3px;
+    padding: 1px;
     transform: none;
   }
   
   .controls {
-    padding: 10px;
+    padding: 6px;
   }
   
   .powerHeading {
@@ -1313,23 +1325,32 @@
     gap: 4px;
   }
 
+  .tableRow {
+    align-items: stretch;
+    padding-bottom: 4px;
+  }
+
   .playCluster {
-    grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) 52px;
+    grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr) 48px;
     grid-template-areas:
       "table table table table"
       "aimL power spin aimR"
       "shoot shoot shoot shoot";
     justify-items: center;
-    gap: 8px;
+    gap: 6px;
+    width: 100%;
   }
 
   .clusterShoot .shootButton {
-    width: min(100%, 280px);
+    width: min(100%, 320px);
     min-width: 0;
+    min-height: 44px;
   }
 
   .fineAimButton {
     display: inline-flex;
+    width: 44px;
+    height: 44px;
   }
 
   .fineAimLeft {
@@ -1342,6 +1363,8 @@
 
   .tableContainer {
     grid-area: table;
+    width: 100%;
+    max-width: 100%;
   }
 
   .powerControl {
@@ -1354,15 +1377,19 @@
     justify-self: start;
   }
 
+  /* Prefer full stage width; only shrink if height would blow the viewport. */
   .tableCanvas {
     width: 100%;
     max-width: 100%;
     min-width: 0;
+    height: auto;
+    max-height: min(52dvh, calc(100dvw * 0.5));
+    aspect-ratio: 2 / 1;
   }
 
   .powerTrack {
-    width: 48px;
-    height: 120px;
+    width: 44px;
+    height: 110px;
   }
 
   .powerBar {
@@ -1370,8 +1397,8 @@
   }
 
   .spinBall {
-    width: 72px;
-    height: 72px;
+    width: 64px;
+    height: 64px;
   }
 
   .sessionBoard {
@@ -1389,13 +1416,18 @@
   }
 
   .trackerBall {
-    width: 26px;
-    height: 26px;
+    width: 32px;
+    height: 32px;
   }
 
   .ballTracker {
-    gap: 4px;
-    flex-wrap: wrap;
+    gap: 5px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    justify-content: center;
+    padding: 4px 2px 2px;
+    max-width: 100%;
   }
 
   .aimDesktop {
@@ -1474,17 +1506,21 @@
   }
 }
 
-/* Phone turned sideways: score + table + aim/shoot stay on screen. */
+/*
+ * Phone landscape: table-first.
+ * Thin side rails for power/spin; felt uses remaining width; tracker stays usable.
+ */
 @media (orientation: landscape) and (max-height: 520px) {
   .simplePoolGame {
     position: relative;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 2px;
+    gap: 1px;
     height: 100%;
     min-height: 0;
     overflow: hidden;
+    padding: 0 2px 2px;
   }
 
   .aimingInstructions {
@@ -1497,7 +1533,7 @@
     flex: 0 0 auto;
     width: 100%;
     max-width: 100%;
-    height: 22px;
+    height: 18px;
     min-height: 0;
     z-index: 2;
     overflow: hidden;
@@ -1510,12 +1546,12 @@
   }
 
   .callShotNotice {
-    height: 22px;
+    height: 18px;
     max-width: 100%;
     white-space: nowrap;
-    font-size: 12px;
-    padding: 0 8px;
-    gap: 6px;
+    font-size: 11px;
+    padding: 0 6px;
+    gap: 4px;
   }
 
   .callDetail {
@@ -1531,29 +1567,34 @@
   .sessionBoard {
     width: 100%;
     flex: 0 0 auto;
-    gap: 4px;
-    padding: 1px 4px;
+    gap: 3px;
+    padding: 0 2px;
   }
 
   .sessionSeat,
   .sessionSeatOn {
-    padding: 2px 8px;
+    padding: 1px 6px;
   }
 
   .sessionGames {
-    font-size: 1rem;
+    font-size: 0.9rem;
   }
 
   .sessionGameType {
-    font-size: 0.78rem;
+    font-size: 0.7rem;
   }
 
   .sessionLabel {
-    font-size: 0.58rem;
+    font-size: 0.52rem;
   }
 
   .sessionScoreLine {
-    font-size: 0.9rem;
+    font-size: 0.8rem;
+  }
+
+  .sessionSeat em,
+  .sessionWon {
+    font-size: 0.55rem;
   }
 
   .tableRow {
@@ -1562,6 +1603,7 @@
     min-height: 0;
     width: 100%;
     overflow: hidden;
+    padding: 0;
   }
 
   .playCluster {
@@ -1571,21 +1613,22 @@
     min-height: 0;
     width: 100%;
     display: grid;
-    grid-template-columns: 48px minmax(0, 1fr) 68px;
-    grid-template-rows: minmax(0, 1fr) 44px;
+    /* Narrow rails — give the felt almost the full width. */
+    grid-template-columns: 30px minmax(0, 1fr) 44px;
+    grid-template-rows: minmax(0, 1fr) 36px;
     grid-template-areas:
       "power table spin"
       "aimL shoot aimR";
     align-items: center;
     justify-items: center;
-    gap: 4px 6px;
+    gap: 2px 4px;
   }
 
   .fineAimButton {
     display: inline-flex;
-    width: 40px;
-    height: 40px;
-    font-size: 26px;
+    width: 36px;
+    height: 36px;
+    font-size: 22px;
   }
 
   .fineAimLeft {
@@ -1606,9 +1649,9 @@
   .clusterShoot .shootButton {
     width: 100%;
     min-width: 0;
-    min-height: 40px;
-    padding: 6px 10px;
-    font-size: 13px;
+    min-height: 36px;
+    padding: 4px 8px;
+    font-size: 12px;
     letter-spacing: 0;
   }
 
@@ -1620,8 +1663,9 @@
     min-height: 0;
     height: 100%;
     padding: 0;
-    gap: 2px;
+    gap: 1px;
     overflow: hidden;
+    box-shadow: none;
   }
 
   .tableStage {
@@ -1638,34 +1682,44 @@
 
   .powerControl {
     grid-area: power;
-    justify-self: end;
+    justify-self: center;
     align-self: center;
     min-width: 0;
     min-height: 0;
-    gap: 2px;
+    gap: 1px;
+  }
+
+  .powerControl label,
+  .englishControl label {
+    font-size: 0.55rem;
+    letter-spacing: 0;
   }
 
   .englishControl {
     grid-area: spin;
-    justify-self: start;
+    justify-self: center;
     align-self: center;
     min-width: 0;
     min-height: 0;
   }
 
+  /*
+   * Size by available width first (fills gutters), then clamp by height
+   * so the 2:1 felt still fits under the shoot row + tracker.
+   */
   .tableCanvas {
-    width: auto;
-    height: 100%;
+    width: 100%;
+    height: auto;
     max-width: 100%;
-    max-height: 100%;
+    max-height: calc(100dvh - 108px);
     min-width: 0;
     min-height: 0;
     aspect-ratio: 2 / 1;
   }
 
   .powerTrack {
-    width: 32px;
-    height: 100px;
+    width: 22px;
+    height: min(96px, 42dvh);
   }
 
   .powerBar {
@@ -1673,17 +1727,26 @@
   }
 
   .spinBall {
-    width: 56px;
-    height: 56px;
+    width: 40px;
+    height: 40px;
   }
 
   .trackerBall {
-    width: 18px;
-    height: 18px;
+    width: 22px;
+    height: 22px;
   }
 
+  /* Keep call-shot tracker reachable in landscape. */
   .ballTracker {
-    display: none;
+    display: flex;
+    flex: 0 0 auto;
+    gap: 3px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    justify-content: center;
+    padding: 1px 0 0;
+    max-width: 100%;
   }
 
   .controls {
