@@ -483,6 +483,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
                   vsComputer,
                   lessonOn
                 })}
+                lessonOn={lessonOn}
                 onMatchWins={handleMatchWins}
                 playerNames={playerNames}
                 vsComputer={vsComputer}

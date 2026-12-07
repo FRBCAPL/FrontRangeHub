@@ -123,6 +123,20 @@ export function applyShotTypeModifier(baseDifficulty, {
 }
 
 /**
+ * Tip english (draw / follow / side) makes the stroke harder to time.
+ * Magnitude only — full tip can add ~0.35 to an otherwise easy line.
+ */
+export function applyEnglishModifier(baseDifficulty, english = 0) {
+  const spin = clamp(Math.abs(Number(english) || 0), 0, 1);
+  if (!(spin > 0)) return clamp(Number(baseDifficulty) || 0, 0.08, 1);
+  return clamp(
+    Number(baseDifficulty) + spin * 0.28 + spin * spin * 0.12,
+    0.08,
+    1
+  );
+}
+
+/**
  * @param {object} opts
  * @param {{x:number,y:number}} [opts.cueBall]
  * @param {object[]} [opts.balls]
@@ -141,6 +155,7 @@ export function applyShotTypeModifier(baseDifficulty, {
  * @param {string|null} [opts.shotKind] 'direct'|'bank'|'kick'|'combo'
  * @param {number} [opts.objectRailsBeforePocket] Object-ball cushions before pocket
  * @param {boolean} [opts.isCombo]
+ * @param {number} [opts.english] tip spin magnitude 0…1 (abs used)
  * @returns {number} 0…1
  */
 export function estimateShotDifficulty({
@@ -159,7 +174,8 @@ export function estimateShotDifficulty({
   allowNearestPocketFallback = true,
   shotKind = null,
   objectRailsBeforePocket = 0,
-  isCombo = false
+  isCombo = false,
+  english = 0
 } = {}) {
   const rails = clamp(Math.floor(Number(railsBeforeObject) || 0), 0, 4);
   const objectRails = clamp(Math.floor(Number(objectRailsBeforePocket) || 0), 0, 4);
@@ -170,15 +186,16 @@ export function estimateShotDifficulty({
     objectRails,
     isCombo: combo
   };
+  const withEnglish = (d) => applyEnglishModifier(d, english);
 
   if (isBreak) {
-    return clamp(0.4 + rails * 0.05, 0.35, 0.72);
+    return withEnglish(clamp(0.4 + rails * 0.05, 0.35, 0.72));
   }
 
   const cue = cueBall && Number.isFinite(cueBall.x) && Number.isFinite(cueBall.y)
     ? cueBall
     : null;
-  if (!cue) return 0.45;
+  if (!cue) return withEnglish(0.45);
 
   let ball = null;
   if (ballId != null) {
@@ -188,7 +205,7 @@ export function estimateShotDifficulty({
 
   // Intention: declared safety / push-out → leave curve (not a make).
   if (safetyIntent || isPushOut) {
-    return estimateSafetyLeaveDifficulty(cue, ball, rails, typeExtras);
+    return withEnglish(estimateSafetyLeaveDifficulty(cue, ball, rails, typeExtras));
   }
 
   // One Pocket: only score a make when the aimed/called pocket is yours.
@@ -198,24 +215,24 @@ export function estimateShotDifficulty({
       ownPocketId && pocketId && String(pocketId) === String(ownPocketId)
     );
     if (!aimingOwnMake) {
-      return estimateSafetyLeaveDifficulty(cue, ball, rails, typeExtras);
+      return withEnglish(estimateSafetyLeaveDifficulty(cue, ball, rails, typeExtras));
     }
     const ownPocket = (pockets || []).find((p) => p && p.id === ownPocketId) || null;
     if (!ball || !ownPocket) {
-      return estimateSafetyLeaveDifficulty(cue, ball, rails, typeExtras);
+      return withEnglish(estimateSafetyLeaveDifficulty(cue, ball, rails, typeExtras));
     }
-    return applyShotTypeModifier(
+    return withEnglish(applyShotTypeModifier(
       estimateMakeDifficulty(cue, ball, ownPocket, rails),
       typeExtras
-    );
+    ));
   }
 
   if (!ball) {
     // No clear object on the line — treat as tougher (kick / safety / thin hope).
-    return applyShotTypeModifier(
+    return withEnglish(applyShotTypeModifier(
       clamp(0.55 + rails * 0.08, 0.42, 0.9),
       typeExtras
-    );
+    ));
   }
 
   let pocket = null;
@@ -226,13 +243,13 @@ export function estimateShotDifficulty({
   if (!pocket && canFallback) pocket = nearestPocket(ball, pockets);
   if (!pocket) {
     // No called/aimed pocket — leave/contact difficulty, not an invented make.
-    return estimateSafetyLeaveDifficulty(cue, ball, rails, typeExtras);
+    return withEnglish(estimateSafetyLeaveDifficulty(cue, ball, rails, typeExtras));
   }
 
-  return applyShotTypeModifier(
+  return withEnglish(applyShotTypeModifier(
     estimateMakeDifficulty(cue, ball, pocket, rails),
     typeExtras
-  );
+  ));
 }
 
 export function shotDifficultyLabel(difficulty) {

@@ -336,6 +336,16 @@ import { useRemoteOnlineHost } from './online/useRemoteOnlineHost.js';
 import ReplayControls from './persist/ReplayControls.jsx';
 import { clearActiveMatchSaveForSession } from './session/persist/localMatchStore.js';
 import { pauseAndSaveMatch, pauseBlockedMessage } from './session/persist/pauseMatch.js';
+import { useTableCoach } from './coach/useTableCoach.js';
+import { assessPushOutNeed } from './coach/assessPushOutNeed.js';
+import {
+  subscribeMobileClarity,
+  clarityBallRadius,
+  clarityBallDrawSize,
+  drawBallRim,
+  drawBallNumberBadge,
+  drawClarityTargetRing
+} from './mobileClarity.js';
 
 function lowestBallOnTable(balls) {
   const visible = (balls || []).filter((ball) => ball.visible && !ball.pocketed && typeof ball.id === 'number');
@@ -416,6 +426,8 @@ const SimplePoolGame = ({
   replayMode = false,
   /** Phase 6 — presentation metadata for autosave. */
   getPresentationMeta = null,
+  /** Tutorial / lesson mode — enables situational coach tips. */
+  lessonOn = false,
   /**
    * Online multiplayer: mount presentation-only against play-pool-mp.
    * When set, local GameSession host is disabled; aim/UI chrome stays identical.
@@ -556,6 +568,10 @@ const SimplePoolGame = ({
   const tableContainerRef = useRef(null);
   const tableStageRef = useRef(null);
   const fitTableStageRef = useRef(() => {});
+  const [mobileClarity, setMobileClarity] = useState(false);
+  const mobileClarityRef = useRef(false);
+  mobileClarityRef.current = mobileClarity;
+  useEffect(() => subscribeMobileClarity(setMobileClarity), []);
   const lastBreakerRef = useRef(initialBreaker === 2 ? 2 : 1);
   const [gameState, setGameState] = useState({
     balls: [],
@@ -920,6 +936,8 @@ const SimplePoolGame = ({
   const legalIdsAtShotStartRef = useRef([]);
   const [pushOutAvailable, setPushOutAvailable] = useState(false); // Push out available after break
   const [showPushOutOffer, setShowPushOutOffer] = useState(false); // Choose push out vs normal shot
+  /** Chose Shoot Normally while push window still open — coach may recommend push from layout. */
+  const [pushDeclined, setPushDeclined] = useState(false);
   /** Online spectator: opponent declared push-out before stroking. */
   const [remotePushOutNotice, setRemotePushOutNotice] = useState(false);
   const pushOutOfferShown = useRef(false);
@@ -928,6 +946,7 @@ const SimplePoolGame = ({
     if (!allowPushOut || !pushOutAvailable) {
       pushOutOfferShown.current = false;
       setShowPushOutOffer(false);
+      setPushDeclined(false);
       if (!allowPushOut && pushOutAvailable) setPushOutAvailable(false);
       return;
     }
@@ -1109,8 +1128,9 @@ const SimplePoolGame = ({
     // prior tip already filled tableTipForShot for this stroke.
     if (tableTipForShot.current && !options.repeat) return;
     tableTipForShot.current = key;
+    const sticky = Boolean(options.sticky) || String(key).startsWith('coach-');
     window.dispatchEvent(new CustomEvent('tableTip', {
-      detail: { key, text, repeat: Boolean(options.repeat) }
+      detail: { key, text, repeat: Boolean(options.repeat), sticky }
     }));
   }, []);
 
@@ -2948,6 +2968,7 @@ const SimplePoolGame = ({
   const setPushOutDeclared = useCallback((active) => {
     const next = Boolean(active);
     setIsPushOut(next);
+    if (next) setPushDeclined(false);
     setRemotePushOutNotice(false);
     if (onlineRemoteActive) {
       try {
@@ -3684,6 +3705,9 @@ const SimplePoolGame = ({
    // (pocket visuals were removed to restore original pool table look)
     
     // Draw balls with enhanced visual effects
+    const clarity = Boolean(mobileClarityRef.current);
+    const visR = clarityBallRadius(clarity);
+    const visSize = clarityBallDrawSize(clarity);
     const drawBall = (ball, imageSrc) => {
       if (!imageCache.current[imageSrc]) {
         const img = new Image();
@@ -3702,25 +3726,30 @@ const SimplePoolGame = ({
         
         // Add shadow for depth
         ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
-        ctx.shadowBlur = 3;
+        ctx.shadowBlur = clarity ? 4 : 3;
         ctx.shadowOffsetX = 1;
         ctx.shadowOffsetY = 1;
         
-        // Draw the ball with rotation
+        // Draw the ball with rotation (clarity: slightly larger visual only)
         ctx.beginPath();
-        ctx.arc(0, 0, BALL_RADIUS, 0, 2 * Math.PI);
+        ctx.arc(0, 0, visR, 0, 2 * Math.PI);
         ctx.clip();
-        ctx.drawImage(img, -BALL_RADIUS, -BALL_RADIUS, BALL_SIZE, BALL_SIZE);
+        ctx.drawImage(img, -visR, -visR, visSize, visSize);
         
         // Add highlight for realism
         ctx.shadowColor = 'transparent';
         ctx.globalAlpha = 0.3;
         ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
         ctx.beginPath();
-        ctx.arc(-BALL_RADIUS * 0.3, -BALL_RADIUS * 0.3, BALL_RADIUS * 0.4, 0, 2 * Math.PI);
+        ctx.arc(-visR * 0.3, -visR * 0.3, visR * 0.4, 0, 2 * Math.PI);
         ctx.fill();
         
         ctx.restore();
+
+        if (clarity) {
+          drawBallRim(ctx, ball.x, ball.y, visR);
+          drawBallNumberBadge(ctx, ball.x, ball.y, ball.id, visR);
+        }
       }
     };
     
@@ -3730,6 +3759,14 @@ const SimplePoolGame = ({
         if (ball.visible && !ball.pocketed) {
           drawBall(ball, ballImages[ball.id]);
         }
+      });
+    } else if (clarity) {
+      // Enhanced + phone: 2D rim/number overlay so balls stay readable on tiny felt.
+      gameState.balls.forEach((ball) => {
+        if (!ball.visible || ball.pocketed) return;
+        if (!Number.isFinite(ball.x) || !Number.isFinite(ball.y)) return;
+        drawBallRim(ctx, ball.x, ball.y, visR);
+        drawBallNumberBadge(ctx, ball.x, ball.y, ball.id, visR);
       });
     }
 
@@ -4120,24 +4157,39 @@ const SimplePoolGame = ({
           : null;
       }
       if (highlightBall || (callShot && calledPocket)) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(0, 255, 0, 0.9)';
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([]);
         if (highlightBall && Number.isFinite(highlightBall.x) && Number.isFinite(highlightBall.y)) {
-          ctx.beginPath();
-          ctx.arc(highlightBall.x, highlightBall.y, BALL_RADIUS + 1.5, 0, Math.PI * 2);
-          ctx.stroke();
+          if (clarity) {
+            drawClarityTargetRing(ctx, highlightBall.x, highlightBall.y, visR);
+          } else {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(0, 255, 0, 0.9)';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([]);
+            ctx.beginPath();
+            ctx.arc(highlightBall.x, highlightBall.y, BALL_RADIUS + 1.5, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
         }
         if (callShot && calledPocket) {
           const selectedPocket = pocketPositions.find((pocket) => pocket.id === calledPocket);
           if (selectedPocket) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(0, 255, 0, 0.9)';
+            ctx.lineWidth = clarity ? 2.4 : 1.5;
+            ctx.setLineDash([]);
             ctx.beginPath();
-            ctx.arc(selectedPocket.callX, selectedPocket.callY, selectedPocket.callR, 0, Math.PI * 2);
+            ctx.arc(
+              selectedPocket.callX,
+              selectedPocket.callY,
+              clarity ? selectedPocket.callR * 1.15 : selectedPocket.callR,
+              0,
+              Math.PI * 2
+            );
             ctx.stroke();
+            ctx.restore();
           }
         }
-        ctx.restore();
       }
     }
       
@@ -4149,7 +4201,10 @@ const SimplePoolGame = ({
         const ball = gameState.cueBall;
         // Classic: measles cue on canvas. Enhanced: Three.js mesh owns the cue ball.
         if (!enhancedActive) {
-          drawMeaslesCueBall(ctx, ball, BALL_RADIUS);
+          drawMeaslesCueBall(ctx, ball, visR);
+          if (clarity) drawBallRim(ctx, ball.x, ball.y, visR);
+        } else if (clarity) {
+          drawBallRim(ctx, ball.x, ball.y, visR);
         }
 
         // Draw English indicator if spin is applied
@@ -4159,7 +4214,7 @@ const SimplePoolGame = ({
           ctx.lineWidth = 3;
           ctx.setLineDash([5, 5]);
           ctx.beginPath();
-          ctx.arc(ball.x, ball.y, BALL_RADIUS + 5, 0, 2 * Math.PI);
+          ctx.arc(ball.x, ball.y, visR + 5, 0, 2 * Math.PI);
           ctx.stroke();
 
           ctx.strokeStyle = english > 0 ? 'rgba(76, 175, 80, 0.9)' : 'rgba(244, 67, 54, 0.9)';
@@ -4168,8 +4223,8 @@ const SimplePoolGame = ({
           ctx.beginPath();
           ctx.moveTo(ball.x, ball.y);
           ctx.lineTo(
-            ball.x + Math.cos(englishDirection * Math.PI / 180) * (BALL_RADIUS + 10),
-            ball.y + Math.sin(englishDirection * Math.PI / 180) * (BALL_RADIUS + 10)
+            ball.x + Math.cos(englishDirection * Math.PI / 180) * (visR + 10),
+            ball.y + Math.sin(englishDirection * Math.PI / 180) * (visR + 10)
           );
           ctx.stroke();
           ctx.restore();
@@ -4178,7 +4233,7 @@ const SimplePoolGame = ({
       
       // Ensure globalAlpha is reset to full opacity at the end of drawing
       ctx.globalAlpha = 1.0;
-     }, [gameState, showAimLine, aimAngle, ballImages, power, highlightedPocket, aimLocked, predictAllBallTrajectories, calledBall, calledPocket, callShot, pocketPositions, pushOutAvailable, isPushOut, getLowestNumberedBall, isRotation, isOnePocket, targetPockets, enhancedActive, english, englishDirection, vsComputer, computerAimReady]);
+     }, [gameState, showAimLine, aimAngle, ballImages, power, highlightedPocket, aimLocked, predictAllBallTrajectories, calledBall, calledPocket, callShot, pocketPositions, pushOutAvailable, isPushOut, getLowestNumberedBall, isRotation, isOnePocket, targetPockets, enhancedActive, english, englishDirection, vsComputer, computerAimReady, mobileClarity]);
 
   drawRef.current = draw;
   
@@ -4816,6 +4871,49 @@ const SimplePoolGame = ({
     || showPushOutDecision
     || showOpeningBreakViolation
     || showDeliberateFoulChoice;
+
+  const coachLowestId = getLowestNumberedBall()?.id ?? lowestBallOnTable(gameState.balls);
+  const pushNeed = (allowPushOut && pushOutAvailable && isPlay(gameState.gamePhase))
+    ? assessPushOutNeed({
+      cueBall: gameState.cueBall,
+      balls: gameState.balls,
+      lowestId: coachLowestId,
+      pockets: pocketPositions
+    })
+    : { recommend: false, difficulty: null, blocked: false, reason: null };
+
+  // Situational coach (tutorial/lesson only) — push-out, BIH, safety, shape.
+  useTableCoach({
+    lessonOn: Boolean(lessonOn) && !replayMode && !onlineRemoteActive,
+    offerTableTip,
+    ctx: {
+      currentPlayer: gameState.currentPlayer,
+      phase: gameState.gamePhase,
+      ballInHand: Boolean(gameState.ballInHand),
+      allowPushOut: Boolean(allowPushOut),
+      pushOutAvailable: Boolean(pushOutAvailable),
+      isPushOut: Boolean(isPushOut),
+      aimLocked: Boolean(aimLocked),
+      shotDifficulty: lockedShotDifficulty,
+      safetyIntent: Boolean(safetyIntent),
+      isAnimating: Boolean(gameState.isAnimating),
+      humanControlsBlocked: Boolean(humanControlsBlocked),
+      // Do not block on open tips — TipManager queues; that lets coach-push-out
+      // teach before the Push Out? card (which waits for tips to clear).
+      blocked: Boolean(tableLocked || coinFlipOpen || showPocketChoice || turnSplash),
+      pushOutOfferVisible: Boolean(showPushOutOffer),
+      pushDeclined: Boolean(pushDeclined),
+      pushRecommended: Boolean(pushNeed.recommend),
+      pushReason: pushNeed.reason,
+      isEight: Boolean(isEight),
+      isStraightPool: Boolean(isStraightPool),
+      isRotation: Boolean(isRotation),
+      eightTableOpen: Boolean(isEight && tableIsOpen(playerGroups)),
+      lowestId: coachLowestId,
+      gameLabel: gameTypeLabel
+    }
+  });
+
   // 10-Ball: lowest is always the called object once a pocket is chosen (or auto-filled).
   const effectiveCalledBall = isTenBallCall
     ? (calledBall ?? getLowestNumberedBall()?.id ?? null)
@@ -4874,7 +4972,8 @@ const SimplePoolGame = ({
       allowNearestPocketFallback: !leaveIntent && Boolean(resolvedPocketId || resolvedBallId),
       shotKind: aimClass.kind,
       objectRailsBeforePocket: aimClass.objectRails,
-      isCombo: aimClass.isCombo
+      isCombo: aimClass.isCombo,
+      english
     });
     setLockedShotDifficulty(difficulty);
     return difficulty;
@@ -4888,12 +4987,19 @@ const SimplePoolGame = ({
     pocketPositions,
     isOnePocket,
     targetPockets,
-    isPushOut
+    isPushOut,
+    english
   ]);
 
   useEffect(() => {
     if (!aimLocked) setLockedShotDifficulty(null);
   }, [aimLocked]);
+
+  // Tip english after Lock Aim must re-score meters (max draw should not stay "Easy").
+  useEffect(() => {
+    if (!aimLocked || gameState.isAnimating) return;
+    scoreLockedShotDifficulty();
+  }, [english, aimLocked, gameState.isAnimating, scoreLockedShotDifficulty]);
 
   useEffect(() => {
     if (gameState.isAnimating) {
@@ -5138,7 +5244,11 @@ const SimplePoolGame = ({
   );
 
   return (
-    <div className={styles.simplePoolGame} data-engine="session">
+    <div
+      className={`${styles.simplePoolGame}${mobileClarity ? ` ${styles.mobileClarity}` : ''}`}
+      data-engine="session"
+      data-mobile-clarity={mobileClarity ? '1' : undefined}
+    >
       {replayMode && (
         <ReplayControls
           getRuntime={() => sessionRuntimeRef.current}
@@ -5803,6 +5913,7 @@ const SimplePoolGame = ({
                     event.preventDefault();
                     event.stopPropagation();
                     setPushOutDeclared(true);
+                    setPushDeclined(false);
                     setShowPushOutOffer(false);
                   }}
                 >
@@ -5819,6 +5930,7 @@ const SimplePoolGame = ({
                     event.preventDefault();
                     event.stopPropagation();
                     setPushOutDeclared(false);
+                    setPushDeclined(true);
                     setShowPushOutOffer(false);
                   }}
                 >

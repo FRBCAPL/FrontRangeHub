@@ -66,11 +66,11 @@ export const NINEBALL_TUTORIAL_STEPS = [
   {
     title: 'The 9-Ball Rack',
     content: 'Rack in a diamond with the 1-ball on the foot spot and the 9-ball in the middle. The other balls are placed at random.',
-    proTip: 'Apex 1 on the foot spot. 9 in the center of the diamond.'
+    proTip: '1 ball on the spot. \n9 ball in the center of the diamond.'
   },
   {
     title: 'The Break Shot',
-    content: 'Break from behind the head string. \n The cue ball must hit the 1-ball first. \n You must pocket a ball or drive at least four object balls to a cushion, or it is a foul. Legally pocket the 9 on the break and you win.',
+    content: 'Break from the kitchen. \n The cue ball must hit the 1-ball first. \n You must pocket a ball or drive at least four object balls to a cushion, or it is a foul. \nLegally pocket the 9 on the break and you win.',
     proTip: 'If you foul on the break and the 9 goes down, the 9 is spotted - opponent gets ball in hand.'
   },
   {

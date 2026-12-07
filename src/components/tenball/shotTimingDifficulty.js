@@ -23,20 +23,21 @@ export function timingMeterParams({
   const p = clamp(Number(power) || 0, 0, 1);
   const spin = clamp(Math.abs(Number(english) || 0), 0, 1);
   const geo = shotDifficulty == null ? null : clamp(Number(shotDifficulty) || 0, 0, 1);
-  // Soft/slow cue + no spin → easy; max power + max spin → hard.
-  const shotDemand = clamp(p * 0.72 + spin * 0.55, 0, 1);
+  // Soft/slow cue + no spin → easy; max power + max tip english → hard.
+  const shotDemand = clamp(p * 0.55 + spin * 0.75, 0, 1);
   // Hook for a later level/experience system (higher skill → easier meter).
   const skillEase = clamp((Math.max(1, Number(skillLevel) || 1) - 1) * skillEasePerLevel, 0, 0.4);
   const controlDemand = clamp(shotDemand - skillEase, 0, 1);
+  // Let tip english move Easy → Medium/Hard even on a soft geometric line.
   const difficulty = geo == null
     ? controlDemand
-    : clamp(geo * 0.82 + controlDemand * 0.18, 0, 1);
+    : clamp(geo * 0.58 + controlDemand * 0.42, 0, 1);
 
-  // Speed: locked geometry first; power nudges a little.
-  // Easy ~0.16 Hz; hard ~0.40 Hz.
+  // Speed: locked geometry first; power + spin nudge.
+  // Easy ~0.16 Hz; hard ~0.42 Hz.
   const hz = geo == null
     ? 0.18 + difficulty * 0.2
-    : 0.16 + geo * 0.24 + p * 0.05;
+    : 0.16 + geo * 0.2 + spin * 0.1 + p * 0.05;
   // Large green zone when soft; tight when blasting with english / hard geometry.
   const sweetHalf = 0.28 - difficulty * 0.2;
 

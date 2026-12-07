@@ -31,19 +31,20 @@ export function powerMeterParams({
   const rails = clamp(Math.floor(Number(railsBeforeObject) || 0), 0, 4);
   const geo = shotDifficulty == null ? null : clamp(Number(shotDifficulty) || 0, 0, 1);
   // Soft + no spin + no kick → easy; blast + english + multi-rail kick → hard.
-  const shotDemand = clamp(p * 0.7 + spin * 0.5 + rails * 0.16, 0, 1);
+  // Spin weighs heavily — max tip english alone should push demand well into "hard".
+  const shotDemand = clamp(p * 0.55 + spin * 0.72 + rails * 0.14, 0, 1);
   const skillEase = clamp((Math.max(1, Number(skillLevel) || 1) - 1) * skillEasePerLevel, 0, 0.4);
   const controlDemand = clamp(shotDemand - skillEase, 0, 1);
-  // Prefer table geometry for overall difficulty / labels when Lock Aim scored the shot.
+  // Geometry still leads, but power/spin must move the label (was 82/18 — spin barely showed).
   const difficulty = geo == null
     ? controlDemand
-    : clamp(geo * 0.82 + controlDemand * 0.18, 0, 1);
+    : clamp(geo * 0.58 + controlDemand * 0.42, 0, 1);
 
-  // Speed: locked geometry first; power + rails nudge a little.
-  // Easy ~0.14 Hz; hard ~0.40 Hz.
+  // Speed: locked geometry first; power + spin + rails nudge.
+  // Easy ~0.14 Hz; hard ~0.42 Hz.
   const hz = geo == null
-    ? 0.14 + p * 0.24 + rails * 0.022
-    : 0.14 + geo * 0.24 + p * 0.05 + rails * 0.015;
+    ? 0.14 + p * 0.22 + spin * 0.1 + rails * 0.022
+    : 0.14 + geo * 0.2 + spin * 0.1 + p * 0.05 + rails * 0.015;
   const sweetHalf = 0.3 - difficulty * 0.22;
 
   return {

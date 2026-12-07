@@ -53,7 +53,11 @@ const TipManager = forwardRef(({ onTipShown, gameType, audienceSeat = null }, re
     if (!tip.repeat && seen.current.has(tip.key)) return;
     if (!tip.repeat) seen.current.add(tip.key);
     window.dispatchEvent(new CustomEvent('tableTipVisibility', { detail: { open: true } }));
-    setQueue((pending) => [...pending, tip]);
+    setQueue((pending) => [...pending, {
+      ...tip,
+      // Coach tips (and explicit sticky) require OK — no auto-dismiss.
+      sticky: Boolean(tip.sticky) || String(tip.key).startsWith('coach-')
+    }]);
     onTipShown?.(tip.key);
   };
 
@@ -98,8 +102,8 @@ const TipManager = forwardRef(({ onTipShown, gameType, audienceSeat = null }, re
 
   useEffect(() => {
     const onTableTip = (event) => {
-      const { key, text, repeat } = event.detail || {};
-      enqueue({ key, text, repeat: Boolean(repeat) });
+      const { key, text, repeat, sticky } = event.detail || {};
+      enqueue({ key, text, repeat: Boolean(repeat), sticky: Boolean(sticky) });
     };
     window.addEventListener('tableTip', onTableTip);
     return () => window.removeEventListener('tableTip', onTableTip);
@@ -127,6 +131,7 @@ const TipManager = forwardRef(({ onTipShown, gameType, audienceSeat = null }, re
     <ContextualTip
       tip={currentTip?.text}
       isVisible={isTipVisible}
+      sticky={Boolean(currentTip?.sticky)}
       onClose={() => {
         setIsTipVisible(false);
         setCurrentTip(null);

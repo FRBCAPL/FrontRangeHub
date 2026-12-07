@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import styles from './ContextualTip.module.css';
 
-const ContextualTip = ({ tip, isVisible, onClose, onStopTips }) => {
+const ContextualTip = ({ tip, isVisible, onClose, onStopTips, sticky = false }) => {
   const [isAnimating, setIsAnimating] = useState(false);
   const [position, setPosition] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -31,15 +31,15 @@ const ContextualTip = ({ tip, isVisible, onClose, onStopTips }) => {
   }, [isVisible, tip]);
 
   useEffect(() => {
-    if (isVisible) {
-      setIsAnimating(true);
-      // Auto-hide after 8 seconds
-      const timer = setTimeout(() => {
-        onClose();
-      }, 8000);
-      return () => clearTimeout(timer);
-    }
-  }, [isVisible, onClose]);
+    if (!isVisible) return undefined;
+    setIsAnimating(true);
+    // Coach / sticky tips stay until OK — everything else auto-hides.
+    if (sticky) return undefined;
+    const timer = setTimeout(() => {
+      onClose();
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [isVisible, onClose, sticky]);
 
   const handleMouseDown = (e) => {
     if (e.target.closest('button')) return; // Don't drag if clicking close button

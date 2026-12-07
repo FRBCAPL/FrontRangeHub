@@ -77,6 +77,34 @@ describe('shot geometry difficulty', () => {
     assert.equal(shotDifficultyLabel(0.9), 'Hard shot');
   });
 
+  it('max tip english raises an easy line out of Easy', () => {
+    const cue = { x: 100, y: 150 };
+    const ball = { id: 1, x: 280, y: 150, visible: true, pocketed: false };
+    const pocket = { id: 'bottom-right', x: 570, y: 150 };
+    const plain = estimateShotDifficulty({
+      cueBall: cue,
+      balls: [ball],
+      ballId: 1,
+      pocketId: 'bottom-right',
+      pockets: [pocket],
+      english: 0
+    });
+    const draw = estimateShotDifficulty({
+      cueBall: cue,
+      balls: [ball],
+      ballId: 1,
+      pocketId: 'bottom-right',
+      pockets: [pocket],
+      english: 1
+    });
+    assert.ok(draw > plain + 0.25);
+    assert.equal(shotDifficultyLabel(plain), 'Easy shot');
+    assert.notEqual(shotDifficultyLabel(draw), 'Easy shot');
+
+    const meter = timingMeterParams({ power: 0.4, english: 1, shotDifficulty: draw });
+    assert.notEqual(shotDifficultyLabel(meter.difficulty), 'Easy shot');
+  });
+
   it('both meters speed up with higher shotDifficulty', () => {
     const softPower = powerMeterParams({ power: 0.5, shotDifficulty: 0.2 });
     const hardPower = powerMeterParams({ power: 0.5, shotDifficulty: 0.9 });
