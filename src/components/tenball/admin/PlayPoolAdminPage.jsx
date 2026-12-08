@@ -7,6 +7,7 @@ import PlayPoolAdminOverview from './PlayPoolAdminOverview';
 import PlayPoolAdminSettings from './PlayPoolAdminSettings';
 import PlayPoolAdminTips from './PlayPoolAdminTips';
 import PlayPoolAdminVisitors from './PlayPoolAdminVisitors';
+import PlayPoolAdminGameplay from './PlayPoolAdminGameplay';
 import usePlayPoolAdminSettings from './usePlayPoolAdminSettings';
 import styles from './PlayPoolAdmin.module.css';
 
@@ -14,6 +15,7 @@ const TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'messages', label: 'Messages' },
   { id: 'visitors', label: 'Visitors' },
+  { id: 'gameplay', label: 'Gameplay' },
   { id: 'modes', label: 'Modes' },
   { id: 'difficulty', label: 'Difficulty / XP' },
   { id: 'tips', label: 'Tips & tutorials' },
@@ -59,6 +61,7 @@ export default function PlayPoolAdminPage() {
       {tab === 'overview' ? <PlayPoolAdminOverview settings={settings} /> : null}
       {tab === 'messages' ? <PlayPoolAdminMessages /> : null}
       {tab === 'visitors' ? <PlayPoolAdminVisitors /> : null}
+      {tab === 'gameplay' ? <PlayPoolAdminGameplay /> : null}
       {tab === 'modes' ? <PlayPoolAdminModes settings={settings} /> : null}
       {tab === 'difficulty' ? <PlayPoolAdminDifficulty settings={settings} /> : null}
       {tab === 'tips' ? <PlayPoolAdminTips settings={settings} /> : null}

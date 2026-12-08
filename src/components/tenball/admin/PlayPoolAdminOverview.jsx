@@ -62,6 +62,7 @@ export default function PlayPoolAdminOverview({ settings }) {
         <Link to="/play-pool">Open Play Pool</Link>
         <Link to="/play-pool/admin?tab=messages">Player messages</Link>
         <Link to="/play-pool/admin?tab=visitors">Visitors</Link>
+        <Link to="/play-pool/admin?tab=gameplay">Gameplay monitor</Link>
         <Link to="/admin/inbox">Admin Home</Link>
       </div>
     </div>

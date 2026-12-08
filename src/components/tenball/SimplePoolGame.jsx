@@ -69,6 +69,7 @@ import {
   subscribePlayPoolAdminSettings
 } from './admin/playPoolAdminStore';
 import usePlayPoolPageVisitTracker from './visits/usePlayPoolPageVisitTracker';
+import usePlayPoolPlayMonitor from './visits/usePlayPoolPlayMonitor.js';
 import { recordFinishedPlayPoolMatch } from './stats/recordFinishedMatch.js';
 import { HOST_DECISION_ACTION_OPTIONS } from './session/host/decisionOptionCatalog.js';
 import {
@@ -706,6 +707,18 @@ const SimplePoolGame = ({
   const vsComputer = onlineRemoteActive
     ? false
     : (vsComputerProp !== undefined ? vsComputerProp : localVsComputer);
+  const playMonitor = usePlayPoolPlayMonitor({
+    enabled: true,
+    replayMode,
+    gameType: rulesDisciplineId || gameType,
+    vsComputer,
+    online: onlineRemoteActive,
+    lessonOn,
+    getMatch: () => matchRef.current,
+    statsAccount
+  });
+  const playMonitorRef = useRef(playMonitor);
+  playMonitorRef.current = playMonitor;
   const humanControlsBlocked = (vsComputer && Number(gameState.currentPlayer) === 2)
     || (onlineRemoteActive
       && myOnlineSeat != null
@@ -1414,6 +1427,14 @@ const SimplePoolGame = ({
         offerTableTip('game-won', winTip);
         // Ensure the win splash lands even if a later projection flush races.
         showSplash(winTip, 'win');
+        try {
+          playMonitorRef.current?.noteRack?.();
+          if (clinched || (format.type || 'single') === 'single') {
+            playMonitorRef.current?.noteMatchClinched?.();
+          }
+        } catch {
+          /* isolate monitor */
+        }
         if (clinched || (format.type || 'single') === 'single') {
           // Optional signed-in stats only — never blocks play-again / rematch.
           try {
@@ -2858,6 +2879,11 @@ const SimplePoolGame = ({
           setStrokeHint(rejectMsg);
           offerTableTip('shot-rejected', rejectMsg, { repeat: true });
           return;
+        }
+        try {
+          playMonitorRef.current?.noteShot?.();
+        } catch {
+          /* isolate monitor */
         }
       } catch (err) {
         // Never let a disposed bridge / adapter throw blank the whole hub.
@@ -4737,6 +4763,12 @@ const SimplePoolGame = ({
       try {
         clearActiveMatchSaveForSession(sessionRuntimeRef.current?.getSnapshot?.());
       } catch { /* isolate */ }
+      try {
+        const formatType = (matchRef.current?.type || match?.type || 'single');
+        playMonitorRef.current?.endSession?.(
+          formatType === 'single' ? 'completed' : 'decline'
+        );
+      } catch { /* isolate monitor */ }
       clearFoulNotice();
       gameOverRef.current = true;
       rackWinRecordedRef.current = true;
