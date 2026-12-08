@@ -23,7 +23,6 @@ const RANGES = [
 ];
 
 const LIVE_MS = 90_000;
-const REFRESH_MS = 20_000;
 
 function Stat({ label, value, note }) {
   return (
@@ -44,17 +43,12 @@ export default function PlayPoolAdminGameplay() {
   const [error, setError] = useState('');
   const [includeMine, setIncludeMine] = useState(false);
   const [selectedPerson, setSelectedPerson] = useState(null);
-  const [tick, setTick] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     supabase.auth.getSession()
       .then(({ data }) => setMineEmail(String(data?.session?.user?.email || '')))
       .catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    const id = window.setInterval(() => setTick((n) => n + 1), REFRESH_MS);
-    return () => window.clearInterval(id);
   }, []);
 
   useEffect(() => {
@@ -81,7 +75,7 @@ export default function PlayPoolAdminGameplay() {
         if (alive) setLoading(false);
       });
     return () => { alive = false; };
-  }, [range, tick]);
+  }, [range, reloadKey]);
 
   const mineId = getPlayPoolVisitorId();
   const funnel = useMemo(
@@ -93,7 +87,7 @@ export default function PlayPoolAdminGameplay() {
       includeMine ? sessions : sessions.filter((row) => !sessionIsMine(row, mineId, mineEmail)),
       LIVE_MS
     ),
-    [sessions, includeMine, mineId, mineEmail, tick]
+    [sessions, includeMine, mineId, mineEmail]
   );
   const people = useMemo(() => {
     const list = playSessionHistory(sessions, mineId, mineEmail);
@@ -107,7 +101,7 @@ export default function PlayPoolAdminGameplay() {
       <h2>Gameplay</h2>
       <p className={styles.hint}>
         Live table presence, today&apos;s play funnel, and per-player session history.
-        Guests stay anonymous; signed-in players show email from auth. Auto-refreshes every 20s.
+        Guests stay anonymous; signed-in players show email from auth.
         Run <code>play-pool-play-sessions-2026-05.sql</code> in Supabase if this is empty.
       </p>
 
@@ -122,6 +116,14 @@ export default function PlayPoolAdminGameplay() {
             {r.label}
           </button>
         ))}
+        <button
+          type="button"
+          className={styles.btnGhost}
+          disabled={loading}
+          onClick={() => setReloadKey((n) => n + 1)}
+        >
+          {loading ? 'Refreshing…' : 'Refresh'}
+        </button>
       </div>
 
       <label className={styles.visitMine}>
