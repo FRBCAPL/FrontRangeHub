@@ -1,13 +1,19 @@
 import React from 'react';
+import vegasCupTrophy from '@frontend/assets/usapl_vegas_cup_trophy.jpg';
 import { USAPL_VEGAS_FORMAT, USAPL_VEGAS_FORMAT_FINALE } from '../../data/usaplVegasFormat.js';
 import UsaplVegasCupCard from './UsaplVegasCupCard.jsx';
 
 function FormatFinale({ finale }) {
   return (
     <div className="usapl-vegas-finale">
-      <p className="usapl-vegas-finale-kicker">{finale.kicker}</p>
-      <p className="usapl-vegas-finale-headline">{finale.headline}</p>
-      {finale.points.map((point) => <p key={point}>{point}</p>)}
+      <img className="usapl-vegas-finale-trophy" src={vegasCupTrophy} alt="Vegas Cup trophy" />
+      <div className="usapl-vegas-finale-text">
+        <p className="usapl-vegas-finale-kicker">{finale.kicker}</p>
+        <p className="usapl-vegas-finale-headline">{finale.headline}</p>
+        {finale.points.map((point) => <p key={point}>{point}</p>)}
+        <p className="usapl-vegas-finale-trophy-note">{finale.trophy}</p>
+      </div>
+      <img className="usapl-vegas-finale-trophy" src={vegasCupTrophy} alt="" aria-hidden="true" />
     </div>
   );
 }

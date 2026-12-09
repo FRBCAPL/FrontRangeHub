@@ -36,4 +36,5 @@ export const USAPL_VEGAS_FORMAT_FINALE = {
     'The upper bracket winner and the lower bracket winner both qualify for the USAPL National Championships in Las Vegas.',
     'No final between them and no reset. Win your side of the bracket and you are going to Vegas.',
   ],
+  trophy: 'The Vegas Cup is a traveling trophy: the upper bracket winner’s host bar keeps it for a year.',
 };
