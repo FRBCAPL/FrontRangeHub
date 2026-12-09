@@ -74,10 +74,10 @@
 /* ---- PDF download / print ---- */
 .usapl-seed-pdf {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
+  justify-content: center;
+  gap: 10px;
   padding: 12px 14px;
   border-radius: 14px;
   border: 1px solid rgba(178, 34, 52, 0.45);
@@ -87,7 +87,7 @@
 .usapl-seed-pdf-copy {
   display: grid;
   gap: 2px;
-  text-align: left;
+  text-align: center;
 }
 
 .usapl-seed-pdf-copy strong {
@@ -103,6 +103,7 @@
 .usapl-seed-pdf-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
 }
 
@@ -113,8 +114,8 @@
 }
 
 .usapl-vegas-card .usapl-seed-pdf-error {
-  flex-basis: 100%;
   margin: 0;
+  text-align: center;
   color: #ff8a8a;
   font-size: 0.86rem;
 }

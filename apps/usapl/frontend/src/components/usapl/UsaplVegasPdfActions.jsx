@@ -25,8 +25,8 @@ export default function UsaplVegasPdfActions({ getData, disabled = false }) {
   return (
     <div className="usapl-seed-pdf">
       <div className="usapl-seed-pdf-copy">
-        <strong>Captains &amp; players</strong>
-        <span>Preview, save, or print the seeding and every posted roster.</span>
+        <center><strong>Captains:</strong></center>
+        <center><span>Preview, save, or print the tournament rosters.</span></center>
       </div>
       <div className="usapl-seed-pdf-actions">
         <button
