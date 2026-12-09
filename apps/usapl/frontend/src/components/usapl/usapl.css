@@ -599,10 +599,13 @@ nav.usapl-nav .usapl-nav-link.active {
 }
 
 .usapl-facts-modal {
+  display: flex;
+  flex-direction: column;
   width: min(560px, 100%);
   height: auto;
   max-height: min(88vh, 100%);
-  flex: 0 0 auto;
+  min-height: 0;
+  flex: 0 1 auto;
   margin: auto;
   padding: 0;
   overflow: hidden;
@@ -675,11 +678,13 @@ nav.usapl-nav .usapl-nav-link.active {
 }
 
 .usapl-facts-modal .usapl-info-dialog-body {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   overflow-x: hidden;
   overflow-y: auto;
   min-height: 0;
   padding: 16px 20px 8px;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 .usapl-facts-modal-foot {
@@ -2419,10 +2424,24 @@ button.usapl-vegas-fold-action {
   display: flex;
   gap: 8px;
   align-items: center;
-  margin: 8px 0 0;
+  margin: 0;
   color: var(--usapl-muted);
   font-size: 0.9rem;
   font-weight: 600;
+}
+
+.usapl-seed-admin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  margin: 8px 0 0;
+}
+
+.usapl-seed-roster-btn {
+  min-height: 34px;
+  padding: 4px 12px;
+  font-size: 0.86rem;
 }
 
 .usapl-seed-copy {
@@ -2431,6 +2450,37 @@ button.usapl-vegas-fold-action {
 
 .usapl-seed-name {
   font-weight: 700;
+}
+
+button.usapl-seed-name {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--usapl-ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.usapl-seed-name.is-link {
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: rgba(224, 179, 77, 0.55);
+  text-underline-offset: 3px;
+}
+
+button.usapl-seed-name.is-link:hover,
+button.usapl-seed-name.is-link:focus-visible {
+  color: var(--usapl-gold);
+  text-decoration-color: var(--usapl-gold);
+  outline: none;
+}
+
+button.usapl-seed-name.has-roster {
+  text-decoration-color: var(--usapl-gold);
 }
 
 .usapl-seed-titles,
@@ -3047,4 +3097,247 @@ button.usapl-vegas-fold-action {
   .usapl-visit-summary {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+.usapl-vegas-roster-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.usapl-vegas-roster-list li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(224, 179, 77, 0.16);
+  background: rgba(0, 0, 0, 0.28);
+  text-align: left;
+}
+
+.usapl-vegas-roster-num {
+  color: #e0b34d;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.usapl-vegas-roster-player-wrap {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.usapl-vegas-roster-player {
+  color: #fff;
+  font-weight: 650;
+}
+
+.usapl-vegas-roster-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.usapl-vegas-roster-core-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 239, 230, 0.22);
+  background: rgba(0, 0, 0, 0.28);
+  color: rgba(244, 239, 230, 0.82);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.usapl-vegas-roster-core-tag.is-core {
+  border-color: rgba(224, 179, 77, 0.45);
+  background: rgba(224, 179, 77, 0.16);
+  color: #e0b34d;
+}
+
+.usapl-vegas-roster-disciplines {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.usapl-vegas-roster-discipline {
+  display: grid;
+  gap: 6px;
+}
+
+.usapl-vegas-roster-core {
+  display: inline-flex;
+  flex-direction: row;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(224, 179, 77, 0.22);
+  background: rgba(0, 0, 0, 0.22);
+  color: #f4efe6;
+  font-size: 0.86rem;
+  font-weight: 650;
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.usapl-vegas-roster-core.is-core {
+  border-color: rgba(224, 179, 77, 0.4);
+  background: rgba(224, 179, 77, 0.1);
+}
+
+.usapl-vegas-roster-core.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.usapl-vegas-roster-core input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: #e0b34d;
+  cursor: pointer;
+}
+
+.usapl-vegas-roster-core span {
+  line-height: 1.2;
+}
+
+.usapl-vegas-roster-notes,
+.usapl-vegas-roster-notes-label {
+  display: block;
+  margin: 14px 0 8px;
+  color: var(--usapl-muted);
+  line-height: 1.45;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.usapl-vegas-roster-edit textarea,
+.usapl-vegas-roster-field input[type="text"] {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(224, 179, 77, 0.28);
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font: inherit;
+}
+
+.usapl-vegas-roster-fields {
+  display: grid;
+  gap: 14px;
+  margin: 12px 0;
+}
+
+.usapl-vegas-roster-field {
+  text-align: left;
+}
+
+.usapl-vegas-roster-field-title {
+  display: block;
+  margin: 0 0 6px;
+  color: #e0b34d;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+}
+
+.usapl-vegas-roster-field-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.usapl-vegas-roster-admin {
+  margin-top: 16px;
+  justify-content: center;
+}
+
+.usapl-vegas-roster-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.usapl-facts-modal.usapl-vegas-roster-modal {
+  width: min(560px, 100%);
+  height: min(86vh, 100%);
+  max-height: min(86vh, 100%);
+}
+
+.usapl-facts-modal.usapl-vegas-roster-modal .usapl-info-dialog-body {
+  text-align: left;
+}
+
+.usapl-facts-modal.usapl-vegas-roster-modal .usapl-facts-modal-foot {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .usapl-vegas-roster-disciplines {
+    grid-template-columns: 1fr;
+  }
+}
+
+.usapl-vegas-eligible-section {
+  margin-top: 8px;
+}
+
+.usapl-vegas-eligible-add {
+  margin: 12px 0 4px;
+  text-align: left;
+}
+
+.usapl-vegas-eligible-add .usapl-vegas-roster-field-row {
+  margin-top: 6px;
+}
+
+.usapl-vegas-eligible-add input[type="text"] {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(224, 179, 77, 0.28);
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font: inherit;
 }

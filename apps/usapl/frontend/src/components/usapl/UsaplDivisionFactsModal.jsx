@@ -6,6 +6,7 @@ export default function UsaplDivisionFactsModal({
   kicker = 'Details',
   onClose,
   children,
+  footer = null,
   className = '',
 }) {
   useEffect(() => {
@@ -46,7 +47,9 @@ export default function UsaplDivisionFactsModal({
         </header>
         <div className="usapl-info-dialog-body">{children}</div>
         <div className="usapl-actions usapl-facts-modal-foot">
-          <button className="usapl-btn" type="button" onClick={onClose}>Close</button>
+          {footer || (
+            <button className="usapl-btn" type="button" onClick={onClose}>Close</button>
+          )}
         </div>
       </div>
     </div>,

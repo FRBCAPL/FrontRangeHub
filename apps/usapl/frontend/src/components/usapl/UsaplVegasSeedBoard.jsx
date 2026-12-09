@@ -1,7 +1,11 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { USAPL_VEGAS_CUP } from '../../data/usaplVegasCup.js';
+import { useUsaplVegasEligibleTeams } from '../../hooks/useUsaplVegasEligibleTeams.js';
+import { useUsaplVegasRosters } from '../../hooks/useUsaplVegasRosters.js';
 import { useUsaplVegasSeedStats } from '../../hooks/useUsaplVegasSeedStats.js';
 import UsaplVegasCupCard from './UsaplVegasCupCard.jsx';
+import UsaplVegasEligibleSection from './UsaplVegasEligibleSection.jsx';
+import UsaplVegasRosterModal from './UsaplVegasRosterModal.jsx';
 import UsaplVegasSeedRow from './UsaplVegasSeedRow.jsx';
 
 export default function UsaplVegasSeedBoard({ canAdmin = false }) {
@@ -14,6 +18,21 @@ export default function UsaplVegasSeedBoard({ canAdmin = false }) {
     tableMissing,
     error,
   } = useUsaplVegasSeedStats();
+  const rosters = useUsaplVegasRosters();
+  const eligible = useUsaplVegasEligibleTeams();
+  const [openTeam, setOpenTeam] = useState(null);
+
+  const winnerKeys = useMemo(() => {
+    const keys = new Set();
+    [...board, ...ineligible].forEach((row) => {
+      if (row?.key) keys.add(row.key);
+    });
+    return keys;
+  }, [board, ineligible]);
+
+  const openRoster = openTeam
+    ? rosters.byKey.get(openTeam.key) || null
+    : null;
 
   return (
     <UsaplVegasCupCard id="vegas-seeds" wide>
@@ -36,9 +55,12 @@ export default function UsaplVegasSeedBoard({ canAdmin = false }) {
         <li>Double Play: 8-ball 1st and 10-ball 1st are two separate wins.</li>
         <li>Most wins = seed #1. Same win count shares a seed (T-2).</li>
         <li>Inactive or DQ’d teams keep their division titles, but are not eligible for Vegas Cup.</li>
+        <li>Click a team name to view its eligible tournament roster.</li>
       </ol>
       {canAdmin && tableMissing ? <p className="usapl-note">{error}</p> : null}
       {canAdmin && error && !tableMissing ? <p className="usapl-note">{error}</p> : null}
+      {canAdmin && rosters.tableMissing ? <p className="usapl-note">{rosters.error}</p> : null}
+      {canAdmin && rosters.error && !rosters.tableMissing ? <p className="usapl-note">{rosters.error}</p> : null}
       {board.length ? (
         <ol className="usapl-seed-list">
           {board.map((row) => (
@@ -46,8 +68,10 @@ export default function UsaplVegasSeedBoard({ canAdmin = false }) {
               key={row.key}
               row={row}
               canAdmin={canAdmin}
-              busy={busyKey === row.key}
+              busy={busyKey === row.key || rosters.busyKey === row.key}
+              hasRoster={rosters.byKey.has(row.key)}
               onEligibleChange={setEligible}
+              onOpenRoster={setOpenTeam}
             />
           ))}
         </ol>
@@ -57,6 +81,13 @@ export default function UsaplVegasSeedBoard({ canAdmin = false }) {
           the rule the bracket will use.
         </p>
       )}
+      <UsaplVegasEligibleSection
+        canAdmin={canAdmin}
+        winnerKeys={winnerKeys}
+        eligible={eligible}
+        rosters={rosters}
+        onOpenRoster={setOpenTeam}
+      />
       {ineligible.length ? (
         <>
           <h3 className="usapl-seed-pending-title"><center>Not eligible for Vegas Cup</center></h3>
@@ -67,8 +98,10 @@ export default function UsaplVegasSeedBoard({ canAdmin = false }) {
                 key={row.key}
                 row={row}
                 canAdmin={canAdmin}
-                busy={busyKey === row.key}
+                busy={busyKey === row.key || rosters.busyKey === row.key}
+                hasRoster={rosters.byKey.has(row.key)}
                 onEligibleChange={setEligible}
+                onOpenRoster={setOpenTeam}
               />
             ))}
           </ol>
@@ -90,6 +123,17 @@ export default function UsaplVegasSeedBoard({ canAdmin = false }) {
       </p>
         </div>
       </details>
+      {openTeam ? (
+        <UsaplVegasRosterModal
+          teamName={openTeam.name}
+          roster={openRoster}
+          canAdmin={canAdmin}
+          busy={rosters.busyKey === openTeam.key}
+          onSave={rosters.saveRoster}
+          onClear={rosters.clearRoster}
+          onClose={() => setOpenTeam(null)}
+        />
+      ) : null}
     </UsaplVegasCupCard>
   );
 }
