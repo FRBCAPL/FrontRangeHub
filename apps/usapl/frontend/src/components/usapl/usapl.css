@@ -2463,6 +2463,28 @@ button.usapl-vegas-fold-action {
   letter-spacing: 0.03em;
 }
 
+.usapl-vegas-times {
+  margin: -4px 0 12px;
+  text-align: center;
+}
+
+.usapl-vegas-times p {
+  margin: 2px 0;
+}
+
+.usapl-vegas-times strong {
+  color: var(--usapl-gold);
+}
+
+.usapl-vegas-hero-when {
+  margin: 6px 0 2px;
+}
+
+.usapl-vegas-hero-times {
+  margin: 0 0 10px;
+  font-weight: 700;
+}
+
 .usapl-vegas-win {
   margin: 8px 0 0;
   font-family: "Paytone One", "Trebuchet MS", sans-serif;

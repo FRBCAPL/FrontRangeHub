@@ -4,6 +4,8 @@ import frontRangeLogo from '@frontend/assets/logo.png';
 import { USAPL_VEGAS_BANNER } from '../../data/usaplConstants.js';
 import UsaplRotateBanner from './UsaplRotateBanner.jsx';
 import UsaplVegasWinnerTicker from './UsaplVegasWinnerTicker.jsx';
+import UsaplVegasCupTimes from './UsaplVegasCupTimes.jsx';
+import { USAPL_VEGAS_CUP } from '../../data/usaplVegasCup.js';
 
 export default function UsaplVegasCupWelcome() {
   return (
@@ -20,6 +22,8 @@ export default function UsaplVegasCupWelcome() {
         />
         <div className="usapl-vegas-welcome-mid">
           <h1 className="usapl-hero-title">Vegas Cup Division Winners</h1>
+          <p className="usapl-vegas-when usapl-vegas-hero-when">{USAPL_VEGAS_CUP.vegasWhen}</p>
+          <UsaplVegasCupTimes className="usapl-vegas-hero-times" />
           <UsaplVegasWinnerTicker />
         </div>
         <img

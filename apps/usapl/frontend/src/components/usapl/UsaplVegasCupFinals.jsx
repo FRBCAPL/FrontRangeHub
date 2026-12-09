@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { USAPL_VEGAS_CUP } from '../../data/usaplVegasCup.js';
 import UsaplVegasCupCard from './UsaplVegasCupCard.jsx';
+import UsaplVegasCupTimes from './UsaplVegasCupTimes.jsx';
 
 export default function UsaplVegasCupFinals() {
   return (
@@ -10,6 +11,7 @@ export default function UsaplVegasCupFinals() {
         title="Vegas Cup Tournament"
         when={USAPL_VEGAS_CUP.vegasWhen}
       >
+        <UsaplVegasCupTimes />
         <p><center>Division winners and Redemption winners play for the trip.</center></p>
         <ul>
           <li>Modified double elimination.<br /> 

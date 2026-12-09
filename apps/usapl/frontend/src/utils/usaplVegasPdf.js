@@ -5,7 +5,6 @@
 
 import { USAPL_VEGAS_CUP } from '../data/usaplVegasCup.js';
 import {
-  USAPL_VEGAS_REDEMPTION_NOTE,
   USAPL_VEGAS_ROSTER_KEY,
   USAPL_VEGAS_SEED_RULES,
 } from '../data/usaplVegasSeedRules.js';
@@ -111,7 +110,10 @@ async function buildVegasPdf(data) {
   doc.setTextColor(...muted);
   const when = [
     USAPL_VEGAS_CUP.vegasWhen ? `Vegas Cup: ${USAPL_VEGAS_CUP.vegasWhen}` : '',
-    USAPL_VEGAS_CUP.redemptionWhen ? `Redemption: ${USAPL_VEGAS_CUP.redemptionWhen}` : '',
+    [
+      USAPL_VEGAS_CUP.vegasStartTime ? `Play starts ${USAPL_VEGAS_CUP.vegasStartTime}` : '',
+      USAPL_VEGAS_CUP.vegasDivisionWinnersArrive ? `Division winners be there by ${USAPL_VEGAS_CUP.vegasDivisionWinnersArrive}` : '',
+    ].filter(Boolean).join(' · '),
   ].filter(Boolean);
   doc.text(pdfText('Front Range USA Pool League'), M, M + 24);
   when.forEach((line, i) => doc.text(pdfText(line), M, M + 37 + i * 12.5));
@@ -120,7 +122,7 @@ async function buildVegasPdf(data) {
   // How seeding works
   let y = sectionTitle('How seeding works', M + 37 + when.length * 12.5 + 12);
   y = paragraph(
-    [...USAPL_VEGAS_SEED_RULES.map((rule) => `- ${rule.title}: ${rule.copy}`), `- ${USAPL_VEGAS_REDEMPTION_NOTE}`],
+    USAPL_VEGAS_SEED_RULES.map((rule) => `- ${rule.title}: ${rule.copy}`),
     y + 6
   );
   y += 10;
