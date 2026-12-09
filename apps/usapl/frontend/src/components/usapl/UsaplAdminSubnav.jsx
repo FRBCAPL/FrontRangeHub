@@ -25,6 +25,9 @@ export default function UsaplAdminSubnav() {
       <NavLink to="/usapl/admin/bylaws" className={({ isActive }) => `usapl-choice ${isActive ? 'selected' : ''}`}>
         By-laws
       </NavLink>
+      <NavLink to="/usapl/admin/vegas-cup" className={({ isActive }) => `usapl-choice ${isActive ? 'selected' : ''}`}>
+        Vegas Cup
+      </NavLink>
     </div>
   );
 }

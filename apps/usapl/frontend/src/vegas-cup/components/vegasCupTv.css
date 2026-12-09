@@ -1,0 +1,96 @@
+/* Public TV board: full screen, sized from the viewport so it reads across a room. */
+body.vct-open { overflow: hidden; }
+
+.vct {
+  position: fixed;
+  inset: 0;
+  max-width: none;
+  margin: 0;
+  z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2vh;
+  padding: 1.6vh 1.4vw;
+  background: radial-gradient(ellipse at top, #241820 0%, #0d0a0e 70%);
+  color: var(--vc-ink);
+  /* Whichever is tighter, width or height, so wide-but-short screens still fit. */
+  font-size: clamp(12px, min(1.25vw, 2.4vh), 36px);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.vct-header { display: flex; align-items: center; justify-content: space-between; gap: 1vw; flex: none; }
+.vct-title { display: flex; align-items: center; gap: 1vw; min-width: 0; }
+.vct-name { font-family: 'Paytone One', 'Baloo 2', system-ui, sans-serif; font-size: 2em; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vct-phase { font-weight: 800; font-size: 0.8em; padding: 0.2em 0.8em; border-radius: 999px; background: var(--vc-surface-2); border: 1px solid var(--vc-border); }
+.vct-phase--complete { color: var(--vc-green); border-color: var(--vc-green); }
+.vct-phase--main, .vct-phase--prelims { color: var(--vc-amber); border-color: var(--vc-amber); }
+.vct-header-right { display: flex; align-items: center; gap: 1.2vw; flex: none; }
+.vct-conn { font-size: 0.75em; font-weight: 700; color: var(--vc-green); }
+.vct-conn--down { color: var(--vc-amber); }
+.vct-clock { font-size: 1.4em; font-weight: 800; font-variant-numeric: tabular-nums; }
+.vct-full { font-size: 0.65em; background: transparent; color: var(--vc-muted); border: 1px solid var(--vc-border); border-radius: 6px; padding: 0.3em 0.8em; cursor: pointer; }
+
+.vct-banner {
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6em 2.5vw;
+  padding: 0.6em 1em; border-radius: 12px;
+  background: linear-gradient(90deg, rgba(255, 192, 77, 0.18), rgba(95, 224, 138, 0.18));
+  border: 2px solid var(--vc-amber);
+}
+.vct-banner-label { font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--vc-amber); }
+.vct-banner-team { font-size: 1.6em; font-weight: 800; display: inline-flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.vct-banner-team small { font-size: 0.45em; font-weight: 600; color: var(--vc-muted); }
+
+.vct-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 31vw, 680px); gap: 1.4vw; }
+.vct-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.vct-aside { min-height: 0; overflow: hidden; }
+
+.vct-fit { flex: 1; min-height: 0; position: relative; overflow: hidden; display: flex; justify-content: center; }
+.vct-fit-inner { transform-origin: top center; width: max-content; height: max-content; }
+.vct .vcd-scroll { overflow: visible; }
+.vct .vcd > p.vc-muted { display: none; }
+.vct .vcd h2 { margin: 4px 0 6px; font-size: 18px; color: var(--vc-ink); }
+
+/* Right column: Now playing takes what it needs; Up next and Latest results share the rest,
+   and results always keep at least a third. Overflow fades out instead of cutting mid-line. */
+.vct-side { display: flex; flex-direction: column; gap: 1vh; height: 100%; min-height: 0; }
+.vct-block { flex: none; background: rgba(23, 19, 26, 0.85); border: 1px solid var(--vc-border); border-radius: 12px; padding: 0.5em 0.75em; }
+.vct-block--next { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+.vct-block--results { flex: 1 1 auto; min-height: 30%; overflow: hidden; }
+.vct-block--next, .vct-block--results { -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent); }
+.vct-h { margin: 0 0 0.3em; font-size: 0.75em; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--vc-muted); }
+.vct-h--live { color: var(--vc-amber); }
+
+.vct-row { display: grid; grid-template-columns: 3em minmax(0, 1fr); column-gap: 0.5em; align-items: center; padding: 0.3em 0; border-top: 1px solid var(--vc-border); }
+.vct-h + .vct-row { border-top: 0; }
+.vct-row-id { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.15em 0; border-radius: 6px; background: var(--vc-surface-2); border: 1px solid var(--vc-border); font-weight: 800; font-size: 0.85em; line-height: 1.1; }
+.vct-row-id small { font-size: 0.62em; font-weight: 600; color: var(--vc-muted); }
+.vct-row-teams { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.4em; font-size: 1em; font-weight: 800; line-height: 1.2; }
+.vct-vs { font-size: 0.65em; font-weight: 700; color: var(--vc-muted); }
+.vct-row-note { flex-basis: 100%; font-size: 0.62em; font-weight: 600; color: var(--vc-muted); }
+.vct-row--live .vct-row-teams { color: var(--vc-amber); }
+.vct-row--live .vct-row-id { border-color: var(--vc-amber); color: var(--vc-amber); }
+
+.vct-result {
+  display: grid; grid-template-columns: 3em minmax(0, 1fr) auto; column-gap: 0.5em;
+  align-items: center; padding: 0.3em 0; border-top: 1px solid var(--vc-border);
+}
+.vct-h + .vct-result { border-top: 0; }
+.vct-result-id { grid-row: span 2; text-align: center; font-size: 0.85em; font-weight: 800; color: var(--vc-muted); }
+.vct-result-winner { font-size: 1em; font-weight: 800; color: var(--vc-green); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+.vct-result-score { font-size: 1em; font-weight: 800; font-variant-numeric: tabular-nums; }
+.vct-result-detail { grid-column: 2 / 4; font-size: 0.72em; color: var(--vc-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+.vct-empty { margin: 0; color: var(--vc-muted); font-size: 0.8em; }
+
+.vct-prelims { overflow: hidden; }
+.vct-table { width: 100%; border-collapse: collapse; font-size: 1.1em; }
+.vct-table th { text-align: left; font-size: 0.65em; text-transform: uppercase; letter-spacing: 0.06em; color: var(--vc-muted); padding: 0.3em 0.5em; border-bottom: 2px solid var(--vc-border); }
+.vct-table td { padding: 0.35em 0.5em; border-bottom: 1px solid var(--vc-border); font-weight: 700; }
+.vct-table td:nth-child(n+3) { font-variant-numeric: tabular-nums; }
+.vct-table--compact { font-size: 0.85em; }
+.vct-table--compact td { padding: 0.25em 0.4em; }
+.vct-row-q td { color: var(--vc-amber); }
+.vct-note { color: var(--vc-muted); font-size: 0.8em; }
+
+.vct-message { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 1.4em; color: var(--vc-muted); }
+.vct-teams { font-size: 0.8em; color: var(--vc-ink); max-width: 80vw; }
