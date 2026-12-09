@@ -10,10 +10,11 @@ export default function UsaplVegasSeedRow({
 }) {
   const eligible = row.eligible !== false;
   const canOpen = hasRoster || canAdmin;
+  const isTop = eligible && row.seed === 1;
 
   return (
-    <li className={eligible ? undefined : 'is-ineligible'}>
-      <span className={`usapl-seed-place${eligible ? '' : ' is-dq'}`}>{row.seedLabel}</span>
+    <li className={`usapl-seed-row${eligible ? '' : ' is-ineligible'}${isTop ? ' is-top' : ''}`}>
+      <span className={`usapl-seed-badge${eligible ? '' : ' is-dq'}`}>{row.seedLabel}</span>
       <div className="usapl-seed-copy">
         {canOpen ? (
           <button
@@ -27,11 +28,13 @@ export default function UsaplVegasSeedRow({
           <span className="usapl-seed-name">{row.displayName}</span>
         )}
         {row.titles?.length ? (
-          <p className="usapl-seed-titles">{row.titles.join(' · ')}</p>
+          <div className="usapl-seed-chips">
+            {row.titles.map((title) => (
+              <span key={title} className="usapl-seed-chip">{title}</span>
+            ))}
+          </div>
         ) : null}
-        {!eligible && row.reason ? (
-          <p className="usapl-seed-titles">{row.reason}</p>
-        ) : null}
+        {!eligible && row.reason ? <p className="usapl-seed-reason">{row.reason}</p> : null}
         {canAdmin ? (
           <div className="usapl-seed-admin">
             <label className="usapl-seed-dq">
@@ -56,9 +59,22 @@ export default function UsaplVegasSeedRow({
           </div>
         ) : null}
       </div>
-      <span className="usapl-seed-wins">
-        {row.wins} {row.wins === 1 ? 'division' : 'divisions'}
-      </span>
+      <div className="usapl-seed-side">
+        <span className="usapl-seed-wins">
+          {row.wins} {row.wins === 1 ? 'win' : 'wins'}
+        </span>
+        {hasRoster ? (
+          <button
+            type="button"
+            className="usapl-seed-roster-chip"
+            onClick={() => onOpenRoster?.(row)}
+          >
+            Roster ›
+          </button>
+        ) : (
+          <span className="usapl-seed-roster-none">No roster yet</span>
+        )}
+      </div>
     </li>
   );
 }

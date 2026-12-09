@@ -1,0 +1,474 @@
+/* Vegas Cup seeding + rosters fold. Selectors are prefixed with .usapl-vegas-card
+   so they outrank the generic .usapl-vegas-card p / li / ul rules in usapl.css. */
+
+/* ---- Fold header ---- */
+.usapl-vegas-card .usapl-seed-fold > summary {
+  gap: 12px;
+  padding: 6px 0 10px;
+}
+
+.usapl-vegas-card .usapl-seed-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.usapl-vegas-card .usapl-seed-stats > span {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 239, 230, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--usapl-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.usapl-vegas-card .usapl-seed-stats strong {
+  color: var(--usapl-gold);
+  font-weight: 800;
+}
+
+.usapl-seed-fold-chevron {
+  display: inline-block;
+  transition: transform 0.2s ease;
+}
+
+.usapl-seed-fold[open] .usapl-seed-fold-chevron {
+  transform: rotate(180deg);
+}
+
+.usapl-vegas-card .usapl-seed-fold .usapl-vegas-fold-action {
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.usapl-vegas-card .usapl-seed-fold > summary:hover .usapl-vegas-fold-action {
+  background: rgba(224, 179, 77, 0.22);
+}
+
+/* ---- Body ---- */
+.usapl-vegas-card .usapl-seed-body {
+  display: grid;
+  gap: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--usapl-line);
+}
+
+.usapl-vegas-card .usapl-seed-intro {
+  margin: 0;
+  color: var(--usapl-muted);
+  text-align: center;
+  font-size: 0.98rem;
+  line-height: 1.5;
+}
+
+.usapl-vegas-card .usapl-seed-intro strong {
+  color: var(--usapl-ink);
+}
+
+.usapl-vegas-card .usapl-seed-body > .usapl-note {
+  margin: 0;
+}
+
+/* ---- How seeding works ---- */
+.usapl-seed-howto {
+  border-radius: 14px;
+  border: 1px solid rgba(224, 179, 77, 0.2);
+  background: rgba(224, 179, 77, 0.05);
+}
+
+.usapl-seed-howto-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--usapl-gold);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.usapl-seed-howto-chevron {
+  transition: transform 0.2s ease;
+}
+
+.usapl-seed-howto.is-open .usapl-seed-howto-chevron {
+  transform: rotate(180deg);
+}
+
+.usapl-seed-howto-body {
+  padding: 0 14px 14px;
+}
+
+.usapl-vegas-card .usapl-seed-howto-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usapl-vegas-card .usapl-seed-howto-grid li {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.3);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.usapl-vegas-card .usapl-seed-howto-grid strong {
+  color: var(--usapl-ink);
+}
+
+.usapl-vegas-card .usapl-seed-howto-grid span {
+  color: var(--usapl-muted);
+}
+
+.usapl-vegas-card .usapl-seed-howto-foot {
+  margin: 10px 0 0;
+  color: var(--usapl-muted);
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+/* ---- Sections ---- */
+.usapl-seed-section {
+  --seed-accent: var(--usapl-gold);
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--seed-accent) 26%, transparent);
+  background: rgba(0, 0, 0, 0.26);
+}
+
+.usapl-seed-section.tone-green { --seed-accent: var(--usapl-green); }
+.usapl-seed-section.tone-muted { --seed-accent: rgba(244, 239, 230, 0.5); }
+
+.usapl-seed-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.usapl-vegas-card .usapl-seed-section-head h3 {
+  margin: 0;
+  color: var(--seed-accent);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.usapl-seed-count {
+  min-width: 1.8rem;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--seed-accent) 18%, transparent);
+  color: var(--seed-accent);
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.usapl-vegas-card .usapl-seed-section-hint {
+  margin: 4px 0 10px;
+  color: var(--usapl-muted);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.usapl-vegas-card .usapl-seed-empty {
+  margin: 4px 0 0;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px dashed rgba(244, 239, 230, 0.16);
+  color: var(--usapl-muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+/* ---- Rows ---- */
+.usapl-vegas-card .usapl-seed-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usapl-vegas-card .usapl-seed-row {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(244, 239, 230, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  line-height: 1.3;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.usapl-vegas-card .usapl-seed-row:hover {
+  border-color: rgba(224, 179, 77, 0.3);
+  background: rgba(224, 179, 77, 0.05);
+}
+
+.usapl-vegas-card .usapl-seed-row.is-top {
+  border-color: rgba(224, 179, 77, 0.45);
+  background: linear-gradient(90deg, rgba(224, 179, 77, 0.14), rgba(255, 255, 255, 0.02) 70%);
+}
+
+.usapl-vegas-card .usapl-seed-row.is-ineligible {
+  opacity: 0.72;
+}
+
+.usapl-seed-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.2rem;
+  height: 2.2rem;
+  border-radius: 10px;
+  border: 1px solid rgba(224, 179, 77, 0.45);
+  background: rgba(224, 179, 77, 0.14);
+  color: var(--usapl-gold);
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.usapl-seed-row.is-top .usapl-seed-badge {
+  background: var(--usapl-gold);
+  color: #140d05;
+}
+
+.usapl-seed-badge.is-dq {
+  border-color: rgba(244, 239, 230, 0.2);
+  background: rgba(244, 239, 230, 0.06);
+  color: var(--usapl-muted);
+}
+
+.usapl-seed-badge.is-eligible {
+  border-color: rgba(61, 207, 110, 0.45);
+  background: rgba(61, 207, 110, 0.14);
+  color: var(--usapl-green);
+}
+
+.usapl-seed-copy {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.usapl-seed-name {
+  color: var(--usapl-ink);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+button.usapl-seed-name {
+  justify-self: start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.usapl-seed-name.is-link {
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: rgba(224, 179, 77, 0.4);
+  text-underline-offset: 4px;
+}
+
+button.usapl-seed-name.is-link:hover,
+button.usapl-seed-name.is-link:focus-visible {
+  color: var(--usapl-gold);
+  text-decoration-color: var(--usapl-gold);
+  outline: none;
+}
+
+.usapl-seed-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.usapl-seed-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 239, 230, 0.14);
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--usapl-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.usapl-vegas-card .usapl-seed-reason {
+  margin: 0;
+  color: var(--usapl-muted);
+  font-size: 0.86rem;
+  font-style: italic;
+}
+
+.usapl-seed-side {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  text-align: right;
+}
+
+.usapl-seed-wins {
+  color: var(--usapl-ink);
+  font-size: 0.88rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.usapl-vegas-card .usapl-seed-roster-chip {
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--usapl-gold);
+  background: rgba(224, 179, 77, 0.12);
+  color: var(--usapl-gold);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.usapl-vegas-card .usapl-seed-roster-chip:hover,
+.usapl-vegas-card .usapl-seed-roster-chip:focus-visible {
+  background: var(--usapl-gold);
+  color: #140d05;
+  outline: none;
+}
+
+.usapl-seed-roster-none {
+  color: rgba(244, 239, 230, 0.45);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---- Admin controls ---- */
+.usapl-seed-admin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(244, 239, 230, 0.12);
+}
+
+.usapl-seed-dq {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  color: var(--usapl-muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.usapl-seed-roster-btn {
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 0.84rem;
+}
+
+/* ---- Pending titles ---- */
+.usapl-vegas-card .usapl-seed-pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usapl-vegas-card .usapl-seed-pending li {
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px dashed rgba(244, 239, 230, 0.2);
+  color: var(--usapl-muted);
+  font-size: 0.84rem;
+  line-height: 1.3;
+}
+
+/* ---- Add eligible team (admin) ---- */
+.usapl-vegas-eligible-add {
+  margin: 12px 0 0;
+  text-align: left;
+}
+
+.usapl-vegas-eligible-add .usapl-vegas-roster-field-row {
+  margin-top: 6px;
+}
+
+.usapl-vegas-eligible-add input[type="text"] {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(224, 179, 77, 0.28);
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font: inherit;
+}
+
+/* ---- Small screens ---- */
+@media (max-width: 640px) {
+  .usapl-vegas-card .usapl-seed-howto-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .usapl-vegas-card .usapl-seed-row {
+    grid-template-columns: 2.8rem minmax(0, 1fr);
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .usapl-seed-badge {
+    width: 2.8rem;
+    height: 2rem;
+    font-size: 0.85rem;
+  }
+
+  .usapl-seed-side {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    text-align: left;
+  }
+
+  .usapl-seed-section {
+    padding: 12px 10px;
+  }
+}

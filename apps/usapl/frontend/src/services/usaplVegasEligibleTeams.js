@@ -13,12 +13,25 @@ export function isUsaplVegasEligibleTeamsTableError(error) {
   return /usapl_vegas_eligible_teams|could not find the table|schema cache/i.test(msg);
 }
 
+/** Capitalizes each word's first letter; keeps contractions like "Drew's" / "Raq'd" lowercase. */
+export function formatUsaplTeamName(raw) {
+  return String(raw || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => {
+      const capped = word.charAt(0).toUpperCase() + word.slice(1);
+      return capped.replace(/'([A-Za-z]{1,2})$/, (_, tail) => `'${tail.toLowerCase()}`);
+    })
+    .join(' ');
+}
+
 export function rowToVegasEligibleTeam(row) {
   if (!row) return null;
   return {
     id: row.id,
     year: Number(row.year) || USAPL_VEGAS_CUP.year,
-    teamName: row.team_name || '',
+    teamName: formatUsaplTeamName(row.team_name),
     teamKey: row.team_key || normalizeUsaplTeamKey(row.team_name),
     notes: String(row.notes || '').trim(),
     updatedAt: row.updated_at || '',

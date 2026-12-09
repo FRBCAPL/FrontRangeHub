@@ -11,8 +11,8 @@ export default function UsaplVegasEligibleRow({
   const canOpen = hasRoster || canAdmin;
 
   return (
-    <li>
-      <span className="usapl-seed-place">—</span>
+    <li className="usapl-seed-row is-eligible-team">
+      <span className="usapl-seed-badge is-eligible" aria-label="Eligible">✓</span>
       <div className="usapl-seed-copy">
         {canOpen ? (
           <button
@@ -25,7 +25,7 @@ export default function UsaplVegasEligibleRow({
         ) : (
           <span className="usapl-seed-name">{team.teamName}</span>
         )}
-        {team.notes ? <p className="usapl-seed-titles">{team.notes}</p> : null}
+        {team.notes ? <p className="usapl-seed-reason">{team.notes}</p> : null}
         {canAdmin ? (
           <div className="usapl-seed-admin">
             <button
@@ -50,7 +50,19 @@ export default function UsaplVegasEligibleRow({
           </div>
         ) : null}
       </div>
-      <span className="usapl-seed-wins">{hasRoster ? 'Roster posted' : 'No roster'}</span>
+      <div className="usapl-seed-side">
+        {hasRoster ? (
+          <button
+            type="button"
+            className="usapl-seed-roster-chip"
+            onClick={() => onOpenRoster?.(team)}
+          >
+            Roster ›
+          </button>
+        ) : (
+          <span className="usapl-seed-roster-none">No roster yet</span>
+        )}
+      </div>
     </li>
   );
 }

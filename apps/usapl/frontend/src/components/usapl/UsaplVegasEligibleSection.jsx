@@ -1,20 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { normalizeUsaplTeamKey } from '../../data/usaplVegasSeeds.js';
-import { capitalizeUsaplPersonName } from '../../services/usaplVegasRosters.js';
+import { formatUsaplTeamName } from '../../services/usaplVegasEligibleTeams.js';
 import UsaplVegasEligibleRow from './UsaplVegasEligibleRow.jsx';
-
-function titleCaseTeam(name) {
-  return String(name || '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((part) => capitalizeUsaplPersonName(part))
-    .join(' ');
-}
+import UsaplVegasSeedSection from './UsaplVegasSeedSection.jsx';
 
 export default function UsaplVegasEligibleSection({
   canAdmin = false,
   winnerKeys = new Set(),
+  teams = [],
   eligible,
   rosters,
   onOpenRoster,
@@ -22,15 +15,10 @@ export default function UsaplVegasEligibleSection({
   const [draft, setDraft] = useState('');
   const [localError, setLocalError] = useState('');
 
-  const teams = useMemo(
-    () => (eligible.rows || []).filter((row) => !winnerKeys.has(row.teamKey)),
-    [eligible.rows, winnerKeys]
-  );
-
   const addTeam = async (event) => {
     event.preventDefault();
     setLocalError('');
-    const name = titleCaseTeam(draft);
+    const name = formatUsaplTeamName(draft);
     if (!name) {
       setLocalError('Enter a team name.');
       return;
@@ -55,14 +43,12 @@ export default function UsaplVegasEligibleSection({
   if (!canAdmin && !teams.length && !eligible.loading) return null;
 
   return (
-    <section className="usapl-vegas-eligible-section" aria-label="Eligible teams">
-      <h3 className="usapl-seed-pending-title"><center>Eligible teams</center></h3>
-      <p className="usapl-meta">
-        <center>
-          Non-division winners still eligible for Redemption / tournament play.
-          {canAdmin ? ' Add a team, then post its tournament roster.' : ''}
-        </center>
-      </p>
+    <UsaplVegasSeedSection
+      title="Eligible teams"
+      count={teams.length}
+      tone="green"
+      hint="Did not win a division, but still eligible for Redemption and tournament play."
+    >
       {canAdmin && eligible.tableMissing ? <p className="usapl-note">{eligible.error}</p> : null}
       {canAdmin && eligible.error && !eligible.tableMissing ? (
         <p className="usapl-note">{eligible.error}</p>
@@ -85,9 +71,9 @@ export default function UsaplVegasEligibleSection({
           ))}
         </ol>
       ) : (
-        <p className="usapl-note">
+        <p className="usapl-seed-empty">
           {canAdmin
-            ? 'No eligible non-division-winner teams listed yet.'
+            ? 'No eligible teams listed yet. Add one below.'
             : 'Eligible teams will show here when posted.'}
         </p>
       )}
@@ -117,6 +103,6 @@ export default function UsaplVegasEligibleSection({
           {localError ? <p className="usapl-note">{localError}</p> : null}
         </form>
       ) : null}
-    </section>
+    </UsaplVegasSeedSection>
   );
 }
