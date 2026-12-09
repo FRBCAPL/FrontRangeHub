@@ -17,7 +17,7 @@ export default function UsaplVegasCupFinals() {
           <li>Modified double elimination.<br /> 
             Default format is 8-ball on the winner's side and 10-ball on the one loss side.</li>
           <li>
-            Division winners are seeded by how many divisions they won. More wins = higher seed.
+            Division winners are seeded by how many divisions they won. More wins = higher seed; ties are drawn at random.
           </li>
           <li>
             How many teams win a trip depends on the total number of teams in all divisions.<br /> 

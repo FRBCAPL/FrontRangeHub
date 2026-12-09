@@ -1,4 +1,5 @@
 import React from 'react';
+import { USAPL_VEGAS_LARGE_ROSTER_NOTE, USAPL_VEGAS_PLAYABLE_ROSTER_SIZE } from '../../data/usaplVegasSeedRules.js';
 import UsaplVegasRosterKey from './UsaplVegasRosterKey.jsx';
 
 function DisciplineTags({ player }) {
@@ -48,6 +49,11 @@ export default function UsaplVegasRosterView({ roster, teamName }) {
 
   return (
     <div className="usapl-vegas-roster-view">
+      {players.length > USAPL_VEGAS_PLAYABLE_ROSTER_SIZE ? (
+        <p className="usapl-vegas-roster-declare" role="note">
+          <strong>{players.length} players listed.</strong> {USAPL_VEGAS_LARGE_ROSTER_NOTE}
+        </p>
+      ) : null}
       <ol className="usapl-vegas-roster-list">
         {players.map((player, index) => (
           <li key={`${player.name}-${index}`}>

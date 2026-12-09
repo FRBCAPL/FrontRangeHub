@@ -24,5 +24,10 @@ export const USAPL_VEGAS_ROSTER_KEY = [
   },
 ];
 
+export const USAPL_VEGAS_PLAYABLE_ROSTER_SIZE = 8;
+
+export const USAPL_VEGAS_LARGE_ROSTER_NOTE =
+  'This team must declare its 8-player roster before the start of each match. No changes are allowed after the roster is declared.';
+
 export const USAPL_VEGAS_REDEMPTION_NOTE =
   'All active teams that do not win a division are eligible for the Redemption Tournament.';

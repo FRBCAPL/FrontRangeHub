@@ -2476,6 +2476,102 @@ button.usapl-vegas-fold-action {
   color: var(--usapl-gold);
 }
 
+.usapl-vegas-format-toggle > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.usapl-vegas-format-toggle > summary::-webkit-details-marker {
+  display: none;
+}
+
+.usapl-vegas-format-toggle > summary h2 {
+  margin: 0;
+}
+
+.usapl-vegas-format-chevron {
+  color: var(--usapl-gold);
+  font-size: 1.4rem;
+  transition: transform 0.2s ease;
+}
+
+.usapl-vegas-format-toggle[open] .usapl-vegas-format-chevron {
+  transform: rotate(180deg);
+}
+
+.usapl-vegas-format-toggle[open] > summary {
+  margin-bottom: 14px;
+}
+
+.usapl-vegas-format {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px 24px;
+  text-align: left;
+}
+
+.usapl-vegas-format h3 {
+  margin: 0 0 6px;
+  font-size: 1.05rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.usapl-vegas-format h3 span {
+  color: var(--usapl-gold);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.usapl-vegas-format ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.usapl-vegas-format li {
+  margin: 4px 0;
+}
+
+.usapl-vegas-finale {
+  margin-top: 20px;
+  padding: 22px 20px;
+  text-align: center;
+  border: 2px solid var(--usapl-gold);
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(255, 196, 64, 0.2), rgba(226, 59, 74, 0.16));
+  box-shadow: 0 0 28px rgba(255, 196, 64, 0.25);
+}
+
+.usapl-vegas-finale p {
+  margin: 6px auto;
+  max-width: 760px;
+  font-size: 1.05rem;
+}
+
+.usapl-vegas-finale .usapl-vegas-finale-kicker {
+  margin: 0;
+  color: var(--usapl-gold);
+  font-weight: 800;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+
+.usapl-vegas-finale .usapl-vegas-finale-headline {
+  margin: 4px auto 10px;
+  font-size: clamp(1.8rem, 5vw, 3rem);
+  font-weight: 900;
+  line-height: 1.1;
+  color: var(--usapl-gold);
+  text-shadow: 0 2px 14px rgba(255, 196, 64, 0.35);
+}
+
 .usapl-vegas-hero-when {
   margin: 6px 0 2px;
 }
@@ -3126,6 +3222,20 @@ button.usapl-vegas-fold-action {
 
 .usapl-vegas-roster-core span {
   line-height: 1.2;
+}
+
+.usapl-vegas-roster-declare {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--usapl-gold);
+  border-left-width: 4px;
+  border-radius: 10px;
+  background: rgba(255, 196, 64, 0.12);
+  line-height: 1.45;
+}
+
+.usapl-vegas-roster-declare strong {
+  color: var(--usapl-gold);
 }
 
 .usapl-vegas-roster-notes,
