@@ -4,4 +4,5 @@ export const USAPL_VEGAS_CUP = {
   vegasWhen: 'December 12, 2026 · December 13 (if needed)',
   vegasStartTime: '12:00 PM (noon)',
   vegasDivisionWinnersArrive: '3:00 PM',
+  vegasMainBracketStart: 'about 3:00 PM, after prelims finish',
 };

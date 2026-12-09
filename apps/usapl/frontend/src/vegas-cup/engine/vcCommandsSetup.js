@@ -1,10 +1,19 @@
 import {
-  MAX_DIVISION_WINNERS, MAX_PRELIM_TEAMS, MIN_PRELIM_TEAMS, PRELIM_POSITIONS,
+  MAX_DIVISION_WINNERS, MAX_PRELIM_TEAMS, MIN_PRELIM_TEAMS, OPENING_MATCH_COUNT, PRELIM_POSITIONS,
 } from './vcTopology.js';
 import { shuffle } from './vcRandom.js';
 import { refuse } from './vcErrors.js';
 import { normalizeTeamName, teamName, teamNameKey } from './vcState.js';
 import { prelimTeamIds, divisionWinnerIds } from './vcPrelims.js';
+
+/**
+ * Division winners are placed with the preliminary draw: each in its own
+ * opening match (top slot), chosen at random. Survivors fill the rest later.
+ */
+export function drawDivisionWinnerSlots(dwIds, rng) {
+  const matchOrder = shuffle([...Array(OPENING_MATCH_COUNT).keys()], rng);
+  return Object.fromEntries(shuffle(dwIds, rng).map((id, i) => [id, matchOrder[i] * 2]));
+}
 
 function requireSetup(state) {
   if (state.status !== 'setup') refuse('The tournament has started; the field is locked.');
@@ -51,9 +60,13 @@ export function drawPrelims(state, _payload, ctx) {
   const ids = shuffle(prelimTeamIds(state), ctx.rng);
   const positions = {};
   ids.forEach((id, i) => { positions[PRELIM_POSITIONS[i]] = id; });
-  state.prelim = { positions, drawnAt: ctx.now };
+  const dwSlots = drawDivisionWinnerSlots(divisionWinnerIds(state), ctx.rng);
+  state.prelim = { positions, dwSlots, drawnAt: ctx.now };
   const text = Object.entries(positions).map(([p, id]) => `${p}: ${teamName(state, id)}`).join(', ');
-  return { state, text: `Preliminary draw — ${text}` };
+  const dwText = Object.entries(dwSlots)
+    .sort((a, b) => a[1] - b[1])
+    .map(([id, slot]) => `M${slot / 2 + 1}: ${teamName(state, id)}`).join(', ');
+  return { state, text: `Preliminary draw — ${text}${dwText ? `. Division winners — ${dwText}` : ''}` };
 }
 
 export function startTournament(state, _payload, ctx) {

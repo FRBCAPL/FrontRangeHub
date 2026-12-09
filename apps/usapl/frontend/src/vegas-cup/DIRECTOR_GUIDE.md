@@ -29,9 +29,14 @@ Use **one laptop / one browser window** to run the event. Keep it plugged in.
 ## Results tab
 - Live totals, standings (teams out in the same round share a place, e.g. T-5th; the two qualifiers show **Q**), per-team stats (prelim record and points, bracket record, byes, forfeits) and every result. **Copy results** puts a plain-text summary on the clipboard for posting.
 
+## Archive / remove events (event list)
+- **Archive** hides an event in a folded "Archived" list (Restore brings it back) and takes it off the public page and TV board. Needs `supabase-migrations/usapl-vegas-cup-archive-2026-12.sql` once.
+- **Remove** deletes permanently. A backup file downloads first; real (non-rehearsal) events require typing DELETE. Close the event in any other window before archiving or removing it.
+
 ## TV display (public, no login)
 - Open **`/#/usapl/vegas-cup/tv`** on the TV's browser: it shows the newest non-rehearsal event. The **TV display** button on an event opens that specific event (use it for rehearsals).
-- Read-only; refreshes every 5 seconds; keeps showing the last update with "Reconnecting…" if the venue Wi-Fi drops. Press **Full screen** once.
+- Read-only; updates within a second or two of each saved change (no constant refreshing). If its live connection drops it checks every 15 seconds until reconnected, and keeps showing the last update with "Reconnecting…" if the venue Wi-Fi is down. Press **Full screen** once.
+- The Vegas Cup page shows the same board in a **Vegas Cup Bracket** card once the draw is made.
 - Shows prelim standings during the preliminary round, then the bracket with Now playing / Up next / Latest results, then the qualifiers and final standings.
 - Requires `supabase-migrations/usapl-vegas-cup-public-board-2026-12.sql` (one-time).
 

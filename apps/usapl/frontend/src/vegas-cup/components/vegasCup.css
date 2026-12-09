@@ -92,6 +92,13 @@
 .vc-draw { margin: 10px 0 0; padding-left: 18px; }
 .vc-event-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .vc-event-list li { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; color: var(--vc-ink); }
+.vc-event-row { padding: 8px 0; border-bottom: 1px solid var(--vc-border); }
+.vc-event-row--archived { opacity: 0.8; }
+.vc-event-actions { margin-left: auto; display: flex; gap: 8px; }
+.vc-btn-danger { border-color: var(--vc-red) !important; color: var(--vc-red) !important; }
+.vc-phase--prelims, .vc-phase--main { border-color: var(--vc-amber); color: var(--vc-amber); }
+.vc-archived { margin-top: 14px; }
+.vc-archived summary { cursor: pointer; color: var(--vc-muted); font-weight: 700; margin-bottom: 8px; }
 .vc-log { padding-left: 22px; }
 .vc-log li { margin: 4px 0; color: var(--vc-ink); }
 
@@ -105,6 +112,24 @@
 .vc-scores .vc-muted { grid-column: 1 / -1; }
 .vc-choice { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .vc-modal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+/* Draw preview (prelim matchups + division winners' round-1 matches) */
+.vcp { display: flex; flex-direction: column; gap: 14px; }
+.vcp-h { margin: 0 0 8px; font-size: 1rem; color: var(--vc-ink); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.vcp-time { font-size: 0.85rem; font-weight: 700; color: var(--vc-amber); }
+.vcp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.vcp-match { background: var(--vc-surface); border: 1px solid var(--vc-border); border-left: 5px solid var(--vc-blue); border-radius: 10px; padding: 8px 10px; color: var(--vc-ink); }
+.vcp-match--done { border-left-color: var(--vc-green); }
+.vcp-match--live { border-left-color: var(--vc-amber); background: #221b12; }
+.vcp-head { display: flex; gap: 8px; align-items: baseline; font-size: 0.8rem; color: var(--vc-muted); margin-bottom: 4px; }
+.vcp-head strong { color: var(--vc-ink); }
+.vcp-live { margin-left: auto; color: var(--vc-amber); font-weight: 700; }
+.vcp-slot { font-weight: 700; padding: 3px 0; border-top: 1px solid var(--vc-border); }
+.vcp-slot:first-of-type { border-top: 0; }
+.vcp-slot--dw { color: var(--vc-amber); }
+.vcp-slot--open { color: var(--vc-muted); font-style: italic; font-weight: 600; }
+.vcp-result { font-weight: 700; color: var(--vc-green); }
+.vcp-note { margin: 8px 0 0; font-size: 0.85rem; color: var(--vc-muted); }
 
 /* Results tab */
 .vc-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }

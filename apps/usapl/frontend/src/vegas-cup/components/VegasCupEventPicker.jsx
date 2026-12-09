@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { createEventState } from '../engine/vcEngine.js';
 import { vegasCupStore } from '../hooks/vegasCupClient.js';
+import { downloadBackup } from '../services/vcBackup.js';
+import { clearLocal } from '../services/vegasCupLocal.js';
+import VegasCupEventList from './VegasCupEventList.jsx';
 
 export default function VegasCupEventPicker({ year, onOpen }) {
   const [events, setEvents] = useState([]);
@@ -8,15 +11,54 @@ export default function VegasCupEventPicker({ year, onOpen }) {
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState(`${year} FRUSAPL Vegas Cup`);
   const [rehearsal, setRehearsal] = useState(false);
+  const [archiveReady, setArchiveReady] = useState(true);
+  const [busyId, setBusyId] = useState('');
+  const [message, setMessage] = useState('');
 
   const refresh = useCallback(async () => {
     try {
       setError('');
-      setEvents(await vegasCupStore.listEvents(year));
+      const res = await vegasCupStore.listEventsDetailed(year);
+      setEvents(res.events);
+      setArchiveReady(res.archiveReady);
     } catch (err) {
       setError(err.message || String(err));
     }
   }, [year]);
+
+  async function archive(ev, archived) {
+    setBusyId(ev.id);
+    try {
+      await vegasCupStore.setArchived(ev.id, ev.revision, archived);
+      setMessage(archived ? `"${ev.name}" archived. It no longer shows on the public page or TV board.` : `"${ev.name}" restored.`);
+      await refresh();
+    } catch (err) {
+      setError(err.message || String(err));
+    } finally {
+      setBusyId('');
+    }
+  }
+
+  async function remove(ev) {
+    const warning = `Permanently remove "${ev.name}"? This cannot be undone. A backup file of the event downloads first for your records.`;
+    if (ev.is_rehearsal) {
+      if (!window.confirm(warning)) return;
+    } else if ((window.prompt(`${warning}\n\nType DELETE to confirm.`) || '').trim().toUpperCase() !== 'DELETE') {
+      return;
+    }
+    setBusyId(ev.id);
+    try {
+      downloadBackup(ev);
+      await vegasCupStore.deleteEvent(ev.id);
+      clearLocal(window.localStorage, ev.id);
+      setMessage(`"${ev.name}" removed. Backup file downloaded.`);
+      await refresh();
+    } catch (err) {
+      setError(err.message || String(err));
+    } finally {
+      setBusyId('');
+    }
+  }
 
   useEffect(() => { refresh(); }, [refresh]);
 
@@ -42,20 +84,9 @@ export default function VegasCupEventPicker({ year, onOpen }) {
       {error ? <p className="usapl-error">{error}</p> : null}
       <section className="usapl-card vc-section">
         <h2>Open an event</h2>
-        {events.length ? (
-          <ul className="vc-event-list">
-            {events.map((ev) => (
-              <li key={ev.id}>
-                <button type="button" className="usapl-btn-secondary" onClick={() => onOpen(ev.id)}>
-                  {ev.name}
-                </button>
-                <span className="vc-muted">
-                  {ev.is_rehearsal ? 'Rehearsal · ' : ''}revision {ev.revision} · saved {new Date(ev.updated_at).toLocaleString()}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="vc-muted">No Vegas Cup events for {year} yet.</p>}
+        {message ? <p className="vc-message" role="status">{message}</p> : null}
+        <VegasCupEventList events={events} year={year} busyId={busyId} archiveReady={archiveReady}
+          onOpen={onOpen} onArchive={archive} onRemove={remove} />
       </section>
       <form className="usapl-card vc-section" onSubmit={create}>
         <h2>Create an event</h2>

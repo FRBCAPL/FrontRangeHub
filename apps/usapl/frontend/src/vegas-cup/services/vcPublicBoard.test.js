@@ -1,6 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchPublicBoard, PUBLIC_BOARD_RPC, PUBLIC_BOARD_SQL_HINT } from './vcPublicBoard.js';
+import {
+  createBoardNotifier, fetchPublicBoard, PUBLIC_BOARD_RPC, PUBLIC_BOARD_SQL_HINT, subscribeBoardChanges,
+} from './vcPublicBoard.js';
+import { createSyncController } from './vcSyncController.js';
 import { deriveTournament } from '../engine/vcEngine.js';
 import { playPrelimsByBits, runningEvent } from '../engine/vcTestKit.js';
 
@@ -53,6 +56,58 @@ describe('public TV board', () => {
     const next = await fetchPublicBoard(fakeClient(bumped), { tenantId: 'frusapl', known: board });
     assert.notEqual(next.board, board);
     assert.equal(next.board.revision, 8);
+  });
+
+  it('a save notice reaches open boards; boards report when the live connection drops', () => {
+    const topics = new Map();
+    const client = {
+      channel(topic) {
+        const ch = {
+          handlers: [],
+          on(type, filter, fn) { ch.handlers.push({ type, event: filter.event, fn }); return ch; },
+          subscribe(cb) { ch.status = cb; (topics.get(topic) || topics.set(topic, []).get(topic)).push(ch); cb?.('SUBSCRIBED'); return ch; },
+          send(msg) { topics.get(topic).filter((c) => c !== ch).forEach((c) => c.handlers.filter((h) => h.event === msg.event).forEach((h) => h.fn(msg))); return Promise.resolve('ok'); },
+        };
+        return ch;
+      },
+      removeChannel(ch) { topics.forEach((list) => { const i = list.indexOf(ch); if (i >= 0) list.splice(i, 1); }); },
+    };
+    const live = [];
+    let changes = 0;
+    const stop = subscribeBoardChanges(client, 'frusapl', { onChange: () => { changes += 1; }, onLive: (v) => live.push(v) });
+    const notifier = createBoardNotifier(client, 'frusapl');
+    notifier.notify('real', 8);
+    notifier.notify('real', 9);
+    assert.equal(changes, 2);
+    assert.deepEqual(live, [true]);
+    [...topics.values()][0][0].status('CHANNEL_ERROR');
+    assert.deepEqual(live, [true, false], 'connection loss reported so the board falls back to checking');
+    stop();
+    notifier.notify('real', 10);
+    assert.equal(changes, 2, 'unsubscribed board gets nothing');
+    notifier.close();
+    const offline = [];
+    subscribeBoardChanges(null, 'frusapl', { onChange() {}, onLive: (v) => offline.push(v) });
+    assert.deepEqual(offline, [false]);
+    createBoardNotifier(null, 'frusapl').notify('x', 1);
+  });
+
+  it('the director announces only confirmed saves', async () => {
+    const saved = [];
+    let fail = false;
+    const store = { saveEvent: async (_id, rev) => (fail ? { ok: false, offline: true, error: 'down' } : { ok: true, revision: rev + 1 }) };
+    const mem = new Map();
+    const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
+    const c = createSyncController({ store, storage, eventId: 'e', revision: 0, state, onSaved: (r) => saved.push(r), setTimer: () => 0, clearTimer: () => {} });
+    c.apply({ ...state, seq: state.seq + 1 });
+    await c.flush();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(saved, [1]);
+    fail = true;
+    c.apply({ ...state, seq: state.seq + 2 });
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(saved, [1], 'failed save is not announced');
+    c.dispose();
   });
 
   it('reports a missing migration plainly and an empty table as no event', async () => {

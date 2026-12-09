@@ -11,6 +11,17 @@ export function backupFileName(name, revision) {
   return `${slug}-rev${revision}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '')}.json`;
 }
 
+/** Browser download of a backup for this event row (used before removing an event). */
+export function downloadBackup(row) {
+  const text = JSON.stringify(buildBackup({ eventId: row.id, name: row.name, revision: row.revision, state: row.state }), null, 1);
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = backupFileName(row.name, row.revision);
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /** Parses and checks a backup file. Returns { backup, summary } or { error }. */
 export function parseBackup(text, currentEventId) {
   let data;

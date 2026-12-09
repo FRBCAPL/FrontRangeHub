@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom';
 import { useScreenWakeLock, useVegasCupTvBoard } from '../hooks/useVegasCupTvBoard.js';
 import { buildResults } from '../vcStats.js';
 import VegasCupBracketDiagram from './VegasCupBracketDiagram.jsx';
+import VegasCupDrawPreview, { OpeningRoundPreview } from './VegasCupDrawPreview.jsx';
 import { FitToScreen, TvLivePanel, TvPrelimStandings, TvStandingsPanel } from './VegasCupTvPanels.jsx';
 import './vegasCup.css';
 import './vegasCupTv.css';
@@ -63,15 +64,18 @@ function QualifierBanner({ view }) {
 function Body({ board, view }) {
   const results = useMemo(() => (view?.complete ? buildResults(view, board.state) : null), [view, board]);
   if (!view.started) {
+    if (view.prelim.matches.length) {
+      return <div className="vct-body vct-body--single"><main className="vct-main vct-draw"><VegasCupDrawPreview view={view} /></main></div>;
+    }
     return (
       <div className="vct-message">
-        <p>The bracket will appear here when the tournament starts.</p>
+        <p>The bracket will appear here after the draw.</p>
         {view.teams.length ? <p className="vct-teams">{view.teams.map((t) => t.name).join(' · ')}</p> : null}
       </div>
     );
   }
   const main = view.phase === 'prelims'
-    ? <TvPrelimStandings view={view} />
+    ? <div className="vct-draw"><TvPrelimStandings view={view} /><OpeningRoundPreview view={view} /></div>
     : <FitToScreen><VegasCupBracketDiagram view={view} /></FitToScreen>;
   return (
     <>

@@ -8,7 +8,7 @@ const RETRY_DELAYS = [1000, 2000, 4000, 8000, 15000];
  * Unsaved changes live in local storage until the server confirms them.
  */
 export function createSyncController({
-  store, storage, eventId, revision, state, onChange = () => {},
+  store, storage, eventId, revision, state, onChange = () => {}, onSaved = () => {},
   setTimer = setTimeout, clearTimer = clearTimeout, now = () => new Date().toISOString(),
 }) {
   const s = {
@@ -57,6 +57,7 @@ export function createSyncController({
       }
       persistLocal();
       emit();
+      try { onSaved(s.revision); } catch { /* a failed notice must never affect saving */ }
       if (s.dirty) flush();
       return;
     }

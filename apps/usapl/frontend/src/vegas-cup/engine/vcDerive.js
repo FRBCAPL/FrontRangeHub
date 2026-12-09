@@ -2,6 +2,7 @@ import { LOWER_FINAL_ID, UPPER_FINAL_ID } from './vcTopology.js';
 import { createEnv, lossesOf } from './vcSlots.js';
 import { derivePrelims, divisionWinnerIds, prelimStandings, prelimTeamIds } from './vcPrelims.js';
 import { deriveMain } from './vcBracketDerive.js';
+import { validDwSlots } from './vcSeeding.js';
 
 const OPEN_STATUSES = new Set(['ready', 'blocked']);
 
@@ -16,6 +17,7 @@ export function mainField(state, env, stats) {
     dwIds: divisionWinnerIds(state).filter(alive),
     survivorIds: prelimTeamIds(state).filter(alive),
     stats,
+    dwSlots: state.prelim?.dwSlots || null,
   };
 }
 
@@ -123,5 +125,8 @@ export function deriveTournament(state) {
     qualifierIds: complete ? qualifiers : [],
     issues: env.issues,
     field: mainField(state, env, prelim.stats),
+    dwDraw: Object.entries(validDwSlots(state.prelim?.dwSlots, divisionWinnerIds(state)) || {})
+      .map(([teamId, slot]) => ({ matchId: `M${slot / 2 + 1}`, teamId }))
+      .sort((a, b) => a.matchId.localeCompare(b.matchId)),
   };
 }

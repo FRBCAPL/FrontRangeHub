@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadComponent, render } from './vcRenderKit.js';
 import { createEventState, deriveTournament } from '../engine/vcEngine.js';
-import { must, playPrelimsByBits, runningEvent } from '../engine/vcTestKit.js';
+import { makeTeams, must, playPrelimsByBits, runningEvent } from '../engine/vcTestKit.js';
 
 const noop = () => ({ ok: true });
 
@@ -83,6 +83,12 @@ describe('director screens render for every phase', () => {
             || (m.status === 'complete' && !m.record?.result?.withdrawal))).length;
         assert.equal(clickable, expected, `${label}: clickable bracket boxes`);
       }
+      const pub = await render('VegasCupPublicBracket.jsx', { view }, 'PublicBracketBody');
+      assert.doesNotMatch(pub, /undefined|NaN|<button|vcd-clickable/, `${label}: public bracket is read-only`);
+      if (view.phase === 'prelims') {
+        assert.match(pub, /Main bracket round 1/);
+        view.dwDraw.forEach((d) => assert.match(pub, new RegExp(`★ ${view.teamById[d.teamId].name}`)));
+      }
       if (label === 'setup') {
         const setup = await render('VegasCupSetup.jsx', { ...props, year: 2026 });
         assert.match(setup, /Participating teams/);
@@ -106,6 +112,38 @@ describe('director screens render for every phase', () => {
     s = must(s, 'recordResult', { matchId: 'P2', result: { kind: 'forfeit', forfeitTeamId: c } });
     const v2 = deriveTournament(s);
     assert.deepEqual(resultLine(v2, v2.matchById.P2), { winner: v2.teamById[d].name, detail: `forfeit by ${v2.teamById[c].name}`, score: 'FF' });
+  });
+
+  it('after the draw (before start) the public sees matchups and division winners', async () => {
+    let s = createEventState({ eventId: 'e', year: 2026, now: 'n' });
+    s = must(s, 'setTeams', { teams: makeTeams(4, 5) });
+    s = must(s, 'drawPrelims', {});
+    const view = deriveTournament(s);
+    const pub = await render('VegasCupPublicBracket.jsx', { view }, 'PublicBracketBody');
+    assert.match(pub, /Preliminary round/);
+    assert.match(pub, /P1/);
+    assert.equal((pub.match(/★ Winner/g) || []).length, 4);
+    assert.match(pub, /Starts 12:00 PM \(noon\)/);
+    assert.match(pub, /Starts about 3:00 PM, after prelims finish/);
+    const setup = await render('VegasCupSetup.jsx', { state: s, view, dispatch: noop, year: 2026 });
+    assert.match(setup, /Main bracket round 1/);
+    assert.doesNotMatch(setup, /Starts /);
+  });
+
+  it('event list shows phase, archive and remove; archived events fold away', async () => {
+    const ev = (id, state, extra = {}) => ({ id, name: `Cup ${id}`, is_rehearsal: false, revision: 1, updated_at: '2026-12-09T10:00:00Z', archived_at: null, state, ...extra });
+    const events = [ev('live', all.prelimsLive), ev('done', all.complete), ev('old', all.complete, { archived_at: '2026-12-01T00:00:00Z' })];
+    const base = { events, year: 2026, busyId: '', onOpen: noop, onArchive: noop, onRemove: noop };
+    const html = await render('VegasCupEventList.jsx', { ...base, archiveReady: true });
+    assert.match(html, /Preliminaries/);
+    assert.match(html, /Complete/);
+    assert.equal((html.match(/>Archive</g) || []).length, 2);
+    assert.equal((html.match(/>Restore</g) || []).length, 1);
+    assert.equal((html.match(/>Remove</g) || []).length, 3);
+    assert.match(html, /Archived \(1\)/);
+    const noSql = await render('VegasCupEventList.jsx', { ...base, archiveReady: false });
+    assert.doesNotMatch(noSql, />Archive</);
+    assert.match(noSql, /usapl-vegas-cup-archive-2026-12\.sql/);
   });
 
   it('save status shows saved, unsaved and stale clearly', async () => {

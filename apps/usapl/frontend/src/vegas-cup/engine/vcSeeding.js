@@ -24,7 +24,21 @@ function chooseWaiting(survivorIds, stats, rng) {
  * preliminary survivors randomly in the remaining positions, leftovers are byes.
  * With nine teams one preliminary survivor takes the M8 waiting position.
  */
-export function generateBracket({ dwIds, survivorIds, stats }, rng) {
+/** Drawn division-winner slots (see drawPrelims) that are usable for this field; else null. */
+export function validDwSlots(dwSlots, dwIds) {
+  if (!dwSlots || typeof dwSlots !== 'object') return null;
+  const used = new Set();
+  const out = {};
+  for (const id of dwIds) {
+    const slot = dwSlots[id];
+    if (!Number.isInteger(slot) || slot < 0 || slot >= BRACKET_SLOT_COUNT || slot % 2 || used.has(slot)) continue;
+    used.add(slot);
+    out[id] = slot;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+export function generateBracket({ dwIds, survivorIds, stats, dwSlots }, rng) {
   if (dwIds.length > MAX_DIVISION_WINNERS) throw new Error('More than four division winners.');
   const total = dwIds.length + survivorIds.length;
   if (total > BRACKET_SLOT_COUNT + 1) throw new Error('More than nine main-bracket teams.');
@@ -39,8 +53,11 @@ export function generateBracket({ dwIds, survivorIds, stats }, rng) {
   }
   const slots = Array(BRACKET_SLOT_COUNT).fill(null);
   const matchOrder = shuffle([...Array(OPENING_MATCH_COUNT).keys()], rng);
-  shuffle(dwIds, rng).forEach((id, i) => {
-    slots[matchOrder[i] * 2] = id;
+  const drawn = validDwSlots(dwSlots, dwIds) || {};
+  Object.entries(drawn).forEach(([id, slot]) => { slots[slot] = id; });
+  const freeMatches = matchOrder.filter((m) => !slots[m * 2]);
+  shuffle(dwIds.filter((id) => !(id in drawn)), rng).forEach((id, i) => {
+    slots[freeMatches[i] * 2] = id;
   });
   const open = shuffle(slots.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0), rng);
   shuffle(upperSurvivors, rng).forEach((id, i) => {

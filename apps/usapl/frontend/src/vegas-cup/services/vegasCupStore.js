@@ -7,6 +7,12 @@ export const VEGAS_CUP_SQL_HINT =
   'Run supabase-migrations/usapl-vegas-cup-events-2026-12.sql in the Supabase SQL editor, then refresh.';
 
 const SUMMARY_COLUMNS = 'id, year, name, is_rehearsal, revision, updated_at, created_at';
+export const VEGAS_CUP_ARCHIVE_SQL_HINT =
+  'Archiving needs supabase-migrations/usapl-vegas-cup-archive-2026-12.sql (run it in the Supabase SQL editor, then refresh).';
+
+export function isMissingArchiveColumn(error) {
+  return /archived_at/i.test(String(error?.message || error || ''));
+}
 
 export function isMissingTableError(error) {
   return /usapl_vegas_cup_events|could not find the table|schema cache/i.test(String(error?.message || error || ''));
@@ -29,6 +35,38 @@ export function createVegasCupStore(client, tenantId) {
         .eq('tenant_id', tenantId).eq('year', year).order('created_at', { ascending: false });
       if (error) throw friendly(error);
       return data || [];
+    },
+
+    /**
+     * Events with their state (for phase labels) and archive flag. Resolves
+     * { events, archiveReady } — archiveReady is false until the archive SQL is run.
+     */
+    async listEventsDetailed(year) {
+      const query = (cols) => client.from(VEGAS_CUP_TABLE).select(cols)
+        .eq('tenant_id', tenantId).eq('year', year).order('created_at', { ascending: false });
+      let { data, error } = await query(`${SUMMARY_COLUMNS}, archived_at, state`);
+      if (error && isMissingArchiveColumn(error)) {
+        ({ data, error } = await query(`${SUMMARY_COLUMNS}, state`));
+        if (error) throw friendly(error);
+        return { events: (data || []).map((r) => ({ ...r, archived_at: null })), archiveReady: false };
+      }
+      if (error) throw friendly(error);
+      return { events: data || [], archiveReady: true };
+    },
+
+    /** Archive or restore. Moves the revision forward, so an open director window must reload. */
+    async setArchived(id, expectedRevision, archived) {
+      const { data, error } = await client.from(VEGAS_CUP_TABLE)
+        .update({ archived_at: archived ? new Date().toISOString() : null, revision: expectedRevision + 1 })
+        .eq('id', id).eq('revision', expectedRevision)
+        .select('revision');
+      if (error) {
+        if (isMissingArchiveColumn(error)) throw new Error(VEGAS_CUP_ARCHIVE_SQL_HINT);
+        if (/stale-revision/i.test(error.message || '')) throw new Error('The event changed since this list loaded. Refresh and try again.');
+        throw friendly(error);
+      }
+      if (!data || !data.length) throw new Error('The event changed since this list loaded. Refresh and try again.');
+      return data[0].revision;
     },
 
     async createEvent({ year, name, isRehearsal, state }) {

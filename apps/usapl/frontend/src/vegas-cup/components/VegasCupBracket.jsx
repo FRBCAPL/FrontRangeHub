@@ -1,6 +1,7 @@
 import React from 'react';
 import VegasCupMatchCard from './VegasCupMatchCard.jsx';
 import VegasCupBracketDiagram from './VegasCupBracketDiagram.jsx';
+import { OpeningRoundPreview } from './VegasCupDrawPreview.jsx';
 import { teamNameOf } from '../vcDisplay.js';
 
 const UPPER_ROUNDS = [['M1', 'M2', 'M3', 'M4'], ['M5', 'M6'], ['M7']];
@@ -20,7 +21,12 @@ function Column({ ids, view, onAction }) {
 
 export default function VegasCupBracket({ view, onAction }) {
   if (!view.main) {
-    return <p className="vc-muted">The main bracket appears once every preliminary match is resolved.</p>;
+    return (
+      <div className="vc-bracket">
+        <p className="vc-muted">The full main bracket appears once every preliminary match is resolved.</p>
+        <OpeningRoundPreview view={view} />
+      </div>
+    );
   }
   const m8 = view.main.m8;
   let m8Note = 'No waiting team — M8 is not used.';

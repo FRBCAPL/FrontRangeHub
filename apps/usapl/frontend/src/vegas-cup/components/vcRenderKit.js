@@ -19,6 +19,8 @@ const stubs = {
     writeFileSync(routerStub, [
       "import React from 'react';",
       'export const NavLink = ({ children }) => React.createElement("a", null, children);',
+      'export const Link = ({ children }) => React.createElement("a", null, children);',
+      'export const useParams = () => ({});',
       'export const useSearchParams = () => [new URLSearchParams(""), () => {}];',
     ].join('\n'));
     b.onResolve({ filter: /^@shared\/config\/supabase\.js$/ }, () => ({ path: supabaseStub }));

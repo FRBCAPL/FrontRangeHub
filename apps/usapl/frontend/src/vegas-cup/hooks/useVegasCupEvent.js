@@ -4,6 +4,9 @@ import { compareLocal, readLocal } from '../services/vegasCupLocal.js';
 import { createSyncController } from '../services/vcSyncController.js';
 import { newOpId } from '../vcDisplay.js';
 import { vegasCupStore } from './vegasCupClient.js';
+import { supabase } from '@shared/config/supabase.js';
+import { USAPL_TENANT_ID } from '../../data/usaplConstants.js';
+import { createBoardNotifier } from '../services/vcPublicBoard.js';
 
 /**
  * Loads one Vegas Cup event and runs every director action through the
@@ -18,6 +21,12 @@ export function useVegasCupEvent(eventId) {
   const [loadError, setLoadError] = useState('');
   const controller = useRef(null);
   const stateRef = useRef(null);
+  const notifier = useRef(null);
+
+  useEffect(() => {
+    notifier.current = createBoardNotifier(supabase, USAPL_TENANT_ID);
+    return () => { notifier.current?.close(); notifier.current = null; };
+  }, []);
 
   const start = useCallback((serverRow, initialState) => {
     controller.current?.dispose();
@@ -30,6 +39,7 @@ export function useVegasCupEvent(eventId) {
       revision: serverRow.revision,
       state: serverRow.state,
       onChange: setSync,
+      onSaved: (revision) => notifier.current?.notify(serverRow.id, revision),
     });
     setSync(controller.current.get());
   }, []);

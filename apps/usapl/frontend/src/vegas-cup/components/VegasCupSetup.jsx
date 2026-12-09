@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { PRELIM_SCHEDULES } from '../engine/vcTopology.js';
 import { teamIdForName, useVegasCupFieldSources } from '../hooks/useVegasCupFieldSources.js';
+import { OpeningRoundPreview } from './VegasCupDrawPreview.jsx';
 
 function draftFrom(state, suggestions) {
   const rows = new Map();
@@ -91,6 +92,10 @@ export default function VegasCupSetup({ state, view, dispatch, year }) {
               <li key={id}><strong>{id}</strong> ({a} vs {b}): {view.teamById[positions[a]]?.name} vs {view.teamById[positions[b]]?.name} · 8-ball</li>
             ))}
           </ul>
+        ) : null}
+        {positions ? <OpeningRoundPreview view={view} /> : null}
+        {positions && !view.dwDraw.length && view.teams.some((t) => t.divisionWinner) ? (
+          <p className="vc-muted">Division winners will be placed when the preliminary round ends. Press Redraw to place them now.</p>
         ) : null}
       </section>
 

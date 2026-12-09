@@ -2,11 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@shared/config/supabase.js';
 import { USAPL_TENANT_ID } from '../../data/usaplConstants.js';
 import { deriveTournament } from '../engine/vcEngine.js';
-import { fetchPublicBoard } from '../services/vcPublicBoard.js';
+import { fetchPublicBoard, subscribeBoardChanges } from '../services/vcPublicBoard.js';
 
-export const TV_REFRESH_MS = 5000;
+/** Only used while the live connection is down, so a board never sits on stale results. */
+export const OFFLINE_REFRESH_MS = 15000;
 
-/** Polls the public board; keeps showing the last good board through outages. */
+/**
+ * Loads the public board, then reloads only when the director saves a change
+ * (broadcast), on reconnect, and when the tab becomes visible again.
+ */
 export function useVegasCupTvBoard(eventId) {
   const [board, setBoard] = useState(undefined);
   const [error, setError] = useState('');
@@ -15,9 +19,14 @@ export function useVegasCupTvBoard(eventId) {
 
   useEffect(() => {
     let cancelled = false;
-    let timer = null;
+    let running = false;
+    let again = false;
+    let fallback = null;
     boardRef.current = null;
-    async function tick() {
+
+    async function refresh() {
+      if (running) { again = true; return; }
+      running = true;
       try {
         const res = await fetchPublicBoard(supabase, { eventId, tenantId: USAPL_TENANT_ID, known: boardRef.current });
         if (cancelled) return;
@@ -30,11 +39,27 @@ export function useVegasCupTvBoard(eventId) {
       } catch (err) {
         if (!cancelled) setError(String(err?.message || err));
       } finally {
-        if (!cancelled) timer = setTimeout(tick, TV_REFRESH_MS);
+        running = false;
+        if (again && !cancelled) { again = false; refresh(); }
       }
     }
-    tick();
-    return () => { cancelled = true; clearTimeout(timer); };
+
+    function setLive(live) {
+      clearInterval(fallback);
+      fallback = live ? null : setInterval(refresh, OFFLINE_REFRESH_MS);
+      if (live) refresh();
+    }
+
+    const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
+    refresh();
+    const unsubscribe = subscribeBoardChanges(supabase, USAPL_TENANT_ID, { onChange: refresh, onLive: setLive });
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      cancelled = true;
+      clearInterval(fallback);
+      unsubscribe();
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [eventId]);
 
   const view = useMemo(() => {

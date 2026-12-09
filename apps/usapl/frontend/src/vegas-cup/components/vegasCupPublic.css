@@ -1,0 +1,12 @@
+/* Public bracket card on the Vegas Cup page (read-only). */
+.usapl-vegas-card.vcpub { max-width: none; display: flex; flex-direction: column; gap: 14px; }
+.vcpub-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.vcpub-head h2 { margin: 0; }
+.vcpub-live { font-size: 15px; }
+.vcpub-live .vct-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; height: auto; }
+.vcpub-live .vct-block--next, .vcpub-live .vct-block--results { -webkit-mask-image: none; mask-image: none; min-height: 0; }
+.vcpub .vcd > p.vc-muted { display: none; }
+.vcpub-qualified { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 24px; padding: 10px 14px; border: 2px solid var(--vc-amber); border-radius: 12px; background: rgba(255, 192, 77, 0.12); }
+.vcpub-qualified span { color: var(--vc-amber); font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
+.vcpub-qualified strong { font-size: 1.3rem; }
+.vcpub-note { margin: 0; font-size: 0.8rem; color: var(--vc-muted); text-align: right; }
