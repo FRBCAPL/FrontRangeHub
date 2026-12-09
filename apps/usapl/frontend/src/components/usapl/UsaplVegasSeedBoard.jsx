@@ -5,6 +5,7 @@ import { useUsaplVegasRosters } from '../../hooks/useUsaplVegasRosters.js';
 import { useUsaplVegasSeedStats } from '../../hooks/useUsaplVegasSeedStats.js';
 import UsaplVegasCupCard from './UsaplVegasCupCard.jsx';
 import UsaplVegasEligibleSection from './UsaplVegasEligibleSection.jsx';
+import UsaplVegasPdfActions from './UsaplVegasPdfActions.jsx';
 import UsaplVegasRosterModal from './UsaplVegasRosterModal.jsx';
 import UsaplVegasSeedRow from './UsaplVegasSeedRow.jsx';
 import UsaplVegasSeedRules from './UsaplVegasSeedRules.jsx';
@@ -81,6 +82,16 @@ export default function UsaplVegasSeedBoard({ canAdmin = false }) {
             <br />
             <strong>Tap a team name</strong> to see its tournament roster.
           </p>
+          <UsaplVegasPdfActions
+            disabled={rosters.loading}
+            getData={() => ({
+              champions: board,
+              eligibleTeams,
+              ineligible,
+              pending,
+              rosters: rosters.byKey,
+            })}
+          />
           <UsaplVegasSeedRules />
           {canAdmin && tableMissing ? <p className="usapl-note">{error}</p> : null}
           {canAdmin && error && !tableMissing ? <p className="usapl-note">{error}</p> : null}

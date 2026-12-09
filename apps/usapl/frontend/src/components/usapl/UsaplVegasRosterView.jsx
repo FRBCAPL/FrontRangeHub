@@ -1,4 +1,5 @@
 import React from 'react';
+import UsaplVegasRosterKey from './UsaplVegasRosterKey.jsx';
 
 function DisciplineTags({ player }) {
   const tags = [];
@@ -59,6 +60,7 @@ export default function UsaplVegasRosterView({ roster, teamName }) {
         ))}
       </ol>
       {notes ? <p className="usapl-vegas-roster-notes">{notes}</p> : null}
+      <UsaplVegasRosterKey />
     </div>
   );
 }

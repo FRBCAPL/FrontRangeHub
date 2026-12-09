@@ -1,11 +1,6 @@
 import React, { useState } from 'react';
-
-const RULES = [
-  { title: 'One win per title', copy: 'Each first-place finish counts as one division win.' },
-  { title: 'Double Play counts twice', copy: '8-ball 1st and 10-ball 1st are two separate wins.' },
-  { title: 'More wins, higher seed', copy: 'Ties share a seed (T-2). Top seeds may get a bye.' },
-  { title: 'Must be active & current on dues', copy: 'Inactive, DQ’d, or behind-on-dues teams keep their titles but do not take a seed.' },
-];
+import { USAPL_VEGAS_REDEMPTION_NOTE, USAPL_VEGAS_SEED_RULES } from '../../data/usaplVegasSeedRules.js';
+import UsaplVegasRosterKey from './UsaplVegasRosterKey.jsx';
 
 export default function UsaplVegasSeedRules() {
   const [open, setOpen] = useState(false);
@@ -18,22 +13,21 @@ export default function UsaplVegasSeedRules() {
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        <span>How seeding works</span>
+        <span>How seeding &amp; player eligibility work</span>
         <span className="usapl-seed-howto-chevron" aria-hidden="true">▾</span>
       </button>
       {open ? (
         <div className="usapl-seed-howto-body">
           <ul className="usapl-seed-howto-grid">
-            {RULES.map((rule) => (
+            {USAPL_VEGAS_SEED_RULES.map((rule) => (
               <li key={rule.title}>
                 <strong>{rule.title}</strong>
                 <span>{rule.copy}</span>
               </li>
             ))}
           </ul>
-          <p className="usapl-seed-howto-foot">
-            All active teams that do not win a division are eligible for the Redemption Tournament.
-          </p>
+          <p className="usapl-seed-howto-foot">{USAPL_VEGAS_REDEMPTION_NOTE}</p>
+          <UsaplVegasRosterKey />
         </div>
       ) : null}
     </div>

@@ -71,6 +71,104 @@
   margin: 0;
 }
 
+/* ---- PDF download / print ---- */
+.usapl-seed-pdf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(178, 34, 52, 0.45);
+  background: linear-gradient(90deg, rgba(178, 34, 52, 0.16), rgba(178, 34, 52, 0.04));
+}
+
+.usapl-seed-pdf-copy {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+
+.usapl-seed-pdf-copy strong {
+  color: var(--usapl-ink);
+  font-size: 0.95rem;
+}
+
+.usapl-seed-pdf-copy span {
+  color: var(--usapl-muted);
+  font-size: 0.86rem;
+}
+
+.usapl-seed-pdf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.usapl-vegas-card .usapl-seed-pdf-btn {
+  min-height: 36px;
+  padding: 6px 16px;
+  font-size: 0.88rem;
+}
+
+.usapl-vegas-card .usapl-seed-pdf-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: #ff8a8a;
+  font-size: 0.86rem;
+}
+
+/* PDF preview modal (portaled outside the card) */
+.usapl-facts-modal.usapl-vegas-pdf-modal {
+  width: min(960px, 100%);
+  height: min(92vh, 100%);
+  max-height: min(92vh, 100%);
+}
+
+.usapl-facts-modal.usapl-vegas-pdf-modal .usapl-info-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 4px;
+  overflow: hidden;
+}
+
+.usapl-vegas-pdf-frame {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 8px;
+  background: #525659;
+}
+
+.usapl-facts-modal .usapl-vegas-pdf-hint,
+.usapl-facts-modal .usapl-vegas-pdf-status {
+  margin: 0;
+  color: rgba(244, 239, 230, 0.7);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.usapl-facts-modal .usapl-vegas-pdf-hint a {
+  color: #e0b34d;
+}
+
+.usapl-facts-modal .usapl-vegas-pdf-status {
+  padding: 40px 0;
+  font-size: 1rem;
+}
+
+.usapl-facts-modal .usapl-vegas-pdf-status.is-error {
+  color: #ff8a8a;
+}
+
+.usapl-facts-modal.usapl-vegas-pdf-modal .usapl-facts-modal-foot {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* ---- How seeding works ---- */
 .usapl-seed-howto {
   border-radius: 14px;
@@ -105,6 +203,21 @@
 
 .usapl-seed-howto-body {
   padding: 0 14px 14px;
+  text-align: center;
+}
+
+.usapl-seed-howto .usapl-seed-howto-toggle {
+  justify-content: center;
+  gap: 8px;
+}
+
+.usapl-vegas-card .usapl-seed-howto-grid li {
+  justify-items: center;
+  text-align: center;
+}
+
+.usapl-seed-howto .usapl-vegas-roster-key {
+  text-align: center;
 }
 
 .usapl-vegas-card .usapl-seed-howto-grid {
@@ -440,6 +553,49 @@ button.usapl-seed-name.is-link:focus-visible {
   font: inherit;
 }
 
+/* ---- Roster key (roster modal, portaled outside the card) ---- */
+.usapl-vegas-roster-key {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(224, 179, 77, 0.22);
+  background: rgba(224, 179, 77, 0.06);
+  text-align: left;
+}
+
+.usapl-vegas-roster-key .usapl-vegas-roster-key-title {
+  margin: 0 0 8px;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.usapl-vegas-roster-key dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.usapl-vegas-roster-key dl > div {
+  margin: 0;
+}
+
+.usapl-vegas-roster-key dt {
+  margin: 0;
+  color: #e0b34d;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.usapl-vegas-roster-key dd {
+  margin: 2px 0 0;
+  color: rgba(244, 239, 230, 0.78);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
 /* ---- Small screens ---- */
 @media (max-width: 640px) {
   .usapl-vegas-card .usapl-seed-howto-grid {
@@ -470,5 +626,13 @@ button.usapl-seed-name.is-link:focus-visible {
 
   .usapl-seed-section {
     padding: 12px 10px;
+  }
+
+  .usapl-seed-pdf-actions {
+    width: 100%;
+  }
+
+  .usapl-vegas-card .usapl-seed-pdf-btn {
+    flex: 1;
   }
 }
