@@ -5,4 +5,5 @@ export const USAPL_VEGAS_CUP = {
   vegasStartTime: '12:00 PM (noon)',
   vegasDivisionWinnersArrive: '3:00 PM',
   vegasMainBracketStart: 'about 3:00 PM, after prelims finish',
+  playerGuidePdf: '/usapl/2026-vegas-cup-player-guide.pdf',
 };

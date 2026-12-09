@@ -2552,6 +2552,27 @@ button.usapl-vegas-fold-action {
   gap: 16px;
 }
 
+.usapl-vegas-guide-actions {
+  justify-content: center;
+  align-items: center;
+  margin: 0;
+}
+
+@media (min-width: 900px) {
+  .usapl-vegas-format {
+    grid-template-columns: repeat(3, 1fr);
+    grid-auto-flow: dense;
+  }
+
+  .usapl-vegas-format > section:last-of-type {
+    grid-row: span 2;
+  }
+
+  .usapl-vegas-format > .usapl-vegas-guide-actions {
+    grid-column: 1 / 3;
+  }
+}
+
 .usapl-vegas-finale-trophy {
   width: 100%;
   max-height: 340px;

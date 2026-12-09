@@ -1,5 +1,6 @@
 import React from 'react';
 import vegasCupTrophy from '@frontend/assets/usapl_vegas_cup_trophy.jpg';
+import { USAPL_VEGAS_CUP } from '../../data/usaplVegasCup.js';
 import { USAPL_VEGAS_FORMAT, USAPL_VEGAS_FORMAT_FINALE } from '../../data/usaplVegasFormat.js';
 import UsaplVegasCupCard from './UsaplVegasCupCard.jsx';
 
@@ -38,6 +39,13 @@ export default function UsaplVegasCupFormat() {
               </ul>
             </section>
           ))}
+          {USAPL_VEGAS_CUP.playerGuidePdf ? (
+            <div className="usapl-actions usapl-vegas-guide-actions">
+              <a className="usapl-btn" href={USAPL_VEGAS_CUP.playerGuidePdf} target="_blank" rel="noopener noreferrer">
+                Player guide (PDF)
+              </a>
+            </div>
+          ) : null}
         </div>
         <FormatFinale finale={USAPL_VEGAS_FORMAT_FINALE} />
       </details>
