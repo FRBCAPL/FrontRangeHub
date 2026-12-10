@@ -30,10 +30,10 @@ export function buildPickerGame({
         kind: 'online',
         modeId: `${discipline}-online-private`,
         title: 'Play Online',
-        summary: 'A private match with a friend on their own device.',
+        summary: 'Play a friend with a code, or open a public challenge table.',
         details: [
-          'Create a room and share the code, or enter a friend’s code to join.',
-          'Each player shoots from their own phone or computer.'
+          'Private: create a room and share the code, or enter a friend’s code to join.',
+          'Public: winner stays — challengers join the line and play the winner.'
         ]
       }
     ]

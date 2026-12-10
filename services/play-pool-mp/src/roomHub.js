@@ -8,6 +8,10 @@ import {
 } from './commandProxy.js';
 import { leanSessionSnapshot, leanTableBalls } from './snapshotView.js';
 import { startRoomMatch } from './matchRuntime.js';
+import { sanitizeForSpectator } from './roomStore.js';
+import { createChallengeTables } from './challengeTable.js';
+import { isVerifiedAuth } from './auth.js';
+import { createChat } from './chat.js';
 
 function send(socket, msg) {
   if (!socket || socket.readyState !== 1) return;
@@ -27,15 +31,113 @@ export function createRoomHub(rooms) {
   function broadcast(roomId, message, exceptSocket = null) {
     const set = channels.get(roomId);
     if (!set) return;
+    let spectatorMessage = null;
     for (const entry of set) {
       if (exceptSocket && entry.socket === exceptSocket) continue;
+      if (entry.spectator && message?.room) {
+        // Spectators must never see the join code, invite token or seat user ids.
+        if (!spectatorMessage) {
+          spectatorMessage = { ...message, room: sanitizeForSpectator(message.room) };
+        }
+        send(entry.socket, spectatorMessage);
+        continue;
+      }
       send(entry.socket, message);
     }
+  }
+
+  function countSpectators(roomId) {
+    const set = channels.get(roomId);
+    if (!set) return 0;
+    let n = 0;
+    for (const entry of set) if (entry.spectator) n += 1;
+    return n;
+  }
+
+  function syncSpectatorCount(roomId) {
+    rooms.setSpectatorCount?.(roomId, countSpectators(roomId));
   }
 
   function ensureChannel(roomId) {
     if (!channels.has(roomId)) channels.set(roomId, new Set());
     return channels.get(roomId);
+  }
+
+  function sendToUser(roomId, userId, message) {
+    const set = channels.get(roomId);
+    if (!set) return;
+    for (const entry of set) {
+      if (entry.userId === userId) send(entry.socket, message);
+    }
+  }
+
+  function userHasSocket(roomId, userId) {
+    const set = channels.get(roomId);
+    if (!set) return false;
+    for (const entry of set) {
+      if (entry.userId === userId && entry.socket.readyState === 1) return true;
+    }
+    return false;
+  }
+
+  /** Flip a user's channel entries between seat and read-only spectator. */
+  function setUserSpectator(roomId, userId, spectator) {
+    const set = channels.get(roomId);
+    if (!set) return;
+    for (const entry of set) {
+      if (entry.userId !== userId) continue;
+      entry.spectator = Boolean(spectator);
+      const info = meta.get(entry.socket);
+      if (info) info.spectator = Boolean(spectator);
+    }
+    syncSpectatorCount(roomId);
+  }
+
+  function announceMatchStarted(room, breakerSeat, match = null) {
+    bindSessionEvents(room);
+    const startedSnap = leanSessionSnapshot(room.session);
+    const startedTable = leanTableBalls(room.session);
+    broadcast(room.roomId, {
+      type: 'room.state',
+      room: rooms.publicRoom(room),
+      match: match
+        ? {
+          ok: true,
+          lifecycle: match.lifecycle,
+          stateVersion: match.stateVersion,
+          sessionId: match.sessionId
+        }
+        : null,
+      snapshot: startedSnap,
+      table: startedTable
+    });
+    broadcast(room.roomId, {
+      type: 'match.started',
+      room: rooms.publicRoom(room),
+      snapshot: startedSnap,
+      table: startedTable,
+      breakerSeat,
+      coinFlip: room.coinFlip
+        ? {
+          call: room.coinFlip.call,
+          land: room.coinFlip.land,
+          winnerSeat: room.coinFlip.winnerSeat,
+          breakerSeat
+        }
+        : null
+    });
+  }
+
+  const challenge = createChallengeTables({
+    rooms,
+    hub: { broadcast, sendToUser, userHasSocket, setUserSpectator, announceMatchStarted }
+  });
+
+  const chat = createChat({ rooms, broadcast, send });
+
+  function sendPersonalChallengeState(socket, room, userId) {
+    const personal = challenge.personalState(room, userId);
+    if (personal) send(socket, { type: 'challenge.personal', ...personal });
   }
 
   function bindSessionEvents(room) {
@@ -54,6 +156,7 @@ export function createRoomHub(rooms) {
     try {
       room.session.subscribe((ev) => {
         const type = ev?.type || null;
+        challenge.onSessionProgress(room);
         if (type && skipTypes.has(type)) return;
         broadcast(room.roomId, {
           type: 'session.event',
@@ -71,8 +174,14 @@ export function createRoomHub(rooms) {
     }
   }
 
-  function registerSocket(socket, userId) {
-    meta.set(socket, { userId: String(userId), roomId: null });
+  /** @param {string|{ userId: string, mode?: string, displayName?: string }} auth */
+  function registerSocket(socket, auth) {
+    const a = typeof auth === 'string' ? { userId: auth, mode: 'dev' } : (auth || {});
+    meta.set(socket, {
+      userId: String(a.userId),
+      roomId: null,
+      auth: { mode: a.mode || 'dev', displayName: a.displayName || null }
+    });
   }
 
   /** Called when HTTP ready starts a match so WS subscribers get session events. */
@@ -93,8 +202,12 @@ export function createRoomHub(rooms) {
     }
     const room = rooms.get(info.roomId);
     if (room) {
-      const seat = room.seats.find((s) => s.userId === info.userId);
-      if (seat) seat.connected = false;
+      if (info.spectator) {
+        syncSpectatorCount(info.roomId);
+      } else {
+        const seat = room.seats.find((s) => s.userId === info.userId);
+        if (seat) seat.connected = false;
+      }
       room.updatedAt = Date.now();
       broadcast(info.roomId, {
         type: 'room.state',
@@ -102,6 +215,80 @@ export function createRoomHub(rooms) {
       });
     }
     info.roomId = null;
+    info.spectator = false;
+  }
+
+  /** Read-only channel join (host opted in with allowSpectators). */
+  function watchRoom(socket, info, msg) {
+    const room = rooms.get(msg.roomId);
+    if (!room || !room.allowSpectators) {
+      send(socket, { type: 'error', reason: 'watch-not-found' });
+      return;
+    }
+    leaveChannel(socket);
+    info.roomId = room.roomId;
+    info.spectator = true;
+    ensureChannel(room.roomId).add({ socket, userId: info.userId, spectator: true });
+    bindSessionEvents(room);
+    syncSpectatorCount(room.roomId);
+    send(socket, {
+      type: 'room.joined',
+      room: rooms.spectatorRoom(room),
+      seat: null,
+      spectator: true,
+      snapshot: leanSessionSnapshot(room.session),
+      table: leanTableBalls(room.session)
+    });
+    challenge.onUserReturned(room, info.userId);
+    sendPersonalChallengeState(socket, room, info.userId);
+    chat.sendTableHistory(socket, room);
+    broadcast(room.roomId, {
+      type: 'room.state',
+      room: rooms.publicRoom(room)
+    }, socket);
+  }
+
+  /** Public challenge-table actions (line members are spectator sockets). */
+  async function handleChallengeMessage(socket, info, msg) {
+    const room = info.roomId ? rooms.get(info.roomId) : null;
+    const reply = (result) => send(socket, {
+      type: 'challenge.result',
+      action: msg.type,
+      ok: Boolean(result?.ok),
+      reason: result?.reason || null
+    });
+    if (!room || room.mode !== 'public') {
+      reply({ ok: false, reason: 'not-a-public-table' });
+      return;
+    }
+    const displayName = String(msg.displayName || info.auth?.displayName || 'Player').slice(0, 40);
+    if (msg.type === 'challenge.join_line' || msg.type === 'challenge.rejoin') {
+      if (!isVerifiedAuth(info.auth)) {
+        reply({ ok: false, reason: 'sign-in-required' });
+        return;
+      }
+      reply(msg.type === 'challenge.join_line'
+        ? challenge.joinLine(room, { userId: info.userId, displayName })
+        : challenge.rejoinLine(room, { userId: info.userId, displayName }));
+      return;
+    }
+    if (msg.type === 'challenge.leave_line') {
+      reply(challenge.leaveLine(room, info.userId));
+      return;
+    }
+    if (msg.type === 'challenge.accept') {
+      reply(await challenge.acceptCall(room, info.userId));
+      return;
+    }
+    if (msg.type === 'challenge.leave_seat') {
+      reply(challenge.leaveSeat(room, info.userId));
+      return;
+    }
+    if (msg.type === 'challenge.start') {
+      reply(challenge.confirmStart(room, info.userId));
+      return;
+    }
+    reply({ ok: false, reason: 'unsupported-challenge-action' });
   }
 
   async function handleMessage(socket, msg) {
@@ -113,6 +300,39 @@ export function createRoomHub(rooms) {
 
     if (msg?.type === 'ping') {
       send(socket, { type: 'pong', t: Date.now() });
+      return;
+    }
+
+    if (msg?.type === 'room.watch') {
+      watchRoom(socket, info, msg);
+      return;
+    }
+
+    if (msg?.type === 'room.unwatch') {
+      if (info.spectator) {
+        const roomId = info.roomId;
+        leaveChannel(socket);
+        const room = roomId ? rooms.get(roomId) : null;
+        if (room) challenge.onSocketClosed(room, info.userId);
+      }
+      return;
+    }
+
+    if (typeof msg?.type === 'string' && msg.type.startsWith('challenge.')) {
+      await handleChallengeMessage(socket, info, msg);
+      return;
+    }
+
+    // Watchers may chat — routed before the spectator read-only guard.
+    if (chat.handle(socket, info, msg || {})) return;
+
+    if (info.spectator && msg?.type !== 'room.subscribe') {
+      send(socket, {
+        type: msg?.type === 'command' ? 'command.result' : 'error',
+        commandId: msg?.command?.commandId || msg?.commandId || null,
+        ok: false,
+        reason: 'spectator-read-only'
+      });
       return;
     }
 
@@ -140,6 +360,8 @@ export function createRoomHub(rooms) {
         snapshot: leanSessionSnapshot(room.session),
         table: leanTableBalls(room.session)
       });
+      challenge.onUserReturned(room, info.userId);
+      chat.sendTableHistory(socket, room);
       broadcast(roomId, {
         type: 'room.state',
         room: rooms.publicRoom(room)
@@ -150,6 +372,10 @@ export function createRoomHub(rooms) {
     if (msg?.type === 'room.ready') {
       if (!info.roomId) {
         send(socket, { type: 'error', reason: 'not-in-room' });
+        return;
+      }
+      if (rooms.get(info.roomId)?.mode === 'public') {
+        send(socket, { type: 'error', reason: 'public-table-auto-start' });
         return;
       }
       const ready = rooms.setReady({
@@ -375,6 +601,10 @@ export function createRoomHub(rooms) {
         return;
       }
       const room = rooms.get(info.roomId);
+      if (room?.mode === 'public') {
+        send(socket, { type: 'error', reason: 'public-table-rotates' });
+        return;
+      }
       if (!room || room.status !== 'playing' || !room.session) {
         send(socket, { type: 'error', reason: 'rematch-not-available' });
         return;
@@ -520,7 +750,13 @@ export function createRoomHub(rooms) {
   }
 
   function onClose(socket) {
+    const info = meta.get(socket);
+    const roomId = info?.roomId || null;
+    const userId = info?.userId || null;
+    chat.leaveLobby(socket);
     leaveChannel(socket);
+    const room = roomId ? rooms.get(roomId) : null;
+    if (room && userId) challenge.onSocketClosed(room, userId);
   }
 
   return {

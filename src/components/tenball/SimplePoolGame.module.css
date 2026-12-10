@@ -28,7 +28,8 @@
 
 .playCluster {
   display: grid;
-  grid-template-columns: 44px auto minmax(0, 1fr) auto 44px;
+  /* Table column hugs the JS-sized stage so power/spin sit right beside the felt. */
+  grid-template-columns: 44px auto auto auto 44px;
   grid-template-areas:
     "aimL power table spin aimR"
     ". . shoot . .";
@@ -47,6 +48,17 @@
   grid-area: power;
 }
 
+/* Desktop: equal-width rails so the felt sits on the same center line as the scoreboard. */
+@media (min-width: 961px) and (min-height: 521px) {
+  .playCluster .powerControl,
+  .playCluster .englishControl {
+    min-width: 124px;
+  }
+  /* Power ladder never taller than the felt (heading + value ≈ 64px). */
+  .playCluster .powerTrack {
+    height: clamp(160px, calc(var(--spg-table-h, 404px) - 64px), 340px);
+  }
+}
 .playCluster .tableContainer {
   grid-area: table;
 }

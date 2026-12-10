@@ -11,7 +11,7 @@
     "smoke:rooms": "node scripts/smoke-rooms.mjs",
     "smoke:commands": "node scripts/smoke-commands.mjs",
     "smoke:shot-sync": "node scripts/smoke-shot-sync.mjs",
-    "test": "node --test test/roomStore.test.js test/commandProxy.test.js"
+    "test": "node --test test/roomStore.test.js test/commandProxy.test.js test/challengeTable.test.js"
   },
   "engines": {
     "node": ">=20"

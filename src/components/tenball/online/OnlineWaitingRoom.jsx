@@ -1,5 +1,6 @@
 import React from 'react';
 import { matchLabel } from '../matchFormat';
+import { SpectatorsAllowedNote } from './OnlineSpectatorParts.jsx';
 import styles from './OnlinePrivateLobby.module.css';
 
 const STATUS_COPY = {
@@ -48,6 +49,8 @@ export default function OnlineWaitingRoom({
         </div>
         <p className={styles.inviteHint}>Share this code with your opponent.</p>
       </div>
+
+      <SpectatorsAllowedNote room={room} />
 
       <div className={styles.seatGrid}>
         {(room?.seats || [{ seat: 1 }, { seat: 2 }]).map((s) => {

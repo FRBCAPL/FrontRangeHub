@@ -697,9 +697,14 @@ const SimplePoolGame = ({
   };
   const playerNames = playerNamesProp ?? localNames;
   const onlineRemoteActive = Boolean(onlineRemote?.client);
-  const myOnlineSeat = onlineRemoteActive && onlineRemote.seat != null
-    ? Number(onlineRemote.seat)
-    : null;
+  const onlineSpectator = onlineRemoteActive && Boolean(onlineRemote.spectator);
+  // Public challenge tables rotate the next challenger in — no rematch vote.
+  const onlineNoRematch = onlineSpectator
+    || (onlineRemoteActive && onlineRemote.room?.mode === 'public');
+  // Spectators get seat 0: never the shooter, never the decision owner.
+  const myOnlineSeat = onlineSpectator
+    ? 0
+    : (onlineRemoteActive && onlineRemote.seat != null ? Number(onlineRemote.seat) : null);
   const statsAccountRef = useRef(statsAccount);
   statsAccountRef.current = statsAccount;
   const statsRecordedMatchRef = useRef(null);
@@ -708,7 +713,7 @@ const SimplePoolGame = ({
     ? false
     : (vsComputerProp !== undefined ? vsComputerProp : localVsComputer);
   const playMonitor = usePlayPoolPlayMonitor({
-    enabled: true,
+    enabled: !onlineSpectator,
     replayMode,
     gameType: rulesDisciplineId || gameType,
     vsComputer,
@@ -1445,7 +1450,11 @@ const SimplePoolGame = ({
             const w2 = Number(scoresNow?.[2]) || 0;
             // Include wins so rematches in the same session still record once each.
             const matchId = `${sessionKey}:${w1}-${w2}:w${winner}`;
-            if (account?.userId && statsRecordedMatchRef.current !== matchId) {
+            if (
+              account?.userId
+              && myOnlineSeatRef.current !== 0
+              && statsRecordedMatchRef.current !== matchId
+            ) {
               statsRecordedMatchRef.current = matchId;
               const mySeat = onlineRemoteActive && myOnlineSeatRef.current != null
                 ? Number(myOnlineSeatRef.current)
@@ -3524,6 +3533,18 @@ const SimplePoolGame = ({
       const bottomPad = landscapeShort ? 40 : narrow ? 100 : 56;
 
       let availW = Math.max(0, rowW - sidePad);
+      let railsW = 0;
+      // Desktop: measure the real power/spin/aim rails so they sit beside the felt, never on it.
+      if (!narrow && !landscapeShort && cluster) {
+        const rails = [styles.powerControl, styles.englishControl, styles.fineAimLeft, styles.fineAimRight]
+          .map((cls) => cluster.querySelector(`:scope > .${cls}`))
+          .filter(Boolean);
+        if (rails.length) {
+          const gap = parseFloat(window.getComputedStyle(cluster).columnGap) || 0;
+          railsW = rails.reduce((sum, el) => sum + el.offsetWidth, 0) + gap * rails.length + 8;
+          availW = Math.min(availW, Math.max(0, cluster.clientWidth - railsW));
+        }
+      }
       let availH = Math.max(0, rowH - bottomPad);
       if (availH < 80) {
         availH = Math.max(140, Math.floor((typeof window !== 'undefined' ? window.innerHeight : 600) * 0.42));
@@ -3538,6 +3559,11 @@ const SimplePoolGame = ({
         availH,
         Math.floor((typeof window !== 'undefined' ? window.innerHeight : 800) * 0.72)
       );
+      if (railsW && cluster) {
+        // Width the cluster needs for a height-limited felt — hosts can trim spare side space.
+        const needW = Math.ceil(Math.min(960, availH * tableAr) + railsW);
+        cluster.style.setProperty('--spg-need-w', `${needW}px`);
+      }
 
       if (availW < 2 || availH < 2) return;
 
@@ -3554,6 +3580,7 @@ const SimplePoolGame = ({
       lastKey = key;
       stage.style.width = `${pxW}px`;
       stage.style.height = `${pxH}px`;
+      cluster?.style.setProperty('--spg-table-h', `${pxH}px`);
       enhancedViewRef.current?.resize?.();
     };
     fitTableStageRef.current = fit;
@@ -5737,7 +5764,7 @@ const SimplePoolGame = ({
               </div>
             </TableDecisionCard>
           )}
-          {playAgainOpen && (
+          {playAgainOpen && !onlineNoRematch && (
             <PlayAgainPrompt
               playerOne={nameFor(1)}
               playerTwo={nameFor(2)}
@@ -5808,6 +5835,7 @@ const SimplePoolGame = ({
                 <p className={styles.sessionWinReason}>{lastWinReason}</p>
               )}
               <div className={styles.pushOutButtons}>
+                {!onlineNoRematch && (
                 <button
                   type="button"
                   className={styles.acceptButton}
@@ -5835,6 +5863,7 @@ const SimplePoolGame = ({
                 >
                   Play again
                 </button>
+                )}
                 <button
                   type="button"
                   className={styles.declineButton}

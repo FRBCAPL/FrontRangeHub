@@ -20,3 +20,8 @@ services:
         value: production
       - key: PLAY_POOL_MP_ALLOW_DEV_AUTH
         value: "1"
+      # Verifies signed-in players (required to host / join public challenge tables).
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false

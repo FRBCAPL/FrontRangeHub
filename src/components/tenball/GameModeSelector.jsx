@@ -24,6 +24,9 @@ import PlayPoolAccountBar from './account/PlayPoolAccountBar.jsx';
 import PlayModePickerModal from './PlayModePickerModal.jsx';
 import { buildPickerGame } from './playModePickerOptions.js';
 import { wakePlayPoolMpServer } from './online/mpConfig.js';
+import usePlayPoolLiveGames from './online/usePlayPoolLiveGames.js';
+import LiveGameWatchButton from './online/LiveGameWatchButton.jsx';
+import LobbyChat from './online/chat/LobbyChat.jsx';
 import tenBallImg from '../../assets/tenball.svg';
 import nineBallImg from '../../assets/ball9.svg';
 import eightBallImg from '../../assets/8ball.svg';
@@ -38,8 +41,11 @@ const GameModeSelector = ({
   canAdmin = false,
   resumeByDiscipline = null,
   renderDisciplineResume = null,
-  accountBarProps = null
+  accountBarProps = null,
+  /** (game) => void — open a spectator-enabled live game read-only. */
+  onWatchLive = null
 }) => {
+  const liveGames = usePlayPoolLiveGames({ enabled: typeof onWatchLive === 'function' });
   const [openTopicId, setOpenTopicId] = useState(null);
   const [openCsiSection, setOpenCsiSection] = useState(null);
   const [contactAdminOpen, setContactAdminOpen] = useState(false);
@@ -153,6 +159,10 @@ const GameModeSelector = ({
   };
 
   const renderPlayButton = (discipline) => (
+    <>
+    {onWatchLive && (
+      <LiveGameWatchButton games={liveGames[discipline]} onWatch={onWatchLive} />
+    )}
     <div className={styles.launcherStack}>
       <button
         type="button"
@@ -162,6 +172,7 @@ const GameModeSelector = ({
         <FaPlay aria-hidden="true" /> Play {pickerGames[discipline]?.title || 'Game'}
       </button>
     </div>
+    </>
   );
 
   const renderCardResume = (discipline) => {
@@ -186,7 +197,6 @@ const GameModeSelector = ({
             ← Back
           </button>
         )}
-        <h2>Play Pool</h2>
         {PLAY_POOL_BETA && (() => {
           const betaText = String(PLAY_POOL_BETA_BLURB)
             .split('\n')
@@ -207,6 +217,7 @@ const GameModeSelector = ({
             </div>
           );
         })()}
+        <h2>Play Pool</h2>
         <p className={styles.welcomeNote}>
           Welcome.<br />
           {' '}
@@ -243,8 +254,9 @@ const GameModeSelector = ({
             <Link to="/play-pool/admin" className={styles.adminLink}>
               Admin
             </Link>
-          )}
+          )}<br /><br /><br />
         </div>
+        <LobbyChat accountName={accountBarProps?.account?.displayName || ''} />
       </div>
 
       <PlayPoolContactAdminModal

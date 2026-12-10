@@ -95,8 +95,23 @@ export function friendlyPlayPoolMpError(err) {
   ) {
     return 'Could not reach the match server. If this is the first visit in a while, wait ~30s for the server to wake, then try again. Locally: cd services/play-pool-mp && npm run dev.';
   }
-  return raw;
+  if (raw.includes('watch-not-found')) {
+    return 'That game has ended or is no longer open to watchers.';
+  }
+  return CHALLENGE_MESSAGES[raw] || raw;
 }
+
+const CHALLENGE_MESSAGES = {
+  'sign-in-required': 'Sign in to host or join the line at a public table.',
+  'public-table-use-line': 'That code belongs to a public table — find it under “Challenge table” on the launcher and join the line.',
+  'line-full': 'The line is full right now. Try again in a bit.',
+  'rejoin-expired': 'Too late to get back in line automatically — tap Join the line.',
+  'not-called': 'It’s not your turn yet.',
+  'already-seated': 'You’re already at the table.',
+  'auth-verify-unavailable': 'Could not confirm your sign-in with the server. Try again in a moment.',
+  'invalid-session': 'Your sign-in expired. Sign in again to play public tables.',
+  'public-table-rotates': 'Public tables rotate — the next challenger is up.'
+};
 
 /** Always true for now — lobby is on the Play Pool launcher. */
 export function isPlayPoolOnlineEnabled() {

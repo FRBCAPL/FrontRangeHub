@@ -8,7 +8,12 @@ import { pathToFileURL } from 'node:url';
 import express from 'express';
 import { WebSocketServer } from 'ws';
 import { createRoomStore } from './roomStore.js';
-import { authFromHttpRequest, parseAuthToken } from './auth.js';
+import {
+  authFromHttpRequest,
+  isSupabaseAuthConfigured,
+  isVerifiedAuth,
+  resolveAuthToken
+} from './auth.js';
 import { startRoomMatch } from './matchRuntime.js';
 import { loadSessionApi, SESSION_MODULE_PATH } from './sessionImport.js';
 import { createRoomHub } from './roomHub.js';
@@ -49,30 +54,37 @@ export function createPlayPoolMpService() {
       service: 'play-pool-mp',
       phase: '8-stage-e',
       rooms: rooms.size(),
+      supabaseAuth: isSupabaseAuthConfigured(),
       sessionModule: SESSION_MODULE_PATH,
       sessionImportOk: sessionOk,
       sessionError
     });
   });
 
-  app.post('/rooms', (req, res) => {
-    const auth = authFromHttpRequest(req);
+  app.post('/rooms', async (req, res) => {
+    const auth = await authFromHttpRequest(req);
     if (!auth.ok) return res.status(401).json(auth);
     const discipline = req.body?.discipline || 'nineball';
     const matchFormat = req.body?.matchFormat || { type: 'single' };
+    const mode = req.body?.mode === 'public' ? 'public' : 'private';
+    if (mode === 'public' && !isVerifiedAuth(auth)) {
+      return res.status(403).json({ ok: false, reason: 'sign-in-required' });
+    }
     const displayName = req.body?.displayName || auth.displayName;
     const created = rooms.createRoom({
       discipline,
       matchFormat,
       hostUserId: auth.userId,
-      hostDisplayName: displayName
+      hostDisplayName: displayName,
+      allowSpectators: req.body?.allowSpectators === true,
+      mode
     });
     if (!created.ok) return res.status(400).json(created);
     res.status(201).json(created);
   });
 
-  app.post('/rooms/join', (req, res) => {
-    const auth = authFromHttpRequest(req);
+  app.post('/rooms/join', async (req, res) => {
+    const auth = await authFromHttpRequest(req);
     if (!auth.ok) return res.status(401).json(auth);
     const joined = rooms.joinRoom({
       code: req.body?.code,
@@ -89,7 +101,7 @@ export function createPlayPoolMpService() {
   });
 
   app.post('/rooms/:roomId/ready', async (req, res) => {
-    const auth = authFromHttpRequest(req);
+    const auth = await authFromHttpRequest(req);
     if (!auth.ok) return res.status(401).json(auth);
     const ready = rooms.setReady({
       roomId: req.params.roomId,
@@ -116,12 +128,21 @@ export function createPlayPoolMpService() {
     res.json({ ...ready, room: publicRoom, coinFlip: room?.status === 'coin_flip' });
   });
 
-  app.get('/rooms/:roomId', (req, res) => {
+  // Public launcher feed — must be registered before /rooms/:roomId.
+  app.get('/rooms/live', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, games: rooms.listWatchable() });
+  });
+
+  app.get('/rooms/:roomId', async (req, res) => {
     const room = rooms.get(req.params.roomId);
     if (!room) return res.status(404).json({ ok: false, reason: 'room-not-found' });
+    // Room ids are public for watchable tables — only seats may see the join code.
+    const auth = await authFromHttpRequest(req);
+    const isSeat = auth.ok && room.seats.some((s) => s.userId === String(auth.userId));
     res.json({
       ok: true,
-      room: rooms.publicRoom(room),
+      room: isSeat ? rooms.publicRoom(room) : rooms.spectatorRoom(room),
       snapshot: leanSessionSnapshot(room.session),
       table: leanTableBalls(room.session)
     });
@@ -133,21 +154,20 @@ export function createPlayPoolMpService() {
   wss.on('connection', (socket, req) => {
     const url = new URL(req.url || '/ws', 'http://localhost');
     const token = url.searchParams.get('token') || '';
-    const auth = parseAuthToken(token);
-    if (!auth.ok) {
-      socket.send(JSON.stringify({ type: 'error', reason: auth.reason }));
-      socket.close(1008, 'unauthorized');
-      return;
-    }
+    let authed = false;
+    let closed = false;
+    /** Messages sent before async auth finishes (clients wait for hello, but be safe). */
+    const pending = [];
 
-    hub.registerSocket(socket, auth.userId);
-    socket.send(JSON.stringify({
-      type: 'hello',
-      service: 'play-pool-mp',
-      phase: '8-stage-e',
-      userId: auth.userId,
-      mode: auth.mode
-    }));
+    const handle = (msg) => {
+      Promise.resolve(hub.handleMessage(socket, msg)).catch((err) => {
+        socket.send(JSON.stringify({
+          type: 'error',
+          reason: 'handler-failed',
+          errors: [err?.message || String(err)]
+        }));
+      });
+    };
 
     socket.on('message', (raw) => {
       let msg;
@@ -157,17 +177,37 @@ export function createPlayPoolMpService() {
         socket.send(JSON.stringify({ type: 'error', reason: 'invalid-json' }));
         return;
       }
-      Promise.resolve(hub.handleMessage(socket, msg)).catch((err) => {
-        socket.send(JSON.stringify({
-          type: 'error',
-          reason: 'handler-failed',
-          errors: [err?.message || String(err)]
-        }));
-      });
+      if (!authed) {
+        if (pending.length < 20) pending.push(msg);
+        return;
+      }
+      handle(msg);
     });
 
     socket.on('close', () => {
-      hub.onClose(socket);
+      closed = true;
+      if (authed) hub.onClose(socket);
+    });
+
+    void resolveAuthToken(token).then((auth) => {
+      if (closed) return;
+      if (!auth.ok) {
+        socket.send(JSON.stringify({ type: 'error', reason: auth.reason }));
+        socket.close(1008, 'unauthorized');
+        return;
+      }
+      hub.registerSocket(socket, auth);
+      authed = true;
+      socket.send(JSON.stringify({
+        type: 'hello',
+        service: 'play-pool-mp',
+        phase: '8-stage-e',
+        userId: auth.userId,
+        mode: auth.mode,
+        displayName: auth.displayName || null,
+        verified: isVerifiedAuth(auth)
+      }));
+      for (const msg of pending.splice(0)) handle(msg);
     });
   });
 

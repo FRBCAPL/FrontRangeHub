@@ -1,7 +1,10 @@
 /**
- * Dev identity for Play Pool MP until Supabase JWT verification is wired.
- * Stable per-browser so reconnects keep the same seat.
+ * Play Pool MP identity. Guests use a stable per-browser dev id; signed-in
+ * players also send their Supabase JWT, which the server verifies (public
+ * challenge tables require it). The dev part is a fallback when the server
+ * cannot verify, so private matches keep working either way.
  */
+import { supabase } from '@shared/config/supabase.js';
 
 const STORAGE_KEY = 'frph-play-pool-mp-dev-id';
 
@@ -31,4 +34,15 @@ export function getPlayPoolMpDevIdentity() {
     token: `dev:${userId}`,
     mode: 'dev'
   };
+}
+
+/** Fresh token per connect: `sb:<jwt>;dev:<guest>` when signed in, else the dev token. */
+export async function getPlayPoolMpToken(devToken) {
+  try {
+    const { data } = await supabase.auth.getSession();
+    const jwt = data?.session?.access_token;
+    return jwt ? `sb:${jwt};${devToken}` : devToken;
+  } catch {
+    return devToken;
+  }
 }

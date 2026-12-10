@@ -1,18 +1,37 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GAME_EIGHT, GAME_NINE, GAME_ONE_POCKET, GAME_STRAIGHT, GAME_TEN } from '../gameRules';
 import { DEFAULT_MATCH, matchLabel } from '../matchFormat';
+
+const PUBLIC_TABLE_MATCH = { type: 'single', length: 1, breakRule: 'winner' };
 import {
   friendlyPlayPoolMpError,
   getPlayPoolMpHttpUrl,
   isPlayPoolMpMisconfiguredForHost
 } from './mpConfig.js';
-import { getPlayPoolMpDevIdentity } from './mpIdentity.js';
+import { getPlayPoolMpDevIdentity, getPlayPoolMpToken } from './mpIdentity.js';
 import { createMpClient } from './createMpClient.js';
+import useChallengeTable from './useChallengeTable.js';
+import useChat from './chat/useChat.js';
+import TableChat from './chat/TableChat.jsx';
+import useFitToViewport from './useFitToViewport.js';
+import useCenterLiveTable from './useCenterLiveTable.js';
+import ChallengeNamePrompt, { readGuestName, saveGuestName } from './ChallengeNamePrompt.jsx';
+import {
+  ChallengePrompts,
+  ChallengeStrip,
+  ChallengeTablePanel,
+  TableModePicker
+} from './ChallengeTableParts.jsx';
 import SimplePoolGame from '../SimplePoolGame.jsx';
 import OnlineCoinFlip from './OnlineCoinFlip.jsx';
 import OnlineMatchFormatFields from './OnlineMatchFormatFields.jsx';
 import OnlineTableErrorBoundary from './OnlineTableErrorBoundary.jsx';
 import OnlineWaitingRoom from './OnlineWaitingRoom.jsx';
+import {
+  AllowSpectatorsToggle,
+  SpectatorWaiting,
+  spectatorCountLabel
+} from './OnlineSpectatorParts.jsx';
 import TipManager from '../TipManager.jsx';
 import eightBallImg from '../../../assets/8ball.svg';
 import nineBallImg from '../../../assets/ball9.svg';
@@ -29,6 +48,22 @@ const DISCIPLINES = [
   { id: GAME_STRAIGHT, label: 'Straight Pool', icon: straightPoolImg }
 ];
 
+const WIDE_QUERY = '(min-width: 1101px)';
+
+/** Matches the SimplePoolGame side-dock breakpoint. */
+function useWideScreen() {
+  const [wide, setWide] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(WIDE_QUERY).matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia(WIDE_QUERY);
+    const onChange = () => setWide(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return wide;
+}
+
 function disciplineLabel(id) {
   return DISCIPLINES.find((d) => d.id === id)?.label || 'Pool';
 }
@@ -44,7 +79,9 @@ export default function OnlinePrivateLobby({
   /** Rendered behind the setup modal (e.g. the launcher) — not shown at the live table. */
   backdrop = null,
   /** (inMatch: boolean) — true during coin flip / live play. */
-  onLiveChange
+  onLiveChange,
+  /** Open straight into read-only spectator mode for this room. */
+  watchRoomId = null
 }) {
   const identity = useMemo(() => getPlayPoolMpDevIdentity(), []);
   const clientRef = useRef(null);
@@ -54,6 +91,23 @@ export default function OnlinePrivateLobby({
   const [matchFormat, setMatchFormat] = useState(DEFAULT_MATCH);
   const [formatInvalid, setFormatInvalid] = useState(false);
   const [joinCode, setJoinCode] = useState('');
+  const [allowSpectators, setAllowSpectators] = useState(false);
+  /** 'private' (code invite) | 'public' (challenge table, winner stays). */
+  const [tableMode, setTableMode] = useState('private');
+  // Challenge tables default to one game, winner breaks (still editable before creating).
+  const changeTableMode = useCallback((mode) => {
+    setTableMode(mode);
+    setMatchFormat(mode === 'public' ? PUBLIC_TABLE_MATCH : DEFAULT_MATCH);
+  }, []);
+  /** From the server hello — signed-in players get a verified `sb_` id. */
+  const [myUserId, setMyUserId] = useState(null);
+  const [verified, setVerified] = useState(false);
+  /** Read on unmount to give up a public seat / line spot right away. */
+  const publicExitRef = useRef(null);
+  /** Read-only viewer opened from the launcher's "Watch live game" (no seat). */
+  const [spectator, setSpectator] = useState(false);
+  const spectatorRef = useRef(false);
+  const watchRoomIdRef = useRef(null);
   const [displayName, setDisplayName] = useState(
     () => String(preferredDisplayName || '').trim() || identity.displayName
   );
@@ -74,7 +128,8 @@ export default function OnlinePrivateLobby({
   const [snapshot, setSnapshot] = useState(null);
   const [table, setTable] = useState(null);
   const [status, setStatus] = useState('idle');
-  const [copied, setCopied] = useState(false);
+  /** Which code was just copied: 'invite' | 'watch' | null. */
+  const [copied, setCopied] = useState(null);
   const connected = status === 'ws-ready';
   const connecting = !connected && !error && !isPlayPoolMpMisconfiguredForHost()
     && ['idle', 'mp-waking', 'ws-open', 'ws-reconnecting'].includes(status);
@@ -105,6 +160,7 @@ export default function OnlinePrivateLobby({
     try {
       client = createMpClient({
         token: identity.token,
+        getToken: () => getPlayPoolMpToken(identity.token),
         onStatus: (s) => {
           if (!cancelled) setStatus(s);
         },
@@ -120,16 +176,57 @@ export default function OnlinePrivateLobby({
               return { ...prev, cueBall: next.cueBall };
             });
           };
+          if (msg.type === 'hello') {
+            setMyUserId(msg.userId || null);
+            setVerified(Boolean(msg.verified));
+            return;
+          }
+          if (msg.type === 'room.closed') {
+            leaveTableRef.current?.();
+            setError('The table closed — everyone left.');
+            return;
+          }
+          if (msg.type === 'error' && msg.reason === 'room-not-found' && roomIdRef.current) {
+            // Server restarted (tables live in memory) — don't leave a ghost table on screen.
+            leaveTableRef.current?.();
+            setError('That table is gone (the game server restarted). Create a new table to keep playing.');
+            return;
+          }
+          if (msg.type === 'room.joined' && msg.spectator === false && spectatorRef.current) {
+            // Challenge table: called up from the line and seated.
+            spectatorRef.current = false;
+            watchRoomIdRef.current = null;
+            setSpectator(false);
+            if (msg.room?.roomId) {
+              roomIdRef.current = msg.room.roomId;
+              clientRef.current?.setActiveRoomId?.(msg.room.roomId);
+            }
+          }
+          if (msg.type === 'room.joined' && msg.spectator && msg.rotation && msg.room?.roomId) {
+            // Challenge table: lost and rotated off — keep watching the same table.
+            spectatorRef.current = true;
+            watchRoomIdRef.current = msg.room.roomId;
+            clientRef.current?.markWatching?.(msg.room.roomId);
+            setSeat(null);
+          }
+          if (msg.rotation) {
+            setSnapshot(null);
+            setTable(null);
+          }
           if (msg.type === 'room.joined' || msg.type === 'room.state') {
             if (msg.room) {
               // setActiveRoomId only when id changes — same id must not re-subscribe
               // (that looped room.joined and flashed seat names).
               if (roomIdRef.current !== msg.room.roomId) {
                 roomIdRef.current = msg.room.roomId;
-                clientRef.current?.setActiveRoomId?.(msg.room.roomId);
+                // Spectators reconnect via room.watch, never room.subscribe.
+                if (!spectatorRef.current) {
+                  clientRef.current?.setActiveRoomId?.(msg.room.roomId);
+                }
               }
               setRoom(msg.room);
             }
+            if (msg.type === 'room.joined' && msg.spectator) setSpectator(true);
             if (msg.seat != null) setSeat(msg.seat);
             // Rematch / coin flip: drop finished-table so lobby leaves "playing".
             // Do NOT treat missing snapshot on ambient room.state as a wipe — that
@@ -167,7 +264,14 @@ export default function OnlinePrivateLobby({
             if (msg.table) acceptTable(msg.table);
           }
           if (msg.type === 'error') {
-            setError(msg.reason || 'server-error');
+            if (msg.reason === 'spectator-read-only') return;
+            if (msg.reason === 'watch-not-found' && spectatorRef.current) {
+              spectatorRef.current = false;
+              watchRoomIdRef.current = null;
+              clientRef.current?.stopWatching?.();
+              setSpectator(false);
+            }
+            setError(friendlyPlayPoolMpError(new Error(msg.reason || 'server-error')));
           }
         }
       });
@@ -204,6 +308,13 @@ export default function OnlinePrivateLobby({
 
     return () => {
       cancelled = true;
+      const exit = publicExitRef.current;
+      try {
+        if (exit === 'seat') client.send({ type: 'challenge.leave_seat' });
+        else if (exit === 'line') client.send({ type: 'challenge.leave_line' });
+      } catch {
+        /* socket close starts the server grace timer instead */
+      }
       client.close();
       clientRef.current = null;
       setClient(null);
@@ -226,16 +337,16 @@ export default function OnlinePrivateLobby({
   };
 
   // Only on explicit Copy tap — never auto-copy (avoids clipboard permission prompts).
-  const copyInvite = useCallback(async (code) => {
+  const copyInvite = useCallback(async (code, which = 'invite') => {
     const text = String(code || '').trim();
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
+      setCopied(which);
+      window.setTimeout(() => setCopied(null), 1600);
     } catch {
       // Denied / unavailable — room is fine; user can still read the code on screen.
-      setCopied(false);
+      setCopied(null);
     }
   }, []);
 
@@ -251,7 +362,9 @@ export default function OnlinePrivateLobby({
       const created = await client.createRoom({
         discipline,
         matchFormat: matchFormat || DEFAULT_MATCH,
-        displayName: displayName || identity.displayName
+        displayName: displayName || identity.displayName,
+        allowSpectators,
+        mode: tableMode
       });
       roomIdRef.current = created.room.roomId;
       client.setActiveRoomId?.(created.room.roomId);
@@ -286,13 +399,32 @@ export default function OnlinePrivateLobby({
     }
   };
 
+  const watchedClientRef = useRef(null);
+  useEffect(() => {
+    if (!client || !watchRoomId) return;
+    // Per client instance — StrictMode / reconnect may hand us a fresh client.
+    if (watchedClientRef.current === client && watchRoomIdRef.current === watchRoomId) return;
+    watchedClientRef.current = client;
+    spectatorRef.current = true;
+    watchRoomIdRef.current = watchRoomId;
+    roomIdRef.current = null;
+    setSpectator(true);
+    setError(null);
+    client.watchRoom(watchRoomId).catch((err) => {
+      spectatorRef.current = false;
+      watchRoomIdRef.current = null;
+      setSpectator(false);
+      setError(friendlyPlayPoolMpError(err));
+    });
+  }, [client, watchRoomId]);
+
   const toggleReady = async () => {
     if (!room?.roomId) return;
     setBusy(true);
     setError(null);
     try {
       const client = await ensureWs();
-      const me = room.seats?.find((s) => s.userId === identity.userId);
+      const me = room.seats?.find((s) => s.userId === (myUserId || identity.userId));
       client.send({ type: 'room.ready', ready: !me?.ready });
     } catch (err) {
       setError(friendlyPlayPoolMpError(err));
@@ -307,14 +439,46 @@ export default function OnlinePrivateLobby({
     setSeat(null);
     setSnapshot(null);
     setTable(null);
-    setCopied(false);
+    setCopied(null);
     setError(null);
     try {
-      clientRef.current?.setActiveRoomId?.(null);
+      if (spectatorRef.current) clientRef.current?.stopWatching?.();
+      else clientRef.current?.setActiveRoomId?.(null);
     } catch {
       /* isolate */
     }
+    spectatorRef.current = false;
+    watchRoomIdRef.current = null;
+    setSpectator(false);
   };
+  const leaveTableRef = useRef(leaveTable);
+  leaveTableRef.current = leaveTable;
+
+  const isPublic = room?.mode === 'public';
+  const ctCore = useChallengeTable({
+    client,
+    enabled: Boolean(client),
+    displayName: displayName || identity.displayName
+  });
+  // Guests (no account name) pick a display name before joining a challenge line.
+  const [namePromptOpen, setNamePromptOpen] = useState(false);
+  const guestNeedsName = !String(preferredDisplayName || '').trim()
+    && (!String(displayName || '').trim() || displayName === identity.displayName);
+  const ct = {
+    ...ctCore,
+    joinLine: () => (guestNeedsName ? setNamePromptOpen(true) : ctCore.joinLine())
+  };
+  const submitGuestName = (name) => {
+    setDisplayName(name);
+    saveGuestName(name);
+    setNamePromptOpen(false);
+    ctCore.joinLine(name);
+  };
+  publicExitRef.current = !isPublic ? null
+    : (!spectator && seat != null) ? 'seat'
+      : (ct.inLine || ct.called) ? 'line' : null;
+  // Leaving a public table goes back to the launcher (the unmount gives up the seat / spot).
+  const leavePublicTable = () => onBack?.();
 
   const coinFlip = room?.status === 'coin_flip';
   // Prefer room.status — a leftover game_complete snapshot must not keep the table mounted.
@@ -328,7 +492,54 @@ export default function OnlinePrivateLobby({
     2: room?.seats?.find((s) => Number(s.seat) === 2)?.displayName || 'Player 2'
   };
   const roomDiscipline = room?.discipline || discipline;
-  const inMatch = Boolean(client && (coinFlip || playing));
+  // Spectators can leave freely — no "Leave this game?" confirm.
+  const inMatch = Boolean(client && !spectator && (coinFlip || playing));
+  const bannerPrefix = spectator
+    ? <>Watching · {playerNames[1]} vs {playerNames[2]}</>
+    : isPublic
+      ? <>Challenge table · seat {seat}</>
+      : <>Online · code <strong>{room?.code}</strong> · seat {seat}</>;
+  const watchers = spectatorCountLabel(room);
+  const prompts = isPublic ? (
+    <>
+      <ChallengePrompts ct={ct} room={room} seat={seat} spectator={spectator} />
+      {namePromptOpen && (
+        <ChallengeNamePrompt
+          initialName={readGuestName()}
+          onSubmit={submitGuestName}
+          onCancel={() => setNamePromptOpen(false)}
+        />
+      )}
+    </>
+  ) : null;
+
+  const [tableChatOpen, setTableChatOpen] = useState(false);
+  const wideScreen = useWideScreen();
+  const atLiveTable = Boolean(client && (coinFlip || playing));
+  // Wide screens: chat is docked beside the felt and always visible.
+  const chatDocked = wideScreen && playing && tableReady;
+  const liveLayoutRef = useRef(null);
+  // Wide screens: the live table + chat fill the rest of the viewport (no page scroll).
+  useFitToViewport(liveLayoutRef, { enabled: chatDocked, bottomGap: 8 });
+  const liveGameRef = useRef(null);
+  useCenterLiveTable(liveGameRef, { enabled: chatDocked });
+  const tableChat = useChat({
+    client,
+    scope: 'table',
+    open: (Boolean(room) && !atLiveTable) || tableChatOpen || chatDocked
+  });
+  const chatProps = {
+    chat: tableChat,
+    displayName: displayName || identity.displayName,
+    canSend: !isPublic || verified,
+    cantSendHint: 'Sign in on the Play Pool page to chat at public tables.'
+  };
+  const liveChat = room
+    ? <TableChat {...chatProps} open={tableChatOpen} onOpenChange={setTableChatOpen} />
+    : null;
+  const strip = isPublic
+    ? <ChallengeStrip room={room} ct={ct} spectator={spectator} verified={verified} />
+    : null;
 
   useEffect(() => {
     onLiveChange?.(inMatch);
@@ -337,6 +548,12 @@ export default function OnlinePrivateLobby({
   // Seat missed match.started / table payload — re-subscribe so room.joined brings lean table.
   const resubscribeRoom = useCallback(() => {
     const c = clientRef.current;
+    if (c && spectatorRef.current && watchRoomIdRef.current) {
+      void c.watchRoom(watchRoomIdRef.current).catch((err) => {
+        setError(friendlyPlayPoolMpError(err));
+      });
+      return;
+    }
     const id = roomIdRef.current || room?.roomId;
     if (!c || !id) return;
     try {
@@ -359,15 +576,16 @@ export default function OnlinePrivateLobby({
     return () => window.clearTimeout(t);
   }, [playing, client, tableReady, resubscribeRoom]);
 
-  if (coinFlip && client) {
+  if (coinFlip && client && !spectator) {
     return (
       <div className={styles.wrapWide}>
         <button type="button" className={styles.back} onClick={onBack}>← Leave online</button>
         <div className={styles.liveBanner}>
-          Online · code <strong>{room?.code}</strong> · seat {seat}
+          {bannerPrefix}
           {room?.matchFormat ? <> · {matchLabel(room.matchFormat)}</> : null}
-          {' · '}Coin flip
+          {' · '}Coin flip{watchers}
         </div>
+        {liveChat}
         <OnlineTableErrorBoundary label="online" onRetry={resubscribeRoom}>
           <OnlineCoinFlip
             client={client}
@@ -387,8 +605,11 @@ export default function OnlinePrivateLobby({
       <div className={styles.wrapWide}>
         <button type="button" className={styles.back} onClick={onBack}>← Leave online</button>
         <div className={styles.liveBanner}>
-          Online · code <strong>{room?.code}</strong> · seat {seat}
+          {bannerPrefix}
         </div>
+        {strip}
+        {prompts}
+        {liveChat}
         <p className={styles.note}>Loading table…</p>
         <button type="button" className={styles.linkish} onClick={resubscribeRoom}>
           Retry sync
@@ -403,12 +624,20 @@ export default function OnlinePrivateLobby({
     const breaker = Number(snapshot?.shooter) === 2 ? 2 : 1;
     const liveFormat = snapshot?.matchFormat || room?.matchFormat || matchFormat || DEFAULT_MATCH;
     return (
-      <div className={styles.wrapWide}>
-        <button type="button" className={styles.back} onClick={onBack}>← Leave online</button>
-        <div className={styles.liveBanner}>
-          Online · code <strong>{room?.code}</strong> · seat {seat}
-          {' · '}{matchLabel(liveFormat)}
+      <div className={`${styles.wrapWide}${chatDocked ? ` ${styles.wrapDocked}` : ''}`}>
+        <div className={styles.liveTop}>
+          <button type="button" className={styles.backInline} onClick={onBack}>← Leave online</button>
+          <div className={styles.liveBannerInline}>
+            {bannerPrefix}
+            {' · '}{matchLabel(liveFormat)}{watchers}
+          </div>
         </div>
+        {strip}
+        {prompts}
+        {!chatDocked && liveChat}
+        {/* Always the same wrapper so docking/undocking chat never remounts the table. */}
+        <div className={styles.liveLayout} ref={liveLayoutRef}>
+        <div ref={liveGameRef} className={`${styles.liveGame}${chatDocked ? ` ${styles.liveGameDocked}` : ''}`}>
         <OnlineTableErrorBoundary label="online" onRetry={resubscribeRoom}>
           <SimplePoolGame
             gameType={gameType}
@@ -421,20 +650,30 @@ export default function OnlinePrivateLobby({
             onLeaveMatch={onBack}
             onlineRemote={{
               client,
-              seat,
+              seat: spectator ? null : seat,
+              spectator,
               initialSnapshot: snapshot,
               initialTable: table,
               room
             }}
-            statsAccount={statsAccount}
+            statsAccount={spectator ? null : statsAccount}
           />
           {/* Per-seat TipManager — dismiss/mute on this client must not affect the opponent. */}
-          <TipManager
-            key={`tips-seat-${seat || 0}-${gameType}`}
-            gameType={gameType}
-            audienceSeat={Number(seat) === 2 ? 2 : 1}
-          />
+          {!spectator && (
+            <TipManager
+              key={`tips-seat-${seat || 0}-${gameType}`}
+              gameType={gameType}
+              audienceSeat={Number(seat) === 2 ? 2 : 1}
+            />
+          )}
         </OnlineTableErrorBoundary>
+        </div>
+        {chatDocked && (
+          <aside className={styles.liveChatDock}>
+            <TableChat {...chatProps} variant="docked" />
+          </aside>
+        )}
+        </div>
         {error && <p className={styles.error}>{error}</p>}
       </div>
     );
@@ -454,8 +693,16 @@ export default function OnlinePrivateLobby({
       <button type="button" className={styles.modalClose} onClick={onBack} aria-label="Close">×</button>
 
       <header className={styles.hero}>
-        <h1 className={styles.brand}>Private match</h1>
-        <p className={styles.tagline}>Share a code. Ready up. First table wins the night.</p>
+        <h1 className={styles.brand}>
+          {isPublic ? 'Challenge table' : spectator ? 'Watch live game' : 'Online match'}
+        </h1>
+        <p className={styles.tagline}>
+          {isPublic
+            ? 'Winner stays. Next in line breaks.'
+            : spectator
+              ? 'You’re watching — the table goes live when the break starts.'
+              : 'Share a code, or open a public table and take on all comers.'}
+        </p>
       </header>
 
       {connecting && !room && (
@@ -470,21 +717,37 @@ export default function OnlinePrivateLobby({
         </div>
       )}
 
-      <label className={styles.nameField}>
-        Your name at the table
-        <input
-          value={displayName}
-          onChange={(e) => setDisplayName(e.target.value.slice(0, 40))}
-          maxLength={40}
-          placeholder="Display name"
-        />
-      </label>
+      {!spectator && (
+        <label className={styles.nameField}>
+          Your name at the table
+          <input
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value.slice(0, 40))}
+            maxLength={40}
+            placeholder="Display name"
+          />
+        </label>
+      )}
 
-      {!room && (
+      {!room && spectator && (
+        <p className={styles.note} role="status">Joining the live game…</p>
+      )}
+
+      {!room && !spectator && (
         <div className={styles.panels}>
           <section className={styles.panel} aria-label="Create a table">
             <h2 className={styles.panelTitle}>Create a table</h2>
-            <p className={styles.panelHint}>Pick the game and format, then invite your opponent.</p>
+            <TableModePicker
+              mode={tableMode}
+              onChange={changeTableMode}
+              verified={verified}
+              disabled={busy}
+            />
+            <p className={styles.panelHint}>
+              {tableMode === 'public'
+                ? 'Pick the game and format. Challengers join the line and play the winner.'
+                : 'Pick the game and format, then invite your opponent.'}
+            </p>
 
             <div className={styles.chipRow} role="group" aria-label="Discipline">
               {DISCIPLINES.map((d) => (
@@ -501,19 +764,33 @@ export default function OnlinePrivateLobby({
             </div>
 
             <OnlineMatchFormatFields
-              key={discipline}
+              key={`${discipline}-${tableMode}`}
               discipline={discipline}
               initialMatch={matchFormat}
               onChange={onMatchFormatChange}
             />
 
+            {tableMode === 'private' ? (
+              <AllowSpectatorsToggle
+                checked={allowSpectators}
+                onChange={setAllowSpectators}
+                disabled={busy}
+              />
+            ) : (
+              <p className={styles.panelHint}>Public tables are always open to watchers.</p>
+            )}
+
             <button
               type="button"
               className={styles.primaryBtn}
-              disabled={busy || formatInvalid || connecting}
+              disabled={busy || formatInvalid || connecting || (tableMode === 'public' && !verified)}
               onClick={createRoom}
             >
-              {connecting ? 'Connecting…' : 'Create table'}
+              {connecting
+                ? 'Connecting…'
+                : tableMode === 'public'
+                  ? (verified ? 'Open challenge table' : 'Sign in to host a public table')
+                  : 'Create table'}
             </button>
           </section>
 
@@ -541,20 +818,43 @@ export default function OnlinePrivateLobby({
         </div>
       )}
 
-      {room && (
+      {room && isPublic && (
+        <ChallengeTablePanel
+          room={room}
+          seat={seat}
+          spectator={spectator}
+          ct={ct}
+          verified={verified}
+          disciplineLabel={disciplineLabel(roomDiscipline)}
+          onLeave={leavePublicTable}
+        />
+      )}
+      {prompts}
+
+      {room && !spectator && !isPublic && (
         <OnlineWaitingRoom
           room={room}
           seat={seat}
-          myUserId={identity.userId}
+          myUserId={myUserId || identity.userId}
           disciplineLabel={disciplineLabel(roomDiscipline)}
           readyCount={readyCount}
           busy={busy}
-          copied={copied}
-          onCopy={() => copyInvite(room.code)}
+          copied={copied === 'invite'}
+          onCopy={() => copyInvite(room.code, 'invite')}
           onToggleReady={toggleReady}
           onLeave={leaveTable}
         />
       )}
+
+      {room && spectator && !isPublic && (
+        <SpectatorWaiting
+          room={room}
+          disciplineLabel={disciplineLabel(roomDiscipline)}
+          onLeave={onBack}
+        />
+      )}
+
+      {room && <TableChat {...chatProps} variant="inline" />}
 
       {error && <p className={styles.error}>{error}</p>}
 

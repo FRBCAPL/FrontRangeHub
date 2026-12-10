@@ -27,6 +27,37 @@
   padding: 12px 14px 28px;
 }
 
+/* Live table with chat docked on the right. */
+.wrapWide.wrapDocked {
+  max-width: 1440px;
+  padding-top: 6px;
+  padding-bottom: 4px;
+}
+
+/* Game column + optional chat column; the game centers within its own column. */
+.liveLayout {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.liveGame {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Nudge the play area toward the docked chat (scoreboard moves with it). */
+.liveGameDocked {
+  padding-left: 80px;
+}
+
+.liveChatDock {
+  flex: 0 0 300px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .modalOverlay {
   position: fixed;
   inset: 0;
@@ -144,6 +175,41 @@
 .liveBanner {
   margin: 0 0 12px;
   font-size: 0.9rem;
+  color: #b0bec5;
+}
+
+/* Live table: Leave + status on one compact row. */
+.liveTop {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 6px;
+}
+
+.backInline {
+  background: transparent;
+  border: 0;
+  color: var(--lobby-muted);
+  cursor: pointer;
+  padding: 0;
+  font-size: 0.9rem;
+}
+
+@media (hover: hover) and (min-width: 961px) {
+  .backInline {
+    min-height: 0;
+  }
+}
+
+.backInline:hover {
+  color: var(--lobby-gold);
+}
+
+.liveBannerInline {
+  flex: 1 1 auto;
+  text-align: center;
+  font-size: 0.88rem;
   color: #b0bec5;
 }
 

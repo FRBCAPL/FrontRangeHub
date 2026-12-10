@@ -17,15 +17,31 @@ const MAX_RECONNECT_ATTEMPTS = 12;
 const HELLO_TIMEOUT_LOCAL_MS = 10000;
 const HELLO_TIMEOUT_REMOTE_MS = 45000;
 
-export function createMpClient({ token, displayName, onMessage, onStatus } = {}) {
+/**
+ * @param {object} opts
+ * @param {string} opts.token  fallback (guest) token
+ * @param {() => Promise<string|null>} [opts.getToken]  fresh token per connect (signed-in JWT refreshes)
+ */
+export function createMpClient({ token, getToken, displayName, onMessage, onStatus } = {}) {
   const httpBase = getPlayPoolMpHttpUrl();
   if (!token) {
     throw new Error('mp token required');
   }
 
+  async function currentToken() {
+    if (typeof getToken !== 'function') return token;
+    try {
+      return (await getToken()) || token;
+    } catch {
+      return token;
+    }
+  }
+
   let ws = null;
   let closed = false;
   let activeRoomId = null;
+  /** Spectator mode: reconnect re-sends room.watch instead of room.subscribe. */
+  let activeWatchRoomId = null;
   let reconnectAttempt = 0;
   let reconnectTimer = null;
   let connecting = null;
@@ -74,11 +90,12 @@ export function createMpClient({ token, displayName, onMessage, onStatus } = {})
   }
 
   async function http(method, path, body) {
+    const authToken = await currentToken();
     const res = await fetch(`${httpBase}${path}`, {
       method,
       headers: {
         'content-type': 'application/json',
-        authorization: `Bearer ${token}`
+        authorization: `Bearer ${authToken}`
       },
       body: body != null ? JSON.stringify(body) : undefined
     });
@@ -93,7 +110,16 @@ export function createMpClient({ token, displayName, onMessage, onStatus } = {})
   }
 
   function resubscribeActiveRoom() {
-    if (!activeRoomId || !ws || ws.readyState !== WebSocket.OPEN) return;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    if (activeWatchRoomId) {
+      try {
+        ws.send(JSON.stringify({ type: 'room.watch', roomId: activeWatchRoomId }));
+      } catch {
+        /* next reconnect will retry */
+      }
+      return;
+    }
+    if (!activeRoomId) return;
     try {
       ws.send(JSON.stringify({ type: 'room.subscribe', roomId: activeRoomId }));
     } catch {
@@ -108,7 +134,6 @@ export function createMpClient({ token, displayName, onMessage, onStatus } = {})
     }
     if (connecting) return connecting;
 
-    const url = getPlayPoolMpWsUrl(token);
     const helloTimeoutMs = isPlayPoolMpLocalhostUrl()
       ? HELLO_TIMEOUT_LOCAL_MS
       : HELLO_TIMEOUT_REMOTE_MS;
@@ -116,6 +141,8 @@ export function createMpClient({ token, displayName, onMessage, onStatus } = {})
     connecting = (async () => {
       emitStatus('mp-waking');
       await wakePlayPoolMpServer();
+      if (closed) throw new Error('client-closed');
+      const url = getPlayPoolMpWsUrl(await currentToken());
       if (closed) throw new Error('client-closed');
 
       return new Promise((resolve, reject) => {
@@ -254,8 +281,37 @@ export function createMpClient({ token, displayName, onMessage, onStatus } = {})
     const next = roomId ? String(roomId) : null;
     if (next === activeRoomId) return;
     activeRoomId = next;
+    if (activeRoomId) activeWatchRoomId = null;
     if (activeRoomId && ws && ws.readyState === WebSocket.OPEN) {
       resubscribeActiveRoom();
+    }
+  }
+
+  /** Join a spectator-enabled room read-only. Resolves once connected and sent. */
+  async function watchRoom(roomId) {
+    const next = String(roomId || '').trim();
+    if (!next) throw new Error('watch-room-required');
+    activeRoomId = null;
+    activeWatchRoomId = next;
+    const wasOpen = Boolean(ws && ws.readyState === WebSocket.OPEN);
+    await connectWs();
+    // A fresh hello already re-sent room.watch via resubscribeActiveRoom.
+    if (wasOpen) send({ type: 'room.watch', roomId: next });
+  }
+
+  /** Server already moved us to spectator (challenge-table rotation) — just remember it. */
+  function markWatching(roomId) {
+    activeRoomId = null;
+    activeWatchRoomId = roomId ? String(roomId) : null;
+  }
+
+  function stopWatching() {
+    if (!activeWatchRoomId) return;
+    activeWatchRoomId = null;
+    try {
+      if (ws && ws.readyState === WebSocket.OPEN) send({ type: 'room.unwatch' });
+    } catch {
+      /* socket close also drops the spectator */
     }
   }
 
@@ -265,6 +321,7 @@ export function createMpClient({ token, displayName, onMessage, onStatus } = {})
     clearReconnectTimer();
     connecting = null;
     activeRoomId = null;
+    activeWatchRoomId = null;
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', onClientVisibility);
     }
@@ -309,6 +366,10 @@ export function createMpClient({ token, displayName, onMessage, onStatus } = {})
     subscribe,
     setActiveRoomId,
     getActiveRoomId: () => activeRoomId,
+    watchRoom,
+    markWatching,
+    stopWatching,
+    isWatching: () => Boolean(activeWatchRoomId),
     close,
     isConnected: () => Boolean(ws && ws.readyState === WebSocket.OPEN)
   };

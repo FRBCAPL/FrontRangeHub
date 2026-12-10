@@ -41,6 +41,7 @@ export function useRemoteOnlineHost({
     const runtime = createRemoteOnlineRuntime({
       client: onlineRemote.client,
       seat: onlineRemote.seat,
+      spectator: Boolean(onlineRemote.spectator),
       initialSnapshot: onlineRemote.initialSnapshot || null,
       initialTable: onlineRemote.initialTable || null,
       names,
@@ -70,6 +71,7 @@ export function useRemoteOnlineHost({
     enabled,
     onlineRemote?.client,
     onlineRemote?.seat,
+    onlineRemote?.spectator,
     // Seed once on mount — later updates arrive via WS subscription on the client.
     setGameState
   ]);

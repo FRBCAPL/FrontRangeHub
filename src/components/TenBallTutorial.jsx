@@ -30,6 +30,7 @@ import {
 } from './tenball/session/persist/index.js';
 import ResumeMatchPanel from './tenball/persist/ResumeMatchPanel.jsx';
 import OnlinePrivateLobby from './tenball/online/OnlinePrivateLobby.jsx';
+import { wakePlayPoolMpServer } from './tenball/online/mpConfig.js';
 import PlayPoolTableErrorBoundary from './tenball/PlayPoolTableErrorBoundary.jsx';
 import usePlayPoolAccount from './tenball/account/usePlayPoolAccount.js';
 import usePlayPoolBackNav from './tenball/usePlayPoolBackNav.js';
@@ -77,6 +78,8 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   const playPoolAccount = usePlayPoolAccount();
   const [currentMode, setCurrentMode] = useState('menu'); // menu, tutorial, game
   const [gameType, setGameType] = useState(GAME_TEN);
+  /** Set when the launcher's "Watch live game" opens a spectator table. */
+  const [watchRoomId, setWatchRoomId] = useState(null);
   const [lessonOn, setLessonOn] = useState(true);
   usePlayPoolPageVisitTracker(
     playPoolSessionView({
@@ -165,6 +168,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
       setSetupOpen(false);
       setFlipOpen(false);
       setGameType(discipline);
+      setWatchRoomId(null);
       setCurrentMode('online');
       return;
     }
@@ -457,9 +461,22 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
     return undefined;
   }, [tipsReady]);
 
+  const watchLiveGame = (game) => {
+    if (!game?.roomId) return;
+    void wakePlayPoolMpServer();
+    setResumeCheckpoint(null);
+    setReplayMode(false);
+    setSetupOpen(false);
+    setFlipOpen(false);
+    if (game.discipline) setGameType(game.discipline);
+    setWatchRoomId(game.roomId);
+    setCurrentMode('online');
+  };
+
   const renderLauncherMenu = () => (
     <GameModeSelector
       onModeSelect={handleGameModeSelect}
+      onWatchLive={watchLiveGame}
       fromLogin={fromLogin}
       canAdmin={canAdmin}
       renderDisciplineResume={renderDisciplineResume}
@@ -483,7 +500,12 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
       case 'online':
         return (
           <OnlinePrivateLobby
-            onBack={() => setCurrentMode('menu')}
+            key={watchRoomId ? `watch-${watchRoomId}` : 'lobby'}
+            watchRoomId={watchRoomId}
+            onBack={() => {
+              setWatchRoomId(null);
+              setCurrentMode('menu');
+            }}
             initialDiscipline={gameType}
             preferredDisplayName={playPoolAccount.account?.displayName || ''}
             statsAccount={playPoolAccount.account}

@@ -1,37 +1,130 @@
 /**
  * Auth for Play Pool MP.
- * Dev: accept `dev:<userId>` tokens (local smoke only).
- * Prod: set PLAY_POOL_MP_REQUIRE_JWT=1 and wire Supabase JWT verification later.
+ *
+ * Token forms (WS `?token=` or HTTP `Authorization: Bearer`):
+ * - `dev:<guestId>`            guest / local smoke identity (unverified)
+ * - `sb:<supabaseJwt>`         signed-in Play Pool account, verified with Supabase
+ * - `sb:<jwt>;dev:<guestId>`   signed-in, with guest fallback when Supabase
+ *                              verification is not configured on this server
+ *
+ * Supabase verification needs SUPABASE_URL + SUPABASE_ANON_KEY (public values).
+ * Public challenge tables require mode 'supabase' in production.
  */
-export function parseAuthToken(raw) {
-  if (!raw || typeof raw !== 'string') {
-    return { ok: false, reason: 'missing-token' };
+
+const VERIFY_CACHE_MS = 5 * 60 * 1000;
+const VERIFY_TIMEOUT_MS = 6000;
+/** @type {Map<string, { at: number, result: object }>} */
+const verifyCache = new Map();
+
+function supabaseConfig() {
+  const url = String(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim().replace(/\/$/, '');
+  const anonKey = String(process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
+  return url && anonKey ? { url, anonKey } : null;
+}
+
+export function isSupabaseAuthConfigured() {
+  return Boolean(supabaseConfig());
+}
+
+/** Public tables accept unverified guests only outside production (local testing). */
+export function publicTablesAllowDev() {
+  if (process.env.PLAY_POOL_MP_PUBLIC_ALLOW_DEV === '1') return true;
+  if (process.env.PLAY_POOL_MP_PUBLIC_ALLOW_DEV === '0') return false;
+  return process.env.NODE_ENV !== 'production';
+}
+
+export function isVerifiedAuth(auth) {
+  return auth?.mode === 'supabase' || (auth?.mode === 'dev' && publicTablesAllowDev());
+}
+
+function parseDevToken(token) {
+  const allowDev = process.env.PLAY_POOL_MP_ALLOW_DEV_AUTH !== '0';
+  if (!allowDev && process.env.NODE_ENV === 'production') {
+    return { ok: false, reason: 'dev-auth-disabled' };
   }
-  const token = raw.trim();
-  if (token.startsWith('dev:')) {
-    const allowDev = process.env.PLAY_POOL_MP_ALLOW_DEV_AUTH !== '0';
-    if (!allowDev && process.env.NODE_ENV === 'production') {
-      return { ok: false, reason: 'dev-auth-disabled' };
+  const userId = token.slice(4).trim();
+  if (!userId) return { ok: false, reason: 'invalid-dev-token' };
+  // Verified account ids are namespaced; a guest token must never claim one.
+  if (userId.startsWith('sb_')) return { ok: false, reason: 'invalid-dev-token' };
+  return { ok: true, userId, displayName: userId.slice(0, 40), mode: 'dev' };
+}
+
+async function verifySupabaseJwt(jwt) {
+  const cfg = supabaseConfig();
+  if (!cfg) return { ok: false, reason: 'supabase-auth-not-configured' };
+  const now = Date.now();
+  const cached = verifyCache.get(jwt);
+  if (cached && now - cached.at < VERIFY_CACHE_MS) return cached.result;
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), VERIFY_TIMEOUT_MS);
+  let result;
+  try {
+    const res = await fetch(`${cfg.url}/auth/v1/user`, {
+      headers: { apikey: cfg.anonKey, authorization: `Bearer ${jwt}` },
+      signal: ctrl.signal
+    });
+    if (!res.ok) {
+      result = { ok: false, reason: 'invalid-session' };
+    } else {
+      const user = await res.json();
+      const meta = user?.user_metadata || {};
+      const name = String(
+        meta.display_name || meta.full_name || meta.name
+        || [meta.first_name, meta.last_name].filter(Boolean).join(' ')
+        || String(user?.email || '').split('@')[0]
+        || 'Player'
+      ).slice(0, 40);
+      result = user?.id
+        ? { ok: true, userId: `sb_${user.id}`, displayName: name, mode: 'supabase' }
+        : { ok: false, reason: 'invalid-session' };
     }
-    const userId = token.slice(4).trim();
-    if (!userId) return { ok: false, reason: 'invalid-dev-token' };
-    return {
-      ok: true,
-      userId,
-      displayName: userId.slice(0, 40),
-      mode: 'dev'
-    };
+  } catch {
+    // Network trouble is not the caller's fault — do not cache.
+    return { ok: false, reason: 'auth-verify-unavailable' };
+  } finally {
+    clearTimeout(timer);
   }
-  // Placeholder until Stage B JWT verification is wired.
-  if (process.env.PLAY_POOL_MP_REQUIRE_JWT === '1') {
-    return { ok: false, reason: 'jwt-not-configured' };
+  verifyCache.set(jwt, { at: now, result });
+  if (verifyCache.size > 2000) {
+    for (const [k, v] of verifyCache) {
+      if (now - v.at > VERIFY_CACHE_MS) verifyCache.delete(k);
+    }
   }
+  return result;
+}
+
+/** Sync parse for dev tokens only (tests / legacy callers). */
+export function parseAuthToken(raw) {
+  if (!raw || typeof raw !== 'string') return { ok: false, reason: 'missing-token' };
+  const token = raw.trim();
+  if (token.startsWith('dev:')) return parseDevToken(token);
   return { ok: false, reason: 'unsupported-token' };
 }
 
-export function authFromHttpRequest(req) {
+export async function resolveAuthToken(raw) {
+  if (!raw || typeof raw !== 'string') return { ok: false, reason: 'missing-token' };
+  const parts = raw.trim().split(';').map((p) => p.trim()).filter(Boolean);
+  const sbPart = parts.find((p) => p.startsWith('sb:'));
+  const devPart = parts.find((p) => p.startsWith('dev:'));
+  if (sbPart) {
+    const verified = await verifySupabaseJwt(sbPart.slice(3).trim());
+    if (verified.ok) return verified;
+    // Fallback keeps private matches working when this server cannot verify.
+    if (devPart) return parseDevToken(devPart);
+    return verified;
+  }
+  if (devPart) return parseDevToken(devPart);
+  return { ok: false, reason: 'unsupported-token' };
+}
+
+function rawTokenFromRequest(req) {
   const header = req.headers.authorization || '';
   const bearer = header.startsWith('Bearer ') ? header.slice(7) : '';
   const queryToken = typeof req.query?.token === 'string' ? req.query.token : '';
-  return parseAuthToken(bearer || queryToken);
+  return bearer || queryToken;
+}
+
+export function authFromHttpRequest(req) {
+  return resolveAuthToken(rawTokenFromRequest(req));
 }

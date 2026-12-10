@@ -119,10 +119,12 @@ function snapshotForHost(leanSnap, leanTable) {
  * @param {(fn: (prev: object) => object) => void} args.setGameState
  * @param {(result: object) => void} [args.onCommandRejected]
  * @param {{1?: string, 2?: string}} [args.names]
+ * @param {boolean} [args.spectator]  read-only viewer: never sends commands/aim
  */
 export function createRemoteOnlineRuntime({
   client,
   seat,
+  spectator = false,
   initialSnapshot = null,
   initialTable = null,
   getPresentationHost = null,
@@ -150,7 +152,8 @@ export function createRemoteOnlineRuntime({
   let expectLocalFlight = false;
   const pendingCommands = new Map();
   let commandChain = Promise.resolve();
-  const mySeat = Number(seat) === 2 ? 2 : 1;
+  // Spectators use seat 0 so every shooter / decision belongs to "the other seat".
+  const mySeat = spectator ? 0 : (Number(seat) === 2 ? 2 : 1);
   const POST_SHOT_PRESENTATION_EVENTS = new Set([
     'settlement-committed',
     'decision-required',
@@ -526,6 +529,7 @@ export function createRemoteOnlineRuntime({
 
   async function sendCommand(type, payload = {}) {
     assertLive();
+    if (spectator) return { ok: false, reason: 'spectator-read-only' };
     await ensureCommandChannel();
     const commandId = nextCommandId(type.toLowerCase());
     const expectedStateVersion = Number(leanSnap?.stateVersion ?? 0);
@@ -1150,7 +1154,7 @@ export function createRemoteOnlineRuntime({
 
   /** Presentation-only: tell the other seat a push-out was declared before the stroke. */
   function publishPushOutDeclare(active) {
-    if (disposed) return;
+    if (disposed || spectator) return;
     const payload = { type: 'push_out.declare', active: Boolean(active) };
     try {
       if (typeof client?.sendReliable === 'function') {
@@ -1172,6 +1176,7 @@ export function createRemoteOnlineRuntime({
    */
   function requestPlayAgainNextGame(payload = {}) {
     assertLive();
+    if (spectator) return { ok: false, reason: 'spectator-read-only' };
     const life = leanSnap?.lifecycle;
     if (life === 'match_complete' || leanSnap?.match?.complete) {
       return { ok: false, reason: 'match-complete-use-rematch' };
@@ -1235,7 +1240,7 @@ export function createRemoteOnlineRuntime({
     dispose: () => {},
     isDisposed: () => disposed,
     canAct: () => {
-      if (disposed) return false;
+      if (disposed || spectator) return false;
       const life = getLifecycle();
       return life === 'rack_active' || life === 'intent_accepted' || life === 'awaiting_decision';
     }

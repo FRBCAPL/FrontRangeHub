@@ -27,6 +27,19 @@ const DISCIPLINES = new Set([
   'straightpool'
 ]);
 
+/** Strip everything a viewer could use to act as a player. */
+export function sanitizeForSpectator(room) {
+  if (!room || typeof room !== 'object') return room;
+  return {
+    ...room,
+    code: null,
+    inviteToken: null,
+    seats: Array.isArray(room.seats)
+      ? room.seats.map((s) => ({ ...s, userId: s.userId ? 'seated' : null }))
+      : room.seats
+  };
+}
+
 export function createRoomStore({ maxRooms = 200 } = {}) {
   /** @type {Map<string, object>} */
   const byId = new Map();
@@ -35,11 +48,38 @@ export function createRoomStore({ maxRooms = 200 } = {}) {
   /** @type {Map<string, string>} */
   const tokenToId = new Map();
 
+  /** Public-table line / streak view — display names + tickets only, never user ids. */
+  function challengeSummary(room) {
+    if (room.mode !== 'public') return null;
+    const streakSeat = room.streak?.userId
+      ? room.seats.find((s) => s.userId === room.streak.userId)?.seat ?? null
+      : null;
+    return {
+      queue: (room.queue || []).map((q, i) => ({
+        ticket: q.ticket,
+        displayName: q.displayName,
+        position: i + 1
+      })),
+      streak: streakSeat ? { seat: streakSeat, count: room.streak.count } : null,
+      callUp: room.callUp
+        ? { ticket: room.callUp.ticket, displayName: room.callUp.displayName, deadline: room.callUp.deadline }
+        : null,
+      pendingStart: room.pendingStart
+        ? { holderSeat: room.pendingStart.holderSeat, deadline: room.pendingStart.deadline }
+        : null,
+      lastResult: room.lastResult || null
+    };
+  }
+
   function publicRoom(room) {
     return {
       roomId: room.roomId,
       code: room.code,
       inviteToken: room.inviteToken,
+      mode: room.mode === 'public' ? 'public' : 'private',
+      challenge: challengeSummary(room),
+      allowSpectators: Boolean(room.allowSpectators),
+      spectatorCount: Number(room.spectatorCount) || 0,
       discipline: room.discipline,
       matchFormat: room.matchFormat,
       status: room.status,
@@ -69,12 +109,73 @@ export function createRoomStore({ maxRooms = 200 } = {}) {
     return id ? get(id) : null;
   }
 
+  function sessionLifecycle(room) {
+    try {
+      if (typeof room.session?.getLifecycle === 'function') return room.session.getLifecycle();
+      return room.session?.getSnapshot?.()?.lifecycle || null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Public "Watch live game" list: spectator-enabled tables that are in progress
+   * with at least one player still connected. No codes / tokens / user ids.
+   */
+  function listWatchable() {
+    const out = [];
+    for (const room of byId.values()) {
+      if (!room.allowSpectators) continue;
+      const isPublic = room.mode === 'public';
+      if (!room.seats.some((s) => s.connected)) continue;
+      if (isPublic) {
+        // Challenge tables stay listed between games (winner waiting for the next in line).
+        if (!room.seats.some((s) => s.userId)) continue;
+      } else {
+        if (room.status !== 'coin_flip' && room.status !== 'playing') continue;
+        if (!room.seats.every((s) => s.userId)) continue;
+        if (sessionLifecycle(room) === 'match_complete') continue;
+      }
+      const streakCount = room.streak?.userId
+        && room.seats.some((s) => s.userId === room.streak.userId)
+        ? room.streak.count
+        : 0;
+      out.push({
+        roomId: room.roomId,
+        mode: isPublic ? 'public' : 'private',
+        discipline: room.discipline,
+        matchFormat: room.matchFormat,
+        status: room.status,
+        players: room.seats.map((s) => (s.userId ? (s.displayName || `Player ${s.seat}`) : null)),
+        streak: streakCount,
+        queueLength: isPublic ? (room.queue || []).length : 0,
+        spectatorCount: Number(room.spectatorCount) || 0,
+        updatedAt: room.updatedAt
+      });
+    }
+    return out.sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  /** Room view for spectators: no join code, invite token, or seat user ids. */
+  function spectatorRoom(room) {
+    return sanitizeForSpectator(publicRoom(room));
+  }
+
+  function setSpectatorCount(roomId, count) {
+    const room = get(roomId);
+    if (!room) return;
+    room.spectatorCount = Math.max(0, Number(count) || 0);
+  }
+
   function createRoom({
     discipline = 'nineball',
     matchFormat = { type: 'single' },
     hostUserId,
-    hostDisplayName = 'Player 1'
+    hostDisplayName = 'Player 1',
+    allowSpectators = false,
+    mode = 'private'
   } = {}) {
+    const isPublic = mode === 'public';
     if (!DISCIPLINES.has(discipline)) {
       return { ok: false, reason: 'invalid-discipline' };
     }
@@ -94,6 +195,14 @@ export function createRoomStore({ maxRooms = 200 } = {}) {
       roomId,
       code,
       inviteToken,
+      mode: isPublic ? 'public' : 'private',
+      // Public challenge tables are always watchable — the line watches while waiting.
+      allowSpectators: isPublic || Boolean(allowSpectators),
+      spectatorCount: 0,
+      queue: [],
+      streak: null,
+      callUp: null,
+      lastResult: null,
       discipline,
       matchFormat: matchFormat && typeof matchFormat === 'object'
         ? { ...matchFormat }
@@ -136,6 +245,7 @@ export function createRoomStore({ maxRooms = 200 } = {}) {
       ? findByToken(inviteToken)
       : findByCode(code);
     if (!room) return { ok: false, reason: 'room-not-found' };
+    if (room.mode === 'public') return { ok: false, reason: 'public-table-use-line' };
     if (room.status !== 'waiting') {
       return { ok: false, reason: 'room-not-joinable', status: room.status };
     }
@@ -190,7 +300,10 @@ export function createRoomStore({ maxRooms = 200 } = {}) {
     get,
     findByCode,
     findByToken,
+    listWatchable,
     publicRoom,
+    spectatorRoom,
+    setSpectatorCount,
     listPublic,
     removeRoom,
     size: () => byId.size
