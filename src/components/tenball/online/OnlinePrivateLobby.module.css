@@ -27,6 +27,84 @@
   padding: 12px 14px 28px;
 }
 
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(6, 10, 20, 0.72);
+  box-sizing: border-box;
+}
+
+.modalCard {
+  position: relative;
+  width: min(720px, 100%);
+  min-height: 0;
+  max-height: min(92vh, 860px);
+  overflow-y: auto;
+  margin: 0;
+  padding: 20px 18px 22px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+}
+
+.modalCard .hero {
+  margin-bottom: 16px;
+  padding: 0 28px;
+}
+
+.connectingBanner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 213, 74, 0.4);
+  background: rgba(255, 213, 74, 0.1);
+  color: #fdf3c4;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.spinner {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 213, 74, 0.3);
+  border-top-color: var(--lobby-gold);
+  animation: lobbySpin 0.8s linear infinite;
+}
+
+@keyframes lobbySpin {
+  to { transform: rotate(360deg); }
+}
+
+.modalClose {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--lobby-muted);
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.modalClose:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
 .back {
   background: transparent;
   border: 0;
@@ -113,6 +191,39 @@
 
 .panelJoin {
   border-color: rgba(26, 170, 140, 0.35);
+}
+
+/* Modal: Create on top, Join as a single compact row beneath. */
+.modalCard .panels {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.modalCard .panelJoin {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.modalCard .panelJoin .panelTitle {
+  margin: 0;
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+.modalCard .panelJoin .joinRow {
+  flex: 1;
+  flex-wrap: nowrap;
+}
+
+.modalCard .panelJoin .codeInput {
+  padding: 8px 10px;
+  font-size: 1rem;
+}
+
+.modalCard .panelJoin .joinBtn {
+  padding: 8px 16px;
 }
 
 .panelTitle {

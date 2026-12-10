@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { FaChevronDown, FaChevronUp } from 'react-icons/fa';
 import styles from './ResumeMatchPanel.module.css';
+import SavedMatchesModal from './SavedMatchesModal.jsx';
 
 const DISCIPLINE_LABEL = {
   tenball: '10-Ball',
@@ -130,64 +130,88 @@ export default function ResumeMatchPanel({
   onReplay = null,
   compact = false,
   hideDisciplineInHeadline = false,
-  /** Card banners start collapsed; expand lists saves + continue. */
+  /** Card banners open a saved-matches modal instead of listing inline. */
   expandable = null
 }) {
   const actives = normalizeSummaries(activeSummary, summaries);
   const replay = SHOW_REPLAY_LAUNCHER && replaySummary?.ok ? replaySummary : null;
-  const canExpand = expandable == null ? compact : Boolean(expandable);
-  const [expanded, setExpanded] = useState(!canExpand);
+  const useModal = expandable == null ? compact : Boolean(expandable);
+  const [modalOpen, setModalOpen] = useState(false);
 
   if (!actives.length && !replay) return null;
 
   const count = actives.length;
   const summaryLabel = count === 1 ? '1 saved match' : `${count} saved matches`;
+  const disciplineName = DISCIPLINE_LABEL[actives[0]?.discipline] || actives[0]?.discipline || '';
+
+  const renderRows = (rowCompact, continueFn) => actives.map((active, index) => (
+    <SavedMatchRow
+      key={saveKey(active)}
+      active={active}
+      index={index}
+      total={count}
+      compact={rowCompact}
+      hideDisciplineInHeadline={hideDisciplineInHeadline}
+      onContinue={continueFn}
+      onDiscardActive={onDiscardActive}
+    />
+  ));
+
+  const continueFromModal = typeof onContinue === 'function'
+    ? (active) => {
+      setModalOpen(false);
+      onContinue(active);
+    }
+    : null;
 
   return (
     <div
-      className={`${styles.panel}${compact ? ` ${styles.panelCompact}` : ''}${canExpand ? ` ${styles.panelExpandable}` : ''}`}
+      className={`${styles.panel}${compact ? ` ${styles.panelCompact}` : ''}`}
       data-testid="resume-match-panel"
     >
-      <div className={`${styles.resumeBanner}${expanded ? ` ${styles.resumeBannerOpen}` : ''}`}>
-        <div className={styles.resumeAccent} aria-hidden="true" />
-        <div className={styles.resumeBody}>
-          <div className={styles.resumeCopy}>
-            <p className={styles.resumeEyebrow}>Saved match ready</p>
-            <p className={styles.saveCount}>{summaryLabel}</p>
-          </div>
-          {canExpand && (
-            <div className={styles.resumeActions}>
-              <button
-                type="button"
-                className={styles.expandBtn}
-                aria-expanded={expanded}
-                aria-label={expanded ? 'Hide saved matches' : 'Show saved matches'}
-                onClick={() => setExpanded((open) => !open)}
-              >
-                {expanded ? <FaChevronUp aria-hidden /> : <FaChevronDown aria-hidden />}
-                <span>{expanded ? 'Less' : 'Details'}</span>
-              </button>
+      {useModal ? (
+        <button
+          type="button"
+          className={`${styles.resumeBanner} ${styles.resumeBannerButton}`}
+          aria-haspopup="dialog"
+          onClick={() => setModalOpen(true)}
+        >
+          <span className={styles.resumeAccent} aria-hidden="true" />
+          <span className={styles.resumeBody}>
+            <span className={styles.resumeCopy}>
+              <span className={styles.resumeEyebrow}>Saved match ready</span>
+              <span className={styles.saveCount}>{summaryLabel}</span>
+            </span>
+            <span className={styles.resumeArrow} aria-hidden="true">→</span>
+          </span>
+        </button>
+      ) : (
+        <div className={styles.resumeBanner}>
+          <div className={styles.resumeAccent} aria-hidden="true" />
+          <div className={styles.resumeBody}>
+            <div className={styles.resumeCopy}>
+              <p className={styles.resumeEyebrow}>Saved match ready</p>
+              <p className={styles.saveCount}>{summaryLabel}</p>
             </div>
-          )}
-        </div>
-
-        {expanded && (
-          <div className={styles.matchList}>
-            {actives.map((active, index) => (
-              <SavedMatchRow
-                key={saveKey(active)}
-                active={active}
-                index={index}
-                total={count}
-                compact={compact}
-                hideDisciplineInHeadline={hideDisciplineInHeadline}
-                onContinue={onContinue}
-                onDiscardActive={onDiscardActive}
-              />
-            ))}
           </div>
-        )}
-      </div>
+          <div className={styles.matchList}>
+            {renderRows(compact, onContinue)}
+          </div>
+        </div>
+      )}
+
+      {useModal && (
+        <SavedMatchesModal
+          open={modalOpen}
+          title={disciplineName ? `Saved ${disciplineName} matches` : 'Saved matches'}
+          subtitle="Pick up where you left off, or discard a match you no longer need."
+          onClose={() => setModalOpen(false)}
+        >
+          <div className={`${styles.panelCompact} ${styles.modalList}`}>
+            {renderRows(true, continueFromModal)}
+          </div>
+        </SavedMatchesModal>
+      )}
 
       {SHOW_REPLAY_LAUNCHER && replay && (
         <div className={styles.replayRow}>

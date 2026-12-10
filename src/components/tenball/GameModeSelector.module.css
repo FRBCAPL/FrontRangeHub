@@ -75,38 +75,25 @@ div[class*="gameModeSelector"],
 
 .betaBanner {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  width: min(36rem, 100%);
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  width: min(40rem, 100%);
   margin: 10px auto 0;
-  padding: 7px 12px;
+  padding: 6px 12px;
   border-radius: 10px;
   border: 1px solid rgba(76, 175, 80, 0.55);
   background: rgba(76, 175, 80, 0.12);
   box-sizing: border-box;
 }
 
-.betaBannerMain {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
-
-.betaBannerLead,
-.betaBannerSub {
+.betaBannerLead {
   margin: 0;
   color: #dcfce7;
   font-size: 0.85rem;
   line-height: 1.4;
-}
-
-.betaBannerLead {
-  text-align: left;
-}
-
-.betaBannerSub {
   text-align: center;
 }
 
@@ -124,9 +111,8 @@ div[class*="gameModeSelector"],
 }
 
 .betaMessageBtn {
-  align-self: center;
-  margin-top: 2px;
-  padding: 6px 14px;
+  flex-shrink: 0;
+  padding: 4px 12px;
   border-radius: 8px;
   border: 1px solid rgba(220, 252, 231, 0.55);
   background: rgba(11, 26, 12, 0.35);
@@ -144,11 +130,29 @@ div[class*="gameModeSelector"],
 
 .welcomeNote {
   margin: 8px auto 0;
-  max-width: 36rem;
-  color: rgba(245, 245, 245, 0.88);
-  font-size: 0.9rem;
+  max-width: 40rem;
+  color: rgba(245, 245, 245, 0.92);
+  font-size: 1.15rem;
   font-weight: 500;
-  line-height: 1.45;
+  line-height: 1.5;
+}
+
+.welcomeLinkRow {
+  margin: 6px auto 14px;
+  text-align: center;
+}
+
+.welcomeLink {
+  color: #ffd54a;
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.welcomeLink:hover,
+.welcomeLink:focus-visible {
+  color: #ffe082;
 }
 
 .headerActions {
@@ -170,7 +174,7 @@ div[class*="gameModeSelector"],
   z-index: 2;
   flex: 0 0 auto;
   width: 100%;
-  padding: 0 8px 8px;
+  padding: 10px 12px 0;
   box-sizing: border-box;
   isolation: isolate;
 }
@@ -367,6 +371,41 @@ div[class*="gameModeSelector"],
 
 .launcherStack .modeCard + .modeCard {
   border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.launcherStack {
+  --card-accent: #42a5f5;
+  padding: 10px 12px 12px;
+}
+
+.eightBundle .launcherStack { --card-accent: #ef5350; }
+.nineBundle .launcherStack { --card-accent: #ffd54a; }
+.onePocketBundle .launcherStack { --card-accent: #66bb6a; }
+.straightBundle .launcherStack { --card-accent: #ab47bc; }
+
+.playGameButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1.5px solid var(--card-accent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--card-accent) 18%, transparent);
+  color: #fff;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.playGameButton:hover,
+.playGameButton:focus-visible {
+  background: color-mix(in srgb, var(--card-accent) 32%, transparent);
+  outline: none;
 }
 
 .nineBundle {

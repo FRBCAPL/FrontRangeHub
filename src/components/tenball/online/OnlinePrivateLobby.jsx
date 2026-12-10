@@ -40,7 +40,9 @@ export default function OnlinePrivateLobby({
   onBack,
   initialDiscipline = GAME_NINE,
   preferredDisplayName = '',
-  statsAccount = null
+  statsAccount = null,
+  /** Rendered behind the setup modal (e.g. the launcher) — not shown at the live table. */
+  backdrop = null
 }) {
   const identity = useMemo(() => getPlayPoolMpDevIdentity(), []);
   const clientRef = useRef(null);
@@ -71,6 +73,19 @@ export default function OnlinePrivateLobby({
   const [table, setTable] = useState(null);
   const [status, setStatus] = useState('idle');
   const [copied, setCopied] = useState(false);
+  const connected = status === 'ws-ready';
+  const connecting = !connected && !error && !isPlayPoolMpMisconfiguredForHost()
+    && ['idle', 'mp-waking', 'ws-open', 'ws-reconnecting'].includes(status);
+  const [slowConnect, setSlowConnect] = useState(false);
+
+  useEffect(() => {
+    if (!connecting) {
+      setSlowConnect(false);
+      return undefined;
+    }
+    const t = window.setTimeout(() => setSlowConnect(true), 4000);
+    return () => window.clearTimeout(t);
+  }, [connecting]);
 
   const onMatchFormatChange = useCallback(({ match, invalid }) => {
     setMatchFormat(match || DEFAULT_MATCH);
@@ -419,13 +434,34 @@ export default function OnlinePrivateLobby({
   }
 
   return (
-    <div className={styles.wrap}>
-      <button type="button" className={styles.back} onClick={onBack}>← Back</button>
+    <>
+    {backdrop}
+    <div className={styles.modalOverlay} onClick={room ? undefined : onBack} role="presentation">
+    <div
+      className={`${styles.wrap} ${styles.modalCard}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Online private match"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <button type="button" className={styles.modalClose} onClick={onBack} aria-label="Close">×</button>
 
       <header className={styles.hero}>
         <h1 className={styles.brand}>Private match</h1>
         <p className={styles.tagline}>Share a code. Ready up. First table wins the night.</p>
       </header>
+
+      {connecting && !room && (
+        <div className={styles.connectingBanner} role="status" aria-live="polite">
+          <span className={styles.spinner} aria-hidden="true" />
+          <span>
+            <strong>Loading connection…</strong>
+            {slowConnect
+              ? ' Waking up the match server. This can take up to a minute after a quiet spell.'
+              : ' Connecting to the match server.'}
+          </span>
+        </div>
+      )}
 
       <label className={styles.nameField}>
         Your name at the table
@@ -467,16 +503,15 @@ export default function OnlinePrivateLobby({
             <button
               type="button"
               className={styles.primaryBtn}
-              disabled={busy || formatInvalid}
+              disabled={busy || formatInvalid || connecting}
               onClick={createRoom}
             >
-              Create table
+              {connecting ? 'Connecting…' : 'Create table'}
             </button>
           </section>
 
           <section className={`${styles.panel} ${styles.panelJoin}`} aria-label="Join a table">
-            <h2 className={styles.panelTitle}>Join a table</h2>
-            <p className={styles.panelHint}>Enter the invite code your opponent shared.</p>
+            <h2 className={styles.panelTitle}>Have a code?</h2>
             <div className={styles.joinRow}>
               <input
                 className={styles.codeInput}
@@ -489,7 +524,7 @@ export default function OnlinePrivateLobby({
               <button
                 type="button"
                 className={styles.joinBtn}
-                disabled={busy || !joinCode.trim()}
+                disabled={busy || connecting || !joinCode.trim()}
                 onClick={joinRoom}
               >
                 Join
@@ -536,5 +571,7 @@ export default function OnlinePrivateLobby({
         </div>
       </details>
     </div>
+    </div>
+    </>
   );
 }

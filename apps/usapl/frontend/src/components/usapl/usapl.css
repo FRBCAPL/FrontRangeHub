@@ -297,6 +297,31 @@ nav.usapl-nav .usapl-nav-link.active {
   }
 }
 
+.usapl-play-pool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 12px auto 14px;
+  padding: 0.7rem 1.5rem;
+  border-radius: 999px;
+  border: 2px solid #5cff7e;
+  background: linear-gradient(180deg, #1f7a3a 0%, #0f4a22 100%);
+  color: #f7f1e6 !important;
+  font-family: "Baloo 2", "Trebuchet MS", sans-serif;
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-decoration: none !important;
+  box-shadow: 0 0 0 3px rgba(92, 255, 126, 0.15), 0 6px 18px rgba(0, 0, 0, 0.45);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.usapl-play-pool-btn:hover,
+.usapl-play-pool-btn:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 4px rgba(92, 255, 126, 0.3), 0 10px 24px rgba(0, 0, 0, 0.5);
+}
+
 .usapl-hero-copy {
   margin: 2px auto 22px;
   max-width: 36rem;

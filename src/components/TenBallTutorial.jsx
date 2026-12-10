@@ -6,7 +6,7 @@ import GameModeSelector from './tenball/GameModeSelector';
 import PlayerSetupModal from './tenball/PlayerSetupModal';
 import CoinFlipBreak from './tenball/CoinFlipBreak';
 import { DEFAULT_MATCH } from './tenball/matchFormat';
-import TipManager from './tenball/TipManager';
+import TipManager, { writeMutedTipSeats } from './tenball/TipManager';
 import { EIGHTBALL_TUTORIAL_STEPS, NINEBALL_TUTORIAL_STEPS, ONE_POCKET_TUTORIAL_STEPS, STRAIGHT_POOL_TUTORIAL_STEPS, TUTORIAL_STEPS } from './tenball/tutorialGuide';
 import { HOW_TO_PLAY_TOPIC } from './tenball/learnTopics';
 import LearnTopicModal from './tenball/LearnTopicModal';
@@ -294,10 +294,17 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
     });
   }, [playPoolAccount.signedIn, playPoolAccount.account?.displayName]);
 
-  const confirmSetup = ({ names, vsComputer: computer, match: nextMatch }) => {
+  const confirmSetup = ({ names, vsComputer: computer, match: nextMatch, lessonOn: nextLesson }) => {
     setPlayerNames(names);
     setVsComputer(computer);
     if (nextMatch) setMatch(nextMatch);
+    if (typeof nextLesson === 'boolean') {
+      setLessonOn(nextLesson);
+      // Mutes persist across games — "On" at setup must actually show tips again.
+      if (nextLesson) {
+        try { writeMutedTipSeats(new Set()); } catch { /* storage unavailable */ }
+      }
+    }
     setSetupOpen(false);
     if (currentMode === 'menu') {
       setPendingMatchStart(true);
@@ -429,26 +436,28 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
     return undefined;
   }, [tipsReady]);
 
+  const renderLauncherMenu = () => (
+    <GameModeSelector
+      onModeSelect={handleGameModeSelect}
+      fromLogin={fromLogin}
+      canAdmin={canAdmin}
+      renderDisciplineResume={renderDisciplineResume}
+      accountBarProps={{
+        account: playPoolAccount.account,
+        ready: playPoolAccount.ready,
+        busy: playPoolAccount.busy,
+        error: playPoolAccount.error,
+        onSignIn: playPoolAccount.signIn,
+        onSignOut: playPoolAccount.signOut,
+        onClearError: playPoolAccount.clearError
+      }}
+    />
+  );
+
   const renderContent = () => {
     switch (currentMode) {
       case 'menu':
-        return (
-          <GameModeSelector
-            onModeSelect={handleGameModeSelect}
-            fromLogin={fromLogin}
-            canAdmin={canAdmin}
-            renderDisciplineResume={renderDisciplineResume}
-            accountBarProps={{
-              account: playPoolAccount.account,
-              ready: playPoolAccount.ready,
-              busy: playPoolAccount.busy,
-              error: playPoolAccount.error,
-              onSignIn: playPoolAccount.signIn,
-              onSignOut: playPoolAccount.signOut,
-              onClearError: playPoolAccount.clearError
-            }}
-          />
-        );
+        return renderLauncherMenu();
 
       case 'online':
         return (
@@ -457,6 +466,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
             initialDiscipline={gameType}
             preferredDisplayName={playPoolAccount.account?.displayName || ''}
             statsAccount={playPoolAccount.account}
+            backdrop={renderLauncherMenu()}
           />
         );
 
@@ -667,6 +677,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
           initialVsComputer={vsComputer}
           initialMatch={match}
           discipline={gameType}
+          initialLessonOn={currentMode === 'menu' ? lessonOn : null}
           title={currentMode === 'menu' ? `New ${rules.label} match` : 'Edit match'}
           confirmLabel={currentMode === 'menu' ? 'Start' : 'Save'}
           onConfirm={confirmSetup}

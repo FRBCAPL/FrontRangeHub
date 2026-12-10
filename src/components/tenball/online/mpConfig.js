@@ -41,13 +41,12 @@ export function isPlayPoolMpMisconfiguredForHost() {
   return isPlayPoolMpLocalhostUrl();
 }
 
-/**
- * Wake a sleeping free-tier host before opening the WebSocket.
- * Safe no-op on localhost / network errors.
- */
-export async function wakePlayPoolMpServer({ timeoutMs = 55000 } = {}) {
-  const http = getPlayPoolMpHttpUrl();
-  if (!http || isPlayPoolMpLocalhostUrl(http)) return { ok: true, skipped: true };
+/** A host that answered recently is still awake — skip the round trip. */
+const AWAKE_TTL_MS = 5 * 60 * 1000;
+let wakeInFlight = null;
+let lastAwakeAt = 0;
+
+async function pingPlayPoolMpHealth(http, timeoutMs) {
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = ctrl
     ? setTimeout(() => ctrl.abort(), timeoutMs)
@@ -58,12 +57,29 @@ export async function wakePlayPoolMpServer({ timeoutMs = 55000 } = {}) {
       signal: ctrl?.signal,
       cache: 'no-store'
     });
+    if (res.ok) lastAwakeAt = Date.now();
     return { ok: res.ok, status: res.status };
   } catch (err) {
     return { ok: false, error: err?.message || String(err) };
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+/**
+ * Wake a sleeping free-tier host before opening the WebSocket.
+ * Concurrent callers share one request. Safe no-op on localhost / network errors.
+ */
+export function wakePlayPoolMpServer({ timeoutMs = 55000 } = {}) {
+  const http = getPlayPoolMpHttpUrl();
+  if (!http || isPlayPoolMpLocalhostUrl(http)) return Promise.resolve({ ok: true, skipped: true });
+  if (Date.now() - lastAwakeAt < AWAKE_TTL_MS) return Promise.resolve({ ok: true, cached: true });
+  if (!wakeInFlight) {
+    wakeInFlight = pingPlayPoolMpHealth(http, timeoutMs).finally(() => {
+      wakeInFlight = null;
+    });
+  }
+  return wakeInFlight;
 }
 
 export function friendlyPlayPoolMpError(err) {

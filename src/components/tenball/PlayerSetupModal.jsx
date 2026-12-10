@@ -22,6 +22,8 @@ const PlayerSetupModal = ({
   title,
   /** discipline id — used to show Straight Pool points-to-win selector */
   discipline = null,
+  /** When set (new match only), shows the Tutorial tips on/off choice. */
+  initialLessonOn = null,
   onConfirm,
   onCancel,
   onCancelMatch
@@ -30,6 +32,8 @@ const PlayerSetupModal = ({
   const starting = initialMatch || DEFAULT_MATCH;
   const [names, setNames] = useState(initialNames);
   const [vsComputer, setVsComputer] = useState(initialVsComputer);
+  const showLessonChoice = initialLessonOn != null;
+  const [lessonOn, setLessonOn] = useState(initialLessonOn !== false);
   const [matchType, setMatchType] = useState(isStraightPool ? 'single' : (starting.type || 'single'));
   const [breakRule, setBreakRule] = useState(starting.breakRule || DEFAULT_MATCH.breakRule);
   const [raceTo, setRaceTo] = useState(starting.type === 'race' && RACE_LENGTHS.includes(starting.length) ? starting.length : 5);
@@ -102,7 +106,8 @@ const PlayerSetupModal = ({
         2: vsComputer ? '' : names[2]
       },
       vsComputer,
-      match
+      match,
+      ...(showLessonChoice ? { lessonOn } : {})
     });
   };
 
@@ -307,6 +312,32 @@ const PlayerSetupModal = ({
           </>
         )}
         <p className={styles.hint}>{hint}</p>
+        {showLessonChoice && (
+          <>
+            <div className={styles.groupLabel}>Tutorial tips</div>
+            <div className={styles.choice}>
+              <button
+                type="button"
+                className={lessonOn ? styles.choiceOn : styles.choiceOff}
+                onClick={() => setLessonOn(true)}
+              >
+                On
+              </button>
+              <button
+                type="button"
+                className={!lessonOn ? styles.choiceOn : styles.choiceOff}
+                onClick={() => setLessonOn(false)}
+              >
+                Off
+              </button>
+            </div>
+            <p className={styles.hint}>
+              {lessonOn
+                ? 'The coach explains rules and offers tips as you play. You can turn tips off anytime during the game.'
+                : 'No coaching tips — just play. You can turn tips back on during the game.'}
+            </p>
+          </>
+        )}
         {confirmLabel === 'Save' && (
           <p className={styles.hint}>Games already won stay on the board.</p>
         )}

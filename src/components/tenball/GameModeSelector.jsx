@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FaGraduationCap, FaPlay, FaGlobe } from 'react-icons/fa';
+import { FaPlay } from 'react-icons/fa';
 import styles from './GameModeSelector.module.css';
 import {
   EIGHT_LEARN_TOPICS,
@@ -21,6 +21,9 @@ import {
 } from './playPoolBeta';
 import PlayPoolContactAdminModal from './PlayPoolContactAdminModal.jsx';
 import PlayPoolAccountBar from './account/PlayPoolAccountBar.jsx';
+import PlayModePickerModal from './PlayModePickerModal.jsx';
+import { buildPickerGame } from './playModePickerOptions.js';
+import { wakePlayPoolMpServer } from './online/mpConfig.js';
 import tenBallImg from '../../assets/tenball.svg';
 import nineBallImg from '../../assets/ball9.svg';
 import eightBallImg from '../../assets/8ball.svg';
@@ -40,6 +43,7 @@ const GameModeSelector = ({
   const [openTopicId, setOpenTopicId] = useState(null);
   const [openCsiSection, setOpenCsiSection] = useState(null);
   const [contactAdminOpen, setContactAdminOpen] = useState(false);
+  const [pickerDiscipline, setPickerDiscipline] = useState(null);
   const adminSettings = usePlayPoolAdminSettings();
   const allTopics = [HOW_TO_PLAY_TOPIC, ...LEARN_TOPICS, ...NINE_LEARN_TOPICS, ...EIGHT_LEARN_TOPICS, ...ONE_POCKET_LEARN_TOPICS, ...STRAIGHT_POOL_LEARN_TOPICS];
   const openTopic = allTopics.find((topic) => topic.id === openTopicId) || null;
@@ -102,102 +106,63 @@ const GameModeSelector = ({
   const showStraight = (adminSettings.modes?.[GAME_STRAIGHT]
     ?? adminSettings.modes?.straightpool) !== false;
 
-  const tenTutorial = {
-    id: 'tutorial',
-    title: 'Interactive Tutorial',
-    description: 'Learn the rules while you play against the computer or a friend.',
-    icon: FaGraduationCap,
-    color: '#42a5f5'
+  const pickerGames = {
+    [GAME_EIGHT]: buildPickerGame({
+      discipline: GAME_EIGHT,
+      title: '8-Ball',
+      ballSrc: eightBallImg,
+      accent: '#ef5350',
+      tutorialId: 'eight-tutorial'
+    }),
+    [GAME_NINE]: buildPickerGame({
+      discipline: GAME_NINE,
+      title: '9-Ball',
+      ballSrc: nineBallImg,
+      accent: '#ffd54a',
+      tutorialId: 'nine-tutorial'
+    }),
+    [GAME_TEN]: buildPickerGame({
+      discipline: GAME_TEN,
+      title: '10-Ball',
+      ballSrc: tenBallImg,
+      accent: '#42a5f5',
+      tutorialId: 'tutorial'
+    }),
+    [GAME_ONE_POCKET]: buildPickerGame({
+      discipline: GAME_ONE_POCKET,
+      title: 'One Pocket',
+      ballSrc: onePocketImg,
+      accent: '#66bb6a',
+      tutorialId: 'onepocket-tutorial'
+    }),
+    [GAME_STRAIGHT]: buildPickerGame({
+      discipline: GAME_STRAIGHT,
+      title: 'Straight Pool (14.1)',
+      ballSrc: straightPoolImg,
+      accent: '#ab47bc',
+      tutorialId: 'straightpool-tutorial'
+    })
   };
-  const tenPlay = {
-    id: 'play',
-    title: 'Play 10-Ball',
-    description: 'Match vs computer or a friend.',
-    icon: FaPlay,
-    color: '#1e88e5'
-  };
-  const nineTutorial = {
-    id: 'nine-tutorial',
-    title: '9-Ball Tutorial',
-    description: 'Learn the rules while you play against the computer or a friend.',
-    icon: FaGraduationCap,
-    color: '#ffd54a'
-  };
-  const ninePlay = {
-    id: 'nine-play',
-    title: 'Play 9-Ball',
-    description: 'Play vs computer or a friend - tutorial & tips turned off.',
-    icon: FaPlay,
-    color: '#f9a825'
-  };
-  const eightTutorial = {
-    id: 'eight-tutorial',
-    title: '8-Ball Tutorial',
-    description: 'Learn the rules while you play against the computer or a friend.',
-    icon: FaGraduationCap,
-    color: '#ef5350'
-  };
-  const eightPlay = {
-    id: 'eight-play',
-    title: 'Play 8-Ball',
-    description: 'Play vs computer or a friend - tutorial & tips turned off.',
-    icon: FaPlay,
-    color: '#c62828'
-  };
-  const onePocketTutorial = {
-    id: 'onepocket-tutorial',
-    title: 'One Pocket Tutorial',
-    description: 'Learn the rules while you play against the computer or a friend.',
-    icon: FaGraduationCap,
-    color: '#66bb6a'
-  };
-  const onePocketPlay = {
-    id: 'onepocket-play',
-    title: 'Play One Pocket',
-    description: 'Match vs computer or a friend.',
-    icon: FaPlay,
-    color: '#2e7d32'
-  };
-  const straightTutorial = {
-    id: 'straightpool-tutorial',
-    title: 'Straight Pool Tutorial',
-    description: 'Learn the rules while you play against the computer or a friend.',
-    icon: FaGraduationCap,
-    color: '#8e44ad'
-  };
-  const straightPlay = {
-    id: 'straightpool-play',
-    title: 'Play Straight Pool (14.1)',
-    description: 'Race to points vs computer or a friend.',
-    icon: FaPlay,
-    color: '#6c3483'
-  };
-  const onlinePrivateFor = (disciplineId, title) => ({
-    id: `${disciplineId}-online-private`,
-    title: `Online ${title}`,
-    description: 'Private room code match.',
-    icon: FaGlobe,
-    color: '#00897b'
-  });
 
-  const renderLauncher = (mode, className) => {
-    const IconComponent = mode.icon;
-    return (
-      <div
-        className={className}
-        onClick={() => onModeSelect(mode.id)}
-      >
-        <div className={styles.modeIcon} style={{ backgroundColor: mode.color }}>
-          <IconComponent />
-        </div>
-        <div className={styles.modeContent}>
-          <h3>{mode.title}</h3>
-          <p>{mode.description}</p>
-        </div>
-        <div className={styles.modeArrow}>→</div>
-      </div>
-    );
+  const selectMode = (modeId) => {
+    if (String(modeId).endsWith('-online-private')) {
+      void wakePlayPoolMpServer();
+    }
+    setPickerDiscipline(null);
+    onModeSelect(modeId);
   };
+
+  const renderPlayButton = (discipline) => (
+    <div className={styles.launcherStack}>
+      <button
+        type="button"
+        className={styles.playGameButton}
+        onClick={() => setPickerDiscipline(discipline)}
+      >
+        <FaPlay aria-hidden="true" /> Play {pickerGames[discipline]?.title || 'Game'}
+      </button>
+    </div>
+  );
 
   const renderCardResume = (discipline) => {
     if (typeof renderDisciplineResume !== 'function') {
@@ -222,18 +187,16 @@ const GameModeSelector = ({
           </button>
         )}
         <h2>Play Pool</h2>
-        {accountBarProps ? <PlayPoolAccountBar {...accountBarProps} /> : null}
         {PLAY_POOL_BETA && (() => {
-          const [betaLead, ...betaRest] = String(PLAY_POOL_BETA_BLURB).split('\n');
+          const betaText = String(PLAY_POOL_BETA_BLURB)
+            .split('\n')
+            .map((line) => line.trim())
+            .filter(Boolean)
+            .join(' ');
           return (
             <div className={styles.betaBanner} role="status">
-              <div className={styles.betaBannerMain}>
-                <span className={styles.betaTag}>{PLAY_POOL_BETA_LABEL}</span>
-                {betaLead ? <p className={styles.betaBannerLead}>{betaLead}</p> : null}
-              </div>
-              {betaRest.map((line) => (
-                <p key={line} className={styles.betaBannerSub}>{line}</p>
-              ))}
+              <span className={styles.betaTag}>{PLAY_POOL_BETA_LABEL}</span>
+              {betaText ? <p className={styles.betaBannerLead}>{betaText}</p> : null}
               <button
                 type="button"
                 className={styles.betaMessageBtn}
@@ -251,6 +214,12 @@ const GameModeSelector = ({
           {' '}
           Use each game’s Official CSI Rules button to open that game’s section of the rulebook.
         </p>
+        <p className={styles.welcomeLinkRow}>
+          <Link to="/usapl/info?topic=faq" className={styles.welcomeLink}>
+            BCA vs BCAPL vs CSI — which rules? Read the FAQ →
+          </Link>
+        </p>
+        {accountBarProps ? <PlayPoolAccountBar {...accountBarProps} /> : null}
         <div className={styles.headerActions}>
           {adminSettings.showHowToPlayButton !== false && (
             <button
@@ -258,7 +227,7 @@ const GameModeSelector = ({
               className={styles.howToPlayButton}
               onClick={() => setOpenTopicId(HOW_TO_PLAY_TOPIC.id)}
             >
-              How to Play / Controls
+              How to Play / Game Controls
             </button>
           )}
           {!PLAY_POOL_BETA && (
@@ -299,11 +268,7 @@ const GameModeSelector = ({
             </div>
             <div className={styles.cardFooter}>
               {renderCardResume(GAME_EIGHT)}
-              <div className={styles.launcherStack}>
-                {renderLauncher(eightTutorial, `${styles.modeCard} ${styles.eightCard}`)}
-                {renderLauncher(eightPlay, `${styles.modeCard} ${styles.eightPlayCard}`)}
-                {renderLauncher(onlinePrivateFor(GAME_EIGHT, '8-Ball'), `${styles.modeCard} ${styles.onlineCard}`)}
-              </div>
+              {renderPlayButton(GAME_EIGHT)}
             </div>
           </div>
         )}
@@ -323,11 +288,7 @@ const GameModeSelector = ({
             </div>
             <div className={styles.cardFooter}>
               {renderCardResume(GAME_NINE)}
-              <div className={styles.launcherStack}>
-                {renderLauncher(nineTutorial, `${styles.modeCard} ${styles.nineCard}`)}
-                {renderLauncher(ninePlay, `${styles.modeCard} ${styles.ninePlayCard}`)}
-                {renderLauncher(onlinePrivateFor(GAME_NINE, '9-Ball'), `${styles.modeCard} ${styles.onlineCard}`)}
-              </div>
+              {renderPlayButton(GAME_NINE)}
             </div>
           </div>
         )}
@@ -347,11 +308,7 @@ const GameModeSelector = ({
             </div>
             <div className={styles.cardFooter}>
               {renderCardResume(GAME_TEN)}
-              <div className={styles.launcherStack}>
-                {renderLauncher(tenTutorial, styles.modeCard)}
-                {renderLauncher(tenPlay, `${styles.modeCard} ${styles.playCard}`)}
-                {renderLauncher(onlinePrivateFor(GAME_TEN, '10-Ball'), `${styles.modeCard} ${styles.onlineCard}`)}
-              </div>
+              {renderPlayButton(GAME_TEN)}
             </div>
           </div>
         )}
@@ -374,11 +331,7 @@ const GameModeSelector = ({
               </div>
               <div className={styles.cardFooter}>
                 {renderCardResume(GAME_ONE_POCKET)}
-                <div className={styles.launcherStack}>
-                  {renderLauncher(onePocketTutorial, `${styles.modeCard} ${styles.onePocketCard}`)}
-                  {renderLauncher(onePocketPlay, `${styles.modeCard} ${styles.onePocketPlayCard}`)}
-                  {renderLauncher(onlinePrivateFor(GAME_ONE_POCKET, 'One Pocket'), `${styles.modeCard} ${styles.onlineCard}`)}
-                </div>
+                {renderPlayButton(GAME_ONE_POCKET)}
               </div>
             </div>
           )}
@@ -398,17 +351,18 @@ const GameModeSelector = ({
               </div>
               <div className={styles.cardFooter}>
                 {renderCardResume(GAME_STRAIGHT)}
-                <div className={styles.launcherStack}>
-                  {renderLauncher(straightTutorial, `${styles.modeCard} ${styles.straightCard || ''}`)}
-                  {renderLauncher(straightPlay, `${styles.modeCard} ${styles.straightPlayCard || ''}`)}
-                  {renderLauncher(onlinePrivateFor(GAME_STRAIGHT, 'Straight Pool'), `${styles.modeCard} ${styles.onlineCard}`)}
-                </div>
+                {renderPlayButton(GAME_STRAIGHT)}
               </div>
             </div>
           )}
         </div>
       )}
 
+      <PlayModePickerModal
+        game={pickerDiscipline ? pickerGames[pickerDiscipline] : null}
+        onSelect={selectMode}
+        onClose={() => setPickerDiscipline(null)}
+      />
       <LearnTopicModal topic={openTopic} onClose={() => setOpenTopicId(null)} />
       {openCsiSection && (
         <Suspense fallback={null}>
