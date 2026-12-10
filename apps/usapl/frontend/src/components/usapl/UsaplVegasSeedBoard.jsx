@@ -5,7 +5,7 @@ import { useUsaplVegasRosters } from '../../hooks/useUsaplVegasRosters.js';
 import { useUsaplVegasSeedStats } from '../../hooks/useUsaplVegasSeedStats.js';
 import UsaplVegasCupCard from './UsaplVegasCupCard.jsx';
 import UsaplVegasEligibleSection from './UsaplVegasEligibleSection.jsx';
-import UsaplVegasPdfActions from './UsaplVegasPdfActions.jsx';
+import UsaplVegasPdfPreviewModal from './UsaplVegasPdfPreviewModal.jsx';
 import UsaplVegasRosterModal from './UsaplVegasRosterModal.jsx';
 import UsaplVegasSeedRow from './UsaplVegasSeedRow.jsx';
 import UsaplVegasSeedRules from './UsaplVegasSeedRules.jsx';
@@ -25,6 +25,7 @@ export default function UsaplVegasSeedBoard({ canAdmin = false }) {
   const rosters = useUsaplVegasRosters();
   const eligible = useUsaplVegasEligibleTeams();
   const [openTeam, setOpenTeam] = useState(null);
+  const [pdfOpen, setPdfOpen] = useState(false);
 
   const winnerKeys = useMemo(() => {
     const keys = new Set();
@@ -70,10 +71,24 @@ export default function UsaplVegasSeedBoard({ canAdmin = false }) {
             <span><strong>{eligibleTeams.length}</strong> eligible</span>
             <span><strong>{rosterCount}</strong> rosters posted</span>
           </span>
-          <span className="usapl-vegas-fold-action">
-            <span className="is-show">Show Team Seeding &amp; Rosters</span>
-            <span className="is-hide">Hide Seeding &amp; Rosters</span>
-            <span className="usapl-seed-fold-chevron" aria-hidden="true">▾</span>
+          <span className="usapl-seed-fold-actions">
+            <span className="usapl-vegas-fold-action">
+              <span className="is-show">Show Team Seeding &amp; Rosters</span>
+              <span className="is-hide">Hide Seeding &amp; Rosters</span>
+              <span className="usapl-seed-fold-chevron" aria-hidden="true">▾</span>
+            </span>
+            <button
+              type="button"
+              className="usapl-vegas-fold-action usapl-seed-print-btn"
+              disabled={rosters.loading}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setPdfOpen(true);
+              }}
+            >
+              Print Rosters
+            </button>
           </span>
         </summary>
         <div className="usapl-facts-body usapl-seed-body">
@@ -82,16 +97,6 @@ export default function UsaplVegasSeedBoard({ canAdmin = false }) {
             <br />
             <strong>Tap a team name</strong> to see its tournament roster.
           </p>
-          <UsaplVegasPdfActions
-            disabled={rosters.loading}
-            getData={() => ({
-              champions: board,
-              eligibleTeams,
-              ineligible,
-              pending,
-              rosters: rosters.byKey,
-            })}
-          />
           <UsaplVegasSeedRules />
           {canAdmin && tableMissing ? <p className="usapl-note">{error}</p> : null}
           {canAdmin && error && !tableMissing ? <p className="usapl-note">{error}</p> : null}
@@ -156,6 +161,18 @@ export default function UsaplVegasSeedBoard({ canAdmin = false }) {
           onSave={rosters.saveRoster}
           onClear={rosters.clearRoster}
           onClose={() => setOpenTeam(null)}
+        />
+      ) : null}
+      {pdfOpen ? (
+        <UsaplVegasPdfPreviewModal
+          getData={() => ({
+            champions: board,
+            eligibleTeams,
+            ineligible,
+            pending,
+            rosters: rosters.byKey,
+          })}
+          onClose={() => setPdfOpen(false)}
         />
       ) : null}
     </UsaplVegasCupCard>

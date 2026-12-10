@@ -13,8 +13,7 @@ export const USAPL_VEGAS_FORMAT = [
     title: 'Division winners',
     when: `Be there by ${USAPL_VEGAS_CUP.vegasDivisionWinnersArrive}`,
     points: [
-      'Division winners skip the preliminary round and start in the main bracket, each in its own first-round match.',
-      'Division winners are seeded by how many divisions they won; tied teams are placed by random draw. This year every division winner has one win, so their first-round spots were drawn at random.',
+      'Division winners skip the preliminary round and start in the main bracket, each in its own first-round match.',      'Division winners are seeded by how many divisions they won; tied teams are placed by random draw. This year every division winner has one win, so their first-round spots were drawn at random.',
     ],
   },
   {

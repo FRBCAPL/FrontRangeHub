@@ -24,8 +24,21 @@ export default function UsaplVegasCupFormat() {
     <UsaplVegasCupCard id="vegas-format" wide>
       <details className="usapl-vegas-format-toggle">
         <summary>
-          <h2>How the Vegas Cup works</h2>
-          <span className="usapl-vegas-format-chevron" aria-hidden="true">▾</span>
+          <span className="usapl-vegas-format-title">
+            <h2>Tournament Format Explained</h2>
+            <span className="usapl-vegas-format-chevron" aria-hidden="true">▾</span>
+          </span>
+          {USAPL_VEGAS_CUP.playerGuidePdf ? (
+            <a
+              className="usapl-btn usapl-vegas-format-guide"
+              href={USAPL_VEGAS_CUP.playerGuidePdf}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(event) => event.stopPropagation()}
+            >
+              Player Guide
+            </a>
+          ) : null}
         </summary>
         <div className="usapl-vegas-format">
           {USAPL_VEGAS_FORMAT.map((section) => (

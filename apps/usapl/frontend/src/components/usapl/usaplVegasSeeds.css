@@ -43,8 +43,52 @@
   transition: background 0.15s ease, transform 0.15s ease;
 }
 
-.usapl-vegas-card .usapl-seed-fold > summary:hover .usapl-vegas-fold-action {
+.usapl-vegas-card .usapl-seed-fold > summary:hover .usapl-vegas-fold-action:not(.usapl-seed-print-btn) {
   background: rgba(224, 179, 77, 0.22);
+}
+
+.usapl-seed-fold-actions {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.usapl-seed-fold-actions > .usapl-vegas-fold-action:first-child {
+  grid-column: 2;
+}
+
+.usapl-seed-fold-actions > .usapl-seed-print-btn {
+  grid-column: 3;
+  justify-self: end;
+}
+
+@media (max-width: 640px) {
+  .usapl-seed-fold-actions {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .usapl-seed-fold-actions > .usapl-vegas-fold-action:first-child,
+  .usapl-seed-fold-actions > .usapl-seed-print-btn {
+    grid-column: 1;
+    justify-self: center;
+  }
+}
+
+.usapl-vegas-card .usapl-seed-fold .usapl-seed-print-btn {
+  border-color: rgba(178, 34, 52, 0.75);
+  background: rgba(178, 34, 52, 0.18);
+}
+
+.usapl-vegas-card .usapl-seed-fold .usapl-seed-print-btn:hover:not(:disabled) {
+  background: rgba(178, 34, 52, 0.32);
+}
+
+.usapl-vegas-card .usapl-seed-fold .usapl-seed-print-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 /* ---- Body ---- */
@@ -69,55 +113,6 @@
 
 .usapl-vegas-card .usapl-seed-body > .usapl-note {
   margin: 0;
-}
-
-/* ---- PDF download / print ---- */
-.usapl-seed-pdf {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid rgba(178, 34, 52, 0.45);
-  background: linear-gradient(90deg, rgba(178, 34, 52, 0.16), rgba(178, 34, 52, 0.04));
-}
-
-.usapl-seed-pdf-copy {
-  display: grid;
-  gap: 2px;
-  text-align: center;
-}
-
-.usapl-seed-pdf-copy strong {
-  color: var(--usapl-ink);
-  font-size: 0.95rem;
-}
-
-.usapl-seed-pdf-copy span {
-  color: var(--usapl-muted);
-  font-size: 0.86rem;
-}
-
-.usapl-seed-pdf-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-}
-
-.usapl-vegas-card .usapl-seed-pdf-btn {
-  min-height: 36px;
-  padding: 6px 16px;
-  font-size: 0.88rem;
-}
-
-.usapl-vegas-card .usapl-seed-pdf-error {
-  margin: 0;
-  text-align: center;
-  color: #ff8a8a;
-  font-size: 0.86rem;
 }
 
 /* PDF preview modal (portaled outside the card) */
@@ -627,13 +622,5 @@ button.usapl-seed-name.is-link:focus-visible {
 
   .usapl-seed-section {
     padding: 12px 10px;
-  }
-
-  .usapl-seed-pdf-actions {
-    width: 100%;
-  }
-
-  .usapl-vegas-card .usapl-seed-pdf-btn {
-    flex: 1;
   }
 }

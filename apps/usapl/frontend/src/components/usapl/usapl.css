@@ -2504,10 +2504,39 @@ button.usapl-vegas-fold-action {
 .usapl-vegas-format-toggle > summary {
   list-style: none;
   cursor: pointer;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+}
+
+.usapl-vegas-format-title {
+  grid-column: 2;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 12px;
+}
+
+.usapl-vegas-format-guide {
+  grid-column: 3;
+  justify-self: end;
+  min-height: 36px;
+  padding: 6px 16px;
+  font-size: 0.88rem;
+}
+
+@media (max-width: 640px) {
+  .usapl-vegas-format-toggle > summary {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .usapl-vegas-format-title,
+  .usapl-vegas-format-guide {
+    grid-column: 1;
+    justify-self: center;
+  }
 }
 
 .usapl-vegas-format-toggle > summary::-webkit-details-marker {
@@ -2644,11 +2673,11 @@ button.usapl-vegas-fold-action {
 }
 
 .usapl-vegas-hero-when {
-  margin: 6px 0 2px;
+  margin: 12px 0 2px;
 }
 
 .usapl-vegas-hero-times {
-  margin: 0 0 10px;
+  margin: 0;
   font-weight: 700;
 }
 
