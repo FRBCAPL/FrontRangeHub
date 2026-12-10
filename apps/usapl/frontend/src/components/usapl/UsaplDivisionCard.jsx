@@ -5,6 +5,7 @@ import {
   usaplDivisionSignupOpen,
   usaplDivisionSummaryLines,
 } from '../../data/usaplDivisions.js';
+import UsaplDivisionFacts from './UsaplDivisionFacts.jsx';
 import UsaplDivisionFlyer from './UsaplDivisionFlyer.jsx';
 import { UsaplDenverMetroCardArt } from './UsaplDenverMetroPromo.jsx';
 import UsaplPlayDayBadge from './UsaplPlayDayBadge.jsx';
@@ -57,6 +58,7 @@ export default function UsaplDivisionCard({ division }) {
         )}
       </div>
       <div className="usapl-actions" style={{ marginTop: 12 }}>
+        <UsaplDivisionFacts division={division} label="Details" />
         <Link className="usapl-btn-secondary" to={`/usapl/divisions/${division.id}`}>Division page</Link>
         {open ? (
           <Link className="usapl-btn" to={`/usapl/signup?division=${division.id}`}>Join</Link>

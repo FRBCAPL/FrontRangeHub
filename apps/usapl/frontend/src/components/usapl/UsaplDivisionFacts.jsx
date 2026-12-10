@@ -3,14 +3,14 @@ import UsaplDivisionFactsBody from './UsaplDivisionFactsBody.jsx';
 import UsaplDivisionFactsModal from './UsaplDivisionFactsModal.jsx';
 import UsaplFargoCapNotice from './UsaplFargoCapNotice.jsx';
 
-export default function UsaplDivisionFacts({ division }) {
+export default function UsaplDivisionFacts({ division, label = 'Division details' }) {
   const [open, setOpen] = useState(false);
   const title = division?.name || division?.shortName || 'Division details';
 
   return (
     <>
       <button type="button" className="usapl-btn-secondary" onClick={() => setOpen(true)}>
-        Division details
+        {label}
       </button>
       {open ? (
         <UsaplDivisionFactsModal

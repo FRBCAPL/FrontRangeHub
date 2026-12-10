@@ -703,7 +703,7 @@ nav.usapl-nav .usapl-nav-link.active {
 }
 
 .usapl-facts-modal .usapl-info-dialog-body {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   overflow-x: hidden;
   overflow-y: auto;
   min-height: 0;
