@@ -138,7 +138,6 @@ const HubNavigation = ({ currentAppName, isAdmin, isSuperAdmin, onLogout, userFi
   const isConsignmentApp = location.pathname === '/consignment' || location.pathname.startsWith('/consignment/');
   const isCuelessApp = location.pathname === '/cueless' || location.pathname.startsWith('/cueless/');
   const isArcadeApp = location.pathname.startsWith('/arcade/');
-  const isAdminHome = ADMIN_HOME_PATHS.includes(location.pathname);
   const isPoolGame =
     location.pathname === '/play-pool' || location.pathname === '/tenball-tutorial' || location.pathname === '/simple-pool';
   const isTournamentApp =
@@ -147,6 +146,11 @@ const HubNavigation = ({ currentAppName, isAdmin, isSuperAdmin, onLogout, userFi
     !location.pathname.startsWith('/tournament-bracket/break-and-run/tv') &&
     !location.pathname.startsWith('/tournament-bracket/break-and-run/view') &&
     !location.pathname.startsWith('/tournament-bracket/break-and-run/rules');
+  const isOtherAdminPage =
+    (/(^|\/)admin(\/|$)/.test(location.pathname) || location.pathname === '/platform-admin') &&
+    !isLadderApp && !isUsaplApp && !isLegendsApp && !isConsignmentApp && !isCuelessApp &&
+    !isArcadeApp && !isTournamentApp;
+  const isAdminHome = ADMIN_HOME_PATHS.includes(location.pathname) || isOtherAdminPage;
   const centerTitle = hubCenterTitle(location.pathname, currentAppName, userFirstName, location.search);
   const fullName = [userFirstName, userLastName].filter(Boolean).join(' ');
   const navRootRef = React.useRef(null);
