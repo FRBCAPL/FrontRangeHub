@@ -33,7 +33,8 @@ export function buildPickerGame({
         summary: 'Play a friend with a code, or open a public challenge table.',
         details: [
           'Private: create a room and share the code, or enter a friend’s code to join.',
-          'Public: winner stays — challengers join the line and play the winner.'
+          'Challenge table: winner stays and breaks — join the line and play the winner, one game at a time.',
+          'Watch live tables and chat with players and watchers.'
         ]
       }
     ]

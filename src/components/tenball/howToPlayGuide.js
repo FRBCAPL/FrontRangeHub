@@ -41,6 +41,24 @@ export const HOW_TO_PLAY_STEPS = [
     content:
       'Player cards show names, whose turn it is (“to shoot”), \nand match or session score. \nThe ball tracker across the table shows which object balls are still up — tap a ball there when you need to call one.\n\nFoul notices open as a popup dialog (headline + short explanation). Tap OK when you are ready. A foul count can also show on a player’s card when consecutive fouls matter for that game.\n\nBottom of the screen: Back to Menu, Show Tutorial (that game’s rules), How to Play (this guide), and Game menu. Game menu offers Save & pause (when the table is idle — grayed out while balls are moving or the rack is over), Reset game, Reset match, and Edit match.',
     proTip: 'Use each game’s tutorial or learn chips for CSI rules. \nUse this guide for the controls.'
+  },
+  {
+    title: 'Play Online: private match',
+    content:
+      'Pick a game, then Play Online.\n\nCreate a table: choose Private match, pick the format (single game, race, or best of, and who breaks), and decide whether others may watch. Share the code with your opponent.\nJoin a table: type your friend’s code.\n\nWhen both players tap Ready, a coin flip decides the first break and the rack opens. After the match you can both vote for a rematch.',
+    proTip: 'Leaving in the middle of a match asks you to confirm first — your opponent is waiting on you.'
+  },
+  {
+    title: 'Challenge tables (winner stays)',
+    content:
+      'A public challenge table works like the bar: the winner keeps the table and the next player in line plays them.\n\nHost one: Play Online → Public challenge table. It defaults to one game, winner breaks (you can change that before creating). Your table is listed on the Play Pool page with a gold crown.\n\nChallenge: open the table from the Play Pool page and tap Join the line. When it’s your turn, “You’re up!” gives you 30 seconds to Grab your cue or Pass.\n\nHolding the table: when a challenger steps up you get a New challenger box — tap Rack ’em up (it racks on its own after 30 seconds).\n\nLose and you can get Back of the line for another shot. Your win streak shows while you hold the table.',
+    proTip: 'Sign in to host or join the line. Walking away mid-match is a forfeit; a dropped connection gets a minute to come back.'
+  },
+  {
+    title: 'Watching and chat',
+    content:
+      'Watch live: tap a live table on the Play Pool page to watch without playing.\n\nLobby chat: the Lobby chat button on the Play Pool page is one room for everyone — guests can post with a name of their choice.\n\nTable chat: players and watchers share one chat per table, tagged Player or Watcher. Quick-chat buttons (Nice shot!, Good game, and more) send with one tap. On a computer the chat sits beside the table; on smaller screens tap the chat button (a badge counts new messages).',
+    proTip: 'Chat at challenge tables needs sign-in. Keep it friendly — messages are short and language is filtered.'
   }
 ];
 

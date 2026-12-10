@@ -6,6 +6,7 @@ import GameModeSelector from './tenball/GameModeSelector';
 import PlayerSetupModal from './tenball/PlayerSetupModal';
 import CoinFlipBreak from './tenball/CoinFlipBreak';
 import { DEFAULT_MATCH } from './tenball/matchFormat';
+import { nextSessionTally, readSessionScores } from './tenball/sessionTally';
 import TipManager, { writeMutedTipSeats } from './tenball/TipManager';
 import { EIGHTBALL_TUTORIAL_STEPS, NINEBALL_TUTORIAL_STEPS, ONE_POCKET_TUTORIAL_STEPS, STRAIGHT_POOL_TUTORIAL_STEPS, TUTORIAL_STEPS } from './tenball/tutorialGuide';
 import { HOW_TO_PLAY_TOPIC } from './tenball/learnTopics';
@@ -159,6 +160,10 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
       jumpShots: true
     }
   });
+  /** Last engine wins seen by the HUD ({ matchId, 1, 2 }) — scopes the single-game tally. */
+  const matchWinsSeenRef = useRef(null);
+  const sessionTallyRef = useRef(false);
+  sessionTallyRef.current = (match?.type || 'single') === 'single' && !replayMode;
 
   const handleGameModeSelect = (mode) => {
     if (mode === 'online-private' || String(mode).endsWith('-online-private')) {
@@ -222,10 +227,18 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
     setMatch(a.matchFormat || DEFAULT_MATCH);
     setLessonOn(Boolean(p.lessonOn));
     setOpeningBreaker(a.match?.lastBreaker || a.rules?.shooter || 1);
+    const resumedWins = {
+      1: Number(a.match?.wins?.[1]) || 0,
+      2: Number(a.match?.wins?.[2]) || 0
+    };
+    matchWinsSeenRef.current = { matchId: a.match?.matchId ?? null, ...resumedWins };
+    const tally = ((a.matchFormat || DEFAULT_MATCH).type || 'single') === 'single'
+      ? readSessionScores(p.sessionScores, resumedWins)
+      : resumedWins;
     setGameState((prev) => ({
       ...prev,
-      player1Score: Number(a.match?.wins?.[1]) || 0,
-      player2Score: Number(a.match?.wins?.[2]) || 0,
+      player1Score: tally[1],
+      player2Score: tally[2],
       currentPlayer: a.rules?.shooter || 1,
       gamePhase: a.rules?.phase || 'play'
     }));
@@ -375,10 +388,23 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   /**
    * Project absolute GameSession.match.wins into the parent HUD.
    * Never independently awards a win (safe under remount / duplicate terminal events).
+   * Single-game sessions start a fresh engine match per game, so the HUD adds each
+   * match's wins once (keyed by matchId) to keep a running session tally.
    */
-  const handleMatchWins = useCallback((wins) => {
+  const handleMatchWins = useCallback((wins, _winner = null, matchId = null) => {
     const p1 = Number(wins?.[1]) || 0;
     const p2 = Number(wins?.[2]) || 0;
+    const { seen, delta } = nextSessionTally(matchWinsSeenRef.current, wins, matchId);
+    matchWinsSeenRef.current = seen;
+    if (sessionTallyRef.current) {
+      if (!delta[1] && !delta[2]) return;
+      setGameState((prev) => ({
+        ...prev,
+        player1Score: (prev.player1Score || 0) + delta[1],
+        player2Score: (prev.player2Score || 0) + delta[2]
+      }));
+      return;
+    }
     setGameState((prev) => {
       if (prev.player1Score === p1 && prev.player2Score === p2) return prev;
       return {
@@ -535,7 +561,8 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
                 getPresentationMeta={() => ({
                   playerNames,
                   vsComputer,
-                  lessonOn
+                  lessonOn,
+                  sessionScores: { 1: gameState.player1Score, 2: gameState.player2Score }
                 })}
                 lessonOn={lessonOn}
                 onMatchWins={handleMatchWins}

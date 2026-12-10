@@ -145,8 +145,8 @@ export function ChallengeTablePanel({ room, seat, spectator, ct, verified, disci
   else if (pendingStart && startSecs > 0) {
     const mine = !spectator && Number(seat) === Number(pendingStart.holderSeat);
     status = mine
-      ? `New challenger — start when ready · ${startSecs}s`
-      : `Waiting for ${holderName || 'the table holder'} to start · ${startSecs}s`;
+      ? `New challenger — rack ’em up when ready · ${startSecs}s`
+      : `Waiting for ${holderName || 'the table holder'} to rack ’em · ${startSecs}s`;
   }
   else if (both) status = 'Racking the next match…';
   const result = lastResultText(room);
@@ -197,7 +197,11 @@ export function ChallengeStrip({ room, ct, spectator, verified }) {
       <span className={styles.publicTag}>Challenge table</span>
       {streak && <span className={styles.stripStreak}><FaCrown aria-hidden="true" /> {streak}</span>}
       <span>
-        {queue.length > 0 ? `Next up: ${queue[0].displayName}` : 'No one in line'}
+        {queue.length > 0
+          ? (room?.status === 'playing'
+            ? `${queue[0].displayName} is chalking up`
+            : `Next up: ${queue[0].displayName}`)
+          : 'No one in line'}
         {queue.length > 1 ? ` (+${queue.length - 1})` : ''}
       </span>
       {spectator && (
@@ -235,10 +239,10 @@ export function ChallengePrompts({ ct, room, seat, spectator }) {
         <div className={styles.prompt}>
           <h3>New challenger</h3>
           <p>
-            <strong>{challenger}</strong> took the seat.
+            <strong>{challenger}</strong> is chalking up.
             {holderBreaks(room) ? ' You break.' : ` ${challenger} breaks.`}
           </p>
-          <p className={styles.promptSub}>Starts automatically in {startSecs}s</p>
+          <p className={styles.promptSub}>Racks automatically in {startSecs}s</p>
           <div className={styles.promptActions}>
             <button
               type="button"
@@ -246,7 +250,7 @@ export function ChallengePrompts({ ct, room, seat, spectator }) {
               disabled={ct.pending === 'challenge.start'}
               onClick={ct.startMatch}
             >
-              Start match
+              Rack ’em up
             </button>
             <button type="button" className={lobbyStyles.leaveBtn} onClick={ct.leaveSeat}>Give up the table</button>
           </div>
@@ -260,10 +264,10 @@ export function ChallengePrompts({ ct, room, seat, spectator }) {
         <div className={styles.prompt}>
           <h3>You’re up!</h3>
           <p>
-            {holderBreaks(room) ? 'Take your seat — the table holder breaks.' : 'Take your seat — you break.'} {callSecs}s
+            {holderBreaks(room) ? 'Grab your cue — the table holder breaks.' : 'Grab your cue — you break.'} {callSecs}s
           </p>
           <div className={styles.promptActions}>
-            <button type="button" className={lobbyStyles.primaryBtn} onClick={ct.accept}>Take the table</button>
+            <button type="button" className={lobbyStyles.primaryBtn} onClick={ct.accept}>Grab your cue</button>
             <button type="button" className={lobbyStyles.leaveBtn} onClick={ct.leaveLine}>Pass</button>
           </div>
         </div>

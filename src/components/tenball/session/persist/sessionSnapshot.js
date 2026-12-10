@@ -160,12 +160,18 @@ export function summarizeCheckpoint(raw) {
   }
   const a = v.checkpoint.authority;
   const p = v.checkpoint.presentation || {};
+  const matchWins = a.match?.wins || { 1: 0, 2: 0 };
+  const s = p.sessionScores;
+  // Single-game sessions: show the running session tally saved by the host.
+  const showSession = (a.matchFormat?.type || 'single') === 'single'
+    && Number.isInteger(Number(s?.[1])) && Number(s?.[1]) >= 0
+    && Number.isInteger(Number(s?.[2])) && Number(s?.[2]) >= 0;
   return {
     ok: true,
     discipline: a.discipline,
     lifecycle: a.lifecycle,
     matchFormat: a.matchFormat,
-    wins: a.match?.wins || { 1: 0, 2: 0 },
+    wins: showSession ? { 1: Number(s[1]), 2: Number(s[2]) } : matchWins,
     players: a.players,
     playerNames: p.playerNames || null,
     vsComputer: p.vsComputer != null ? Boolean(p.vsComputer) : null,

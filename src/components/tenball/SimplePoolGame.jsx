@@ -685,7 +685,11 @@ const SimplePoolGame = ({
     const already = leadingWinner(before, format);
     authoritativeWinsRef.current = next;
     if (typeof onMatchWins === 'function') {
-      onMatchWins(next, winner);
+      let matchId = null;
+      try {
+        matchId = sessionRuntimeRef.current?.getSnapshot?.()?.match?.matchId ?? null;
+      } catch { /* isolate */ }
+      onMatchWins(next, winner, matchId);
     } else if (!externalScoresRef.current) {
       localScoresRef.current = next;
       setLocalScores(next);
@@ -737,8 +741,10 @@ const SimplePoolGame = ({
   playerNamesRef.current = playerNames;
   vsComputerRef.current = vsComputer;
   const nameFor = (id) => {
-    if (vsComputerRef.current && id === 2) return 'Computer';
-    return (playerNamesRef.current[id] || '').trim() || `Player ${id}`;
+    const n = Number(id);
+    if (n !== 1 && n !== 2) return 'Your opponent';
+    if (vsComputerRef.current && n === 2) return 'Computer';
+    return (playerNamesRef.current[n] || '').trim() || `Player ${n}`;
   };
   const otherName = (id) => nameFor(id === 1 ? 2 : 1);
   // Online: tips/mute belong to THIS client's seat — never the current shooter.
@@ -3522,7 +3528,12 @@ const SimplePoolGame = ({
       const rowEl = tableRowRef.current;
       const cluster = container.parentElement;
       const rowW = rowEl?.clientWidth || cluster?.clientWidth || 0;
-      const rowH = rowEl?.clientHeight || 0;
+      let rowH = rowEl?.clientHeight || 0;
+      if (rowEl && rowH) {
+        // clientHeight includes the row's own padding — Lock Aim must clear the ball tracker.
+        const rowCs = window.getComputedStyle(rowEl);
+        rowH = Math.max(0, rowH - (parseFloat(rowCs.paddingTop) || 0) - (parseFloat(rowCs.paddingBottom) || 0));
+      }
 
       // Side rails (aim/power/spin) + shoot row — keep felt inside the visible play area.
       const narrow = typeof window !== 'undefined' && window.matchMedia('(max-width: 960px)').matches;
@@ -5522,9 +5533,11 @@ const SimplePoolGame = ({
                       }
                     >
                       {consecutiveFouls[id]} foul{consecutiveFouls[id] === 1 ? '' : 's'}
-                      {consecutiveFouls[id] >= 2
-                        ? (isStraightPool ? ' — warning (−15 on 3rd)' : ' — warning')
-                        : ''}
+                      {sessionOver && !isStraightPool && consecutiveFouls[id] >= 3
+                        ? ' — loss of game'
+                        : consecutiveFouls[id] >= 2 && !sessionOver
+                          ? (isStraightPool ? ' — warning (−15 on 3rd)' : ' — warning')
+                          : ''}
                       {lastFoulNotice?.player === id && lastFoulNotice.short
                         ? ` — ${lastFoulNotice.short}`
                         : ''}
@@ -5741,7 +5754,12 @@ const SimplePoolGame = ({
               <p>
                 {[
                   lastFoulNotice.foulReason || lastFoulNotice.detail || lastFoulNotice.short,
-                  lastFoulNotice.handLine || lastFoulNotice.optionsLine
+                  // Game over: the result replaces "ball in hand" / options — play does not continue.
+                  sessionOver
+                    ? (!isStraightPool && threeFoulRule && consecutiveFouls[lastFoulNotice.player] >= 3
+                      ? `Three fouls in a row — ${nameFor(finishedWinner)} wins the game.`
+                      : (finishedWinner === 1 || finishedWinner === 2 ? `${nameFor(finishedWinner)} wins the game.` : null))
+                    : (lastFoulNotice.handLine || lastFoulNotice.optionsLine)
                 ].filter(Boolean).join(' — ')}
               </p>
               <div className={styles.pushOutButtons}>
@@ -6248,7 +6266,14 @@ const SimplePoolGame = ({
                         takeDecision(forceOriginalBreakAgain);
                       }}
                     >
-                      {nameFor(shotPlayer)} breaks again
+                      {nameFor(
+                        (() => {
+                          if (shotPlayer === 1 || shotPlayer === 2) return shotPlayer;
+                          // Online: only the shooter's client set shotPlayer — the breaker is the other seat.
+                          const to = Number(pendingDecisionToPlayer);
+                          return to === 1 ? 2 : to === 2 ? 1 : null;
+                        })()
+                      )} breaks again
                     </button>
                   </div>
                 </>

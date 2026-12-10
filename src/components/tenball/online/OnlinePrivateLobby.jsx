@@ -497,8 +497,8 @@ export default function OnlinePrivateLobby({
   const bannerPrefix = spectator
     ? <>Watching · {playerNames[1]} vs {playerNames[2]}</>
     : isPublic
-      ? <>Challenge table · seat {seat}</>
-      : <>Online · code <strong>{room?.code}</strong> · seat {seat}</>;
+      ? <>Challenge table · Player {seat}</>
+      : <>Online · code <strong>{room?.code}</strong> · Player {seat}</>;
   const watchers = spectatorCountLabel(room);
   const prompts = isPublic ? (
     <>
