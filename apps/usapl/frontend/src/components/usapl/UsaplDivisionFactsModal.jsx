@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 export default function UsaplDivisionFactsModal({
   title,
@@ -9,6 +10,8 @@ export default function UsaplDivisionFactsModal({
   footer = null,
   className = '',
 }) {
+  useBackClose(true, onClose);
+
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';

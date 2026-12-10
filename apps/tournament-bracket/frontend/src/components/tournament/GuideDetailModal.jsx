@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import useGuideModal from './useGuideModal.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import './GuideDetailModal.css';
 
 function ExampleTable({ example }) {
@@ -44,6 +45,7 @@ function Ladder({ ladder }) {
 /** One card's details: the short answer, the rules for that step, and a worked example when there is one. */
 export default function GuideDetailModal({ detail, title, onClose, onReadTopic }) {
   const closeRef = useGuideModal(onClose);
+  useBackClose(true, onClose);
 
   return createPortal(
     <div className="tb-guide-modal-overlay" onClick={onClose}>

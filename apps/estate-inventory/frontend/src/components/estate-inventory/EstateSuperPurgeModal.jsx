@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { purgeTestEstate } from '@shared/services/estateSuperAdminService.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * Hard-purge a test estate after sealed archive + typed confirmation.
@@ -15,6 +16,8 @@ const EstateSuperPurgeModal = ({ estate, open, onClose, onDone }) => {
     const cn = String(estate?.case_number || '').trim().toUpperCase();
     return cn ? `DELETE TEST ESTATE ${cn}` : '';
   }, [estate?.case_number]);
+
+  useBackClose(Boolean(open && estate), onClose, { onBackRequest: busy ? () => {} : undefined });
 
   if (!open || !estate) return null;
 

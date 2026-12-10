@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import estateInventoryService from '@shared/services/estateInventoryService.js';
 import {
   estateDisplayName,
@@ -471,6 +472,9 @@ const EstateInventoryApp = ({ onLock, onLeaveEstate = null, onSignOutApp = null 
 
   const backLabel =
     view === VIEW.HOME ? 'Home' : view === VIEW.DETAIL ? 'Collections' : 'Admin';
+
+  useBackClose(view !== VIEW.HOME, goHome);
+  useBackClose(view === VIEW.DETAIL, goCollections);
 
   return (
     <div className={`estate-inventory ei-portal--admin${showCoach ? ' is-coaching' : ''}`}>

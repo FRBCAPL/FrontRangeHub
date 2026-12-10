@@ -7,6 +7,7 @@ import NineBall from '@shared/assets/ball9.jpg';
 import TenBall from '@shared/assets/ball10.jpg';
 import WinnerSelectModal from './WinnerSelectModal';
 import { proposalService } from '@shared/services/services/proposalService';
+import useBackClose from '../../../hooks/useBackClose.js';
 
 // Utility function to format date as MM-DD-YYYY
 function formatDateMMDDYYYY(dateStr) {
@@ -136,6 +137,8 @@ export default function MatchDetailsModal({ open, onClose, match, onCompleted, u
     }
     setLoading(false);
   };
+
+  useBackClose(Boolean(open && localMatch), onClose);
 
   if (!open || !localMatch) return null;
 

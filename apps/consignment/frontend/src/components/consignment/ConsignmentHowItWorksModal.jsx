@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { HOW_IT_WORKS_FOOTER, HOW_IT_WORKS_TABS } from '../../data/consignmentHowItWorks.js';
 import useHowItWorksValues from '../../hooks/useHowItWorksValues.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import './consignment-how.css';
 
 const asStep = (step) => (typeof step === 'string' ? { text: step } : step);
@@ -21,6 +22,8 @@ export default function ConsignmentHowItWorksModal({ initialTab = 'buying', onCl
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+
+  useBackClose(true, onClose);
 
   useEffect(() => {
     if (bodyRef.current) bodyRef.current.scrollTop = 0;

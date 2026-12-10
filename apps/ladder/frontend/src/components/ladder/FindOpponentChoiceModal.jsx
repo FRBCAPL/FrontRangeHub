@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * Lets a player choose between browsing the ladder or opening Smart Match.
@@ -13,6 +14,8 @@ const FindOpponentChoiceModal = ({ isOpen, onClose, onBrowseLadder, onSmartMatch
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, onClose]);
+
+  useBackClose(Boolean(isOpen), onClose);
 
   if (!isOpen) return null;
 

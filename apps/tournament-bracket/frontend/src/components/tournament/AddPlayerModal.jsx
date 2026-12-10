@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import './AddPlayerModal.css';
 
 function capitalizeName(value) {
@@ -45,6 +46,8 @@ export default function AddPlayerModal({ isOpen, onClose, onAdd }) {
     reset();
     onClose();
   };
+
+  useBackClose(isOpen, handleClose);
 
   if (!isOpen) return null;
 

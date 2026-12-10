@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import { listLiveCashClimbEventsResult } from './cashClimbCloud.js';
 import { cashClimbListErrorMessage } from './cashClimbPublic.js';
 import CashClimbSubmitEventList from './CashClimbSubmitEventList.jsx';
@@ -11,6 +12,7 @@ export default function CashClimbSubmitPickModal({ onClose, onPick }) {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  useBackClose(true, onClose);
 
   useEffect(() => {
     let cancelled = false;

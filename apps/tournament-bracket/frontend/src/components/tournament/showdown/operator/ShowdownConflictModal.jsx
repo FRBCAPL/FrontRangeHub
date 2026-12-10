@@ -1,4 +1,5 @@
 import React from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import { STATUS_LABELS } from './showdownView.js';
 
 function Summary({ title, state, version }) {
@@ -17,6 +18,7 @@ function Summary({ title, state, version }) {
 
 /** Two copies disagree. The operator picks one; the other is kept under conflict copies. */
 export default function ShowdownConflictModal({ conflict, onChoose, onClose }) {
+  useBackClose(Boolean(conflict), onClose);
   if (!conflict) return null;
   return (
     <div className="cc-modal-overlay" role="presentation" onClick={onClose}>

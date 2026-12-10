@@ -1,9 +1,11 @@
 import React from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import { formatMoney } from './cashClimbEngine.js';
 import { findMatchById, pendingWinnerName } from './cashClimbSubmit.js';
 import { pendingSubmitterName, playedGameFromPending } from './cashClimbPlayedGame.js';
 
 export default function CashClimbPendingModal({ tournament, rows, onConfirm, onEdit, onReject, onClose }) {
+  useBackClose(true, onClose);
   return (
     <div className="cc-modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="cc-pending-title">
       <div className="cc-modal cc-pending-modal" onClick={(e) => e.stopPropagation()}>

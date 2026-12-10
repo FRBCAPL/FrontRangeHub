@@ -1,5 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * Confirm heir marks no interest on remaining items in one room
@@ -15,6 +16,8 @@ const HeirBulkNoInterestModal = ({
   busy = false,
   progressText = ''
 }) => {
+  useBackClose(open, onClose, { onBackRequest: busy ? () => {} : undefined });
+
   if (!open) return null;
 
   const roomLabel = String(roomName || '').trim() || 'this room';

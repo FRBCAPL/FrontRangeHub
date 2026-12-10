@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const FOCUSABLE = 'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href]';
 const stack = [];
@@ -13,6 +14,7 @@ export default function ConsignmentModal({ titleId, onClose, busy = false, child
   const busyRef = useRef(busy);
   closeRef.current = onClose;
   busyRef.current = busy;
+  useBackClose(true, onClose, { onBackRequest: busy ? () => {} : undefined });
 
   useEffect(() => {
     const node = ref.current;

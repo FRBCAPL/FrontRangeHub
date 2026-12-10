@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import { formatMoney } from './cashClimbEngine.js';
 import { cashClimbPlayerRules } from './cashClimbPlayerRules.js';
 import { cashClimbNewPlayerGuide } from './cashClimbNewPlayerGuide.js';
@@ -8,6 +9,7 @@ import './CashClimbRulesModal.css';
 
 export default function CashClimbRulesModal({ tournament, onClose, initialView = 'tonight' }) {
   const [view, setView] = useState(initialView);
+  useBackClose(true, onClose);
   const tonight = cashClimbPlayerRules(tournament);
   const guide = cashClimbNewPlayerGuide();
   const isTonight = view === 'tonight';

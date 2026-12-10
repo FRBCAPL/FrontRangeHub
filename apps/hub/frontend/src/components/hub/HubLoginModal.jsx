@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import SupabaseLogin from '@shared/components/modal/modal/SupabaseLogin';
 import HubSignupForm from './HubSignupForm.jsx';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import './HubLoginModal.css';
 
 /** Sign-in from the nav bar on any page (Google or email + password), with a general sign-up view. */
@@ -24,6 +25,8 @@ export default function HubLoginModal({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+
+  useBackClose(true, onClose);
 
   const handleSuccess = (nameOrUser, email, pin, userType) => {
     let name = nameOrUser;

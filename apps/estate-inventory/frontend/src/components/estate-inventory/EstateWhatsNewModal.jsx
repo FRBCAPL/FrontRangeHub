@@ -5,6 +5,7 @@ import {
   getWhatsNewItemsForRole,
   markWhatsNewSeen
 } from '@shared/utils/estateWhatsNew.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * Manual What’s new — open from EV Menu only (no auto-popup).
@@ -17,6 +18,11 @@ const EstateWhatsNewModal = ({
 }) => {
   const items = useMemo(() => getWhatsNewItemsForRole(role), [role]);
   const open = ESTATEIT_WHATS_NEW_ENABLED && Boolean(openProp);
+
+  useBackClose(Boolean(open && items.length), () => {
+    markWhatsNewSeen(ESTATEIT_WHATS_NEW.id);
+    onOpenChange?.(false);
+  });
 
   if (!open || !items.length) return null;
 

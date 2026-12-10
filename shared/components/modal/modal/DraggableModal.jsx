@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import useBackClose from '../../../hooks/useBackClose.js';
 
 export default function DraggableModal({ 
   open, 
@@ -104,6 +105,8 @@ export default function DraggableModal({
       setContainerRect(null);
     }
   }, [open, containerSelector]);
+
+  useBackClose(Boolean(open), onClose);
 
   console.log('🔍 DraggableModal: open prop is:', open);
   if (!open) {

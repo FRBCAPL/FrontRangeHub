@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import { formatMoney } from './cashClimbEngine.js';
 import { validateRecordedGames } from './cashClimbScore.js';
 import { CASH_CLIMB_PLAYED_GAMES } from './openTournamentStructure.js';
@@ -21,6 +22,7 @@ export default function CashClimbResultModal({
   const [playedGame, setPlayedGame] = useState(match?.played_game || '');
   const [error, setError] = useState('');
   const firstPick = useRef(null);
+  useBackClose(Boolean(match), onCancel);
 
   useEffect(() => {
     const scoreParts = String(match?.score || '').split(/\s*[-–]\s*/);

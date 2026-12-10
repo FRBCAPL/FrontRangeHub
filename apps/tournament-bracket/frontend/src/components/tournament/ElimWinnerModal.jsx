@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import { parseElimScore } from './elimScore.js';
 import './cash-climb/CashClimb.css';
 import './ElimWinnerModal.css';
@@ -16,6 +17,7 @@ export default function ElimWinnerModal({
   const [p2Games, setP2Games] = useState('');
   const [error, setError] = useState('');
   const firstPick = useRef(null);
+  useBackClose(Boolean(match), onCancel);
 
   useEffect(() => {
     const parts = String(match?.score || '').split(/\s*[-–]\s*/);

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import ShowdownV3PartialScore from './ShowdownV3PartialScore.jsx';
 import { v3LimitsOf, v3PartialProblem, v3PartialEntry, emptyPartial, V3_VOLUNTARY_MESSAGE, v3WalkoverPayText } from './showdownV3ScoreDraft.js';
 import { earningsDropDetails } from '../showdownEarningsDrop.js';
@@ -21,6 +22,7 @@ export default function ShowdownV3WithdrawModal({ state, player, error = '', onC
   const onTable = state.matches.filter((m) => m.status === 'on-table' && (m.p1 === player.id || m.p2 === player.id));
   const [drafts, setDrafts] = useState(() => Object.fromEntries(onTable.map((m) => [m.id, emptyPartial()])));
   const [voluntary, setVoluntary] = useState(null);
+  useBackClose(true, onCancel);
   const needVoluntary = state.status === 'playoffs';
   const problems = onTable.map((m) => v3PartialProblem(v3LimitsOf(state, m.phase), drafts[m.id])).filter(Boolean);
   if (needVoluntary && voluntary === null) problems.push(V3_VOLUNTARY_MESSAGE);

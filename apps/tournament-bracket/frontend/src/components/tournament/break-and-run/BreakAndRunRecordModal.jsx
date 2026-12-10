@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import { formatMoney, previewTurn, sessionPlayerIdList } from './breakAndRunEngine.js';
 import { canTakeTurn, playerDayStatus, systemTurnDate } from './breakAndRunTurns.js';
 import './BreakAndRun.css';
@@ -18,6 +19,7 @@ export default function BreakAndRunRecordModal({
   const [bustBalls, setBustBalls] = useState('0');
   // Saves hand back a fresh array each time; compare the ids so a save doesn't wipe the form.
   const sessionKey = sessionPlayerIdList(tournament).join(',');
+  useBackClose(Boolean(tournament), onCancel);
 
   useEffect(() => {
     const enrolled = sessionPlayerIdList(tournament).map(String);

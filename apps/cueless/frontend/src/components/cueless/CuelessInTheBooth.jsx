@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import CuelessBookingModal from './CuelessBookingModal';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import './CuelessInTheBooth.css';
 import legendsLogo from '@shared/assets/LBC logo with address.png';
 import cuelessLogo from '@shared/assets/Culess pic.jpg';
@@ -988,6 +989,8 @@ const CuelessInTheBooth = () => {
       setIsLoading(false);
     }
   };
+
+  useBackClose(Boolean(liveStatus?.isLive && showLiveModal), () => setShowLiveModal(false));
 
   const handleBackToHome = () => {
     navigate('/');

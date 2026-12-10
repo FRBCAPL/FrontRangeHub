@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const MIN_SCALE = 0.4;
 const START_SCALE = 0.7;
@@ -102,6 +103,8 @@ const ItemPhotoZoomOverlay = ({
     window.addEventListener('wheel', onWheel, { passive: false, capture: true });
     return () => window.removeEventListener('wheel', onWheel, true);
   }, [open]);
+
+  useBackClose(Boolean(open && photo?.url), onClose);
 
   if (!open || !photo?.url) return null;
 

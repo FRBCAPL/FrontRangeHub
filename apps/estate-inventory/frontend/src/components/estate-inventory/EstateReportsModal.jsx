@@ -25,6 +25,7 @@ import { buildAndDownloadRecordsPack } from '@shared/utils/estateRecordsPack.js'
 import EstateDecisionNotesModal from './EstateDecisionNotesModal.jsx';
 import FamilyUpdatePreviewModal from './FamilyUpdatePreviewModal.jsx';
 import EstateReportPreviewModal from './EstateReportPreviewModal.jsx';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const BUILD_TIMEOUT_MS = 90_000;
 
@@ -394,6 +395,12 @@ const EstateReportsModal = ({
       setBusyLabel('');
     }
   };
+
+  useBackClose(open, onClose, { onBackRequest: busy ? () => {} : undefined });
+  useBackClose(Boolean(open && gate), () => {
+    setGate(null);
+    onMessage?.('Export cancelled.');
+  });
 
   if (!open) return null;
 

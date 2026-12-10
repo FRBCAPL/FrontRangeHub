@@ -20,6 +20,7 @@ import EstatePhotoEditor from './EstatePhotoEditor';
 import ItemConditionFields from './ItemConditionFields';
 import EstateDecisionNotesModal from './EstateDecisionNotesModal';
 import { useEstateCase } from './EstateCaseContext';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const SECTIONS = [
   { id: 'basics', label: 'Basics', hint: 'Photo, name, description, condition' },
@@ -205,6 +206,8 @@ const EditAssetProfileModal = ({
     legalStatus !== LEGAL_STATUS.unauthorized_removal &&
     legalStatus !== LEGAL_STATUS.archived &&
     !isMemorandum;
+
+  useBackClose(Boolean(open && item), onClose, { onBackRequest: saving ? () => {} : undefined });
 
   if (!open || !item) return null;
 

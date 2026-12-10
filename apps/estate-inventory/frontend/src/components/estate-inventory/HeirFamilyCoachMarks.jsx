@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const HeirFamilyCoachMarks = ({
   open,
@@ -46,6 +47,8 @@ const HeirFamilyCoachMarks = ({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, stepIndex, isFirst, isLast, onSkip, onDone, onStepChange, list.length]);
+
+  useBackClose(Boolean(open && step && list.length), onSkip);
 
   if (!open || !step || !list.length) return null;
 

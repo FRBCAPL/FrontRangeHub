@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { supabase } from '@shared/config/supabase.js';
 import { MESSAGE_TOPICS } from '../../data/consignmentConstants.js';
 import { sendConsignmentMessage } from '../../services/consignmentMessagesService.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 async function signedInContact() {
   const { data } = await supabase.auth.getSession();
@@ -44,6 +45,8 @@ export default function ConsignmentContactModal({ itemNumber = '', topic = 'othe
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [busy, onClose]);
+
+  useBackClose(true, onClose, { onBackRequest: busy ? () => {} : undefined });
 
   const set = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
 

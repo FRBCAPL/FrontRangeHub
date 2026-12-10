@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import './Homepage.css';
 import frontRangeLogo from '../assets/logo.png';
 import tenBall from '@shared/assets/tenball.svg';
@@ -53,6 +54,7 @@ const Homepage = ({ canRunTournament = false }) => {
   const [showDuezyModal, setShowDuezyModal] = useState(false);
   const [showWhatIsLadderModal, setShowWhatIsLadderModal] = useState(false);
   const [showLadderLearnMoreModal, setShowLadderLearnMoreModal] = useState(false);
+  useBackClose(showWhatIsLadderModal, () => setShowWhatIsLadderModal(false));
   const [publicTournamentListOpen, setPublicTournamentListOpen] = useState(false);
   const [publicTournamentListLoading, setPublicTournamentListLoading] = useState(false);
   const [publicTournamentListItems, setPublicTournamentListItems] = useState([]);

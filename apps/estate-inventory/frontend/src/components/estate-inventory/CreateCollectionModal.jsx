@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const CreateCollectionModal = ({ open, onClose, onCreated }) => {
   const [name, setName] = useState('');
@@ -12,6 +13,8 @@ const CreateCollectionModal = ({ open, onClose, onCreated }) => {
       setSaving(false);
     }
   }, [open]);
+
+  useBackClose(open, onClose, { onBackRequest: saving ? () => {} : undefined });
 
   if (!open) return null;
 

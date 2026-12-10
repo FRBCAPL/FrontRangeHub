@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import estateInventoryService from '@shared/services/estateInventoryService.js';
 import { estatePricingBlurbShort } from '@shared/utils/estateBilling.js';
 import EstateBrandLogo from './EstateBrandLogo';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const STEPS = [
   { id: 'name', label: 'Name' },
@@ -31,6 +32,8 @@ const EstateCreateEstateModal = ({ open, onClose, onCreated }) => {
     setCreated(null);
     setCopied(false);
   }, [open]);
+
+  useBackClose(open, onClose, { onBackRequest: busy || created ? () => {} : undefined });
 
   if (!open) return null;
 

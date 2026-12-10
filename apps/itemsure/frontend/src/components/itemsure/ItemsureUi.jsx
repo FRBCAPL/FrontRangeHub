@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { focusFirstField } from '../../utils/itemsureFocus.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 export { default as Tip } from './ItemsureTip.jsx';
 
 export function Field({ label, hint, children }) {
@@ -61,7 +62,7 @@ export function PageHead({ title, description, action }) {
  * `headStart` sits left of the title (e.g. Edit). `subtitle` is a quiet line under the title.
  * `ariaLabel` overrides the dialog name when `title` is long or visual-only.
  */
-export function Modal({ open, title, subtitle = null, headStart = null, onClose, wide = false, nested = false, className = '', ariaLabel = null, children }) {
+export function Modal({ open, title, subtitle = null, headStart = null, onClose, wide = false, nested = false, className = '', ariaLabel = null, backClose = true, children }) {
   const panelRef = useRef(null);
 
   useEffect(() => {
@@ -79,6 +80,8 @@ export function Modal({ open, title, subtitle = null, headStart = null, onClose,
     document.addEventListener('keydown', onKey, nested);
     return () => document.removeEventListener('keydown', onKey, nested);
   }, [open, onClose, nested]);
+
+  useBackClose(Boolean(open) && backClose, onClose);
 
   if (!open) return null;
   return (

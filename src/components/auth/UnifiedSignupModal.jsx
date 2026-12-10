@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import supabaseDataService from '../../services/supabaseDataService.js';
 
 const UnifiedSignupModal = ({ isOpen, onClose, onSuccess }) => {
@@ -381,6 +382,8 @@ setEmailError('Please enter a valid email address (e.g., john@example.com)');
     resetForm();
     onClose();
   };
+
+  useBackClose(Boolean(isOpen), handleClose);
 
   console.log('🔍 UnifiedSignupModal: About to render DraggableModal with isOpen:', isOpen);
   

@@ -23,6 +23,7 @@ import EstateLegalDisclaimerModal from './EstateLegalDisclaimerModal';
 import EstateFaqModal from './EstateFaqModal';
 import EstateBillingLockedGate from './EstateBillingLockedGate';
 import ItemPhotoGallery from './ItemPhotoGallery';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import './EstateInventoryApp.css';
 
 function canPreviewBeforePublic(caseNumber) {
@@ -236,6 +237,10 @@ const AuctionPortal = () => {
     setActiveItemId(null);
     setMessage('Bidder session cleared. Register again (with card) if you want to place an optional bid.');
   };
+
+  useBackClose(Boolean(activeItemId && !prBidBlocked && biddingOpen), () => setActiveItemId(null), {
+    onBackRequest: submitting ? () => {} : undefined
+  });
 
   if (!loading && !allowed) {
     return (

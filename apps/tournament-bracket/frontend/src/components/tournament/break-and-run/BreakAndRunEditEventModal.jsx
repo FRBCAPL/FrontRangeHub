@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import { DEFAULT_EVENT_NAME } from './breakAndRunPayout.js';
 import './BreakAndRun.css';
 
 export default function BreakAndRunEditEventModal({ isOpen, tournament, onCancel, onSubmit }) {
   const [name, setName] = useState('');
   const [tournamentDate, setTournamentDate] = useState('');
+  useBackClose(Boolean(isOpen && tournament), onCancel);
 
   useEffect(() => {
     if (!isOpen || !tournament) return;

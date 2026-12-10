@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import useGuideModal from './useGuideModal.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import './GuideRulesModal.css';
 
 const sectionId = (i) => `tb-rules-section-${i}`;
@@ -10,6 +11,7 @@ export default function GuideRulesModal({
   rules, title = 'Full rules', startAt, onClose, lineClass = () => '', renderLine = (line) => line,
 }) {
   const closeRef = useGuideModal(onClose);
+  useBackClose(true, onClose);
   const bodyRef = useRef(null);
 
   const jumpTo = useCallback((i, smooth = true) => {

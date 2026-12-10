@@ -1,11 +1,14 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * Confirm withdrawing an heir item request without a browser alert.
  * Portaled above room browse when opened from a room’s item list.
  */
 const HeirCancelRequestModal = ({ open, itemName, onClose, onConfirm, busy }) => {
+  useBackClose(open, onClose, { onBackRequest: busy ? () => {} : undefined });
+
   if (!open) return null;
 
   const modal = (

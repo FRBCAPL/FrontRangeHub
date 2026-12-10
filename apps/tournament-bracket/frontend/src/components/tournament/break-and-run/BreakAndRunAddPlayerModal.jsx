@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import { formatMoney } from './breakAndRunMath.js';
 import { isPlayerInSession } from './breakAndRunEngine.js';
 import '../AddPlayerModal.css';
@@ -84,6 +85,8 @@ export default function BreakAndRunAddPlayerModal({
     // Keep modal open so operator can add several people; clear filter only.
     setFilter('');
   };
+
+  useBackClose(isOpen, handleClose);
 
   if (!isOpen) return null;
 

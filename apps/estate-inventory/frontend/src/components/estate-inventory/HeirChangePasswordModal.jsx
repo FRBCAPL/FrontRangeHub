@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import estateInventoryService from '@shared/services/estateInventoryService.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * Heir sets / changes their personal password after invite login.
@@ -23,6 +24,8 @@ const HeirChangePasswordModal = ({ open, required = false, onClose, onChanged })
     setBusy(false);
     setError('');
   }, [open]);
+
+  useBackClose(Boolean(open && !required), onClose, { onBackRequest: busy ? () => {} : undefined });
 
   if (!open) return null;
 

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import { SHOWDOWN_FORMATS, isRecommendedFormat } from '../showdownFormats.js';
 import { initialPick, selectFormat, confirmPick, pickProblem } from './showdownFormatPick.js';
 
@@ -20,6 +21,7 @@ function ResetList({ resets }) {
  */
 export default function ShowdownFormatPicker({ current = null, suggested = null, note = '', resetsFor = () => [], error = '', onConfirm, onCancel }) {
   const [pick, setPick] = useState(() => initialPick(current, suggested));
+  useBackClose(true, onCancel);
   const changing = current !== null;
   const problem = pickProblem(pick, current);
   const chosen = SHOWDOWN_FORMATS.find((f) => f.version === pick.selected);

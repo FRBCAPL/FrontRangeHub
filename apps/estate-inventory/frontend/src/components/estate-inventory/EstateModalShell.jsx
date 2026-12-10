@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /** Shared dialog chrome: pinned head and foot, scrolling body.
  * Prefer this for new Estate Vault modals — do not hand-roll
@@ -14,6 +15,7 @@ const EstateModalShell = ({
   compact = false
 }) => {
   const closeBtnRef = useRef(null);
+  useBackClose(typeof onClose === 'function', onClose);
 
   useEffect(() => {
     closeBtnRef.current?.focus();

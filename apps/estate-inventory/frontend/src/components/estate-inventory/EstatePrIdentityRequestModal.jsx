@@ -3,6 +3,7 @@ import {
   submitIdentityRequest,
   cancelIdentityRequest
 } from '@shared/services/estatePrIdentityService.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * PR requests supervised transfer of all owned estates to a different auth account.
@@ -34,6 +35,8 @@ const EstatePrIdentityRequestModal = ({
     setBusy(false);
     setError('');
   }, [open, profile, sessionEmail]);
+
+  useBackClose(open, onClose, { onBackRequest: busy ? () => {} : undefined });
 
   if (!open) return null;
 

@@ -15,6 +15,7 @@ import ItemConditionFields from './ItemConditionFields';
 import DescendantsInterestField from './DescendantsInterestField';
 import BeneficiarySelect from './BeneficiarySelect';
 import { useEstateCase } from './EstateCaseContext';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const STEPS = [
   { id: 'photo', label: 'Photo', hint: 'Add up to 4 photos — first one is the cover' },
@@ -136,6 +137,8 @@ const AddItemFlow = ({
   }, [step.id, detailsReady, roomReady, memoReady]);
 
   const canSave = detailsReady && roomReady && memoReady;
+
+  useBackClose(open, onClose, { onBackRequest: saving ? () => {} : undefined });
 
   if (!open) return null;
 

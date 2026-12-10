@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * Rename or delete a room (collection). Delete only when empty.
@@ -27,6 +28,8 @@ const EditCollectionModal = ({
       setDeleting(false);
     }
   }, [open, collection]);
+
+  useBackClose(Boolean(open && collection), onClose, { onBackRequest: busy ? () => {} : undefined });
 
   if (!open || !collection) return null;
 

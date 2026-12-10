@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const MAX_SCALE = 5;
 const STEP = 1.6;
@@ -61,6 +62,8 @@ export default function ConsignmentPhotoZoom({ photos, start = 0, alt = '', onCl
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [go, many, onClose, zoomAt]);
+
+  useBackClose(true, onClose);
 
   // React's onWheel is passive, so the page behind would scroll; a native listener can preventDefault.
   useEffect(() => {

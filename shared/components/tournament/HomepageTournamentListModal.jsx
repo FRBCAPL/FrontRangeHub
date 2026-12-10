@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import useBackClose from '../../hooks/useBackClose.js';
 import './TournamentBannerAll.css';
 
 export default function HomepageTournamentListModal({
@@ -10,6 +11,7 @@ export default function HomepageTournamentListModal({
   footerLink,
   emptyAction,
 }) {
+  useBackClose(true, onClose);
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape') onClose();

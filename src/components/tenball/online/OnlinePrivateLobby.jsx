@@ -42,7 +42,9 @@ export default function OnlinePrivateLobby({
   preferredDisplayName = '',
   statsAccount = null,
   /** Rendered behind the setup modal (e.g. the launcher) — not shown at the live table. */
-  backdrop = null
+  backdrop = null,
+  /** (inMatch: boolean) — true during coin flip / live play. */
+  onLiveChange
 }) {
   const identity = useMemo(() => getPlayPoolMpDevIdentity(), []);
   const clientRef = useRef(null);
@@ -326,6 +328,11 @@ export default function OnlinePrivateLobby({
     2: room?.seats?.find((s) => Number(s.seat) === 2)?.displayName || 'Player 2'
   };
   const roomDiscipline = room?.discipline || discipline;
+  const inMatch = Boolean(client && (coinFlip || playing));
+
+  useEffect(() => {
+    onLiveChange?.(inMatch);
+  }, [inMatch, onLiveChange]);
 
   // Seat missed match.started / table payload — re-subscribe so room.joined brings lean table.
   const resubscribeRoom = useCallback(() => {

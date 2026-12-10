@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import { BACKEND_URL } from '../../config.js';
 import { supabaseDataService } from '../../services/supabaseDataService.js';
 // import '../ladder/LadderApp.css';
@@ -150,6 +151,8 @@ const StandaloneLadderModal = ({ isOpen, onClose, onSignup }) => {
       setLoading(false);
     }
   };
+
+  useBackClose(Boolean(isOpen), onClose);
 
   if (!isOpen) return null;
 

@@ -7,6 +7,7 @@ import {
   isLocksmithMarkedNotNeeded,
   markLocksmithNotNeeded
 } from '@shared/utils/estateLocksmithPref.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const LOCKSMITH_AREA = LOCKSMITH_ITEM_PRESET.newCollectionName || 'Perimeter / Security';
 
@@ -71,6 +72,8 @@ const LocksmithEntryModal = ({
     window.addEventListener('focus', clearPickFlag);
     return () => window.removeEventListener('focus', clearPickFlag);
   }, [open]);
+
+  useBackClose(open, onClose, { onBackRequest: saving ? () => {} : undefined });
 
   if (!open) return null;
 

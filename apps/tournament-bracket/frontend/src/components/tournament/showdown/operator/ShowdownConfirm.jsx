@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import { RESET_CONFIRM_WORD } from '../showdownRules.js';
 
 /**
@@ -7,6 +8,7 @@ import { RESET_CONFIRM_WORD } from '../showdownRules.js';
  */
 export default function ShowdownConfirm({ title, message, details = [], typed = false, confirmLabel = 'Confirm', danger = false, error = '', onConfirm, onCancel }) {
   const [text, setText] = useState('');
+  useBackClose(true, onCancel);
   const ready = !typed || text.trim().toUpperCase() === RESET_CONFIRM_WORD;
   return (
     <div className="cc-modal-overlay" role="presentation" onClick={onCancel}>

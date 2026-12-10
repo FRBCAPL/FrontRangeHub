@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const ArcadeAdminEditModal = ({ row, gameName, saving, error, onClose, onSave }) => {
   const [initials, setInitials] = useState('');
@@ -10,6 +11,8 @@ const ArcadeAdminEditModal = ({ row, gameName, saving, error, onClose, onSave })
     setInitials(row.initials || '');
     setScore(String(row.score ?? ''));
   }, [row]);
+
+  useBackClose(Boolean(row), onClose, { onBackRequest: saving ? () => {} : undefined });
 
   if (!row) return null;
 

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import styles from './PlayerSetupModal.module.css';
 import {
   BEST_OF_LENGTHS,
@@ -28,6 +29,7 @@ const PlayerSetupModal = ({
   onCancel,
   onCancelMatch
 }) => {
+  useBackClose(true, onCancel);
   const isStraightPool = discipline === 'straightpool';
   const starting = initialMatch || DEFAULT_MATCH;
   const [names, setNames] = useState(initialNames);

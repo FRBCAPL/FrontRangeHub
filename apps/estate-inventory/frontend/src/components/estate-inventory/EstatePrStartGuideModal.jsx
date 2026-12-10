@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { ESTATE_PR_START_GUIDE } from '@shared/utils/estatePrStartGuide.js';
 import { ESTATEIT_PATH } from '@shared/utils/estateInventoryConstants.js';
 import EstateBrandLogo from './EstateBrandLogo';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const STEP_COUNT = 3;
 
@@ -18,6 +19,11 @@ const EstatePrStartGuideModal = ({ open, onClose }) => {
   useEffect(() => {
     if (open) setStep(0);
   }, [open]);
+
+  useBackClose(open, () => {
+    setStep(0);
+    onClose?.();
+  });
 
   if (!open) return null;
 

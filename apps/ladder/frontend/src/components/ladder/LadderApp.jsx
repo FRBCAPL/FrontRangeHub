@@ -47,6 +47,7 @@ import {
 } from '@shared/utils/utils/security.js';
 import LadderApplicationsManager from '@shared/components/admin/admin/LadderApplicationsManager';
 import DraggableModal from '@shared/components/modal/modal/DraggableModal';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import LadderOfLegendsRulesModal from '@shared/components/modal/modal/LadderOfLegendsRulesModal';
 import ContactAdminModal from './ContactAdminModal';
 import LadderNewsTicker from './LadderNewsTicker';
@@ -1176,6 +1177,8 @@ const LadderApp = ({
   const navigateToView = useCallback((view) => {
     setCurrentView(view);
   }, []);
+
+  useBackClose(currentView !== initialView, () => setCurrentView(initialView));
 
   // Memoize computed values
   const ladderDisplayName = useMemo(() => {

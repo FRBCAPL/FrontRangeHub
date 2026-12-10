@@ -6,6 +6,7 @@ import {
 } from '@shared/utils/estateImageTransform.js';
 import { MAX_ITEM_PHOTOS, requestDeviceGeolocation } from '@shared/utils/estatePhotoMeta.js';
 import { useEstateCase } from './EstateCaseContext';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const EMPTY_INSETS = { left: 0, right: 0, top: 0, bottom: 0 };
 
@@ -191,6 +192,10 @@ const EstatePhotoEditor = ({ item, photos = [], onUpdated, onError, readOnly = f
       window.alert(msg);
     }
   };
+
+  useBackClose(Boolean(modalOpen && active?.url), closeModal, {
+    onBackRequest: controlsLocked ? () => {} : undefined
+  });
 
   if (!active?.url) {
     return (

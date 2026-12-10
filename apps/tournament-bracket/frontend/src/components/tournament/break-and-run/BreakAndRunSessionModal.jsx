@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import { systemTurnDate } from './breakAndRunTurns.js';
 import './BreakAndRun.css';
 
@@ -24,6 +25,7 @@ export default function BreakAndRunSessionModal({
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
   const [venue, setVenue] = useState('');
+  useBackClose(isOpen, onCancel);
 
   useEffect(() => {
     if (!isOpen) return;

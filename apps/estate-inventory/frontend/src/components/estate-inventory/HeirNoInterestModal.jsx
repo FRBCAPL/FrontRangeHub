@@ -1,12 +1,15 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { saleAuctionCopy } from '@shared/utils/estateSaleAuctionCopy.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * Confirm heir “no interest / approve for sale” without a browser alert.
  * Portaled above room browse when opened from a room’s item list.
  */
 const HeirNoInterestModal = ({ open, itemName, onClose, onConfirm, busy }) => {
+  useBackClose(open, onClose, { onBackRequest: busy ? () => {} : undefined });
+
   if (!open) return null;
 
   const modal = (

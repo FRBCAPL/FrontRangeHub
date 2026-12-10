@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { RewardsPanel } from './MemberPanels.jsx';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /** About Rewards + points scaffolding. Opens from My Legends. */
 export default function RewardsModal({ open, onClose, message }) {
@@ -16,6 +17,8 @@ export default function RewardsModal({ open, onClose, message }) {
       document.body.style.overflow = prev;
     };
   }, [open, onClose]);
+
+  useBackClose(Boolean(open), onClose);
 
   if (!open) return null;
 

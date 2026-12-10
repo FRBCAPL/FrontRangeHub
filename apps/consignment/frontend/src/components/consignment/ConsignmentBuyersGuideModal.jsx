@@ -7,6 +7,7 @@ import {
   BUYERS_GUIDE_TITLE,
 } from '../../data/consignmentBuyersGuide.js';
 import useHowItWorksValues from '../../hooks/useHowItWorksValues.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import ConsignmentContactButton from './ConsignmentContactButton.jsx';
 import './consignment-how.css';
 
@@ -21,6 +22,8 @@ export default function ConsignmentBuyersGuideModal({ onClose }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+
+  useBackClose(true, onClose);
 
   useEffect(() => {
     if (bodyRef.current) bodyRef.current.scrollTop = 0;

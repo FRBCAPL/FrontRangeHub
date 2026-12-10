@@ -61,6 +61,7 @@ import {
   isCashClimbV3HubEvent,
 } from './tournamentHubEvents.js';
 import { askTournament, tellTournament } from './tournamentDialog.jsx';
+import useTournamentBackNav from './useTournamentBackNav.js';
 import './TournamentBracketApp.css';
 import './cash-climb/CashClimb.css';
 
@@ -447,6 +448,19 @@ export default function TournamentBracketApp() {
   });
   const currentEvents = filterCurrentEvents(hubEvents);
   const completedEvents = filterCompletedEvents(hubEvents);
+
+  useTournamentBackNav({
+    screen,
+    onLeaveLive: () => {
+      setCashClimbIntent('open');
+      setBreakAndRunIntent('open');
+      setCashClimbV3Open({ intent: 'open', eventId: null });
+      setScreen(leaveTo);
+      refreshSaved();
+    },
+    onBackToNew: leaveBuilder,
+    onBackHome: goHome,
+  });
 
   if (screen === 'cash-climb') {
     return (

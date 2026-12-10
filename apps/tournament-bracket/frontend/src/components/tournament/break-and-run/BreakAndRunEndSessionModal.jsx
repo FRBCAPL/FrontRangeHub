@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const cancelBtnStyle = {
   appearance: 'none',
@@ -41,6 +42,7 @@ export default function BreakAndRunEndSessionModal({
   onConfirm,
 }) {
   const [choices, setChoices] = useState({});
+  useBackClose(isOpen, onCancel);
 
   useEffect(() => {
     if (!isOpen) return;

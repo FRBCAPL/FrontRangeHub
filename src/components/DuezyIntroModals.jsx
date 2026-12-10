@@ -1,5 +1,6 @@
 import React from 'react';
 import DraggableModal from './modal/DraggableModal';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import { PLAN_ROWS, TRIAL_DAYS, TRIAL_DIVISIONS } from '@apps/duezy/frontend/src/utils/duezyPricing.js';
 import './DuezyIntroModals.css';
 
@@ -21,6 +22,7 @@ const STEPS = [
 ];
 
 export function DuezyWhatIsModal({ open, onClose, onLearnMore, onStart }) {
+  useBackClose(Boolean(open), onClose);
   if (!open) return null;
   return (
     <div className="what-is-duezy-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-label="What is Duezy?">

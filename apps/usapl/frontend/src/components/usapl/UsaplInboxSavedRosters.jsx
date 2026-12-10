@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { usaplPersonName } from '../../data/usaplContact.js';
 import { usaplRosterModeLabel } from '../../data/usaplRosterSteps.js';
 import UsaplInboxRosterDetail from './UsaplInboxRosterDetail.jsx';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 export default function UsaplInboxSavedRosters({ rows, divisions }) {
   const [openId, setOpenId] = useState(null);
   const open = rows.find((row) => row.id === openId) || null;
+  useBackClose(Boolean(open), () => setOpenId(null));
 
   useEffect(() => {
     if (!open) return undefined;

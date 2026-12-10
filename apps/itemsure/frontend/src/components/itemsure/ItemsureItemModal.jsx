@@ -373,6 +373,7 @@ export default function ItemsureItemModal({ itemId, onClose }) {
           </Tip>
         ) : null}
         onClose={onClose}
+        backClose={false}
         className="isu-modal--item"
         ariaLabel={action ? title : (raw?.name || 'Item')}
       >

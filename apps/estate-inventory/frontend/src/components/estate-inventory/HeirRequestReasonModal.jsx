@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * Short reason required before an heir request is submitted.
@@ -14,6 +15,8 @@ const HeirRequestReasonModal = ({ open, itemName, onClose, onSubmit, busy }) => 
     setReason('');
     setError('');
   }, [open]);
+
+  useBackClose(open, onClose, { onBackRequest: busy ? () => {} : undefined });
 
   if (!open) return null;
 

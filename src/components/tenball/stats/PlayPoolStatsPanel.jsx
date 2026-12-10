@@ -4,6 +4,7 @@ import {
   summarizePlayPoolStats
 } from './playPoolStatsStore.js';
 import styles from '../account/PlayPoolAccount.module.css';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const DISCIPLINE_LABEL = {
   eightball: '8-Ball',
@@ -38,6 +39,8 @@ export default function PlayPoolStatsPanel({ account, open, onClose }) {
       cancelled = true;
     };
   }, [open, account?.userId]);
+
+  useBackClose(Boolean(open), onClose);
 
   if (!open) return null;
 

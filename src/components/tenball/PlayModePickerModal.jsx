@@ -4,6 +4,7 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { FaGraduationCap, FaPlay, FaGlobe } from 'react-icons/fa';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import styles from './PlayModePickerModal.module.css';
 
 const ICONS = {
@@ -19,6 +20,7 @@ const ICONS = {
  * @param {() => void} props.onClose
  */
 export default function PlayModePickerModal({ game, onSelect, onClose }) {
+  useBackClose(Boolean(game), onClose);
   useEffect(() => {
     if (!game) return undefined;
     const onKey = (e) => {

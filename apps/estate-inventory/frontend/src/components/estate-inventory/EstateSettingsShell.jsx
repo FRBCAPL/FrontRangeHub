@@ -1,4 +1,5 @@
 import React from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 export function EstateSettingsPasswordField({
   id,
@@ -45,6 +46,8 @@ export function EstateSettingsShell({
   wide = false,
   extraClass = ''
 }) {
+  useBackClose(open, onClose);
+
   if (!open) return null;
 
   return (

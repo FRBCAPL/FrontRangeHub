@@ -1,4 +1,5 @@
 import React from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import {
   USAPL_BREAK_AND_RUN_EXAMPLE,
   USAPL_BREAK_AND_RUN_RULES,
@@ -18,6 +19,7 @@ import './BreakAndRun.css';
  * Older pots still on flat per-ball payouts show the rules they were opened under.
  */
 export default function BreakAndRunRulesModal({ onClose, payoutMode = 'called-ball' }) {
+  useBackClose(true, onClose);
   const flat = payoutMode === 'flat';
   const rules = flat ? USAPL_BREAK_AND_RUN_RULES : CALLED_BREAK_AND_RUN_RULES;
   const tagline = flat ? USAPL_BREAK_AND_RUN_TAGLINE : CALLED_RULES_TAGLINE;

@@ -1,6 +1,7 @@
 import React, { useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import useGuideModal from './useGuideModal.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /** The guide tour: one topic's full text, with previous/next through every topic. */
 export default function GuideTopicModal({ section, index, count, onPrev, onNext, onClose, lineClass = () => '', renderLine = (line) => line }) {
@@ -9,6 +10,7 @@ export default function GuideTopicModal({ section, index, count, onPrev, onNext,
     else if (e.key === 'ArrowRight' && index < count - 1) onNext();
   }, [index, count, onPrev, onNext]);
   const closeRef = useGuideModal(onClose, onKey);
+  useBackClose(true, onClose);
 
   return createPortal(
     <div className="tb-guide-modal-overlay" onClick={onClose}>

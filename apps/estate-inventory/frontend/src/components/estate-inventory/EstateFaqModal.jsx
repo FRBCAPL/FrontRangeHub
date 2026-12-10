@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ESTATE_FAQ } from '@shared/utils/estateFaq.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * Estate Vault FAQ — roles, security, money, reports.
@@ -14,6 +15,8 @@ const EstateFaqModal = ({ open, onClose }) => {
       setOpenIds(new Set([ESTATE_FAQ.categories[0]?.id].filter(Boolean)));
     }
   }, [open]);
+
+  useBackClose(open, onClose);
 
   if (!open) return null;
 

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import './BreakAndRun.css';
 
 /** In-app replacement for window.confirm; message paragraphs split on blank lines. */
@@ -12,6 +13,7 @@ export function BreakAndRunConfirmDialog({
   onCancel,
 }) {
   const confirmRef = useRef(null);
+  useBackClose(true, onCancel);
 
   useEffect(() => {
     confirmRef.current?.focus();

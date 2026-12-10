@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const STEPS = [
   {
@@ -47,6 +48,8 @@ const LadderQuickTour = ({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, onDismiss]);
+
+  useBackClose(Boolean(isOpen), dismiss);
 
   if (!isOpen) return null;
 

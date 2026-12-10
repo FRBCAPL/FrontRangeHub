@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import estateInventoryService from '@shared/services/estateInventoryService.js';
 import { estateitCasePath, isOpenEstateCase } from '@shared/utils/estateInventoryConstants.js';
 import saleAuctionCopy from '@shared/utils/estateSaleAuctionCopy.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * Landing modal — public estate sale catalogs. Click one to open that estate’s sale inventory.
@@ -34,6 +35,8 @@ const EstateViewAuctionsModal = ({ open, onClose }) => {
       cancelled = true;
     };
   }, [open]);
+
+  useBackClose(open, onClose);
 
   if (!open) return null;
 

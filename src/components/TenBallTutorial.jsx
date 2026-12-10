@@ -32,6 +32,8 @@ import ResumeMatchPanel from './tenball/persist/ResumeMatchPanel.jsx';
 import OnlinePrivateLobby from './tenball/online/OnlinePrivateLobby.jsx';
 import PlayPoolTableErrorBoundary from './tenball/PlayPoolTableErrorBoundary.jsx';
 import usePlayPoolAccount from './tenball/account/usePlayPoolAccount.js';
+import usePlayPoolBackNav from './tenball/usePlayPoolBackNav.js';
+import LeaveGameConfirmModal from './tenball/LeaveGameConfirmModal.jsx';
 import styles from './tenball/TenBallTutorial.module.css';
 
 const DISCIPLINE_LABEL = {
@@ -414,6 +416,25 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
     resetGame();
   };
 
+  const leaveToMenu = useCallback(() => {
+    releaseActiveMount();
+    clearPlayPoolFoulBanner();
+    setResumeCheckpoint(null);
+    setReplayMode(false);
+    setCurrentMode('menu');
+    setShowRules(false);
+    setSetupOpen(false);
+    setFlipOpen(false);
+    setPendingMatchStart(false);
+    refreshSaveSummaries();
+  }, [releaseActiveMount, refreshSaveSummaries]);
+
+  const { setOnlineLive, leaveConfirmProps } = usePlayPoolBackNav({
+    currentMode,
+    replayMode,
+    onLeaveToMenu: leaveToMenu
+  });
+
   const [gameMenuSlot, setGameMenuSlot] = useState(null);
   const playing = currentMode === 'tutorial' || currentMode === 'game';
   const liveMountKey = playing ? sessionMountKeyFor(gameKey, gameType) : null;
@@ -467,6 +488,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
             preferredDisplayName={playPoolAccount.account?.displayName || ''}
             statsAccount={playPoolAccount.account}
             backdrop={renderLauncherMenu()}
+            onLiveChange={setOnlineLive}
           />
         );
 
@@ -612,6 +634,8 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
         topic={showHowToPlay ? HOW_TO_PLAY_TOPIC : null}
         onClose={() => setShowHowToPlay(false)}
       />
+
+      <LeaveGameConfirmModal {...leaveConfirmProps} />
 
       {rulesOpen && (
         <TutorialRules

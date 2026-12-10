@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { BACKEND_URL } from '@shared/config/config.js';
 import { supabase } from '@shared/config/supabase.js';
 import styles from './PlayPoolAdmin.module.css';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const TYPE = 'play_pool_feedback';
 
@@ -135,6 +136,8 @@ export default function PlayPoolAdminMessages() {
   };
 
   const newCount = messages.filter((m) => m.status === 'new').length;
+
+  useBackClose(Boolean(selected), () => setSelected(null));
 
   return (
     <div className={styles.panel}>

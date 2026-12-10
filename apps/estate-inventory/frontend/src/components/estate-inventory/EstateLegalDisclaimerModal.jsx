@@ -4,6 +4,7 @@ import {
   ESTATE_LEGAL_DISCLAIMER,
   markLegalDisclaimerAcknowledged
 } from '@shared/utils/estateLegalDisclaimer.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * Standalone legal / CYA disclaimer.
@@ -15,6 +16,8 @@ const EstateLegalDisclaimerModal = ({
   required = false,
   onAcknowledge = null
 }) => {
+  useBackClose(Boolean(open && !required), onClose);
+
   if (!open) return null;
 
   const content = ESTATE_LEGAL_DISCLAIMER;

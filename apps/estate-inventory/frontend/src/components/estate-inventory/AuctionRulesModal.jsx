@@ -2,12 +2,15 @@ import React, { useMemo } from 'react';
 import { auctionTermsLines } from '@shared/utils/estateInventoryConstants.js';
 import { PR_AUCTION_BID_BLOCK_MESSAGE } from '@shared/utils/estateLegalOps.js';
 import saleAuctionCopy from '@shared/utils/estateSaleAuctionCopy.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * Estate sale terms — terms + PR / estate-owner bid restriction.
  */
 const AuctionRulesModal = ({ open, onClose, pickupWindow = '' }) => {
   const terms = useMemo(() => auctionTermsLines(pickupWindow), [pickupWindow]);
+
+  useBackClose(open, onClose);
 
   if (!open) return null;
 

@@ -6,6 +6,7 @@ import nineBallImg from '../../assets/ball9.svg';
 import tenBallImg from '../../assets/tenball.svg';
 import onePocketImg from '../../assets/ball1.svg';
 import straightPoolImg from '../../assets/ball14.svg';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import styles from './LearnTopicModal.module.css';
 
 function resolveTopicVisual(topicId = '') {
@@ -59,6 +60,7 @@ const LearnTopicModal = ({ topic, onClose }) => {
   const moreTips = topic?.moreTips || [];
   const paged = Boolean(topic?.paged) && steps.length > 1;
   const [stepIndex, setStepIndex] = useState(0);
+  useBackClose(Boolean(topic), onClose);
 
   useEffect(() => {
     setStepIndex(0);

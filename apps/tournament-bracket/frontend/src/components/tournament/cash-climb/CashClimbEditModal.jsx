@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import { formatMoney } from './cashClimbEngine.js';
 import { computePlacePrizes, maxPlaceCount, lastStandingSplitNote } from './cashClimbPlacePrizes.js';
 import { cashClimbMoneyLocked } from './cashClimbEdit.js';
@@ -37,6 +38,7 @@ export default function CashClimbEditModal({ tournament, onSave, onClose }) {
     cashClimbRoster(tournament).map((row) => ({ ...row, name: capitalizePlayerName(row.name) }))
   );
   const dateInputRef = useRef(null);
+  useBackClose(true, onClose);
 
   const openDatePicker = () => {
     const input = dateInputRef.current;

@@ -7,6 +7,7 @@ import {
 } from '@shared/utils/estateInventoryConstants.js';
 import saleAuctionCopy from '@shared/utils/estateSaleAuctionCopy.js';
 import { useEstateCase } from './EstateCaseContext';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const emptyForm = { name: '', email: '', phone: '' };
 
@@ -177,6 +178,8 @@ const AuctionRegisterModal = ({ open, onClose, onRegistered }) => {
       }
     })();
   }, [open, caseNumber]);
+
+  useBackClose(open, onClose);
 
   if (!open) return null;
 

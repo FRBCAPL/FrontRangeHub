@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 function ScoreRow({ name, value, raceTo, onPick }) {
   const options = Array.from({ length: raceTo + 1 }, (_, i) => i);
@@ -22,6 +23,7 @@ export default function ShowdownScoreModal({ match, raceTo, payoutVersion = 1, c
   const [s1, setS1] = useState(correcting && m.result === 'played' ? m.score1 : null);
   const [s2, setS2] = useState(correcting && m.result === 'played' ? m.score2 : null);
   const [forfeit, setForfeit] = useState(null);
+  useBackClose(true, onCancel);
   const qualifying = m.phase === 'qualifying';
   const final = m.roundKey === 'final';
   const valid = s1 !== null && s2 !== null && ((s1 === raceTo) !== (s2 === raceTo));

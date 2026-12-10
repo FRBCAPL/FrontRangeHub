@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import estateInventoryService from '@shared/services/estateInventoryService.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * Link an existing case to the signed-in Google PR via admin PIN.
@@ -10,6 +11,8 @@ const EstateClaimEstateModal = ({ open, onClose, onClaimed }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  useBackClose(open, onClose, { onBackRequest: busy ? () => {} : undefined });
 
   if (!open) return null;
 

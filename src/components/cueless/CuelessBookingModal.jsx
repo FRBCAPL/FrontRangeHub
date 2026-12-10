@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const CuelessBookingModal = ({ open, onClose, children, title }) => {
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
@@ -58,6 +59,8 @@ const CuelessBookingModal = ({ open, onClose, children, title }) => {
       window.removeEventListener("mouseup", onMouseUp);
     };
   }, [dragging]);
+
+  useBackClose(Boolean(open), onClose);
 
   if (!open) return null;
 

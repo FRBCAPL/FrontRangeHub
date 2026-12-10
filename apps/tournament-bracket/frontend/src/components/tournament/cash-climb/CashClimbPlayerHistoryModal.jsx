@@ -1,4 +1,5 @@
 import React from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import { formatMoney } from './cashClimbEngine.js';
 import { finishPlaceLabel } from './cashClimbPlacePrizes.js';
 import { playerMatchHistory } from './cashClimbPlayerHistory.js';
@@ -14,6 +15,7 @@ function tag(player) {
 }
 
 export default function CashClimbPlayerHistoryModal({ tournament, player, onClose }) {
+  useBackClose(Boolean(player), onClose);
   if (!player) return null;
   const rows = playerMatchHistory(tournament, player.player_id);
 

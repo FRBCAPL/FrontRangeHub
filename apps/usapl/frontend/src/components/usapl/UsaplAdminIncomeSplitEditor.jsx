@@ -9,6 +9,7 @@ import { normalizeUsaplPlayType } from '../../data/usaplIncomePlayType.js';
 import { oneMatchTeamDuesCents } from '../../data/usaplIncomeTeamSize.js';
 import UsaplAdminIncomePlayType from './UsaplAdminIncomePlayType.jsx';
 import UsaplAdminIncomePlayers from './UsaplAdminIncomePlayers.jsx';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 function enteredCents(prize, csi, lo) {
   const parts = [prize, csi, lo].map(chartDollarsToCents);
@@ -37,6 +38,7 @@ export default function UsaplAdminIncomeSplitEditor({
   onSave,
   onRemove,
 }) {
+  useBackClose(savedSplits.length > 0, onClose);
   const selectedKey = incomeSplitOptionKey(
     Math.round(Number(playerDues) * 100),
     playType,

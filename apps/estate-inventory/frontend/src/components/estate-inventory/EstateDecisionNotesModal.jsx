@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import estateInventoryService from '@shared/services/estateInventoryService.js';
 import { formatEstateDisplayDate } from '@shared/utils/estateInventoryConstants.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const TOPICS = [
   { value: 'sale_disposition', label: 'Sale / disposition' },
@@ -77,6 +78,8 @@ const EstateDecisionNotesModal = ({
     setError('');
     load();
   }, [open, caseNumber, defaultTopic, itemId, distributionId]);
+
+  useBackClose(open, onClose, { onBackRequest: busy ? () => {} : undefined });
 
   if (!open) return null;
 

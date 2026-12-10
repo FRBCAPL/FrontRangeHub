@@ -32,6 +32,7 @@ import {
   WHY_CREDITS_MATCH_REPORTING
 } from '@shared/utils/utils/ladderPaymentCopy.js';
 import tournamentService from '@shared/services/services/tournamentService';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const PaymentDashboard = ({ isOpen, onClose, playerEmail, isFreePeriod, paymentContext }) => {
   const [activeTab, setActiveTab] = useState('overview');
@@ -1354,6 +1355,9 @@ setAccountData({
       )}
     </div>
   );
+
+  useBackClose(Boolean(isOpen), onClose);
+  useBackClose(Boolean(isOpen && showTrustSystemPopup), () => setShowTrustSystemPopup(false));
 
   if (!isOpen) return null;
 

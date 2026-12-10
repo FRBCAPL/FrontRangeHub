@@ -4,6 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BACKEND_URL } from '@shared/config/config.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import styles from './PlayPoolContactAdminModal.module.css';
 
 const MESSAGE_TYPE = 'play_pool_feedback';
@@ -18,6 +19,7 @@ function readUnifiedUser() {
 }
 
 export default function PlayPoolContactAdminModal({ isOpen, onClose }) {
+  useBackClose(Boolean(isOpen), onClose);
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [guestName, setGuestName] = useState('');

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * One confirmation dialog for every Super Admin action.
@@ -36,6 +37,8 @@ const EstateSuperConfirmModal = ({
       setBusy(false);
     }
   }, [open, extraField?.initialValue]);
+
+  useBackClose(open, onCancel, { onBackRequest: busy ? () => {} : undefined });
 
   if (!open) return null;
 

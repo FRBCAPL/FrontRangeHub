@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { SELL_STEPS, sellStepError } from '../../utils/consignmentSellSteps.js';
 import { StepContact, StepItem, StepMethod, StepPrice } from './ConsignmentSellSteps.jsx';
 import { StepAgree, StepDetails, StepReview } from './ConsignmentSellReviewSteps.jsx';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * Guided sell-an-item modal. Form state lives in the parent, so closing and reopening keeps progress.
@@ -24,6 +25,8 @@ export default function ConsignmentSellWizard(props) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [busy, onClose]);
+
+  useBackClose(true, onClose, { onBackRequest: busy ? () => {} : undefined });
 
   useEffect(() => {
     modalRef.current?.scrollTo?.(0, 0);

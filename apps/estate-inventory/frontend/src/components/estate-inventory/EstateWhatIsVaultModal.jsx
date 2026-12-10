@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { ESTATE_WHAT_IS_VAULT } from '@shared/utils/estateWhatIsVault.js';
 import EstateLegalDisclaimerModal from './EstateLegalDisclaimerModal';
 import EstateBrandLogo from './EstateBrandLogo';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const STEP_COUNT = 3;
 
@@ -20,6 +21,11 @@ const EstateWhatIsVaultModal = ({ open, onClose }) => {
   useEffect(() => {
     if (open) setStep(0);
   }, [open]);
+
+  useBackClose(open, () => {
+    setStep(0);
+    onClose?.();
+  });
 
   if (!open) return null;
 

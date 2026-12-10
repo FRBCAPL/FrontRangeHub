@@ -4,6 +4,7 @@ import { CONDITIONS, FIELD_LIMITS, itemLabel, MAX_PHOTOS } from '../../data/cons
 import { deleteConsignmentPhotos, uploadConsignmentPhotos } from '../../services/consignmentPhotos.js';
 import { updateMyListing } from '../../services/consignmentSellerService.js';
 import ConsignmentPhotoManager from './ConsignmentPhotoManager.jsx';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 const TEXT_FIELDS = ['name', 'brand', 'model', 'condition', 'specs', 'description'];
 
@@ -54,6 +55,8 @@ export default function ConsignmentListingEditModal({ item, onClose, onSaved, sa
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [busy, cancel]);
+
+  useBackClose(true, cancel, { onBackRequest: busy ? () => {} : undefined });
 
   const set = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
 

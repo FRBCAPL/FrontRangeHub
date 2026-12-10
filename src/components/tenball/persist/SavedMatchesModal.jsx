@@ -1,9 +1,11 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import styles from './SavedMatchesModal.module.css';
 
 /** Launcher → list of this player's saved matches for one game. */
 export default function SavedMatchesModal({ open, title, subtitle, onClose, children }) {
+  useBackClose(Boolean(open), onClose);
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => {

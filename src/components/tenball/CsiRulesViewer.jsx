@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as pdfjs from 'pdfjs-dist/build/pdf';
 import { CSI_RULES_PAGE, CSI_RULES_PDF } from './csiOfficialRules';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import styles from './CsiRulesViewer.module.css';
 
 // Avoid Vite `?url` worker imports (breaks dep optimizer → white screen).
@@ -28,6 +29,7 @@ const CsiRulesViewer = ({ section, onClose }) => {
   const [stageSize, setStageSize] = useState({ w: 0, h: 0 });
   // 1 = fit page width; higher zooms in (stage scrolls).
   const [zoom, setZoom] = useState(1);
+  useBackClose(Boolean(section), onClose);
 
   useEffect(() => {
     if (!section) return undefined;

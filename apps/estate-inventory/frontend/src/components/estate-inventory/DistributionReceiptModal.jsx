@@ -3,6 +3,7 @@ import {
   buildDistributionReceiptHtml,
   downloadDistributionReceipt
 } from '@shared/utils/estateDistributionReceipt.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * Embedded distribution receipt — no popup required.
@@ -12,6 +13,8 @@ const DistributionReceiptModal = ({ open, payload, onClose, onError }) => {
     if (!open || !payload) return '';
     return buildDistributionReceiptHtml(payload);
   }, [open, payload]);
+
+  useBackClose(Boolean(open && payload), onClose);
 
   if (!open || !payload) return null;
 

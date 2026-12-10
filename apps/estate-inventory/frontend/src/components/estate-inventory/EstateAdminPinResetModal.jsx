@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import estateInventoryService from '@shared/services/estateInventoryService.js';
 import { useEstateCase } from './EstateCaseContext';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * Forgotten-PIN recovery for the estate owner. The PR has already proven who
@@ -23,6 +24,8 @@ const EstateAdminPinResetModal = ({ open, caseLabel, onClose, onDone }) => {
     setBusy(false);
     setError('');
   }, [open]);
+
+  useBackClose(open, onClose, { onBackRequest: busy ? () => {} : undefined });
 
   if (!open) return null;
 

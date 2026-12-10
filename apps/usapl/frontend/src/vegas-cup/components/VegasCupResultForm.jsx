@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { teamNameOf } from '../vcDisplay.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /** Modal for entering or correcting one team-match result. */
 export default function VegasCupResultForm({ view, match, mode, onSubmit, onClear, onClose }) {
@@ -14,6 +15,8 @@ export default function VegasCupResultForm({ view, match, mode, onSubmit, onClea
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
   const name = (id) => teamNameOf(view, id);
+
+  useBackClose(true, onClose);
 
   function buildResult() {
     if (kind === 'score') {

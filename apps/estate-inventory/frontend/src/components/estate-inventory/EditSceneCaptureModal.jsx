@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { getPhotoEntries } from '@shared/utils/estatePhotoMeta.js';
 import estateInventoryService from '@shared/services/estateInventoryService.js';
 import { useEstateCase } from './EstateCaseContext';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 function formatHistoryValue(value) {
   if (value == null || value === '') return '—';
@@ -61,6 +62,8 @@ const EditSceneCaptureModal = ({
     setError('');
     setShowHistory(false);
   }, [open, scene, collections]);
+
+  useBackClose(Boolean(open && scene), onClose, { onBackRequest: saving ? () => {} : undefined });
 
   if (!open || !scene) return null;
 

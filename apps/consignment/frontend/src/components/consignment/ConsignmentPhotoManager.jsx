@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * Thumbnails with enlarge / remove / make cover. The first photo is the shop cover.
@@ -6,6 +7,8 @@ import React, { useState } from 'react';
  */
 export default function ConsignmentPhotoManager({ photos, onChange, onRemove, onAddFiles, disabled }) {
   const [viewing, setViewing] = useState(null);
+
+  useBackClose(Boolean(viewing), () => setViewing(null));
 
   const remove = (url) => {
     onChange(photos.filter((p) => p !== url));

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import { findElimMatch } from './elimMatches.js';
 import { pendingWinnerName } from './elimSubmit.js';
 import './cash-climb/CashClimbPendingQueue.css';
@@ -6,6 +7,7 @@ import './cash-climb/CashClimbPendingQueue.css';
 export default function ElimPendingQueue({ tournament, submissions, onConfirm, onReject }) {
   const [open, setOpen] = useState(false);
   const rows = (submissions || []).filter((row) => findElimMatch(tournament, row.match_id));
+  useBackClose(open && rows.length > 0, () => setOpen(false));
   if (!rows.length) return null;
 
   return (

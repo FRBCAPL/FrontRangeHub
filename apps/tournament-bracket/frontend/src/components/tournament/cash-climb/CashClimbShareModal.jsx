@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import { cashClimbSubmitHref } from './cashClimbSubmit.js';
 import './CashClimb.css';
 import './CashClimbShareModal.css';
 
 export default function CashClimbShareModal({ tournament, cloudError, onClose, onOpen }) {
   const [copied, setCopied] = useState(false);
+  useBackClose(true, onClose);
   const url = cashClimbSubmitHref(tournament?.id);
   const qr = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`;
 

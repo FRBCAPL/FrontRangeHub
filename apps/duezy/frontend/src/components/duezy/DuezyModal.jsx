@@ -1,9 +1,11 @@
 import React, { useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
-/** Popup shell: full screen on phones, centered card on bigger screens. Escape or the backdrop closes it. */
+/** Popup shell: full screen on phones, centered card on bigger screens. Escape, Back or the backdrop closes it. */
 export default function DuezyModal({ title, onClose, children, className = '' }) {
   const titleId = useId();
+  useBackClose(true, onClose);
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import useBackClose from '@shared/hooks/useBackClose.js';
 import ShowdownV3PartialScore from './ShowdownV3PartialScore.jsx';
 import { v3ScoreProblem, v3PartialProblem, v3PartialEntry, emptyPartial } from './showdownV3ScoreDraft.js';
 
@@ -67,6 +68,7 @@ export default function ShowdownV3ScoreModal({ match, limits, correcting = false
   const start = correcting && m.result === 'played';
   const [s1, setS1] = useState(start ? m.score1 : null);
   const [s2, setS2] = useState(start ? m.score2 : null);
+  useBackClose(true, onCancel);
   const max = qualifying ? limits.games : limits.raceTo;
   const pick1 = (n) => { setS1(n); if (qualifying) setS2(limits.games - n); };
   const pick2 = (n) => { setS2(n); if (qualifying) setS1(limits.games - n); };

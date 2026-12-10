@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { purgeTestUser } from '@shared/services/estateSuperAdminService.js';
+import useBackClose from '@shared/hooks/useBackClose.js';
 
 /**
  * Hard-purge Estate Vault data for a test owner.
@@ -18,6 +19,8 @@ const EstateSuperPurgeUserModal = ({ owner, open, onClose, onDone }) => {
     () => (email ? `DELETE EV TEST USER ${email.toUpperCase()}` : ''),
     [email]
   );
+
+  useBackClose(Boolean(open && owner), onClose, { onBackRequest: busy ? () => {} : undefined });
 
   if (!open || !owner) return null;
 
