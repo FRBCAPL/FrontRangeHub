@@ -21,9 +21,9 @@ export default function UsaplVegasCupWelcome() {
           alt=""
         />
         <div className="usapl-vegas-welcome-mid">
-          <h1 className="usapl-hero-title">Vegas Cup Division Winners</h1>
           <p className="usapl-vegas-when usapl-vegas-hero-when">{USAPL_VEGAS_CUP.vegasWhen}</p>
           <UsaplVegasCupTimes className="usapl-vegas-hero-times" />
+          <h1 className="usapl-hero-title">Vegas Cup Division Winners</h1>
           <UsaplVegasWinnerTicker />
         </div>
         <img
