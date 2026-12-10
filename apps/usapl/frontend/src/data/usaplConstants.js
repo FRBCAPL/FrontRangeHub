@@ -72,4 +72,5 @@ export const USAPL_NAV = [
   { to: '/usapl/info', label: 'Info' },
   { to: '/usapl/dues', label: 'Dues' },
   { to: '/usapl/signup', label: 'Sign up / Roster' },
+  { to: '/play-pool', label: 'Play Pool - The Game' },
 ];
