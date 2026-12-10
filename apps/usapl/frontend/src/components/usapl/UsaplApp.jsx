@@ -29,6 +29,7 @@ const USAPL_FONTS_HREF =
 
 const UsaplBylawsPage = lazy(() => import('./UsaplBylawsPage.jsx'));
 const VegasCupAdminPage = lazy(() => import('../../vegas-cup/components/VegasCupAdminPage.jsx'));
+const UsaplAdminFargoImport = lazy(() => import('./UsaplAdminFargoImport.jsx'));
 const VegasCupTvPage = lazy(() => import('../../vegas-cup/components/VegasCupTvPage.jsx'));
 const vegasCupTv = (
   <Suspense fallback={<p className="usapl-lede">Loading Vegas Cup board…</p>}>
@@ -36,8 +37,13 @@ const vegasCupTv = (
   </Suspense>
 );
 
-export default function UsaplApp({ canAdmin = false }) {
+export default function UsaplApp({ canAdmin = false, adminPending = false }) {
   useUsaplPageVisitTracker();
+  const adminOnly = (element) => {
+    if (canAdmin) return element;
+    if (adminPending) return <p className="usapl-lede">Checking admin access…</p>;
+    return <Navigate to="/usapl" replace />;
+  };
   useEffect(() => {
     let link = document.querySelector('link[data-usapl-font="usapl-display"]');
     if (!link) {
@@ -75,41 +81,28 @@ export default function UsaplApp({ canAdmin = false }) {
         <Route path="dues" element={<UsaplDuesPage />} />
         <Route path="payout-chart" element={<UsaplPayoutChartPage />} />
         <Route path="singles" element={<Navigate to="/usapl" replace />} />
-        <Route
-          path="admin"
-          element={canAdmin ? <UsaplAdminInbox /> : <Navigate to="/usapl" replace />}
-        />
-        <Route
-          path="admin/divisions"
-          element={canAdmin ? <UsaplAdminDivisions /> : <Navigate to="/usapl" replace />}
-        />
-        <Route
-          path="admin/archived"
-          element={canAdmin ? <UsaplAdminArchived /> : <Navigate to="/usapl" replace />}
-        />
-        <Route
-          path="admin/locations"
-          element={canAdmin ? <UsaplAdminLocations /> : <Navigate to="/usapl" replace />}
-        />
-        <Route
-          path="admin/visits"
-          element={canAdmin ? <UsaplAdminVisits /> : <Navigate to="/usapl" replace />}
-        />
-        <Route
-          path="admin/income"
-          element={canAdmin ? <UsaplAdminIncomePage /> : <Navigate to="/usapl" replace />}
-        />
-        <Route
-          path="admin/bylaws"
-          element={canAdmin ? <UsaplAdminBylaws /> : <Navigate to="/usapl" replace />}
-        />
+        <Route path="admin" element={adminOnly(<UsaplAdminInbox />)} />
+        <Route path="admin/divisions" element={adminOnly(<UsaplAdminDivisions />)} />
+        <Route path="admin/archived" element={adminOnly(<UsaplAdminArchived />)} />
+        <Route path="admin/locations" element={adminOnly(<UsaplAdminLocations />)} />
+        <Route path="admin/visits" element={adminOnly(<UsaplAdminVisits />)} />
+        <Route path="admin/income" element={adminOnly(<UsaplAdminIncomePage />)} />
+        <Route path="admin/bylaws" element={adminOnly(<UsaplAdminBylaws />)} />
         <Route
           path="admin/vegas-cup"
-          element={canAdmin ? (
+          element={adminOnly(
             <Suspense fallback={<p className="usapl-lede">Loading Vegas Cup…</p>}>
               <VegasCupAdminPage />
-            </Suspense>
-          ) : <Navigate to="/usapl" replace />}
+            </Suspense>,
+          )}
+        />
+        <Route
+          path="admin/fargorate"
+          element={adminOnly(
+            <Suspense fallback={<p className="usapl-lede">Loading FargoRate import…</p>}>
+              <UsaplAdminFargoImport />
+            </Suspense>,
+          )}
         />
         <Route path="*" element={<Navigate to="/usapl" replace />} />
       </Routes>

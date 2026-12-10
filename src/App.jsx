@@ -528,7 +528,7 @@ function AppContent() {
   // --- Check if user is super admin ---
   const [isSuperAdminState, setIsSuperAdminState] = useState(false);
   const [isAdminState, setIsAdminState] = useState(false);
-  const [adminLoading, setAdminLoading] = useState(false);
+  const [adminLoading, setAdminLoading] = useState(() => getStoredValue("isAuthenticated") === "true");
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [profileRefreshKey, setProfileRefreshKey] = useState(0);
   const [viewAsUserLadder, setViewAsUserLadder] = useState(false); // admin toggle: see ladder app as user
@@ -1227,7 +1227,7 @@ function AppContent() {
               element={
                 <AppRouteWrapper appName="Front Range USA Pool League">
                   <main className="main-app-content">
-                    <UsaplApp canAdmin={isAuthenticated && isAdmin()} />
+                    <UsaplApp canAdmin={isAuthenticated && isAdmin()} adminPending={isAuthenticated && adminLoading} />
                   </main>
                 </AppRouteWrapper>
               }

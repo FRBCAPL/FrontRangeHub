@@ -4,6 +4,7 @@ import {
   emptyUsaplVegasPlayer,
   normalizeUsaplVegasPlayer,
 } from '../../services/usaplVegasRosters.js';
+import UsaplVegasFargoImport from './UsaplVegasFargoImport.jsx';
 
 function blankPlayers(players) {
   const rows = (players || []).map(normalizeUsaplVegasPlayer).filter((row) => row.name);
@@ -82,6 +83,12 @@ export default function UsaplVegasRosterEditForm({
   return (
     <form id={formId} className="usapl-vegas-roster-edit" onSubmit={submit}>
       <p className="usapl-meta">Eligible tournament roster for {teamName}.</p>
+      <UsaplVegasFargoImport
+        teamName={teamName}
+        busy={busy}
+        hasPlayers={players.some((row) => row.name.trim())}
+        onApply={(rows) => setPlayers(blankPlayers(rows))}
+      />
       <div className="usapl-vegas-roster-fields">
         {players.map((player, index) => (
           <div key={`player-${index}`} className="usapl-vegas-roster-field">

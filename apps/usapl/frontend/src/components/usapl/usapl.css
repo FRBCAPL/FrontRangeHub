@@ -3270,6 +3270,384 @@ button.usapl-vegas-fold-action {
   line-height: 1.2;
 }
 
+.usapl-fargo-import {
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border: 1px dashed var(--usapl-gold);
+  border-radius: 10px;
+}
+
+.usapl-fargo-import > summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--usapl-gold);
+}
+
+.usapl-fargo-import-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.usapl-fargo-import-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.usapl-fargo-import-row select {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.usapl-fargo-check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 0.9rem;
+}
+
+.usapl-fargo-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.usapl-fargo-table th,
+.usapl-fargo-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  text-align: left;
+}
+
+.usapl-fargo-weeks {
+  text-align: center !important;
+  color: var(--usapl-muted);
+}
+
+.usapl-fargo-weeks.is-ok {
+  color: var(--usapl-gold);
+  font-weight: 700;
+}
+
+.usapl-admin-fargo .usapl-fargo-import-row {
+  margin: 12px 0;
+}
+
+.usapl-fargo-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.usapl-fargo-teams {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.usapl-fargo-team {
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.usapl-fargo-team.is-unmatched {
+  opacity: 0.7;
+}
+
+.usapl-fargo-team-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.usapl-fargo-team-head h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.usapl-fargo-status {
+  margin-left: auto;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--usapl-muted);
+}
+
+.usapl-fargo-status.is-posted {
+  color: var(--usapl-gold);
+}
+
+.usapl-fargo-onroster {
+  margin-left: 5px;
+  color: #4cd964;
+  font-weight: 800;
+  font-size: 0.85em;
+}
+
+.usapl-fargo-step {
+  margin: 18px 0 26px;
+  padding: 14px 16px;
+  border: 1px solid rgba(224, 179, 77, 0.25);
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.usapl-fargo-step h3 {
+  margin: 0 0 6px;
+  color: var(--usapl-gold);
+}
+
+.usapl-fargo-sessions {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.usapl-fargo-sessions li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+}
+
+.usapl-fargo-sessions li.is-saved {
+  border-color: rgba(76, 217, 100, 0.45);
+}
+
+.usapl-fargo-session-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  flex: 1 1 260px;
+}
+
+.usapl-fargo-sessions .usapl-fargo-status {
+  margin-left: 0;
+}
+
+.usapl-fargo-sessions li.is-saved .usapl-fargo-status {
+  color: #4cd964;
+}
+
+.usapl-fargo-session-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.usapl-fargo-latest {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--usapl-gold);
+  color: #1a1a1a;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.usapl-fargo-weeks.is-past-ok,
+.usapl-fargo-name-ok {
+  color: #4cd964;
+  font-weight: 700;
+}
+
+.usapl-fargo-name-core {
+  color: var(--usapl-gold);
+  font-weight: 700;
+}
+
+.usapl-fargo-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 12px 0;
+}
+
+.usapl-fargo-view-toggle {
+  display: flex;
+  gap: 6px;
+}
+
+.usapl-fargo-filters input[type="search"] {
+  min-width: 200px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(224, 179, 77, 0.28);
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font: inherit;
+}
+
+.usapl-fargo-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.usapl-fargo-group {
+  padding: 6px 10px;
+  border-left: 3px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.usapl-fargo-group h4 {
+  margin: 0 0 4px;
+  font-size: 0.9rem;
+}
+
+.usapl-fargo-group ul {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.usapl-fargo-group li {
+  margin: 2px 0;
+}
+
+.usapl-fargo-group.is-core { border-left-color: var(--usapl-gold); }
+.usapl-fargo-group.is-core h4,
+.usapl-fargo-group.is-core .usapl-fargo-group-name { color: var(--usapl-gold); font-weight: 700; }
+.usapl-fargo-group.is-ok { border-left-color: #4cd964; }
+.usapl-fargo-group.is-ok h4,
+.usapl-fargo-group.is-ok .usapl-fargo-group-name { color: #4cd964; font-weight: 700; }
+.usapl-fargo-group.is-short { opacity: 0.6; }
+
+.usapl-facts-modal.usapl-fargo-compare-modal {
+  width: min(980px, 100%);
+  height: min(88vh, 100%);
+}
+
+.usapl-facts-modal.usapl-fargo-compare-modal .usapl-info-dialog-body {
+  text-align: left;
+}
+
+.usapl-facts-modal.usapl-fargo-compare-modal .usapl-facts-modal-foot {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.usapl-fargo-compare-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.usapl-fargo-compare-cols section {
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.usapl-fargo-compare-cols h4 {
+  margin: 0 0 8px;
+  color: var(--usapl-gold);
+}
+
+.usapl-fargo-compare-cols ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.usapl-fargo-compare-cols li {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border-left: 3px solid transparent;
+}
+
+.usapl-fargo-compare-cols li.is-flag {
+  border-left-color: #f07a6a;
+  background: rgba(240, 122, 106, 0.08);
+}
+
+.usapl-fargo-compare-cols li.is-missing {
+  border-left-color: #6ab0f0;
+  background: rgba(106, 176, 240, 0.08);
+}
+
+.usapl-fargo-compare-name {
+  font-weight: 700;
+}
+
+.usapl-fargo-compare-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.usapl-fargo-chip {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.usapl-fargo-chip.is-core { color: var(--usapl-gold); border-color: var(--usapl-gold); }
+.usapl-fargo-chip.is-ok { color: #4cd964; border-color: #4cd964; }
+.usapl-fargo-chip.is-none { color: var(--usapl-muted); }
+.usapl-fargo-chip.is-flag { color: #f07a6a; border-color: #f07a6a; }
+.usapl-fargo-chip.is-missing { color: #6ab0f0; border-color: #6ab0f0; }
+
+@media (max-width: 700px) {
+  .usapl-fargo-compare-cols {
+    grid-template-columns: 1fr;
+  }
+}
+
+.usapl-fargo-session-view {
+  flex-basis: 100%;
+  margin-top: 6px;
+}
+
+.usapl-fargo-session-number {
+  width: 5em;
+}
+
+.usapl-fargo-table tr.is-short td {
+  opacity: 0.45;
+}
+
+.usapl-fargo-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 4px 18px;
+  margin: 12px 0;
+}
+
+.usapl-fargo-picker .usapl-fargo-import-row,
+.usapl-fargo-picker .usapl-actions {
+  margin: 0;
+}
+
+.usapl-fargo-picker .usapl-note {
+  flex-basis: 100%;
+}
+
 .usapl-vegas-roster-declare {
   margin: 0 0 12px;
   padding: 10px 12px;
