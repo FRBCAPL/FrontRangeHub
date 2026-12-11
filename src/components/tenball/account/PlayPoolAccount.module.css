@@ -25,6 +25,67 @@
   font-weight: 700;
 }
 
+.accountMenuWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.accountPillBtn {
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.accountPillBtn:hover,
+.accountPillBtn[aria-expanded='true'] {
+  border-color: rgba(255, 255, 255, 0.36);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.accountCaret {
+  font-size: 0.7rem;
+  opacity: 0.7;
+}
+
+.accountMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  min-width: 100%;
+  padding: 6px;
+  border-radius: 10px;
+  background: #141a2b;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  box-sizing: border-box;
+}
+
+.accountMenuItem {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+
+.accountMenuItem:hover:not(:disabled) {
+  background: rgba(229, 62, 62, 0.22);
+}
+
+.accountMenuItem:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .guestNote {
   color: rgba(255, 255, 255, 0.72);
   font-size: 0.8rem;
@@ -55,6 +116,10 @@
   background: rgba(255, 255, 255, 0.08);
   color: #fff;
   border-color: rgba(255, 255, 255, 0.22);
+}
+
+.statsBtn {
+  margin-right: 18px;
 }
 
 .modalOverlay {

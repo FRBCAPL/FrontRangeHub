@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import PlayPoolSignInModal from './PlayPoolSignInModal.jsx';
+import PlayPoolAccountMenu from './PlayPoolAccountMenu.jsx';
 import PlayPoolStatsPanel from '../stats/PlayPoolStatsPanel.jsx';
 import styles from './PlayPoolAccount.module.css';
 
@@ -13,7 +14,7 @@ export default function PlayPoolAccountBar({
   busy = false,
   onSignOut,
   onClearError,
-  /** Optional control shown right after the name (e.g. lobby chat toggle). */
+  /** Optional control shown after the Stats button (e.g. lobby chat toggle). */
   afterName = null
 }) {
   const [signInOpen, setSignInOpen] = useState(false);
@@ -26,24 +27,23 @@ export default function PlayPoolAccountBar({
       <div className={styles.accountBar} aria-label="Play Pool account">
         {account ? (
           <>
-            <span className={styles.accountPill}>
-              Signed in as <strong>{account.displayName || account.email}</strong>
-            </span>
-            {afterName}
-            <button type="button" className={styles.secondaryBtn} onClick={() => setStatsOpen(true)}>
+            <PlayPoolAccountMenu
+              name={account.displayName || account.email}
+              busy={busy}
+              onSignOut={onSignOut}
+            />
+            <button type="button" className={`${styles.secondaryBtn} ${styles.statsBtn}`} onClick={() => setStatsOpen(true)}>
               Stats
             </button>
-            <button type="button" className={styles.secondaryBtn} onClick={onSignOut} disabled={busy}>
-              Sign out
-            </button>
+            {afterName}
           </>
         ) : (
           <>
             <span className={styles.guestNote}>Playing as guest — sign in to keep stats</span>
-            {afterName}
-            <button type="button" className={styles.secondaryBtn} onClick={() => setStatsOpen(true)}>
+            <button type="button" className={`${styles.secondaryBtn} ${styles.statsBtn}`} onClick={() => setStatsOpen(true)}>
               Stats
             </button>
+            {afterName}
             <button
               type="button"
               className={styles.primaryBtn}
