@@ -229,6 +229,84 @@
   margin: 12px 0 4px;
 }
 
+/* Table / Lobby tabs (ChatDock) */
+.dockHead {
+  margin: 0 0 6px;
+}
+
+.dockTitle {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #b0bec5;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tabActive {
+  background: rgba(144, 202, 249, 0.2);
+  color: #fff;
+}
+
+.toastWhere {
+  color: #90caf9;
+  font-weight: 700;
+}
+
+/* Floating chat in the bottom button row of offline games: opens above the row. */
+.popUp {
+  margin: 0;
+}
+
+.popUpToggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  border: 1px solid rgba(144, 202, 249, 0.45);
+  background: rgba(144, 202, 249, 0.12);
+  color: #fff;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.popUp .floating,
+.popUp .toast {
+  position: fixed;
+  top: auto;
+  right: 12px;
+  bottom: 56px;
+}
+
+.popUp .floating .list {
+  max-height: min(260px, 40vh);
+}
+
 /* Always-on chat docked beside the live table (wide screens). */
 .docked {
   display: flex;

@@ -13,6 +13,7 @@ import { createMpClient } from './createMpClient.js';
 import useChallengeTable from './useChallengeTable.js';
 import useChat from './chat/useChat.js';
 import TableChat from './chat/TableChat.jsx';
+import ChatDock from './chat/ChatDock.jsx';
 import useFitToViewport from './useFitToViewport.js';
 import useCenterLiveTable from './useCenterLiveTable.js';
 import ChallengeNamePrompt, { readGuestName, saveGuestName } from './ChallengeNamePrompt.jsx';
@@ -523,10 +524,11 @@ export default function OnlinePrivateLobby({
   useFitToViewport(liveLayoutRef, { enabled: chatDocked, bottomGap: 8 });
   const liveGameRef = useRef(null);
   useCenterLiveTable(liveGameRef, { enabled: chatDocked });
+  const [chatTab, setChatTab] = useState('table');
   const tableChat = useChat({
     client,
     scope: 'table',
-    open: (Boolean(room) && !atLiveTable) || tableChatOpen || chatDocked
+    open: (Boolean(room) && !atLiveTable) || ((tableChatOpen || chatDocked) && chatTab === 'table')
   });
   const chatProps = {
     chat: tableChat,
@@ -534,9 +536,15 @@ export default function OnlinePrivateLobby({
     canSend: !isPublic || verified,
     cantSendHint: 'Sign in on the Play Pool page to chat at public tables.'
   };
-  const liveChat = room
-    ? <TableChat {...chatProps} open={tableChatOpen} onOpenChange={setTableChatOpen} />
-    : null;
+  const liveChat = room ? (
+    <ChatDock
+      table={chatProps}
+      open={tableChatOpen}
+      onOpenChange={setTableChatOpen}
+      tab={chatTab}
+      onTabChange={setChatTab}
+    />
+  ) : null;
   const strip = isPublic
     ? <ChallengeStrip room={room} ct={ct} spectator={spectator} verified={verified} />
     : null;
@@ -670,7 +678,7 @@ export default function OnlinePrivateLobby({
         </div>
         {chatDocked && (
           <aside className={styles.liveChatDock}>
-            <TableChat {...chatProps} variant="docked" />
+            <ChatDock table={chatProps} variant="docked" tab={chatTab} onTabChange={setChatTab} />
           </aside>
         )}
         </div>

@@ -1,72 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { FaComments } from 'react-icons/fa';
-import { createMpClient } from '../createMpClient.js';
-import { friendlyPlayPoolMpError } from '../mpConfig.js';
-import { getPlayPoolMpDevIdentity, getPlayPoolMpToken } from '../mpIdentity.js';
-import { GUEST_NAME_KEY } from '../ChallengeNamePrompt.jsx';
 import ChatPanel from './ChatPanel.jsx';
-import useChat from './useChat.js';
+import { useLobbyChat, useLobbyViewing } from './LobbyChatContext.jsx';
 import styles from './Chat.module.css';
 
-const NAME_KEY = GUEST_NAME_KEY;
-
-function storedName() {
-  try {
-    return localStorage.getItem(NAME_KEY) || '';
-  } catch {
-    return '';
-  }
-}
-
-/** Live connection while the lobby panel is open (keeps the match server asleep otherwise). */
-function LobbyChatBody({ accountName }) {
-  const identity = useMemo(() => getPlayPoolMpDevIdentity(), []);
-  const [client, setClient] = useState(null);
-  const [status, setStatus] = useState('connecting');
-  const [guestName, setGuestName] = useState(() => storedName() || identity.displayName);
-  const displayName = accountName || guestName;
-  const chat = useChat({ client, scope: 'lobby', open: true });
-  const displayNameRef = useRef(displayName);
-  displayNameRef.current = displayName;
-
-  useEffect(() => {
-    let c;
-    try {
-      c = createMpClient({
-        token: identity.token,
-        getToken: () => getPlayPoolMpToken(identity.token),
-        onStatus: (s) => {
-          if (s === 'ws-ready') {
-            setStatus('ready');
-            // Re-join after every (re)connect — the lobby is not a room subscription.
-            try { c.send({ type: 'lobby.join', displayName: displayNameRef.current }); } catch { /* next connect */ }
-          } else if (s === 'ws-reconnecting' || s === 'mp-waking') {
-            setStatus((prev) => (prev === 'ready' ? 'reconnecting' : prev));
-          }
-        }
-      });
-    } catch (err) {
-      setStatus(friendlyPlayPoolMpError(err));
-      return undefined;
-    }
-    setClient(c);
-    c.connectWs().catch((err) => setStatus(friendlyPlayPoolMpError(err)));
-    return () => {
-      try { c.send({ type: 'lobby.leave' }); } catch { /* closing anyway */ }
-      c.close();
-      setClient(null);
-    };
-  }, [identity.token]);
-
-  const saveName = (value) => {
-    const next = value.slice(0, 40);
-    setGuestName(next);
-    try { localStorage.setItem(NAME_KEY, next); } catch { /* private mode */ }
-  };
-
-  const ready = status === 'ready';
+/** Lobby status line, guest name field and messages (reads the page-level lobby connection). */
+export function LobbyChatView() {
+  const lobby = useLobbyChat();
+  if (!lobby) return null;
+  const { chat, status, ready, isGuest, guestName, saveName, displayName } = lobby;
   return (
-    <div className={styles.lobbyBody}>
+    <>
       <div className={styles.lobbyMeta}>
         <span>
           {ready
@@ -75,7 +19,7 @@ function LobbyChatBody({ accountName }) {
               ? 'Connecting… (the match server may take a moment to wake)'
               : status === 'reconnecting' ? 'Reconnecting…' : status}
         </span>
-        {!accountName && (
+        {isGuest && (
           <label>
             Name{' '}
             <input
@@ -91,17 +35,18 @@ function LobbyChatBody({ accountName }) {
       </div>
       <ChatPanel
         chat={chat}
-        displayName={displayName.trim() || identity.displayName}
+        displayName={displayName}
         canSend={ready}
         cantSendHint="Connecting to chat…"
         emptyText="Quiet in here — say hi, or ask who wants a game."
       />
-    </div>
+    </>
   );
 }
 
 /** Open/close button; `inline` matches the account bar's pill buttons. */
 export function LobbyChatToggle({ open, onToggle, inline = false }) {
+  const unread = useLobbyChat()?.chat.unread || 0;
   return (
     <button
       type="button"
@@ -111,26 +56,31 @@ export function LobbyChatToggle({ open, onToggle, inline = false }) {
     >
       <FaComments aria-hidden="true" />
       {open ? 'Hide lobby chat' : 'Lobby chat'}
+      {!open && unread > 0 && <span className={styles.badge}>{unread}</span>}
     </button>
   );
 }
 
 /** Chat panel only — render it where the conversation should appear. */
-export function LobbyChatPanel({ accountName = '' }) {
+export function LobbyChatPanel() {
+  useLobbyViewing(true);
+  if (!useLobbyChat()) return null;
   return (
     <div className={styles.lobby}>
-      <LobbyChatBody accountName={String(accountName || '').trim()} />
+      <div className={styles.lobbyBody}>
+        <LobbyChatView />
+      </div>
     </div>
   );
 }
 
-/** Play Pool lobby chat on the launcher: one room for everyone, guests included. */
-export default function LobbyChat({ accountName = '' }) {
+/** Toggle + panel together. */
+export default function LobbyChat() {
   const [open, setOpen] = useState(false);
   return (
     <div className={styles.lobby}>
       <LobbyChatToggle open={open} onToggle={() => setOpen((v) => !v)} />
-      {open && <LobbyChatBody accountName={String(accountName || '').trim()} />}
+      {open && <LobbyChatPanel />}
     </div>
   );
 }

@@ -248,7 +248,7 @@ const GameModeSelector = ({
           <div className={styles.lobbyChatToggleRow}>{chatToggle}</div>
         )}
         {lobbyChatOpen && (
-          <LobbyChatPanel accountName={accountBarProps?.account?.displayName || ''} />
+          <LobbyChatPanel />
         )}
         <div className={styles.headerActions}>
           {adminSettings.showHowToPlayButton !== false && (

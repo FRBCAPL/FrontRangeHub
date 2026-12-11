@@ -31,6 +31,8 @@ import {
 } from './tenball/session/persist/index.js';
 import ResumeMatchPanel from './tenball/persist/ResumeMatchPanel.jsx';
 import OnlinePrivateLobby from './tenball/online/OnlinePrivateLobby.jsx';
+import { LobbyChatProvider } from './tenball/online/chat/LobbyChatContext.jsx';
+import ChatDock from './tenball/online/chat/ChatDock.jsx';
 import { wakePlayPoolMpServer } from './tenball/online/mpConfig.js';
 import PlayPoolTableErrorBoundary from './tenball/PlayPoolTableErrorBoundary.jsx';
 import usePlayPoolAccount from './tenball/account/usePlayPoolAccount.js';
@@ -466,6 +468,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   });
 
   const [gameMenuSlot, setGameMenuSlot] = useState(null);
+  const [gameChatOpen, setGameChatOpen] = useState(false);
   const playing = currentMode === 'tutorial' || currentMode === 'game';
   const liveMountKey = playing ? sessionMountKeyFor(gameKey, gameType) : null;
   if (liveMountKey) activeMountKeyRef.current = liveMountKey;
@@ -628,6 +631,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   };
 
   return (
+    <LobbyChatProvider accountName={playPoolAccount.account?.displayName || ''}>
     <div className={`${styles.container}${playing ? '' : ` ${styles.menuMode}`}`}>
       {renderContent()}
 
@@ -665,7 +669,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
                 setTutorialStep(0);
               }}
             >
-              Show Tutorial
+              Game Tutorial
             </button>
           )}
           <button
@@ -675,6 +679,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
           >
             How to Play
           </button>
+          <ChatDock popUp open={gameChatOpen} onOpenChange={setGameChatOpen} tab="lobby" />
           <div ref={setGameMenuSlot} className={styles.gameMenuSlot} />
         </div>
       )}
@@ -772,6 +777,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
         />
       )}
     </div>
+    </LobbyChatProvider>
   );
 };
 

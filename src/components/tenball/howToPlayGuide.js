@@ -39,7 +39,7 @@ export const HOW_TO_PLAY_STEPS = [
   {
     title: 'Table status and Game menu',
     content:
-      'Player cards show names, whose turn it is (“to shoot”), \nand match or session score. \nThe ball tracker across the table shows which object balls are still up — tap a ball there when you need to call one.\n\nFoul notices open as a popup dialog (headline + short explanation). Tap OK when you are ready. A foul count can also show on a player’s card when consecutive fouls matter for that game.\n\nBottom of the screen: Back to Menu, Show Tutorial (that game’s rules), How to Play (this guide), and Game menu. Game menu offers Save & pause (when the table is idle — grayed out while balls are moving or the rack is over), Reset game, Reset match, and Edit match.',
+      'Player cards show names, whose turn it is (“to shoot”), \nand match or session score. \nThe ball tracker across the table shows which object balls are still up — tap a ball there when you need to call one.\n\nFoul notices open as a popup dialog (headline + short explanation). Tap OK when you are ready. A foul count can also show on a player’s card when consecutive fouls matter for that game.\n\nBottom of the screen: Back to Menu, Game Tutorial (that game’s rules), How to Play (this guide), and Game menu. Game menu offers Save & pause (when the table is idle — grayed out while balls are moving or the rack is over), Reset game, Reset match, and Edit match.',
     proTip: 'Use each game’s tutorial or learn chips for CSI rules. \nUse this guide for the controls.'
   },
   {
