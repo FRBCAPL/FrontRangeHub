@@ -58,7 +58,10 @@ export default function PlayPoolStatsPanel({ account, open, onClose, onSignIn = 
         onClick={(e) => e.stopPropagation()}
       >
         <div className={styles.statsHeader}>
-          <h3 id="play-pool-stats-title">{playerName ? `${playerName} Play Pool Stats` : 'Play Pool Stats'}</h3>
+          <h3 id="play-pool-stats-title" className={styles.statsTitle}>
+            {playerName ? <span className={styles.statsTitleName}>{playerName}</span> : null}
+            <br /><span>Play Pool Stats</span>
+          </h3>
           <button type="button" className={styles.secondaryBtn} onClick={onClose}>Close</button>
         </div>
 

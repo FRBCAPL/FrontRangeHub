@@ -137,11 +137,35 @@
 }
 
 .statsHeader {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(72px, 1fr) minmax(0, auto) minmax(72px, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
   margin-bottom: 4px;
+}
+
+.statsHeader > button {
+  grid-column: 3;
+  justify-self: end;
+}
+
+.statsTitle {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.statsTitleName {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .statStrip {

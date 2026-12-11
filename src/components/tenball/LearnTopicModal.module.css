@@ -527,3 +527,84 @@
     flex: 1 1 auto;
   }
 }
+
+/* Short screens: tighten the paged guide so each step fits without scrolling. */
+@media (max-height: 760px) {
+  .cardPaged .header {
+    padding: 10px 14px 8px;
+  }
+
+  .cardPaged .headerIcon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .cardPaged .header h2 {
+    font-size: 1.05rem;
+  }
+
+  .cardPaged .kicker {
+    font-size: 0.66rem;
+  }
+
+  .cardPaged .progressBlock {
+    padding: 6px 14px;
+  }
+
+  .cardPaged .progressMeta,
+  .accent_howto.cardPaged .progressMeta {
+    flex-direction: row;
+    justify-content: space-between;
+    margin-top: 6px;
+    gap: 8px;
+  }
+
+  .cardPaged .bodyPaged {
+    padding: 10px 12px;
+  }
+
+  .cardPaged .sectionFocus {
+    padding: 12px 12px 10px;
+  }
+
+  .cardPaged .sectionFocus .sectionHead {
+    margin-bottom: 6px;
+  }
+
+  .cardPaged .sectionFocus h3 {
+    font-size: 1.02rem;
+  }
+
+  .cardPaged .sectionFocus .content {
+    font-size: 0.9rem;
+    line-height: 1.42;
+  }
+
+  .cardPaged .tip,
+  .accent_howto.cardPaged .tip {
+    flex-direction: row;
+    align-items: flex-start;
+    text-align: left;
+    margin-top: 8px;
+    padding: 8px 10px;
+  }
+
+  .accent_howto.cardPaged .tip h4,
+  .accent_howto.cardPaged .tip p {
+    text-align: left;
+  }
+
+  .cardPaged .tip p {
+    font-size: 0.84rem;
+    line-height: 1.35;
+  }
+
+  .cardPaged .footer {
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .cardPaged .navBtn,
+  .cardPaged .navBtnPrimary {
+    min-height: 38px;
+  }
+}
