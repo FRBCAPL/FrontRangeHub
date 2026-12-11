@@ -151,6 +151,16 @@ export function buildFoulInstruction({
   void allowPushOutAfterBreakFoul;
 
   const isBreakFoul = String(foulCode || '').startsWith('break_');
+  if (threeFoulLoss) {
+    return {
+      foulReason: 'Third foul in a row',
+      foulTip: `That is three fouls in a row. ${fouledName} loses the game. ${incomingName} wins the game.`,
+      tipId: 'three-foul',
+      headline: 'Three fouls',
+      splashPrimary: 'Three fouls',
+      handLine: `${incomingName} wins the game`
+    };
+  }
   return {
     foulReason,
     foulTip,

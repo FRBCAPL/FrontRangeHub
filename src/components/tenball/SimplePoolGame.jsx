@@ -4966,6 +4966,7 @@ const SimplePoolGame = ({
     ? null
     : ((scores[1] || 0) > (scores[2] || 0) ? 1 : 2);
   const finishedWinner = matchDecided || lastRackWinner || sessionLeader;
+  const rackFinished = Boolean(sessionOver || playAgainOpen || awaitingPlayAgain);
   // 8-Ball / Straight Pool: Lock aim → Shoot (call filled from aim). 10-Ball still uses Call shot.
   const shootLabel = computerTurn
     ? 'Computer'
@@ -5547,12 +5548,12 @@ const SimplePoolGame = ({
                       }
                     >
                       {consecutiveFouls[id]} foul{consecutiveFouls[id] === 1 ? '' : 's'}
-                      {sessionOver && !isStraightPool && consecutiveFouls[id] >= 3
+                      {!isStraightPool && consecutiveFouls[id] >= 3
                         ? ' — loss of game'
-                        : consecutiveFouls[id] >= 2 && !sessionOver
+                        : consecutiveFouls[id] >= 2 && !rackFinished
                           ? (isStraightPool ? ' — warning (−15 on 3rd)' : ' — warning')
                           : ''}
-                      {lastFoulNotice?.player === id && lastFoulNotice.short
+                      {lastFoulNotice?.player === id && lastFoulNotice.short && !rackFinished
                         ? ` — ${lastFoulNotice.short}`
                         : ''}
                     </span>

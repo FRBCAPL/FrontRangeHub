@@ -520,8 +520,8 @@ export default function OnlinePrivateLobby({
   // Wide screens: chat is docked beside the felt and always visible.
   const chatDocked = wideScreen && playing && tableReady;
   const liveLayoutRef = useRef(null);
-  // Wide screens: the live table + chat fill the rest of the viewport (no page scroll).
-  useFitToViewport(liveLayoutRef, { enabled: chatDocked, bottomGap: 8 });
+  // The live table sizes its felt from this box's height, so it needs one at every width.
+  useFitToViewport(liveLayoutRef, { enabled: playing && tableReady, bottomGap: 8 });
   const liveGameRef = useRef(null);
   useCenterLiveTable(liveGameRef, { enabled: chatDocked });
   const [chatTab, setChatTab] = useState('table');
