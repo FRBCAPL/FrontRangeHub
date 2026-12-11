@@ -308,9 +308,11 @@ nav.usapl-nav .usapl-nav-link.active {
   background: linear-gradient(180deg, #1f7a3a 0%, #0f4a22 100%);
   color: #f7f1e6 !important;
   font-family: "Baloo 2", "Trebuchet MS", sans-serif;
-  font-size: 1.2rem;
+  font-size: clamp(0.85rem, 3.4vw, 1.2rem);
   font-weight: 800;
   letter-spacing: 0.02em;
+  white-space: nowrap;
+  max-width: 100%;
   text-decoration: none !important;
   box-shadow: 0 0 0 3px rgba(92, 255, 126, 0.15), 0 6px 18px rgba(0, 0, 0, 0.45);
   transition: transform 0.15s ease, box-shadow 0.15s ease;

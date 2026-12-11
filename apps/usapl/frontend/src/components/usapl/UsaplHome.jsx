@@ -35,7 +35,8 @@ export default function UsaplHome() {
           {' '}with us
         </h1>
         <Link className="usapl-play-pool-btn" to="/play-pool">
-          <span aria-hidden="true">🎱</span> Play Pool - The Game! <br /> Online Now!        </Link>
+          <span aria-hidden="true">🎱</span> Play Pool - The Game! Online Now!
+        </Link>
         <p className="usapl-hero-copy">
           Bring a full squad, a couple of friends,
           or just yourself. <br /> New players welcome. <br />We&apos;ll help you find a home.
