@@ -4,25 +4,19 @@ import {
   summarizePlayPoolStats
 } from './playPoolStatsStore.js';
 import styles from '../account/PlayPoolAccount.module.css';
+import own from './ShotStats.module.css';
+import StatsModeFilter from './StatsModeFilter.jsx';
+import GameStatsView from './GameStatsView.jsx';
+import { DISCIPLINE_LABEL, DISCIPLINE_ORDER, filterByMode } from './statsLabels.js';
 import useBackClose from '@shared/hooks/useBackClose.js';
 
-const DISCIPLINE_LABEL = {
-  eightball: '8-Ball',
-  nineball: '9-Ball',
-  tenball: '10-Ball',
-  onepocket: 'One Pocket',
-  straightpool: 'Straight Pool'
-};
-
-const MODE_LABEL = {
-  solo_cpu: 'vs Computer',
-  local_h2h: 'Local H2H',
-  online_private: 'Online'
-};
+const TABS = [['overall', 'Overall'], ...DISCIPLINE_ORDER.map((k) => [k, DISCIPLINE_LABEL[k]])];
 
 export default function PlayPoolStatsPanel({ account, open, onClose }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [modeFilter, setModeFilter] = useState('all');
+  const [tab, setTab] = useState('overall');
 
   useEffect(() => {
     if (!open || !account?.userId) return undefined;
@@ -40,11 +34,16 @@ export default function PlayPoolStatsPanel({ account, open, onClose }) {
     };
   }, [open, account?.userId]);
 
+  useEffect(() => {
+    if (!open) setTab('overall');
+  }, [open]);
+
   useBackClose(Boolean(open), onClose);
 
   if (!open) return null;
 
-  const summary = summarizePlayPoolStats(rows);
+  const shownRows = filterByMode(rows, modeFilter);
+  const summary = summarizePlayPoolStats(shownRows);
 
   return (
     <div className={styles.modalOverlay} role="presentation" onClick={onClose}>
@@ -64,40 +63,42 @@ export default function PlayPoolStatsPanel({ account, open, onClose }) {
           {' · '}
           Optional account tracking — gameplay is the same as guest.
         </p>
+
+        <div className={own.tabs} role="tablist" aria-label="Stats by game">
+          {TABS.map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              className={`${own.tab} ${tab === key ? own.tabActive : ''}`}
+              onClick={() => setTab(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         {loading ? (
           <p className={styles.modalHint}>Loading…</p>
         ) : (
-          <>
-            <div className={styles.statStrip}>
-              <div><strong>{summary.played}</strong><span>Played</span></div>
-              <div><strong>{summary.wins}</strong><span>Wins</span></div>
-              <div><strong>{summary.losses}</strong><span>Losses</span></div>
-              <div><strong>{summary.draws}</strong><span>Draws</span></div>
-            </div>
-
-            <h4 className={styles.statsSub}>By game</h4>
-            <ul className={styles.statsList}>
-              {Object.keys(summary.byDiscipline).length === 0 && (
-                <li>No finished matches yet. Play a game while signed in.</li>
-              )}
-              {Object.entries(summary.byDiscipline).map(([key, val]) => (
-                <li key={key}>
-                  <strong>{DISCIPLINE_LABEL[key] || key}</strong>
-                  <span>{val.wins}–{val.losses}{val.draws ? ` (${val.draws} draw)` : ''} · {val.played} played</span>
-                </li>
-              ))}
-            </ul>
-
-            <h4 className={styles.statsSub}>By mode</h4>
-            <ul className={styles.statsList}>
-              {Object.entries(summary.byMode).map(([key, val]) => (
-                <li key={key}>
-                  <strong>{MODE_LABEL[key] || key}</strong>
-                  <span>{val.wins}–{val.losses} · {val.played} played</span>
-                </li>
-              ))}
-            </ul>
-          </>
+          <div role="tabpanel">
+            <StatsModeFilter value={modeFilter} onChange={setModeFilter} />
+            {tab === 'overall' ? (
+              <div className={styles.statStrip}>
+                <div><strong>{summary.played}</strong><span>Played</span></div>
+                <div><strong>{summary.wins}</strong><span>Wins</span></div>
+                <div><strong>{summary.losses}</strong><span>Losses</span></div>
+                <div><strong>{summary.draws}</strong><span>Ties</span></div>
+              </div>
+            ) : (
+              <GameStatsView
+                discipline={tab}
+                rows={shownRows.filter((r) => r.discipline === tab)}
+                mode={modeFilter}
+              />
+            )}
+          </div>
         )}
       </div>
     </div>

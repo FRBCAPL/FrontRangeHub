@@ -71,6 +71,7 @@ import {
 import usePlayPoolPageVisitTracker from './visits/usePlayPoolPageVisitTracker';
 import usePlayPoolPlayMonitor from './visits/usePlayPoolPlayMonitor.js';
 import { recordFinishedPlayPoolMatch } from './stats/recordFinishedMatch.js';
+import useShotStats from './stats/useShotStats.js';
 import { HOST_DECISION_ACTION_OPTIONS } from './session/host/decisionOptionCatalog.js';
 import {
   GROUP_SOLIDS,
@@ -712,6 +713,11 @@ const SimplePoolGame = ({
   const statsAccountRef = useRef(statsAccount);
   statsAccountRef.current = statsAccount;
   const statsRecordedMatchRef = useRef(null);
+  const shotStats = useShotStats({
+    gameType: rulesDisciplineId || gameType,
+    enabled: !replayMode && !onlineSpectator,
+    onlineClient: onlineRemoteActive ? onlineRemote?.client : null
+  });
   // Online never runs local AI — opponent turn blocks human controls separately.
   const vsComputer = onlineRemoteActive
     ? false
@@ -772,7 +778,8 @@ const SimplePoolGame = ({
       2: vsComputer ? 'Computer' : ((playerNames[2] || '').trim() || 'Player 2')
     },
     setGameState,
-    getPresentationHost: getSessionPresentationHost
+    getPresentationHost: getSessionPresentationHost,
+    onSessionEvent: shotStats.onSessionEvent
   });
 
   const remoteSessionRuntimeRef = useRemoteOnlineHost({
@@ -1420,6 +1427,7 @@ const SimplePoolGame = ({
       }
       if ((winner === 1 || winner === 2) && !rackWinRecordedRef.current) {
         rackWinRecordedRef.current = true;
+        shotStats.noteRackEnd();
         suppressTurnSplash.current = true;
         pendingTurnSplashRef.current = null;
         const format = matchRef.current || DEFAULT_MATCH;
@@ -1465,7 +1473,7 @@ const SimplePoolGame = ({
               const mySeat = onlineRemoteActive && myOnlineSeatRef.current != null
                 ? Number(myOnlineSeatRef.current)
                 : 1;
-              void recordFinishedPlayPoolMatch({
+              const recordArgs = {
                 account,
                 clientEventId: matchId,
                 gameType: rulesDisciplineId || gameType,
@@ -1476,7 +1484,13 @@ const SimplePoolGame = ({
                 wins: scoresNow,
                 matchFormat: format,
                 playerNames: playerNamesRef.current || {}
-              });
+              };
+              void shotStats.takeDetails(mySeat)
+                .catch(() => null)
+                .then((details) => recordFinishedPlayPoolMatch({ ...recordArgs, details }));
+            } else {
+              // Guests / duplicates: still start the next match's stats fresh.
+              void shotStats.takeDetails(1).catch(() => null);
             }
           } catch {
             /* isolate stats */

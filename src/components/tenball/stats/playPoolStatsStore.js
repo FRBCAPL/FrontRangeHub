@@ -99,6 +99,30 @@ function wasRecentlyRecorded(userId, fp) {
   return Boolean(ts && Date.now() - ts < RECENT_TTL_MS);
 }
 
+const DETAIL_KEYS = [
+  'racksPlayed', 'racksWon', 'breaks', 'breaksMade', 'dryBreaks', 'breakScratches', 'breakBalls',
+  'breakAndRuns', 'runOuts', 'goldenBreaks', 'fouls', 'scratches', 'bestTurn', 'highRun'
+];
+
+/** Whitelist + clamp shot stats so a bad client can't store junk. */
+export function normalizeMatchDetails(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const out = { v: 1 };
+  for (const key of DETAIL_KEYS) {
+    const n = Math.floor(Number(raw[key]));
+    out[key] = Number.isFinite(n) && n > 0 ? Math.min(n, 9999) : 0;
+  }
+  return out;
+}
+
+const SELECT_BASE = 'id, discipline, mode, result, match_format, my_seat, winner_seat, wins, opponent_label, created_at';
+
+/** Until the `details` migration is applied, retry reads/writes without the column. */
+function isMissingDetailsColumn(error) {
+  const text = `${error?.message || ''} ${error?.details || ''} ${error?.hint || ''}`;
+  return /details/i.test(text) && /column|schema cache/i.test(text);
+}
+
 export function normalizeMatchResultInput(input = {}) {
   const discipline = String(input.discipline || '').trim();
   const mode = String(input.mode || '').trim();
@@ -126,6 +150,7 @@ export function normalizeMatchResultInput(input = {}) {
       opponent_label: input.opponentLabel
         ? String(input.opponentLabel).slice(0, 80)
         : null,
+      details: normalizeMatchDetails(input.details),
       created_at: input.createdAt || new Date().toISOString()
     }
   };
@@ -220,22 +245,23 @@ export async function recordPlayPoolMatchResult({ userId, clientEventId = null, 
   writeLocal(userId, local);
 
   try {
-    const { data, error } = await supabase
-      .from(TABLE)
-      .insert({
-        tenant_id: row.tenant_id,
-        user_id: userId,
-        discipline: row.discipline,
-        mode: row.mode,
-        result: row.result,
-        match_format: row.match_format,
-        my_seat: row.my_seat,
-        winner_seat: row.winner_seat,
-        wins: row.wins,
-        opponent_label: row.opponent_label
-      })
-      .select('id, created_at')
-      .maybeSingle();
+    const insertRow = {
+      tenant_id: row.tenant_id,
+      user_id: userId,
+      discipline: row.discipline,
+      mode: row.mode,
+      result: row.result,
+      match_format: row.match_format,
+      my_seat: row.my_seat,
+      winner_seat: row.winner_seat,
+      wins: row.wins,
+      opponent_label: row.opponent_label
+    };
+    const insert = (payload) => supabase.from(TABLE).insert(payload).select('id, created_at').maybeSingle();
+    let { data, error } = await insert(row.details ? { ...insertRow, details: row.details } : insertRow);
+    if (error && row.details && isMissingDetailsColumn(error)) {
+      ({ data, error } = await insert(insertRow));
+    }
     if (error) {
       return { ok: true, local: true, cloud: false, reason: error.message || 'cloud-write-failed' };
     }
@@ -259,13 +285,15 @@ export async function listPlayPoolMatchResults(userId, { limit = 200 } = {}) {
   const local = readLocal(userId);
 
   try {
-    const { data, error } = await supabase
+    const query = (columns) => supabase
       .from(TABLE)
-      .select('id, discipline, mode, result, match_format, my_seat, winner_seat, wins, opponent_label, created_at')
+      .select(columns)
       .eq('user_id', userId)
       .eq('tenant_id', TENANT_ID)
       .order('created_at', { ascending: false })
       .limit(limit);
+    let { data, error } = await query(`${SELECT_BASE}, details`);
+    if (error && isMissingDetailsColumn(error)) ({ data, error } = await query(SELECT_BASE));
     if (error) return local.slice(0, limit);
     const cloud = Array.isArray(data) ? data : [];
     if (!cloud.length) return local.slice(0, limit);

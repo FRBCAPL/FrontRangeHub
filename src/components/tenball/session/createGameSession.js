@@ -33,6 +33,7 @@ import {
 } from './settleBoundary.js';
 import { prepareAtomicSettlement } from './settleShot.js';
 import { prepareDecisionSettlement } from './decisionSettlement.js';
+import { summarizeSettledShot } from './settledShotSummary.js';
 import {
   createMatchState,
   createGameIdentity,
@@ -1429,7 +1430,9 @@ export function createGameSession(config = {}) {
       outcomes: structuredCloneSafe(proposal.outcomes || []),
       pendingDecision: Boolean(auth.rules.pendingDecision),
       gameTerminal: terminal ? structuredCloneSafe(terminal) : null,
-      rulesSnapshot: structuredCloneSafe(auth.rules)
+      rulesSnapshot: structuredCloneSafe(auth.rules),
+      /** Who shot + what dropped — read-only facts for stats (never fed back into rules). */
+      shot: summarizeSettledShot(proposal, auth.lastPhysicalResult)
     });
     appendHistory({
       type: 'settlement-committed',

@@ -81,7 +81,8 @@
 
 .statsCard {
   width: min(560px, 100%);
-  max-height: min(80vh, 720px);
+  /* !important: the hub's index.css sets `* { max-height: unset !important }`. */
+  max-height: min(85vh, 720px) !important;
   overflow: auto;
 }
 

@@ -17,7 +17,7 @@ function resolveMode({ online, vsComputer }) {
   return 'local_h2h';
 }
 
-function resolveDiscipline(gameType) {
+export function resolveStatsDiscipline(gameType) {
   const raw = String(gameType || '').toLowerCase();
   if (raw === GAME_EIGHT || raw.includes('eight')) return 'eightball';
   if (raw === GAME_NINE || raw.includes('nine')) return 'nineball';
@@ -41,13 +41,14 @@ function resolveDiscipline(gameType) {
  * @param {object|null} args.matchFormat
  * @param {object} args.playerNames
  * @param {string|null} [args.clientEventId]  stable id for write dedupe
+ * @param {object|null} [args.details]  per-match shot stats from useShotStats
  */
 export async function recordFinishedPlayPoolMatch(args = {}) {
   try {
     const userId = args.account?.userId;
     if (!userId) return { ok: false, reason: 'guest' };
 
-    const discipline = resolveDiscipline(args.gameType);
+    const discipline = resolveStatsDiscipline(args.gameType);
     if (!discipline) return { ok: false, reason: 'bad-discipline' };
 
     const mySeat = Number(args.mySeat) === 2 ? 2 : 1;
@@ -80,7 +81,8 @@ export async function recordFinishedPlayPoolMatch(args = {}) {
       mySeat,
       winnerSeat: winnerSeat === 1 || winnerSeat === 2 ? winnerSeat : null,
       wins: args.wins || null,
-      opponentLabel
+      opponentLabel,
+      details: args.details || null
     });
   } catch (err) {
     return { ok: false, reason: err?.message || String(err) };

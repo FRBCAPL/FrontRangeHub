@@ -1,0 +1,89 @@
+.note {
+  margin: 0 0 10px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+
+.filter {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.85);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  margin: 4px 0 10px;
+  overflow-x: auto;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  scrollbar-width: thin;
+}
+
+.tab {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tab:hover,
+.tab:focus-visible {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.tabActive {
+  color: #fff;
+  border-bottom-color: #e53e3e;
+}
+
+.result_win,
+.result_loss,
+.result_draw {
+  display: inline-block;
+  min-width: 20px;
+  border-radius: 4px;
+  text-align: center;
+  font-size: 0.8rem;
+}
+
+.result_win {
+  background: rgba(102, 187, 106, 0.25);
+  color: #81c784;
+}
+
+.result_loss {
+  background: rgba(239, 83, 80, 0.25);
+  color: #ef9a9a;
+}
+
+.result_draw {
+  background: rgba(255, 255, 255, 0.12);
+  color: #cfd8dc;
+}
+
+.filterActive {
+  border-color: rgba(229, 62, 62, 0.8);
+  background: rgba(229, 62, 62, 0.22);
+  color: #fff;
+}

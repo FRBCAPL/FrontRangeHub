@@ -40,9 +40,12 @@ export function useSessionEngineHost({
   resumeCheckpoint = null,
   replayMode = false,
   getPresentationMeta = null,
-  onResumeHydrated = null
+  onResumeHydrated = null,
+  onSessionEvent = null
 }) {
   const runtimeRef = useRef(null);
+  const onSessionEventRef = useRef(onSessionEvent);
+  onSessionEventRef.current = onSessionEvent;
   const hostRef = useRef(getPresentationHost);
   const namesRef = useRef(names);
   const matchFormatRef = useRef(matchFormat);
@@ -284,6 +287,15 @@ export function useSessionEngineHost({
     }
 
     bindHandlers(runtime);
+    let unsubscribeEvents = null;
+    try {
+      // Read-only observers (stats). The session bus isolates subscriber errors.
+      unsubscribeEvents = runtime.session?.subscribe?.((ev) => {
+        if (!cancelled && typeof onSessionEventRef.current === 'function') onSessionEventRef.current(ev);
+      }) || null;
+    } catch {
+      unsubscribeEvents = null;
+    }
     runtimeRef.current = runtime;
     seedHostFromSnapshot(runtime);
     if (wantsResume && created && typeof onResumeHydratedRef.current === 'function') {
@@ -296,6 +308,7 @@ export function useSessionEngineHost({
 
     return () => {
       cancelled = true;
+      try { unsubscribeEvents?.(); } catch { /* ignore */ }
       // Soft detach so HMR remounts can reacquire the same GameSession.
       if (typeof runtime.attachPresentation === 'function') {
         runtime.attachPresentation({
