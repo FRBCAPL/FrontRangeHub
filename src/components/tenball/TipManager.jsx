@@ -141,6 +141,10 @@ const TipManager = forwardRef(({ onTipShown, gameType, audienceSeat = null }, re
         window.dispatchEvent(new CustomEvent('tableTipMute', {
           detail: { seat: (seat === 1 || seat === 2) ? seat : undefined }
         }));
+        // The player asked to stop — close this tip too, not just future ones.
+        setQueue([]);
+        setIsTipVisible(false);
+        setCurrentTip(null);
       }}
     />
   );
