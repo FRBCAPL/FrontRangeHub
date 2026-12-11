@@ -15,7 +15,7 @@ export const MODE_LABEL = {
 };
 
 export const MODE_FILTERS = [
-  ['all', 'All games'],
+  ['all', 'All Modes'],
   ['solo_cpu', 'vs Computer'],
   ['local_h2h', 'Local'],
   ['online_private', 'Online']

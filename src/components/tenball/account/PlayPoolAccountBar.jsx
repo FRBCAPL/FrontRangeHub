@@ -41,6 +41,9 @@ export default function PlayPoolAccountBar({
           <>
             <span className={styles.guestNote}>Playing as guest — sign in to keep stats</span>
             {afterName}
+            <button type="button" className={styles.secondaryBtn} onClick={() => setStatsOpen(true)}>
+              Stats
+            </button>
             <button
               type="button"
               className={styles.primaryBtn}
@@ -67,6 +70,11 @@ export default function PlayPoolAccountBar({
         account={account}
         open={statsOpen}
         onClose={() => setStatsOpen(false)}
+        onSignIn={() => {
+          setStatsOpen(false);
+          onClearError?.();
+          setSignInOpen(true);
+        }}
       />
     </>
   );

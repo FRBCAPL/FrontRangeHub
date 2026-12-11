@@ -170,9 +170,19 @@
 }
 
 .statsSub {
-  margin: 10px 0 6px;
-  font-size: 0.92rem;
-  color: #ffd7d7;
+  margin: 14px 0 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.statsSub small {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: rgba(255, 255, 255, 0.45);
 }
 
 .statsList {

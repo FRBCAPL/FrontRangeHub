@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import {
-  listPlayPoolMatchResults,
-  summarizePlayPoolStats
-} from './playPoolStatsStore.js';
+import { listPlayPoolMatchResults } from './playPoolStatsStore.js';
+import { summarizeGamesAndMatches } from './gamesAndMatches.js';
+import RecordStrips from './RecordStrips.jsx';
 import styles from '../account/PlayPoolAccount.module.css';
 import own from './ShotStats.module.css';
 import StatsModeFilter from './StatsModeFilter.jsx';
@@ -12,7 +11,11 @@ import useBackClose from '@shared/hooks/useBackClose.js';
 
 const TABS = [['overall', 'Overall'], ...DISCIPLINE_ORDER.map((k) => [k, DISCIPLINE_LABEL[k]])];
 
-export default function PlayPoolStatsPanel({ account, open, onClose }) {
+export default function PlayPoolStatsPanel({ account, open, onClose, onSignIn = null }) {
+  const signedIn = Boolean(account?.userId);
+  const playerName = signedIn
+    ? String(account.displayName || String(account.email || '').split('@')[0] || '').trim()
+    : '';
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [modeFilter, setModeFilter] = useState('all');
@@ -43,7 +46,7 @@ export default function PlayPoolStatsPanel({ account, open, onClose }) {
   if (!open) return null;
 
   const shownRows = filterByMode(rows, modeFilter);
-  const summary = summarizePlayPoolStats(shownRows);
+  const record = summarizeGamesAndMatches(shownRows);
 
   return (
     <div className={styles.modalOverlay} role="presentation" onClick={onClose}>
@@ -55,50 +58,51 @@ export default function PlayPoolStatsPanel({ account, open, onClose }) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className={styles.statsHeader}>
-          <h3 id="play-pool-stats-title">Your Play Pool stats</h3>
+          <h3 id="play-pool-stats-title">{playerName ? `${playerName} Play Pool Stats` : 'Play Pool Stats'}</h3>
           <button type="button" className={styles.secondaryBtn} onClick={onClose}>Close</button>
         </div>
-        <p className={styles.modalHint}>
-          {account?.displayName || account?.email || 'Signed in'}
-          {' · '}
-          Optional account tracking — gameplay is the same as guest.
-        </p>
 
-        <div className={own.tabs} role="tablist" aria-label="Stats by game">
-          {TABS.map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={tab === key}
-              className={`${own.tab} ${tab === key ? own.tabActive : ''}`}
-              onClick={() => setTab(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {loading ? (
-          <p className={styles.modalHint}>Loading…</p>
-        ) : (
-          <div role="tabpanel">
-            <StatsModeFilter value={modeFilter} onChange={setModeFilter} />
-            {tab === 'overall' ? (
-              <div className={styles.statStrip}>
-                <div><strong>{summary.played}</strong><span>Played</span></div>
-                <div><strong>{summary.wins}</strong><span>Wins</span></div>
-                <div><strong>{summary.losses}</strong><span>Losses</span></div>
-                <div><strong>{summary.draws}</strong><span>Ties</span></div>
-              </div>
-            ) : (
-              <GameStatsView
-                discipline={tab}
-                rows={shownRows.filter((r) => r.discipline === tab)}
-                mode={modeFilter}
-              />
+        {!signedIn ? (
+          <>
+            <p className={styles.modalHint}>Sign in and play to see your stats.</p>
+            {onSignIn && (
+              <button type="button" className={styles.primaryBtn} onClick={onSignIn}>Sign in</button>
             )}
-          </div>
+          </>
+        ) : (
+          <>
+            <div className={own.tabs} role="tablist" aria-label="Stats by game">
+              {TABS.map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === key}
+                  className={`${own.tab} ${tab === key ? own.tabActive : ''}`}
+                  onClick={() => setTab(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {loading ? (
+              <p className={styles.modalHint}>Loading…</p>
+            ) : (
+              <div role="tabpanel">
+                <StatsModeFilter value={modeFilter} onChange={setModeFilter} />
+                {tab === 'overall' ? (
+                  <RecordStrips record={record} />
+                ) : (
+                  <GameStatsView
+                    discipline={tab}
+                    rows={shownRows.filter((r) => r.discipline === tab)}
+                    mode={modeFilter}
+                  />
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

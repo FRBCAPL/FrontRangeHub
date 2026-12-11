@@ -1,8 +1,8 @@
 import React from 'react';
-import { summarizePlayPoolStats } from './playPoolStatsStore.js';
-import { pct } from './summarizeShotStats.js';
+import { summarizeGamesAndMatches, isMatchFormat } from './gamesAndMatches.js';
 import { DISCIPLINE_LABEL, MODE_LABEL } from './statsLabels.js';
 import ShotStatsSection from './ShotStatsSection.jsx';
+import RecordStrips from './RecordStrips.jsx';
 import styles from '../account/PlayPoolAccount.module.css';
 import own from './ShotStats.module.css';
 
@@ -11,9 +11,15 @@ const RESULT_TAG = { win: 'W', loss: 'L', draw: 'D' };
 
 function scoreLine(row) {
   const w = row.wins;
-  if (!w || row.match_format === 'single') return '';
+  if (!w || !isMatchFormat(row.match_format)) return '';
   const me = row.my_seat === 2 ? 2 : 1;
   return `${Number(w[me]) || 0}–${Number(w[me === 1 ? 2 : 1]) || 0}`;
+}
+
+function formatLabel(format) {
+  if (!isMatchFormat(format)) return 'Game';
+  const [kind, n] = String(format).split('-');
+  return kind === 'race' ? `Race to ${n}` : `Best of ${n}`;
 }
 
 function detailLine(d) {
@@ -33,32 +39,30 @@ function shortDate(iso) {
     : '';
 }
 
-/** One game's tab: record, break & run stats and recent matches (rows already mode-filtered). */
+/** One game's tab: games/matches record, break & run stats and recent play (rows already mode-filtered). */
 export default function GameStatsView({ discipline, rows, mode }) {
-  const summary = summarizePlayPoolStats(rows);
+  const record = summarizeGamesAndMatches(rows);
   const label = DISCIPLINE_LABEL[discipline] || discipline;
 
   if (rows.length === 0) {
-    return <p className={own.note}>No {label} matches{mode === 'all' ? '' : ' in this mode'} yet.</p>;
+    return <p className={own.note}>No {label} games{mode === 'all' ? '' : ' in this mode'} yet.</p>;
   }
 
   return (
     <>
-      <div className={styles.statStrip}>
-        <div><strong>{summary.played}</strong><span>Played</span></div>
-        <div><strong>{summary.wins}</strong><span>Wins</span></div>
-        <div><strong>{summary.losses}</strong><span>Losses</span></div>
-        <div><strong>{pct(summary.wins, summary.played)}</strong><span>Win rate</span></div>
-      </div>
+      <RecordStrips record={record} />
 
-      {mode === 'all' && Object.keys(summary.byMode).length > 1 && (
+      {mode === 'all' && Object.keys(record.byMode).length > 1 && (
         <>
           <h4 className={styles.statsSub}>By mode</h4>
           <ul className={styles.statsList}>
-            {Object.entries(summary.byMode).map(([key, val]) => (
+            {Object.entries(record.byMode).map(([key, val]) => (
               <li key={key}>
                 <strong>{MODE_LABEL[key] || key}</strong>
-                <span>{val.wins}–{val.losses} · {val.played} played</span>
+                <span>
+                  Games {val.games.won}–{val.games.lost}
+                  {val.matches.played > 0 ? ` · Matches ${val.matches.won}–${val.matches.lost}` : ''}
+                </span>
               </li>
             ))}
           </ul>
@@ -67,7 +71,7 @@ export default function GameStatsView({ discipline, rows, mode }) {
 
       <ShotStatsSection rows={rows} discipline={discipline} />
 
-      <h4 className={styles.statsSub}>Recent matches</h4>
+      <h4 className={styles.statsSub}>Recent games &amp; matches</h4>
       <ul className={styles.statsList}>
         {rows.slice(0, RECENT_LIMIT).map((row) => (
           <li key={row.id}>
@@ -76,7 +80,7 @@ export default function GameStatsView({ discipline, rows, mode }) {
               {' '}{scoreLine(row)} vs {row.opponent_label || 'Opponent'}
             </strong>
             <span>
-              {[MODE_LABEL[row.mode], detailLine(row.details), shortDate(row.created_at)]
+              {[formatLabel(row.match_format), MODE_LABEL[row.mode], detailLine(row.details), shortDate(row.created_at)]
                 .filter(Boolean)
                 .join(' · ')}
             </span>
