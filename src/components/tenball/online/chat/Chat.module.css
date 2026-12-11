@@ -60,8 +60,8 @@
 }
 
 .role_player {
-  background: rgba(255, 202, 40, 0.2);
-  color: #ffca28;
+  background: rgba(102, 187, 106, 0.2);
+  color: #81c784;
 }
 
 .role_watcher {
@@ -70,8 +70,8 @@
 }
 
 .role_guest {
-  background: rgba(255, 255, 255, 0.1);
-  color: #b0bec5;
+  background: rgba(255, 202, 40, 0.2);
+  color: #ffca28;
 }
 
 .text {
@@ -376,6 +376,66 @@
   margin: 0 0 8px;
   font-size: 0.82rem;
   color: #9aa7ad;
+}
+
+.peopleWrap {
+  position: relative;
+}
+
+.peopleBtn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(144, 202, 249, 0.35);
+  background: rgba(144, 202, 249, 0.08);
+  color: #b3d4f5;
+  font: inherit;
+  cursor: pointer;
+}
+
+.peopleBtn:hover,
+.peopleBtn:focus-visible {
+  background: rgba(144, 202, 249, 0.18);
+}
+
+.peopleList {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 5;
+  min-width: 180px;
+  max-height: 220px;
+  margin: 0;
+  padding: 6px 0;
+  overflow-y: auto;
+  list-style: none;
+  border-radius: 10px;
+  background: #182025;
+  border: 1px solid rgba(144, 202, 249, 0.35);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.person,
+.peopleEmpty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px;
+  color: #e0e6ea;
+}
+
+.peopleEmpty {
+  color: #9aa7ad;
+  font-style: italic;
+}
+
+.personName {
+  overflow-wrap: anywhere;
+}
+
+.personYou {
+  color: #9aa7ad;
+  font-style: italic;
+  font-size: 0.72rem;
 }
 
 .nameInput {

@@ -27,6 +27,7 @@ export function LobbyChatProvider({ accountName = '', children }) {
   const [guestName, setGuestName] = useState(() => storedName() || identity.displayName);
   const [viewers, setViewers] = useState(() => new Set());
   const account = String(accountName || '').trim();
+  const signedIn = Boolean(account);
   const displayName = (account || guestName).trim() || identity.displayName;
   const chat = useChat({ client, scope: 'lobby', open: viewers.size > 0 });
   const displayNameRef = useRef(displayName);
@@ -59,7 +60,24 @@ export function LobbyChatProvider({ accountName = '', children }) {
       c.close();
       setClient(null);
     };
-  }, [identity.token]);
+    // Reconnect on sign-in/out so the server re-reads the token (player vs guest tag).
+  }, [identity.token, signedIn]);
+
+  // Typing a guest name re-joins (debounced) so the "who's here" list shows the new name.
+  const joinedNameRef = useRef(null);
+  useEffect(() => {
+    if (status !== 'ready' || !client) return undefined;
+    if (joinedNameRef.current === null) {
+      joinedNameRef.current = displayName;
+      return undefined;
+    }
+    if (joinedNameRef.current === displayName) return undefined;
+    const t = setTimeout(() => {
+      joinedNameRef.current = displayName;
+      try { client.send({ type: 'lobby.join', displayName }); } catch { /* next connect re-joins */ }
+    }, 700);
+    return () => clearTimeout(t);
+  }, [client, status, displayName]);
 
   const saveName = useCallback((value) => {
     const next = String(value || '').slice(0, 40);

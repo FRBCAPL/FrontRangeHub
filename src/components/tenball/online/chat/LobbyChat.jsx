@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { FaComments } from 'react-icons/fa';
 import ChatPanel from './ChatPanel.jsx';
+import LobbyPeople from './LobbyPeople.jsx';
 import { useLobbyChat, useLobbyViewing } from './LobbyChatContext.jsx';
 import styles from './Chat.module.css';
 
@@ -12,13 +13,15 @@ export function LobbyChatView() {
   return (
     <>
       <div className={styles.lobbyMeta}>
-        <span>
-          {ready
-            ? `${chat.online ?? 1} here now`
-            : status === 'connecting'
-              ? 'Connecting… (the match server may take a moment to wake)'
-              : status === 'reconnecting' ? 'Reconnecting…' : status}
-        </span>
+        {ready
+          ? <LobbyPeople online={chat.online} people={chat.people} selfName={displayName} />
+          : (
+            <span>
+              {status === 'connecting'
+                ? 'Connecting… (the match server may take a moment to wake)'
+                : status === 'reconnecting' ? 'Reconnecting…' : status}
+            </span>
+          )}
         {isGuest && (
           <label>
             Name{' '}

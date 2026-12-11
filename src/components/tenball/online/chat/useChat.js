@@ -16,6 +16,7 @@ const CHAT_ERRORS = {
 export default function useChat({ client, scope, open = true }) {
   const [messages, setMessages] = useState([]);
   const [online, setOnline] = useState(null);
+  const [people, setPeople] = useState([]);
   const [error, setError] = useState(null);
   const [unread, setUnread] = useState(0);
   const [latest, setLatest] = useState(null);
@@ -31,6 +32,7 @@ export default function useChat({ client, scope, open = true }) {
     return client.subscribe((msg) => {
       if (msg?.type === 'lobby.presence' && scope === 'lobby') {
         setOnline(Number(msg.online) || 0);
+        if (Array.isArray(msg.people)) setPeople(msg.people);
         return;
       }
       if (msg?.scope !== scope) return;
@@ -73,6 +75,7 @@ export default function useChat({ client, scope, open = true }) {
   return {
     messages,
     online,
+    people,
     error,
     unread,
     latest,

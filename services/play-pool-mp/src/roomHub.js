@@ -180,7 +180,7 @@ export function createRoomHub(rooms) {
     meta.set(socket, {
       userId: String(a.userId),
       roomId: null,
-      auth: { mode: a.mode || 'dev', displayName: a.displayName || null }
+      auth: { mode: a.mode || 'dev', displayName: a.displayName || null, claimsAccount: Boolean(a.claimsAccount) }
     });
   }
 

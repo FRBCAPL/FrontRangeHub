@@ -3,11 +3,12 @@
  * Messages carry display names and a role tag — never user ids.
  */
 import crypto from 'node:crypto';
-import { isVerifiedAuth } from './auth.js';
+import { isVerifiedAuth, publicTablesAllowDev } from './auth.js';
 
 export const MAX_CHAT_LEN = 200;
 const TABLE_HISTORY = 50;
 const LOBBY_HISTORY = 100;
+const MAX_PEOPLE = 200;
 const BURST = 5;
 const REFILL_MS = 1500;
 
@@ -33,6 +34,12 @@ export function cleanChatText(raw) {
     .trim()
     .slice(0, MAX_CHAT_LEN);
   return text.replace(BLOCKED_RE, (w) => `${w[0]}${'*'.repeat(w.length - 1)}`);
+}
+
+/** Lobby tag: 'member' = signed in (verified; unverified claims only off production). */
+function lobbyRole(auth) {
+  if (auth?.mode === 'supabase') return 'member';
+  return auth?.claimsAccount && publicTablesAllowDev() ? 'member' : 'guest';
 }
 
 function cleanName(name) {
@@ -74,8 +81,16 @@ export function createChat({ rooms, broadcast, send }) {
     return text ? { text, quick: null } : null;
   }
 
-  function lobbyOnline() {
-    return lobby.size;
+  /** One entry per user (several tabs count once); names and roles only — never user ids. */
+  function lobbyPeople() {
+    const byUser = new Map();
+    for (const entry of lobby.values()) byUser.set(entry.userId, { name: entry.name, role: entry.role });
+    return [...byUser.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  function broadcastPresence() {
+    const people = lobbyPeople();
+    broadcastLobby({ type: 'lobby.presence', online: people.length, people: people.slice(0, MAX_PEOPLE) });
   }
 
   function broadcastLobby(message) {
@@ -104,22 +119,28 @@ export function createChat({ rooms, broadcast, send }) {
     if (!body) return { ok: false, reason: 'chat-empty' };
     if (!allow(info.userId)) return { ok: false, reason: 'chat-slow-down' };
     const name = msg.displayName || lobby.get(socket).name || info.auth?.displayName;
-    const message = makeMessage({ name, role: info.auth?.mode === 'supabase' ? 'member' : 'guest', ...body });
+    const message = makeMessage({ name, role: lobbyRole(info.auth), ...body });
     lobbyLog.push(message);
     if (lobbyLog.length > LOBBY_HISTORY) lobbyLog.splice(0, lobbyLog.length - LOBBY_HISTORY);
     broadcastLobby({ type: 'chat.message', scope: 'lobby', message });
     return { ok: true };
   }
 
+  /** Join, or (when already in) just update the shown name. */
   function joinLobby(socket, info, msg) {
-    lobby.set(socket, { userId: info.userId, name: cleanName(msg.displayName || info.auth?.displayName) });
-    send(socket, { type: 'chat.history', scope: 'lobby', messages: lobbyLog, online: lobbyOnline() });
-    broadcastLobby({ type: 'lobby.presence', online: lobbyOnline() });
+    const rejoin = lobby.has(socket);
+    lobby.set(socket, {
+      userId: info.userId,
+      name: cleanName(msg.displayName || info.auth?.displayName),
+      role: lobbyRole(info.auth)
+    });
+    if (!rejoin) send(socket, { type: 'chat.history', scope: 'lobby', messages: lobbyLog, online: lobbyPeople().length });
+    broadcastPresence();
   }
 
   function leaveLobby(socket) {
     if (!lobby.delete(socket)) return;
-    broadcastLobby({ type: 'lobby.presence', online: lobbyOnline() });
+    broadcastPresence();
   }
 
   function sendTableHistory(socket, room) {

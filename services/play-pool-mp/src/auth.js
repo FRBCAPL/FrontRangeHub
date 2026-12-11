@@ -111,7 +111,11 @@ export async function resolveAuthToken(raw) {
     const verified = await verifySupabaseJwt(sbPart.slice(3).trim());
     if (verified.ok) return verified;
     // Fallback keeps private matches working when this server cannot verify.
-    if (devPart) return parseDevToken(devPart);
+    if (devPart) {
+      const dev = parseDevToken(devPart);
+      // Lets a local server (no Supabase config) still label signed-in accounts in chat.
+      return dev.ok && verified.reason === 'supabase-auth-not-configured' ? { ...dev, claimsAccount: true } : dev;
+    }
     return verified;
   }
   if (devPart) return parseDevToken(devPart);

@@ -12,7 +12,8 @@ export const QUICK_CHAT_OPTIONS = [
   { id: 'wow', label: '😮' }
 ];
 
-const ROLE_TAG = { player: 'Player', watcher: 'Watcher', guest: 'Guest' };
+const ROLE_TAG = { player: 'Player', member: 'Player', watcher: 'Watcher', guest: 'Guest' };
+const ROLE_STYLE = { member: 'player' };
 
 /** Message list + quick chat + input. Shared by table and lobby chat. */
 export default function ChatPanel({
@@ -47,7 +48,7 @@ export default function ChatPanel({
         {chat.messages.map((m) => (
           <li key={m.id} className={m.quick ? styles.msgQuick : styles.msg}>
             <span className={styles.name}>{m.name}</span>
-            {ROLE_TAG[m.role] && <span className={styles[`role_${m.role}`] || styles.role}>{ROLE_TAG[m.role]}</span>}
+            {ROLE_TAG[m.role] && <span className={styles[`role_${ROLE_STYLE[m.role] || m.role}`] || styles.role}>{ROLE_TAG[m.role]}</span>}
             <span className={styles.text}>{m.text}</span>
           </li>
         ))}
