@@ -112,6 +112,7 @@ const POCKET_LABELS = {
   'bottom-center': 'bottom side'
 };
 
+const BALLS_MOVING_HINT = 'Wait for the balls to stop before shooting.';
 const CUE_STICK_LENGTH = 170;
 const CUE_BUTT_GRAB = 26;
 const CUE_SHAFT_GRAB = 18;
@@ -917,6 +918,10 @@ const SimplePoolGame = ({
       flushPendingTurnSplashRef.current?.();
     });
     return () => cancelAnimationFrame(id);
+  }, [gameState.isAnimating]);
+  useEffect(() => {
+    if (gameState.isAnimating) return;
+    setStrokeHint((hint) => (hint === BALLS_MOVING_HINT ? null : hint));
   }, [gameState.isAnimating]);
   const [computerArmed, setComputerArmed] = useState(false);
   const computerBusy = useRef(false);
@@ -2772,7 +2777,7 @@ const SimplePoolGame = ({
       return;
     }
     if (gameState.isAnimating) {
-      setStrokeHint('Wait for the balls to stop before shooting.');
+      setStrokeHint(BALLS_MOVING_HINT);
       return;
     }
     if (!aimLocked) {
@@ -5066,7 +5071,7 @@ const SimplePoolGame = ({
     if (gameState.isAnimating || strokeActiveRef.current) {
       setStrokeHint(strokeActiveRef.current && !gameState.isAnimating
         ? 'Sending shot…'
-        : 'Wait for the balls to stop before shooting.');
+        : BALLS_MOVING_HINT);
       return;
     }
     if (meterOpen) return;
@@ -5144,7 +5149,7 @@ const SimplePoolGame = ({
     if (gameState.isAnimating || strokeActiveRef.current) {
       setStrokeHint(strokeActiveRef.current && !gameState.isAnimating
         ? 'Sending shot…'
-        : 'Wait for the balls to stop before shooting.');
+        : BALLS_MOVING_HINT);
       return;
     }
     if (performance.now() < suppressShootUntilRef.current) return;
@@ -5536,7 +5541,7 @@ const SimplePoolGame = ({
                 )}
                 <div className={styles.sessionSeatMeta}>
                   {won && <span className={styles.sessionWon}>{matchWonLabel(match)}</span>}
-                  {!won && !sessionOver && shooting && <em>to shoot</em>}
+                  {!won && !rackFinished && shooting && <em>to shoot</em>}
                   {sessionOver && finishedWinner === id && <span className={styles.sessionWon}>winner</span>}
                   {threeFoulRule && consecutiveFouls[id] > 0 && (
                     <span
@@ -6399,7 +6404,7 @@ const SimplePoolGame = ({
               ? 'Locked'
               : (sessionOver || playAgainOpen || awaitingPlayAgain ? 'Finished' : shootLabel)}
           </button>
-          {strokeHint && (
+          {strokeHint && !rackFinished && (
             <p className={styles.strokeHint} role="status">{strokeHint}</p>
           )}
         </div>

@@ -28,6 +28,7 @@ import SimplePoolGame from '../SimplePoolGame.jsx';
 import OnlineCoinFlip from './OnlineCoinFlip.jsx';
 import OnlineMatchFormatFields from './OnlineMatchFormatFields.jsx';
 import OnlineTableErrorBoundary from './OnlineTableErrorBoundary.jsx';
+import OpponentAwayBanner, { awaySeatsFor } from './OpponentAwayBanner.jsx';
 import OnlineWaitingRoom from './OnlineWaitingRoom.jsx';
 import {
   AllowSpectatorsToggle,
@@ -502,6 +503,15 @@ export default function OnlinePrivateLobby({
       ? <>Challenge table · Player {seat}</>
       : <>Online · code <strong>{room?.code}</strong> · Player {seat}</>;
   const watchers = spectatorCountLabel(room);
+  const awaySeats = playing ? awaySeatsFor(room, { seat, spectator }) : [];
+  const awayBanner = awaySeats.length > 0 ? (
+    <OpponentAwayBanner
+      key={awaySeats.map((s) => s.seat).join('-')}
+      names={awaySeats.map((s) => s.displayName || playerNames[s.seat] || `Player ${s.seat}`)}
+      isPublic={isPublic}
+      spectator={spectator}
+    />
+  ) : null;
   const prompts = isPublic ? (
     <>
       <ChallengePrompts ct={ct} room={room} seat={seat} spectator={spectator} />
@@ -522,7 +532,11 @@ export default function OnlinePrivateLobby({
   const chatDocked = wideScreen && playing && tableReady;
   const liveLayoutRef = useRef(null);
   // The live table sizes its felt from this box's height, so it needs one at every width.
-  useFitToViewport(liveLayoutRef, { enabled: playing && tableReady, bottomGap: 8 });
+  useFitToViewport(liveLayoutRef, {
+    enabled: playing && tableReady,
+    bottomGap: 8,
+    refitKey: awaySeats.length
+  });
   const liveGameRef = useRef(null);
   useCenterLiveTable(liveGameRef, { enabled: chatDocked });
   const setupEscapeCloses = !room && !atLiveTable;
@@ -651,6 +665,7 @@ export default function OnlinePrivateLobby({
           </div>
         </div>
         {strip}
+        {awayBanner}
         {prompts}
         {!chatDocked && liveChat}
         {/* Always the same wrapper so docking/undocking chat never remounts the table. */}

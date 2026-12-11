@@ -4,7 +4,8 @@ import { useLayoutEffect } from 'react';
  * Give `ref` an explicit height = viewport height below its top edge, so the
  * live table (which sizes the felt from its row) fits without page scrolling.
  */
-export default function useFitToViewport(ref, { enabled = true, bottomGap = 16, minHeight = 420 } = {}) {
+/** `refitKey`: change it when content above `ref` grows or shrinks so the height is re-measured. */
+export default function useFitToViewport(ref, { enabled = true, bottomGap = 16, minHeight = 420, refitKey = null } = {}) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
@@ -23,5 +24,5 @@ export default function useFitToViewport(ref, { enabled = true, bottomGap = 16, 
       window.removeEventListener('resize', fit);
       el.style.height = '';
     };
-  }, [ref, enabled, bottomGap, minHeight]);
+  }, [ref, enabled, bottomGap, minHeight, refitKey]);
 }
