@@ -12,7 +12,9 @@ export default function PlayPoolAccountBar({
   ready = false,
   busy = false,
   onSignOut,
-  onClearError
+  onClearError,
+  /** Optional control shown right after the name (e.g. lobby chat toggle). */
+  afterName = null
 }) {
   const [signInOpen, setSignInOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
@@ -27,6 +29,7 @@ export default function PlayPoolAccountBar({
             <span className={styles.accountPill}>
               Signed in as <strong>{account.displayName || account.email}</strong>
             </span>
+            {afterName}
             <button type="button" className={styles.secondaryBtn} onClick={() => setStatsOpen(true)}>
               Stats
             </button>
@@ -37,6 +40,7 @@ export default function PlayPoolAccountBar({
         ) : (
           <>
             <span className={styles.guestNote}>Playing as guest — sign in to keep stats</span>
+            {afterName}
             <button
               type="button"
               className={styles.primaryBtn}

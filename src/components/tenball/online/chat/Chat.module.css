@@ -277,6 +277,11 @@
   cursor: pointer;
 }
 
+.lobbyToggleInline {
+  padding: 7px 14px;
+  font-size: 0.84rem;
+}
+
 .lobbyBody {
   margin-top: 8px;
   padding: 10px;

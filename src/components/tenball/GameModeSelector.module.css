@@ -819,3 +819,9 @@ div[class*="gameModeSelector"],
     grid-template-columns: 1fr;
   }
 }
+
+.lobbyChatToggleRow {
+  display: flex;
+  justify-content: center;
+  margin: 8px auto 10px;
+}

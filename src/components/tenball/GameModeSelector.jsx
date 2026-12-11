@@ -26,7 +26,7 @@ import { buildPickerGame } from './playModePickerOptions.js';
 import { wakePlayPoolMpServer } from './online/mpConfig.js';
 import usePlayPoolLiveGames from './online/usePlayPoolLiveGames.js';
 import LiveGameWatchButton from './online/LiveGameWatchButton.jsx';
-import LobbyChat from './online/chat/LobbyChat.jsx';
+import { LobbyChatPanel, LobbyChatToggle } from './online/chat/LobbyChat.jsx';
 import tenBallImg from '../../assets/tenball.svg';
 import nineBallImg from '../../assets/ball9.svg';
 import eightBallImg from '../../assets/8ball.svg';
@@ -50,6 +50,7 @@ const GameModeSelector = ({
   const [openCsiSection, setOpenCsiSection] = useState(null);
   const [contactAdminOpen, setContactAdminOpen] = useState(false);
   const [pickerDiscipline, setPickerDiscipline] = useState(null);
+  const [lobbyChatOpen, setLobbyChatOpen] = useState(false);
   const adminSettings = usePlayPoolAdminSettings();
   const allTopics = [HOW_TO_PLAY_TOPIC, ...LEARN_TOPICS, ...NINE_LEARN_TOPICS, ...EIGHT_LEARN_TOPICS, ...ONE_POCKET_LEARN_TOPICS, ...STRAIGHT_POOL_LEARN_TOPICS];
   const openTopic = allTopics.find((topic) => topic.id === openTopicId) || null;
@@ -185,6 +186,14 @@ const GameModeSelector = ({
     return <div className={styles.cardResumeSlot}>{node}</div>;
   };
 
+  const chatToggle = (
+    <LobbyChatToggle
+      inline
+      open={lobbyChatOpen}
+      onToggle={() => setLobbyChatOpen((v) => !v)}
+    />
+  );
+
   return (
     <div className={styles.gameModeSelector}>
       <div className={styles.header}>
@@ -217,7 +226,7 @@ const GameModeSelector = ({
             </div>
           );
         })()}
-        <h2>Play Pool</h2>
+        <br /><h2>Play Pool - The Game!</h2>
         <p className={styles.welcomeNote}>
           Welcome.<br />
           {' '}
@@ -230,7 +239,17 @@ const GameModeSelector = ({
             BCA vs BCAPL vs CSI — which rules? Read the FAQ →
           </Link>
         </p>
-        {accountBarProps ? <PlayPoolAccountBar {...accountBarProps} /> : null}
+        {accountBarProps?.ready ? (
+          <PlayPoolAccountBar
+            {...accountBarProps}
+            afterName={chatToggle}
+          />
+        ) : (
+          <div className={styles.lobbyChatToggleRow}>{chatToggle}</div>
+        )}
+        {lobbyChatOpen && (
+          <LobbyChatPanel accountName={accountBarProps?.account?.displayName || ''} />
+        )}
         <div className={styles.headerActions}>
           {adminSettings.showHowToPlayButton !== false && (
             <button
@@ -256,7 +275,6 @@ const GameModeSelector = ({
             </Link>
           )}<br /><br /><br />
         </div>
-        <LobbyChat accountName={accountBarProps?.account?.displayName || ''} />
       </div>
 
       <PlayPoolContactAdminModal

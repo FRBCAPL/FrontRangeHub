@@ -100,15 +100,36 @@ function LobbyChatBody({ accountName }) {
   );
 }
 
+/** Open/close button; `inline` matches the account bar's pill buttons. */
+export function LobbyChatToggle({ open, onToggle, inline = false }) {
+  return (
+    <button
+      type="button"
+      className={`${styles.lobbyToggle} ${inline ? styles.lobbyToggleInline : ''}`}
+      onClick={onToggle}
+      aria-expanded={open}
+    >
+      <FaComments aria-hidden="true" />
+      {open ? 'Hide lobby chat' : 'Lobby chat'}
+    </button>
+  );
+}
+
+/** Chat panel only — render it where the conversation should appear. */
+export function LobbyChatPanel({ accountName = '' }) {
+  return (
+    <div className={styles.lobby}>
+      <LobbyChatBody accountName={String(accountName || '').trim()} />
+    </div>
+  );
+}
+
 /** Play Pool lobby chat on the launcher: one room for everyone, guests included. */
 export default function LobbyChat({ accountName = '' }) {
   const [open, setOpen] = useState(false);
   return (
     <div className={styles.lobby}>
-      <button type="button" className={styles.lobbyToggle} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        <FaComments aria-hidden="true" />
-        {open ? 'Hide lobby chat' : 'Lobby chat'}
-      </button>
+      <LobbyChatToggle open={open} onToggle={() => setOpen((v) => !v)} />
       {open && <LobbyChatBody accountName={String(accountName || '').trim()} />}
     </div>
   );
