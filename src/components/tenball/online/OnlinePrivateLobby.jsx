@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { GAME_EIGHT, GAME_NINE, GAME_ONE_POCKET, GAME_STRAIGHT, GAME_TEN } from '../gameRules';
 import { DEFAULT_MATCH, matchLabel } from '../matchFormat';
 
@@ -524,6 +525,15 @@ export default function OnlinePrivateLobby({
   useFitToViewport(liveLayoutRef, { enabled: playing && tableReady, bottomGap: 8 });
   const liveGameRef = useRef(null);
   useCenterLiveTable(liveGameRef, { enabled: chatDocked });
+  const setupEscapeCloses = !room && !atLiveTable;
+  useEffect(() => {
+    if (!setupEscapeCloses || !onBack) return undefined;
+    const onKey = (event) => {
+      if (event.key === 'Escape') onBack();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [setupEscapeCloses, onBack]);
   const [chatTab, setChatTab] = useState('table');
   const tableChat = useChat({
     client,
@@ -690,6 +700,8 @@ export default function OnlinePrivateLobby({
   return (
     <>
     {backdrop}
+    {/* Portaled: the page wrapper's z-index would otherwise keep the dialog under the fixed hub header. */}
+    {createPortal(
     <div className={styles.modalOverlay} onClick={room ? undefined : onBack} role="presentation">
     <div
       className={`${styles.wrap} ${styles.modalCard}`}
@@ -886,7 +898,9 @@ export default function OnlinePrivateLobby({
         </div>
       </details>
     </div>
-    </div>
+    </div>,
+    document.body
+    )}
     </>
   );
 }

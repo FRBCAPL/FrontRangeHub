@@ -68,7 +68,8 @@
 .modalOverlay {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  /* Above the fixed hub header (1200–1301); below login/inbox modals (100000+). */
+  z-index: 1400;
   display: flex;
   align-items: safe center;
   justify-content: center;

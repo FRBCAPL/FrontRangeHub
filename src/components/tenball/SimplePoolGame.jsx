@@ -5797,7 +5797,7 @@ const SimplePoolGame = ({
               </div>
             </TableDecisionCard>
           )}
-          {playAgainOpen && !onlineNoRematch && (
+          {playAgainOpen && !onlineNoRematch && !(lastFoulNotice && !settlementFault) && (
             <PlayAgainPrompt
               playerOne={nameFor(1)}
               playerTwo={nameFor(2)}

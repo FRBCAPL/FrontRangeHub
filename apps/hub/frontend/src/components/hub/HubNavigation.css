@@ -968,6 +968,18 @@ html body .hub-navigation.homepage-nav .nav-content {
   white-space: nowrap !important;
 }
 
+@media (max-width: 768px) {
+  .hub-navigation.pool-game-nav .app-title,
+  .hub-navigation.pool-game-nav .nav-center .app-title {
+    font-size: clamp(1.15rem, 5.2vw, 2rem) !important;
+    padding-right: 0.2em !important;
+  }
+
+  .hub-navigation.pool-game-nav .nav-center {
+    overflow: hidden;
+  }
+}
+
 .hub-navigation.pool-game-nav .hub-brand {
   padding: 0.3rem 0.65rem;
   font-size: 0.95rem;
