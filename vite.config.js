@@ -6,38 +6,11 @@ import { existsSync, mkdirSync, copyFileSync } from 'fs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(__dirname, '..')
-const rootApps = path.join(repoRoot, 'apps')
-const frontEndApps = path.join(__dirname, 'apps')
-const rootShared = path.join(repoRoot, 'shared')
-const frontEndShared = path.join(__dirname, 'shared')
-// Local monorepo: Vite lives in FrontEnd/, prefer parent apps/ + shared/.
-// On Render/CI: ALWAYS use apps/ + shared/ next to this file (the git checkout).
-// Otherwise a leftover ../apps outside the checkout can shadow what you just pushed,
-// so copy → push → deploy looks like it "didn't update."
-const onDeployHost = Boolean(process.env.RENDER || process.env.CI)
-const folderName = path.basename(__dirname)
-const localMonorepo =
-  !onDeployHost &&
-  (folderName === 'FrontEnd' || folderName === 'Frontend') &&
-  existsSync(rootApps)
-const appsDir = localMonorepo ? rootApps : existsSync(frontEndApps) ? frontEndApps : rootApps
-const sharedDir = localMonorepo
-  ? existsSync(rootShared) ? rootShared : frontEndShared
-  : existsSync(frontEndShared) ? frontEndShared : rootShared
-if (typeof process !== 'undefined') {
-  console.log(
-    '[vite] @apps resolved to:',
-    appsDir,
-    localMonorepo ? '(local monorepo root apps)' : '(checkout apps — deploy-safe)'
-  )
-  if (process.env.NODE_ENV === 'production' || onDeployHost) {
-    console.log(
-      '[vite] @shared resolved to:',
-      sharedDir,
-      localMonorepo ? '(local monorepo root shared)' : '(checkout shared — deploy-safe)'
-    )
-  }
-}
+// apps/ and shared/ live only in this checkout — the same files locally and on Render.
+const appsDir = path.join(__dirname, 'apps')
+const sharedDir = path.join(__dirname, 'shared')
+console.log('[vite] @apps resolved to:', appsDir)
+console.log('[vite] @shared resolved to:', sharedDir)
 
 /** Copy pdf.js worker so the by-laws viewer can draw pages without Chrome's PDF/Adobe bar. */
 function copyPdfWorkerPlugin() {
@@ -162,7 +135,7 @@ export default defineConfig({
       '@shared': sharedDir,
       '@apps': appsDir,
       '@frontend': path.resolve(__dirname, 'src'),
-      // Resolve these from FrontEnd node_modules when imported by root apps/ or shared/
+      // Resolve these from FrontEnd node_modules when imported by apps/ or shared/
       'stream-chat': path.resolve(__dirname, 'node_modules', 'stream-chat'),
       'stream-chat-react': path.resolve(__dirname, 'node_modules', 'stream-chat-react'),
       'prop-types': path.resolve(__dirname, 'node_modules', 'prop-types'),
