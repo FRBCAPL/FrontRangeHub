@@ -454,6 +454,52 @@
   text-align: center;
 }
 
+/* Phone portrait live table — reclaim vertical space for a playable felt. */
+@media (max-width: 520px) and (orientation: portrait) {
+  .wrapWide {
+    padding: 4px 6px 6px;
+    max-width: 100%;
+  }
+
+  .wrapWide.wrapDocked {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .liveTop {
+    gap: 4px 8px;
+    margin: 0 0 2px;
+  }
+
+  .backInline {
+    font-size: 0.8rem;
+  }
+
+  .liveBannerInline {
+    font-size: 0.72rem;
+    line-height: 1.2;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .awayBanner {
+    margin: 2px 0;
+    padding: 5px 8px;
+    font-size: 0.78rem;
+    line-height: 1.25;
+  }
+
+  .awayNote {
+    display: none;
+  }
+
+  .liveLayout {
+    gap: 6px;
+  }
+}
+
 .forfeitCard {
   display: grid;
   gap: 14px;

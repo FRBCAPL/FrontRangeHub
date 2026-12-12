@@ -278,6 +278,7 @@
 /* Floating chat in the bottom button row of offline games: opens above the row. */
 .popUp {
   margin: 0;
+  flex: 0 0 auto;
 }
 
 .popUpToggle {
@@ -305,6 +306,20 @@
 
 .popUp .floating .list {
   max-height: min(260px, 40vh);
+}
+
+@media (max-width: 520px) and (orientation: portrait) {
+  .popUpToggle {
+    padding: 3px 8px;
+    font-size: 0.75rem;
+    gap: 4px;
+  }
+
+  .popUp .floating,
+  .popUp .toast {
+    bottom: 12px;
+    right: 8px;
+  }
 }
 
 /* Always-on chat docked beside the live table (wide screens). */

@@ -767,17 +767,27 @@ export default function OnlinePrivateLobby({
     return (
       <div className={`${styles.wrapWide}${chatDocked ? ` ${styles.wrapDocked}` : ''}`}>
         <div className={styles.liveTop}>
-          <button type="button" className={styles.backInline} onClick={requestLiveLeave}>← Leave online</button>
+          <button type="button" className={styles.backInline} onClick={requestLiveLeave}>← Leave</button>
           {leaveConfirm}
           <div className={styles.liveBannerInline}>
             {bannerPrefix}
             {' · '}{matchLabel(liveFormat)}{watchers}
           </div>
+          {/* Chat shares the top row (pop-up panel) so it does not steal table height on phones. */}
+          {!chatDocked && (
+            <ChatDock
+              table={chatProps}
+              popUp
+              open={tableChatOpen}
+              onOpenChange={setTableChatOpen}
+              tab={chatTab}
+              onTabChange={setChatTab}
+            />
+          )}
         </div>
         {strip}
         {awayBanner}
         {prompts}
-        {!chatDocked && liveChat}
         {/* Always the same wrapper so docking/undocking chat never remounts the table. */}
         <div className={styles.liveLayout} ref={liveLayoutRef}>
         <div ref={liveGameRef} className={`${styles.liveGame}${chatDocked ? ` ${styles.liveGameDocked}` : ''}`}>

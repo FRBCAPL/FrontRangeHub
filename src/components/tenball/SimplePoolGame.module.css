@@ -1597,6 +1597,207 @@
 }
 
 /*
+ * Phone portrait compact play mode (≈390×844 online was unplayable at ~58px tall).
+ * - Hide aim tip; one-line scoreboard
+ * - Power / spin / aim beside the felt; thin shoot row under it
+ * - Thin ball tracker so the flex row keeps height for the table
+ */
+@media (max-width: 520px) and (orientation: portrait) {
+  .simplePoolGame {
+    gap: 2px;
+  }
+
+  .aimingInstructions {
+    display: none;
+  }
+
+  .sessionBoard {
+    display: none !important;
+  }
+
+  .sessionBoardCompact {
+    display: flex;
+    min-height: 26px;
+    padding: 2px 6px;
+  }
+
+  .tableNotices {
+    min-height: 0;
+    height: auto;
+  }
+
+  .callShotNotice {
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+
+  .tableRow {
+    align-items: stretch;
+    padding: 0;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .playCluster {
+    position: relative;
+    flex: 1 1 0;
+    height: 100%;
+    max-height: none;
+    min-height: 0;
+    width: 100%;
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) 52px;
+    grid-template-rows: minmax(0, 1fr) 40px;
+    grid-template-areas:
+      "power table spin"
+      "aimL shoot aimR";
+    align-items: stretch;
+    align-content: stretch;
+    justify-items: stretch;
+    gap: 4px 6px;
+    padding: 0 2px;
+  }
+
+  .fineAimButton {
+    display: inline-flex;
+    width: 36px;
+    height: 36px;
+    font-size: 20px;
+    justify-self: center;
+    align-self: center;
+  }
+
+  .fineAimLeft {
+    grid-area: aimL;
+  }
+
+  .fineAimRight {
+    grid-area: aimR;
+  }
+
+  .clusterShoot {
+    grid-area: shoot;
+    align-self: center;
+    justify-self: stretch;
+    margin-bottom: 0;
+  }
+
+  .clusterShoot .shootButton {
+    width: 100%;
+    min-width: 0;
+    min-height: 36px;
+    padding: 4px 8px;
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+
+  .strokeHint {
+    font-size: 11px;
+    max-width: 100%;
+  }
+
+  .tableContainer {
+    grid-area: table;
+    position: relative;
+    align-self: stretch;
+    justify-self: stretch;
+    width: 100%;
+    max-width: 100%;
+    min-height: 0;
+    height: 100%;
+    padding: 2px;
+    gap: 0;
+    overflow: hidden;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .tableStage {
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  .powerControl,
+  .englishControl {
+    position: relative;
+    z-index: 5;
+    align-self: stretch;
+    justify-self: stretch;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    max-height: 100%;
+    gap: 2px;
+    padding: 4px 2px;
+    border-radius: 10px;
+    background: rgba(8, 12, 20, 0.72);
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+
+  .powerControl {
+    grid-area: power;
+  }
+
+  .englishControl {
+    grid-area: spin;
+  }
+
+  .powerControl .powerHeading,
+  .englishControl label,
+  .powerControl label {
+    font-size: 0.62rem;
+    line-height: 1.1;
+  }
+
+  .powerValue {
+    font-size: 0.68rem;
+  }
+
+  .powerTrack {
+    flex: 1 1 auto;
+    width: 36px;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    padding: 4px 2px;
+    gap: 1px;
+  }
+
+  .powerBar {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 1px;
+  }
+
+  .spinBall {
+    width: 44px;
+    height: 44px;
+  }
+
+  .spinReadout,
+  .spinReset {
+    font-size: 9px;
+  }
+
+  .ballTracker {
+    gap: 2px;
+    padding: 2px 2px 0;
+    max-height: 28px;
+  }
+
+  .trackerBall {
+    width: 22px;
+    height: 22px;
+  }
+
+  .controls {
+    display: none;
+  }
+}
+
+/*
  * Phone landscape compact play mode.
  * - One-line scoreboard (full board hidden)
  * - Power/Spin overlaid on the felt (no side columns)

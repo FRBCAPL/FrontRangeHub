@@ -3559,8 +3559,13 @@ const SimplePoolGame = ({
       const landscapeShort =
         typeof window !== 'undefined' &&
         window.matchMedia('(orientation: landscape) and (max-height: 520px)').matches;
-      const sidePad = landscapeShort ? 140 : narrow ? 24 : 260;
-      const bottomPad = landscapeShort ? 40 : narrow ? 100 : 56;
+      // Portrait phones: power/spin sit beside the felt (see CSS) so the table stays playable.
+      const portraitCompact =
+        typeof window !== 'undefined'
+        && window.matchMedia('(max-width: 520px) and (orientation: portrait)').matches;
+      const sideBySide = landscapeShort || portraitCompact;
+      const sidePad = landscapeShort ? 140 : portraitCompact ? 120 : narrow ? 24 : 260;
+      const bottomPad = landscapeShort ? 40 : portraitCompact ? 44 : narrow ? 100 : 56;
       const containerPadY = (() => {
         const cs = window.getComputedStyle(container);
         return (
@@ -3585,22 +3590,27 @@ const SimplePoolGame = ({
         }
       }
 
-      // Phone stacks table → controls → shoot inside the same overflow-hidden row.
-      // Size the felt from leftover height after those controls, or the stage overflows
-      // upward under the scoreboard (hit-tests on the upper rail miss the canvas).
+      // Size the felt from leftover height after chrome under the table.
+      // Side-by-side layouts (landscape short + portrait compact): only the shoot row
+      // is below the felt — do not count power/spin height (they sit beside the stage).
       let belowTable = bottomPad + containerPadY;
-      if ((narrow || landscapeShort) && cluster) {
+      if (cluster && (narrow || sideBySide)) {
         const gcs = window.getComputedStyle(cluster);
         const rowGap = parseFloat(gcs.rowGap) || 0;
-        const controlH = Math.max(
-          0,
-          ...[styles.powerControl, styles.englishControl, styles.fineAimLeft, styles.fineAimRight]
-            .map((cls) => cluster.querySelector(`:scope > .${cls}`)?.offsetHeight || 0)
-        );
         const shootH = cluster.querySelector(`:scope > .${styles.clusterShoot}`)?.offsetHeight || 0;
-        const extraRows = (controlH > 0 ? 1 : 0) + (shootH > 0 ? 1 : 0);
-        const measured = controlH + shootH + rowGap * extraRows + containerPadY;
-        belowTable = measured > 48 ? measured : (landscapeShort ? 56 : 168);
+        if (sideBySide) {
+          const measured = shootH + (shootH > 0 ? rowGap : 0) + containerPadY;
+          belowTable = measured > 28 ? measured : bottomPad + containerPadY;
+        } else {
+          const controlH = Math.max(
+            0,
+            ...[styles.powerControl, styles.englishControl, styles.fineAimLeft, styles.fineAimRight]
+              .map((cls) => cluster.querySelector(`:scope > .${cls}`)?.offsetHeight || 0)
+          );
+          const extraRows = (controlH > 0 ? 1 : 0) + (shootH > 0 ? 1 : 0);
+          const measured = controlH + shootH + rowGap * extraRows + containerPadY;
+          belowTable = measured > 48 ? measured : 168;
+        }
       }
 
       let availH = rowH > 0 ? Math.max(0, rowH - belowTable) : 0;
