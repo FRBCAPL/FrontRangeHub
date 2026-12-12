@@ -50,6 +50,7 @@ import { classifyAimShot } from './shotAimClassification.js';
 import { estimateShotDifficulty } from './shotGeometryDifficulty.js';
 import { readMutedTipSeats, writeMutedTipSeats } from './TipManager';
 import { DEFAULT_MATCH, leadingWinner, matchLabel, matchWinLine, matchWonLabel, nextBreaker } from './matchFormat';
+import { compactPlayerLabels } from './compactPlayerLabel.js';
 import { nextGameAfterVotes } from './playAgain';
 import { PHASES, isBreak, isPlay, canShowPushOut } from './turnStateMachine';
 import {
@@ -754,6 +755,8 @@ const SimplePoolGame = ({
     return (playerNamesRef.current[n] || '').trim() || `Player ${n}`;
   };
   const otherName = (id) => nameFor(id === 1 ? 2 : 1);
+  // Phone compact scoreboard: short labels that stay distinct (Host vs Guest, not "Phone Test…").
+  const compactLabels = compactPlayerLabels(nameFor(1), nameFor(2));
   // Online: tips/mute belong to THIS client's seat — never the current shooter.
   // Using currentPlayer made one seat's tip dismiss / mute wipe the other's tips.
   const tipSeat = onlineRemoteActive && myOnlineSeat != null
@@ -5633,12 +5636,13 @@ const SimplePoolGame = ({
         })}
       </div>
 
-      {/* Phone landscape only (CSS) — one thin status bar so the felt can stay 2:1. */}
+      {/* Phone compact HUD — short distinct labels; full names stay in title for reveal. */}
       <div className={styles.sessionBoardCompact} aria-label="Scoreboard">
         <span
           className={`${styles.compactSeat}${gameState.currentPlayer === 1 ? ` ${styles.compactSeatOn}` : ''}`}
+          title={nameFor(1)}
         >
-          {nameFor(1)}
+          {compactLabels[0]}
         </span>
         <span className={styles.compactScore}>
           {isStraightPool
@@ -5653,13 +5657,21 @@ const SimplePoolGame = ({
         </span>
         <span
           className={`${styles.compactSeat}${gameState.currentPlayer === 2 ? ` ${styles.compactSeatOn}` : ''}`}
+          title={nameFor(2)}
         >
-          {nameFor(2)}
+          {compactLabels[1]}
         </span>
-        <span className={styles.compactHint}>
+        <span
+          className={styles.compactHint}
+          title={
+            sessionOver && finishedWinner
+              ? `${nameFor(finishedWinner)} wins`
+              : `${nameFor(gameState.currentPlayer)} to shoot`
+          }
+        >
           {sessionOver && finishedWinner
-            ? `${nameFor(finishedWinner)} wins`
-            : `${nameFor(gameState.currentPlayer)} to shoot`}
+            ? `${compactLabels[(Number(finishedWinner) === 2 ? 1 : 0)]} wins`
+            : `${compactLabels[(Number(gameState.currentPlayer) === 2 ? 1 : 0)]} to shoot`}
         </span>
       </div>
 
