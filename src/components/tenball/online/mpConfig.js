@@ -110,7 +110,11 @@ const CHALLENGE_MESSAGES = {
   'already-seated': 'You’re already at the table.',
   'auth-verify-unavailable': 'Could not confirm your sign-in with the server. Try again in a moment.',
   'invalid-session': 'Your sign-in expired. Sign in again to play public tables.',
-  'public-table-rotates': 'Public tables rotate — the next challenger is up.'
+  'public-table-rotates': 'Public tables rotate — the next challenger is up.',
+  'room-not-joinable': 'That match has already started — only its two players can rejoin.',
+  'match-ended': 'That match has ended.',
+  'not-a-seat': 'You are no longer seated at that table.',
+  'room-not-found': 'No open table with that code — check the code and try again.'
 };
 
 /** Always true for now — lobby is on the Play Pool launcher. */

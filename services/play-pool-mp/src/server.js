@@ -21,10 +21,12 @@ import { leanSessionSnapshot, leanTableBalls } from './snapshotView.js';
 
 // Render / PaaS inject PORT; local default stays 3091.
 const PORT = Number(process.env.PORT || process.env.PLAY_POOL_MP_PORT || 3091);
+/** Sockets that miss one ping round are terminated, so a dead phone frees its seat. */
+const HEARTBEAT_MS = 20000;
 
-export function createPlayPoolMpService() {
+export function createPlayPoolMpService({ reconnectGraceMs, heartbeatMs = HEARTBEAT_MS } = {}) {
   const rooms = createRoomStore();
-  const hub = createRoomHub(rooms);
+  const hub = createRoomHub(rooms, { reconnectGraceMs });
   const app = express();
   app.use((req, res, next) => {
     const origin = req.headers.origin || '*';
@@ -151,7 +153,22 @@ export function createPlayPoolMpService() {
   const server = http.createServer(app);
   const wss = new WebSocketServer({ server, path: '/ws' });
 
+  const heartbeat = setInterval(() => {
+    for (const socket of wss.clients) {
+      if (socket.isAlive === false) {
+        socket.terminate();
+        continue;
+      }
+      socket.isAlive = false;
+      try { socket.ping(); } catch { /* close handler cleans up */ }
+    }
+  }, heartbeatMs);
+  heartbeat.unref?.();
+  wss.on('close', () => clearInterval(heartbeat));
+
   wss.on('connection', (socket, req) => {
+    socket.isAlive = true;
+    socket.on('pong', () => { socket.isAlive = true; });
     const url = new URL(req.url || '/ws', 'http://localhost');
     const token = url.searchParams.get('token') || '';
     let authed = false;
@@ -225,7 +242,10 @@ const isMain = (() => {
 })();
 
 if (isMain) {
-  const { server } = createPlayPoolMpService();
+  const graceEnv = Number(process.env.PLAY_POOL_MP_RECONNECT_GRACE_MS);
+  const { server } = createPlayPoolMpService({
+    reconnectGraceMs: Number.isFinite(graceEnv) && graceEnv > 0 ? graceEnv : undefined
+  });
   server.listen(PORT, '0.0.0.0', () => {
     // eslint-disable-next-line no-console
     console.log(`[play-pool-mp] listening on :${PORT}`);

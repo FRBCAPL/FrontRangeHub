@@ -10,6 +10,7 @@ import { leanSessionSnapshot, leanTableBalls } from './snapshotView.js';
 import { startRoomMatch } from './matchRuntime.js';
 import { sanitizeForSpectator } from './roomStore.js';
 import { createChallengeTables } from './challengeTable.js';
+import { createPrivateMatchPresence } from './privateMatchPresence.js';
 import { isVerifiedAuth } from './auth.js';
 import { createChat } from './chat.js';
 
@@ -22,7 +23,7 @@ function send(socket, msg) {
   }
 }
 
-export function createRoomHub(rooms) {
+export function createRoomHub(rooms, { reconnectGraceMs } = {}) {
   /** @type {Map<string, Set<{ socket: import('ws').WebSocket, userId: string }>>} */
   const channels = new Map();
   /** @type {WeakMap<import('ws').WebSocket, { userId: string, roomId: string|null }>} */
@@ -131,6 +132,12 @@ export function createRoomHub(rooms) {
   const challenge = createChallengeTables({
     rooms,
     hub: { broadcast, sendToUser, userHasSocket, setUserSpectator, announceMatchStarted }
+  });
+
+  const presence = createPrivateMatchPresence({
+    rooms,
+    hub: { broadcast, userHasSocket },
+    ...(reconnectGraceMs != null ? { graceMs: reconnectGraceMs } : {})
   });
 
   const chat = createChat({ rooms, broadcast, send });
@@ -350,6 +357,7 @@ export function createRoomHub(rooms) {
       }
       leaveChannel(socket);
       seat.connected = true;
+      presence.onSeatReturned(room, info.userId);
       info.roomId = roomId;
       ensureChannel(roomId).add({ socket, userId: info.userId });
       bindSessionEvents(room);
@@ -366,6 +374,14 @@ export function createRoomHub(rooms) {
         type: 'room.state',
         room: rooms.publicRoom(room)
       }, socket);
+      return;
+    }
+
+    // Deliberate "Leave online" during a live private match = forfeit.
+    if (msg?.type === 'match.leave') {
+      const room = info.roomId ? rooms.get(info.roomId) : null;
+      const result = room ? presence.leave(room, info.userId) : { ok: false, reason: 'not-in-room' };
+      send(socket, { type: 'match.leave.result', ok: result.ok, reason: result.reason || null });
       return;
     }
 
@@ -753,10 +769,14 @@ export function createRoomHub(rooms) {
     const info = meta.get(socket);
     const roomId = info?.roomId || null;
     const userId = info?.userId || null;
+    const wasSpectator = Boolean(info?.spectator);
     chat.leaveLobby(socket);
     leaveChannel(socket);
     const room = roomId ? rooms.get(roomId) : null;
-    if (room && userId) challenge.onSocketClosed(room, userId);
+    if (room && userId) {
+      challenge.onSocketClosed(room, userId);
+      if (!wasSpectator) presence.onSeatSocketClosed(room, userId);
+    }
   }
 
   return {

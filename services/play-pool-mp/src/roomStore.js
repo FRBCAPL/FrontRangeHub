@@ -88,8 +88,11 @@ export function createRoomStore({ maxRooms = 200 } = {}) {
         userId: s.userId,
         displayName: s.displayName,
         ready: s.ready,
-        connected: s.connected
+        connected: s.connected,
+        // Relative, so client clock skew does not distort the countdown.
+        reconnectMsLeft: s.reconnectDeadline ? Math.max(0, s.reconnectDeadline - Date.now()) : null
       })),
+      forfeit: room.forfeit || null,
       createdAt: room.createdAt,
       updatedAt: room.updatedAt
     };
@@ -246,11 +249,15 @@ export function createRoomStore({ maxRooms = 200 } = {}) {
       : findByCode(code);
     if (!room) return { ok: false, reason: 'room-not-found' };
     if (room.mode === 'public') return { ok: false, reason: 'public-table-use-line' };
-    if (room.status !== 'waiting') {
+
+    // Seated players may come back at any stage (refresh / dropped connection).
+    const existing = room.seats.find((s) => s.userId === String(userId));
+    if (!existing && room.status === 'finished') {
+      return { ok: false, reason: 'match-ended', status: room.status };
+    }
+    if (!existing && room.status !== 'waiting') {
       return { ok: false, reason: 'room-not-joinable', status: room.status };
     }
-
-    const existing = room.seats.find((s) => s.userId === String(userId));
     if (existing) {
       existing.connected = true;
       existing.displayName = String(displayName || existing.displayName || 'Player').slice(0, 40);

@@ -29,6 +29,10 @@ import OnlineCoinFlip from './OnlineCoinFlip.jsx';
 import OnlineMatchFormatFields from './OnlineMatchFormatFields.jsx';
 import OnlineTableErrorBoundary from './OnlineTableErrorBoundary.jsx';
 import OpponentAwayBanner, { awaySeatsFor } from './OpponentAwayBanner.jsx';
+import OnlineForfeitResult from './OnlineForfeitResult.jsx';
+import { clearActiveOnlineRoom, readActiveOnlineRoom, saveActiveOnlineRoom } from './onlineActiveRoom.js';
+import LeaveGameConfirmModal from '../LeaveGameConfirmModal.jsx';
+import { recordFinishedPlayPoolMatch } from '../stats/recordFinishedMatch.js';
 import OnlineWaitingRoom from './OnlineWaitingRoom.jsx';
 import {
   AllowSpectatorsToggle,
@@ -88,7 +92,10 @@ export default function OnlinePrivateLobby({
 }) {
   const identity = useMemo(() => getPlayPoolMpDevIdentity(), []);
   const clientRef = useRef(null);
-  const roomIdRef = useRef(null);
+  // After a refresh, re-subscribe to the private table this tab was seated at.
+  const roomIdRef = useRef(watchRoomId ? null : (readActiveOnlineRoom()?.roomId || null));
+  /** Set while seated in a live private match: unmounting sends match.leave (forfeit). */
+  const privateExitRef = useRef(null);
   const [client, setClient] = useState(null);
   const [discipline, setDiscipline] = useState(initialDiscipline || GAME_NINE);
   const [matchFormat, setMatchFormat] = useState(DEFAULT_MATCH);
@@ -182,6 +189,15 @@ export default function OnlinePrivateLobby({
           if (msg.type === 'hello') {
             setMyUserId(msg.userId || null);
             setVerified(Boolean(msg.verified));
+            return;
+          }
+          if (msg.type === 'match.forfeit') {
+            if (msg.room) setRoom(msg.room);
+            return;
+          }
+          if (msg.type === 'error' && msg.reason === 'not-a-seat' && roomIdRef.current) {
+            leaveTableRef.current?.();
+            setError(friendlyPlayPoolMpError(new Error('not-a-seat')));
             return;
           }
           if (msg.type === 'room.closed') {
@@ -312,12 +328,17 @@ export default function OnlinePrivateLobby({
     return () => {
       cancelled = true;
       const exit = publicExitRef.current;
+      const privateExit = privateExitRef.current;
       try {
         if (exit === 'seat') client.send({ type: 'challenge.leave_seat' });
         else if (exit === 'line') client.send({ type: 'challenge.leave_line' });
+        else if (privateExit) client.send({ type: 'match.leave' });
       } catch {
         /* socket close starts the server grace timer instead */
       }
+      if (privateExit) privateExit.recordLoss?.();
+      // Leaving the online screen in-app (not a refresh) ends the seat for this tab.
+      clearActiveOnlineRoom();
       client.close();
       clientRef.current = null;
       setClient(null);
@@ -438,6 +459,7 @@ export default function OnlinePrivateLobby({
 
   const leaveTable = () => {
     roomIdRef.current = null;
+    clearActiveOnlineRoom();
     setRoom(null);
     setSeat(null);
     setSnapshot(null);
@@ -485,7 +507,8 @@ export default function OnlinePrivateLobby({
 
   const coinFlip = room?.status === 'coin_flip';
   // Prefer room.status — a leftover game_complete snapshot must not keep the table mounted.
-  const playing = !coinFlip && (room?.status === 'playing' || Boolean(snapshot?.lifecycle));
+  const forfeit = room?.forfeit || null;
+  const playing = !coinFlip && !forfeit && (room?.status === 'playing' || Boolean(snapshot?.lifecycle));
   const tableReady = Boolean(table?.cueBall) && Array.isArray(table?.balls) && table.balls.length > 0;
   const mpUrl = getPlayPoolMpHttpUrl();
   const mpMisconfigured = isPlayPoolMpMisconfiguredForHost();
@@ -510,8 +533,66 @@ export default function OnlinePrivateLobby({
       names={awaySeats.map((s) => s.displayName || playerNames[s.seat] || `Player ${s.seat}`)}
       isPublic={isPublic}
       spectator={spectator}
+      reconnectMsLeft={awaySeats.find((s) => s.reconnectMsLeft != null)?.reconnectMsLeft ?? null}
     />
   ) : null;
+
+  // Same "series still open" rule the server uses before treating a leave as a forfeit.
+  const seriesOpen = Boolean(snapshot)
+    && !snapshot.match?.complete
+    && snapshot.lifecycle !== 'match_complete'
+    && !((room?.matchFormat?.type || 'single') === 'single' && snapshot.lifecycle === 'game_complete');
+  const leaveForfeits = Boolean(!isPublic && !spectator && seat != null && playing && seriesOpen);
+  const forfeitEventId = room?.roomId ? `online:${room.roomId}:forfeit` : null;
+  const forfeitStatsArgs = {
+    account: statsAccount,
+    clientEventId: forfeitEventId,
+    gameType: roomDiscipline,
+    vsComputer: false,
+    online: true,
+    mySeat: seat,
+    matchFormat: room?.matchFormat || null,
+    playerNames
+  };
+  privateExitRef.current = leaveForfeits
+    ? {
+      recordLoss: () => {
+        if (!statsAccount?.userId) return;
+        void recordFinishedPlayPoolMatch({
+          ...forfeitStatsArgs,
+          winnerSeat: Number(seat) === 1 ? 2 : 1,
+          wins: snapshot?.match?.wins || null
+        });
+      }
+    }
+    : null;
+
+  useEffect(() => {
+    if (spectator || isPublic || seat == null || !room?.roomId) return;
+    if (forfeit) clearActiveOnlineRoom();
+    else saveActiveOnlineRoom({ roomId: room.roomId, discipline: room.discipline || null });
+  }, [room?.roomId, room?.discipline, isPublic, forfeit, seat, spectator]);
+
+  const forfeitRecordedRef = useRef(null);
+  useEffect(() => {
+    if (!forfeit || spectator || seat == null || !statsAccount?.userId || !forfeitEventId) return;
+    if (forfeitRecordedRef.current === forfeitEventId) return;
+    forfeitRecordedRef.current = forfeitEventId;
+    void recordFinishedPlayPoolMatch({
+      ...forfeitStatsArgs,
+      winnerSeat: forfeit.winnerSeat,
+      wins: forfeit.wins || null
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [forfeit, forfeitEventId, seat, spectator, statsAccount?.userId]);
+
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const requestLiveLeave = () => {
+    if (leaveForfeits) setLeaveConfirmOpen(true);
+    else onBack?.();
+  };
+  const resuming = !spectator && !room && Boolean(roomIdRef.current) && !error;
+
   const prompts = isPublic ? (
     <>
       <ChallengePrompts ct={ct} room={room} seat={seat} spectator={spectator} />
@@ -608,6 +689,31 @@ export default function OnlinePrivateLobby({
     return () => window.clearTimeout(t);
   }, [playing, client, tableReady, resubscribeRoom]);
 
+  const leaveConfirm = (
+    <LeaveGameConfirmModal
+      open={leaveConfirmOpen}
+      online
+      onStay={() => setLeaveConfirmOpen(false)}
+      onLeave={() => {
+        setLeaveConfirmOpen(false);
+        onBack?.();
+      }}
+    />
+  );
+
+  if (forfeit) {
+    return <OnlineForfeitResult forfeit={forfeit} seat={seat} spectator={spectator} onBack={onBack} />;
+  }
+
+  if (resuming) {
+    return (
+      <div className={styles.wrap}>
+        <button type="button" className={styles.back} onClick={onBack}>← Leave online</button>
+        <p className={styles.note} role="status">Reconnecting to your table…</p>
+      </div>
+    );
+  }
+
   if (coinFlip && client && !spectator) {
     return (
       <div className={styles.wrapWide}>
@@ -635,7 +741,8 @@ export default function OnlinePrivateLobby({
   if (playing && client && !tableReady) {
     return (
       <div className={styles.wrapWide}>
-        <button type="button" className={styles.back} onClick={onBack}>← Leave online</button>
+        <button type="button" className={styles.back} onClick={requestLiveLeave}>← Leave online</button>
+        {leaveConfirm}
         <div className={styles.liveBanner}>
           {bannerPrefix}
         </div>
@@ -658,7 +765,8 @@ export default function OnlinePrivateLobby({
     return (
       <div className={`${styles.wrapWide}${chatDocked ? ` ${styles.wrapDocked}` : ''}`}>
         <div className={styles.liveTop}>
-          <button type="button" className={styles.backInline} onClick={onBack}>← Leave online</button>
+          <button type="button" className={styles.backInline} onClick={requestLiveLeave}>← Leave online</button>
+          {leaveConfirm}
           <div className={styles.liveBannerInline}>
             {bannerPrefix}
             {' · '}{matchLabel(liveFormat)}{watchers}

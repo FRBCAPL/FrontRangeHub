@@ -34,6 +34,7 @@ import OnlinePrivateLobby from './tenball/online/OnlinePrivateLobby.jsx';
 import { LobbyChatProvider } from './tenball/online/chat/LobbyChatContext.jsx';
 import ChatDock from './tenball/online/chat/ChatDock.jsx';
 import { wakePlayPoolMpServer } from './tenball/online/mpConfig.js';
+import { readActiveOnlineRoom } from './tenball/online/onlineActiveRoom.js';
 import PlayPoolTableErrorBoundary from './tenball/PlayPoolTableErrorBoundary.jsx';
 import usePlayPoolAccount from './tenball/account/usePlayPoolAccount.js';
 import usePlayPoolBackNav from './tenball/usePlayPoolBackNav.js';
@@ -79,7 +80,8 @@ function clearPlayPoolFoulBanner() {
 const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false }) => {
   const adminSettings = usePlayPoolAdminSettings();
   const playPoolAccount = usePlayPoolAccount();
-  const [currentMode, setCurrentMode] = useState('menu'); // menu, tutorial, game
+  // menu, tutorial, game, online — a refresh while seated online goes back to that table.
+  const [currentMode, setCurrentMode] = useState(() => (readActiveOnlineRoom() ? 'online' : 'menu'));
   const [gameType, setGameType] = useState(GAME_TEN);
   /** Set when the launcher's "Watch live game" opens a spectator table. */
   const [watchRoomId, setWatchRoomId] = useState(null);

@@ -32,7 +32,7 @@ export default function LeaveGameConfirmModal({ open, online = false, onStay, on
         <h2 id="leave-game-title">{online ? 'Leave this online match?' : 'Leave this game?'}</h2>
         <p>
           {online
-            ? 'You’ll leave the table and go back to the Play Pool menu.'
+            ? 'If the match is under way, leaving counts as a forfeit and your opponent wins. You’ll go back to the Play Pool menu.'
             : 'Your unfinished match is saved. You can continue it later from the Play Pool menu.'}
         </p>
         <div className={styles.actions}>
@@ -40,7 +40,7 @@ export default function LeaveGameConfirmModal({ open, online = false, onStay, on
             Keep playing
           </button>
           <button type="button" className={styles.leave} onClick={onLeave}>
-            Leave game
+            {online ? 'Leave match' : 'Leave game'}
           </button>
         </div>
       </div>
