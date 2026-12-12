@@ -616,6 +616,8 @@ export default function OnlinePrivateLobby({
   useFitToViewport(liveLayoutRef, {
     enabled: playing && tableReady,
     bottomGap: 8,
+    // Soft floor — useFitToViewport will not exceed leftover viewport on phones.
+    minHeight: 280,
     refitKey: awaySeats.length
   });
   const liveGameRef = useRef(null);

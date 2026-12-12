@@ -3561,6 +3561,15 @@ const SimplePoolGame = ({
         window.matchMedia('(orientation: landscape) and (max-height: 520px)').matches;
       const sidePad = landscapeShort ? 140 : narrow ? 24 : 260;
       const bottomPad = landscapeShort ? 40 : narrow ? 100 : 56;
+      const containerPadY = (() => {
+        const cs = window.getComputedStyle(container);
+        return (
+          (parseFloat(cs.paddingTop) || 0)
+          + (parseFloat(cs.paddingBottom) || 0)
+          + (parseFloat(cs.borderTopWidth) || 0)
+          + (parseFloat(cs.borderBottomWidth) || 0)
+        );
+      })();
 
       let availW = Math.max(0, rowW - sidePad);
       let railsW = 0;
@@ -3575,16 +3584,28 @@ const SimplePoolGame = ({
           availW = Math.min(availW, Math.max(0, cluster.clientWidth - railsW));
         }
       }
-      let availH = Math.max(0, rowH - bottomPad);
+
+      // Phone stacks table → controls → shoot inside the same overflow-hidden row.
+      // Size the felt from leftover height after those controls, or the stage overflows
+      // upward under the scoreboard (hit-tests on the upper rail miss the canvas).
+      let belowTable = bottomPad + containerPadY;
+      if ((narrow || landscapeShort) && cluster) {
+        const gcs = window.getComputedStyle(cluster);
+        const rowGap = parseFloat(gcs.rowGap) || 0;
+        const controlH = Math.max(
+          0,
+          ...[styles.powerControl, styles.englishControl, styles.fineAimLeft, styles.fineAimRight]
+            .map((cls) => cluster.querySelector(`:scope > .${cls}`)?.offsetHeight || 0)
+        );
+        const shootH = cluster.querySelector(`:scope > .${styles.clusterShoot}`)?.offsetHeight || 0;
+        const extraRows = (controlH > 0 ? 1 : 0) + (shootH > 0 ? 1 : 0);
+        const measured = controlH + shootH + rowGap * extraRows + containerPadY;
+        belowTable = measured > 48 ? measured : (landscapeShort ? 56 : 168);
+      }
+
+      let availH = rowH > 0 ? Math.max(0, rowH - belowTable) : 0;
       if (rowH > 0) {
-        // Phone online chrome (score + banners) can leave a short row. Shrink the
-        // bottom reserve before falling back — never invent a height taller than the row
-        // or the stage centers under the scoreboard and gets clipped by overflow:hidden.
-        if (availH < 80) {
-          const tightBottom = landscapeShort ? 28 : narrow ? 56 : 40;
-          availH = Math.max(48, rowH - tightBottom);
-        }
-        availH = Math.min(availH, rowH);
+        availH = Math.min(availH, Math.max(0, rowH - containerPadY));
       } else if (availH < 80) {
         // First paint before the row has a measured height.
         availH = Math.max(140, Math.floor((typeof window !== 'undefined' ? window.innerHeight : 600) * 0.42));
@@ -3599,7 +3620,7 @@ const SimplePoolGame = ({
         availH,
         Math.floor((typeof window !== 'undefined' ? window.innerHeight : 800) * 0.72)
       );
-      if (rowH > 0) availH = Math.min(availH, rowH);
+      if (rowH > 0) availH = Math.min(availH, Math.max(0, rowH - belowTable));
       if (railsW && cluster) {
         // Width the cluster needs for a height-limited felt — hosts can trim spare side space.
         const needW = Math.ceil(Math.min(960, availH * tableAr) + railsW);

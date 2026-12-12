@@ -1409,7 +1409,8 @@
   }
 
   .tableRow {
-    align-items: stretch;
+    /* Pack from the top so an oversized cluster clips below the felt, never under the score. */
+    align-items: flex-start;
     padding-bottom: 4px;
   }
 
@@ -1419,9 +1420,13 @@
       "table table table table"
       "aimL power spin aimR"
       "shoot shoot shoot shoot";
+    align-items: start;
+    align-content: start;
+    justify-content: center;
     justify-items: center;
     gap: 6px;
     width: 100%;
+    max-height: 100%;
   }
 
   .clusterShoot .shootButton {
