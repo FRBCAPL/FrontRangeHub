@@ -1448,6 +1448,8 @@
     grid-area: table;
     width: 100%;
     max-width: 100%;
+    /* Prefer clipping below the felt, never under the scoreboard above the row. */
+    justify-content: flex-start;
   }
 
   .powerControl {

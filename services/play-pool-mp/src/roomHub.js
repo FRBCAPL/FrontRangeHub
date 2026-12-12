@@ -200,26 +200,36 @@ export function createRoomHub(rooms, { reconnectGraceMs } = {}) {
   function leaveChannel(socket) {
     const info = meta.get(socket);
     if (!info?.roomId) return;
-    const set = channels.get(info.roomId);
+    const roomId = info.roomId;
+    const set = channels.get(roomId);
     if (set) {
       for (const entry of [...set]) {
         if (entry.socket === socket) set.delete(entry);
       }
-      if (set.size === 0) channels.delete(info.roomId);
+      if (set.size === 0) channels.delete(roomId);
     }
-    const room = rooms.get(info.roomId);
+    const room = rooms.get(roomId);
     if (room) {
+      let changed = false;
       if (info.spectator) {
-        syncSpectatorCount(info.roomId);
+        syncSpectatorCount(roomId);
+        changed = true;
       } else {
         const seat = room.seats.find((s) => s.userId === info.userId);
-        if (seat) seat.connected = false;
+        // Refresh race: a newer socket may already own this seat. Do not mark them away
+        // or broadcast a stale "disconnected" while chat/game traffic is still live.
+        if (seat && !userHasSocket(roomId, info.userId)) {
+          seat.connected = false;
+          changed = true;
+        }
       }
-      room.updatedAt = Date.now();
-      broadcast(info.roomId, {
-        type: 'room.state',
-        room: rooms.publicRoom(room)
-      });
+      if (changed) {
+        room.updatedAt = Date.now();
+        broadcast(roomId, {
+          type: 'room.state',
+          room: rooms.publicRoom(room)
+        });
+      }
     }
     info.roomId = null;
     info.spectator = false;

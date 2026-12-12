@@ -12,7 +12,7 @@
     "smoke:commands": "node scripts/smoke-commands.mjs",
     "smoke:shot-sync": "node scripts/smoke-shot-sync.mjs",
     "smoke:presence": "node scripts/smoke-private-presence.mjs",
-    "test": "node --test test/roomStore.test.js test/commandProxy.test.js test/challengeTable.test.js test/privateMatchPresence.test.js"
+    "test": "node --test test/roomStore.test.js test/commandProxy.test.js test/challengeTable.test.js test/privateMatchPresence.test.js test/roomHubPresence.test.js"
   },
   "engines": {
     "node": ">=20"

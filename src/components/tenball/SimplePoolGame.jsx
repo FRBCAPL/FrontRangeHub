@@ -3576,7 +3576,17 @@ const SimplePoolGame = ({
         }
       }
       let availH = Math.max(0, rowH - bottomPad);
-      if (availH < 80) {
+      if (rowH > 0) {
+        // Phone online chrome (score + banners) can leave a short row. Shrink the
+        // bottom reserve before falling back — never invent a height taller than the row
+        // or the stage centers under the scoreboard and gets clipped by overflow:hidden.
+        if (availH < 80) {
+          const tightBottom = landscapeShort ? 28 : narrow ? 56 : 40;
+          availH = Math.max(48, rowH - tightBottom);
+        }
+        availH = Math.min(availH, rowH);
+      } else if (availH < 80) {
+        // First paint before the row has a measured height.
         availH = Math.max(140, Math.floor((typeof window !== 'undefined' ? window.innerHeight : 600) * 0.42));
       }
 
@@ -3589,6 +3599,7 @@ const SimplePoolGame = ({
         availH,
         Math.floor((typeof window !== 'undefined' ? window.innerHeight : 800) * 0.72)
       );
+      if (rowH > 0) availH = Math.min(availH, rowH);
       if (railsW && cluster) {
         // Width the cluster needs for a height-limited felt — hosts can trim spare side space.
         const needW = Math.ceil(Math.min(960, availH * tableAr) + railsW);
