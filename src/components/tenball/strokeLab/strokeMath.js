@@ -43,12 +43,55 @@ export function powerFromNaturalStroke(speedPxPerMs, peakPullPx, config) {
 }
 
 /**
- * Side cue: draw depth sets power linearly.
- * Half backswing = half of Overall power; full bottom = full Overall power.
+ * Forward speed (fraction of a full backswing per ms) that delivers the whole draw.
+ * About a 110ms stroke from full pull to the ball.
  */
-export function powerFromSideCueStroke(_normSpeedPerMs, peakPullNorm, config) {
+export const SIDE_CUE_FULL_STROKE_SPEED = 0.009;
+
+/** How much power the current draw has loaded, before the forward stroke. */
+export function sideCueLoadedPower(peakPullNorm, config) {
   const scale = clamp(Number(config.powerScale) || 0.48, 0.2, 1);
   return clamp01(peakPullNorm) * scale;
+}
+
+/**
+ * Side cue: draw depth is the ceiling, forward-stroke speed decides how much of it you hit.
+ * A full pull stroked slowly stays soft. A short pull cannot reach full power even if the mouse is fast.
+ */
+export function powerFromSideCueStroke(normSpeedPerMs, peakPullNorm, config) {
+  const loaded = sideCueLoadedPower(peakPullNorm, config);
+  const full = Math.max(0.002, Number(config.sideCueFullSpeed) || SIDE_CUE_FULL_STROKE_SPEED);
+  const speed = clamp01((Number(normSpeedPerMs) || 0) / full);
+  if (speed <= 0) return 0;
+  const curve = Math.max(0.55, Math.min(1.15, Number(config.sideCueSpeedCurve) || 0.85));
+  return clamp01(loaded * Math.pow(speed, curve));
+}
+
+/** Ignore this much rail drift (−1…1) before a side-cue stroke counts as crooked. */
+export const SIDE_CUE_STRAIGHT_DEAD = 0.16;
+
+/** Leftover drift past the dead zone that becomes a full miss. Larger is more forgiving. */
+export const SIDE_CUE_STRAIGHT_SPAN = 1.15;
+
+/**
+ * How far the forward stroke has left the backswing line, −1…1.
+ * 0 means the cue is still on the line it was drawn back along.
+ */
+export function sideCueStraightness(align, backAlign) {
+  const delta = clamp(Number(align) || 0, -1, 1) - clamp(Number(backAlign) || 0, -1, 1);
+  const abs = Math.abs(delta);
+  if (abs <= SIDE_CUE_STRAIGHT_DEAD) return 0;
+  const signed = Math.sign(delta) * (abs - SIDE_CUE_STRAIGHT_DEAD);
+  return clamp(signed / SIDE_CUE_STRAIGHT_SPAN, -1, 1);
+}
+
+/** Turn that straightness into the lateral px the aim and english bleed already use. */
+export function lateralPxFromStraight(straight, config = {}) {
+  const s = clamp(Number(straight) || 0, -1, 1);
+  if (Math.abs(s) < 1e-4) return 0;
+  const tol = Math.max(12, Number(config.accuracyTolerancePx) || 90);
+  const dead = Math.max(0, Number(config.lateralDeadZonePx) || 14);
+  return Math.sign(s) * (dead + Math.abs(s) * Math.max(8, tol - dead));
 }
 
 /**

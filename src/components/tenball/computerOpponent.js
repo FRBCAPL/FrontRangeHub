@@ -7,6 +7,7 @@ import {
   FOOT_SPOT_X,
   FOOT_SPOT_Y
 } from './constants.js';
+import { potPower } from './shotPowerSuggestion.js';
 
 const FELT_LEFT = 30;
 const FELT_RIGHT = 570.77;
@@ -224,19 +225,6 @@ const nearestPocket = (ball) => {
     }
   });
   return best;
-};
-
-// Firm enough to drop, soft enough to hold shape — above-average pace control.
-const potPower = (cueDist, objectTravel, cut, kind) => {
-  const travel = cueDist + objectTravel;
-  let power = 0.26 + travel / 2100 + cut * 0.07;
-  if (kind === 'bank') power += 0.06;
-  if (kind === 'combo') power += 0.08;
-  if (kind === 'kick') power += 0.1;
-  if (travel < 100 && cut < 0.28) power = Math.min(power, 0.34);
-  else if (travel < 170 && cut < 0.45) power = Math.min(power, 0.42);
-  else if (travel > 280) power = Math.max(power, 0.4);
-  return clamp(power, 0.24, kind === 'direct' ? 0.62 : 0.66);
 };
 
 const estimateLeave = (ball, pocket, englishFollow) => {

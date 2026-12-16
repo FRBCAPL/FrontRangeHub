@@ -3,6 +3,7 @@
  */
 import { clonePhysicalTable } from '../session/physicalTable.js';
 import { createInFlightShot, stepFlightFrame } from '../session/shotExecution.js';
+import { takePhysicsSteps } from '../session/bridge/physicsClock.js';
 
 export function hydrateLeanTable(lean) {
   if (!lean?.cueBall) return null;
@@ -27,8 +28,8 @@ export function hydrateLeanStrike(strike) {
 
 /**
  * Animate a flight with requestAnimationFrame; returns a cancel function.
- * Default framesPerTick=1 matches offline createAnimationScheduler
- * (one stepFlightFrame / LIVE_SUBSTEPS per painted frame).
+ * Steps on the same 60 Hz clock as offline createAnimationScheduler.
+ * framesPerTick above 1 is a wall-clock catch-up rate for a late spectator.
  */
 export function playOnlineFlight({
   tableBefore,
@@ -57,10 +58,12 @@ export function playOnlineFlight({
   let cancelled = false;
   let raf = 0;
   const stepsPerPaint = Math.max(1, Math.floor(Number(framesPerTick) || 1));
+  const clock = { lastTimestamp: null, pendingMs: 0 };
 
-  const tick = () => {
+  const tick = (timestamp) => {
     if (cancelled) return;
-    for (let i = 0; i < stepsPerPaint; i += 1) {
+    const { steps } = takePhysicsSteps(clock, timestamp, stepsPerPaint);
+    for (let i = 0; i < steps; i += 1) {
       const stepped = stepFlightFrame(started.flight);
       if (!stepped.ok || started.flight.completed) {
         onFrame?.(started.flight);
@@ -72,7 +75,7 @@ export function playOnlineFlight({
         return;
       }
     }
-    onFrame?.(started.flight);
+    if (steps > 0) onFrame?.(started.flight);
     raf = requestAnimationFrame(tick);
   };
 

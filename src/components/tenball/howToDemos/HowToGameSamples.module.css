@@ -1,0 +1,39 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  width: 100%;
+  color: #e8eef6;
+}
+
+.caption {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.72);
+  text-align: center;
+}
+
+.lobby {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  --lobby-ink: #f3efe6;
+  --lobby-muted: #a8b0bc;
+  --lobby-panel: rgba(12, 18, 28, 0.72);
+  --lobby-line: rgba(255, 214, 120, 0.22);
+  --lobby-gold: #ffd54a;
+  --lobby-teal: #1aaa8c;
+  color: var(--lobby-ink);
+}
+
+.menuDrop {
+  position: static;
+  left: auto;
+  bottom: auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+

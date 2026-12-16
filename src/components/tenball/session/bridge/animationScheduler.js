@@ -1,7 +1,10 @@
 /**
  * Phase 4F.2 — single-owner animation scheduler for session.stepPhysicsFrame.
  * Prevents duplicate rAF loops on the same session. Presentation-only timing.
+ * Physics advances on a fixed 60 Hz clock so refresh rate does not change roll speed.
  */
+import { takePhysicsSteps } from './physicsClock.js';
+
 export const ANIMATION_SCHEDULER_VERSION = '4f.2';
 
 /**
@@ -29,6 +32,7 @@ export function createAnimationScheduler({
   let handle = null;
   let frames = 0;
   const stepOwnerId = ownerId || `anim_${Math.random().toString(36).slice(2, 10)}`;
+  const clock = { lastTimestamp: null, pendingMs: 0 };
 
   function readLifecycle() {
     if (typeof session.getLifecycle === 'function') {
@@ -38,28 +42,52 @@ export function createAnimationScheduler({
     return session.getSnapshot?.()?.lifecycle;
   }
 
-  function tick() {
+  function paint(result) {
+    if (typeof onFrame !== 'function') return;
+    try {
+      onFrame(typeof getRenderProjection === 'function' ? getRenderProjection() : null, result);
+    } catch {
+      /* presentation isolation */
+    }
+  }
+
+  function shotFinished(result) {
+    const life = result?.lifecycle || readLifecycle();
+    return Boolean(result?.allStopped || result?.ok === false || life !== 'shot_in_flight');
+  }
+
+  function resetClock() {
+    clock.lastTimestamp = null;
+    clock.pendingMs = 0;
+  }
+
+  function tick(timestamp) {
     handle = null;
     if (disposed || !running) return;
-    const result = session.stepPhysicsFrame({ ownerId: stepOwnerId });
-    frames += 1;
-    if (typeof onFrame === 'function') {
-      try {
-        onFrame(typeof getRenderProjection === 'function' ? getRenderProjection() : null, result);
-      } catch {
-        /* presentation isolation */
+
+    const { steps } = takePhysicsSteps(clock, timestamp, 1);
+    let result = null;
+    for (let i = 0; i < steps; i += 1) {
+      result = session.stepPhysicsFrame({ ownerId: stepOwnerId });
+      frames += 1;
+      if (shotFinished(result)) {
+        running = false;
+        resetClock();
+        paint(result);
+        return;
       }
     }
+    if (steps > 0) paint(result);
     if (disposed || !running) return;
-    const life = result?.lifecycle || readLifecycle();
-    if (result?.allStopped || result?.ok === false || life !== 'shot_in_flight') {
-      running = false;
-      return;
-    }
+    schedule();
+  }
+
+  function schedule() {
     if (typeof raf === 'function') {
       handle = raf(tick);
     } else {
-      // Node / headless: cooperative single-step chain without browser rAF
+      // Node / headless: cooperative single-step chain without browser rAF.
+      // No timestamp, so takePhysicsSteps advances exactly one frame.
       handle = setTimeout(tick, 0);
     }
   }
@@ -77,16 +105,14 @@ export function createAnimationScheduler({
       }
     }
     running = true;
-    if (typeof raf === 'function') {
-      handle = raf(tick);
-    } else {
-      handle = setTimeout(tick, 0);
-    }
+    resetClock();
+    schedule();
     return { ok: true, ownerId: stepOwnerId };
   }
 
   function stop() {
     running = false;
+    resetClock();
     if (handle != null) {
       if (typeof caf === 'function' && typeof raf === 'function') {
         caf(handle);

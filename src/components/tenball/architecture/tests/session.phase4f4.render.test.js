@@ -188,6 +188,47 @@ describe('Phase 4F.4 — flight paint contract (no React thrash)', () => {
     scheduler.dispose();
   });
 
+  it('high refresh does not step physics faster than 60 Hz', () => {
+    const session = createLocalPlaySession({
+      discipline: 'nineball',
+      players: [
+        { id: 'p1', seat: 1, controller: 'human' },
+        { id: 'p2', seat: 2, controller: 'computer' }
+      ]
+    });
+    beginInFlight(session);
+    let paints = 0;
+    let queued = null;
+    const scheduler = createAnimationScheduler({
+      session,
+      ownerId: 'fixed-clock',
+      onFrame: () => {
+        paints += 1;
+      },
+      raf: (fn) => {
+        queued = fn;
+        return 1;
+      },
+      caf: () => {
+        queued = null;
+      }
+    });
+    assert.equal(scheduler.start().ok, true);
+    queued(1000);
+    assert.equal(scheduler.frameCount(), 1);
+    assert.equal(paints, 1);
+    queued(1007);
+    assert.equal(scheduler.frameCount(), 1, '7ms later is still the same physics frame');
+    assert.equal(paints, 1);
+    queued(1017);
+    assert.equal(scheduler.frameCount(), 2);
+    assert.equal(paints, 2);
+    queued(1067);
+    assert.equal(scheduler.frameCount(), 5, 'a 50ms hitch catches up at most 3 steps');
+    assert.equal(paints, 3);
+    scheduler.dispose();
+  });
+
   it('render projection does not expose mutable authoritative flight objects', () => {
     const session = createLocalPlaySession({
       discipline: 'nineball',

@@ -6,6 +6,9 @@ import {
   powerFromNaturalStroke,
   powerFromSideCueStroke,
   projectCueGesture,
+  sideCueLoadedPower,
+  sideCueStraightness,
+  lateralPxFromStraight,
   timingFromLateral
 } from './strokeMath.js';
 import { tipToEnglish, bleedTipFromStroke } from './tipEnglish.js';
@@ -14,6 +17,22 @@ import { tipToEnglish, bleedTipFromStroke } from './tipEnglish.js';
 const SIDE_COMMIT_PULL = 0.14;
 /** Min forward rail speed (norm/ms) to count as a committed stroke. */
 const SIDE_COMMIT_SPEED = 0.00028;
+/** Pull fraction where the tip meets the ball. Crossing this starts the follow-through. */
+const SIDE_CONTACT = 0.06;
+/** How far past the ball (pull fraction) counts as stroking through. */
+const SIDE_FOLLOW_THROUGH = 0.05;
+/** How long a stop on the ball is watched before the softer hit is taken. */
+const SIDE_FOLLOW_MS = 85;
+/** Share of the arrival speed kept when the cue dies on the ball. */
+const SIDE_FOLLOW_FLOOR = 0.38;
+
+/** 1 when the stroke drove through the ball, down to the floor when it stopped on it. */
+function followFactor(pullNorm) {
+  const through = -SIDE_FOLLOW_THROUGH;
+  const span = SIDE_CONTACT - through;
+  const past = clamp((SIDE_CONTACT - pullNorm) / span, 0, 1);
+  return SIDE_FOLLOW_FLOOR + (1 - SIDE_FOLLOW_FLOOR) * past;
+}
 
 /**
  * Shared cue stroke state machine for table + side cue + mobile lane.
@@ -44,12 +63,23 @@ export default function useCueStrokeGesture({
   const peakForwardRef = useRef(0);
   const deliverySpeedsRef = useRef([]);
   const contactLateralRef = useRef(0);
+  const alignRef = useRef(0);
+  const backAlignRef = useRef(0);
+  const backAlignSamplesRef = useRef([]);
+  const forwardStrokeRef = useRef(false);
   const smoothnessRef = useRef({ samples: 0, jerk: 0 });
   const firedRef = useRef(false);
   const committedRef = useRef(false);
+  const followRef = useRef(null);
+  const followApiRef = useRef({});
 
   const emitPose = useCallback((pull, lateral, livePower) => {
-    onCuePose?.({ pull, lateral });
+    onCuePose?.({
+      pull,
+      lateral,
+      align: alignRef.current,
+      backAlign: backAlignRef.current
+    });
     onLivePower?.(livePower);
   }, [onCuePose, onLivePower]);
 
@@ -58,7 +88,13 @@ export default function useCueStrokeGesture({
     onStrokeEnded?.();
   }, [onDeliveredTip, onStrokeEnded]);
 
+  const clearFollow = () => {
+    if (followRef.current?.timer) clearTimeout(followRef.current.timer);
+    followRef.current = null;
+  };
+
   const resetGesture = useCallback(() => {
+    clearFollow();
     activeRef.current = false;
     phaseRef.current = null;
     sideCueRef.current = false;
@@ -68,6 +104,10 @@ export default function useCueStrokeGesture({
     peakForwardRef.current = 0;
     deliverySpeedsRef.current = [];
     contactLateralRef.current = 0;
+    alignRef.current = 0;
+    backAlignRef.current = 0;
+    backAlignSamplesRef.current = [];
+    forwardStrokeRef.current = false;
     smoothnessRef.current = { samples: 0, jerk: 0 };
     firedRef.current = false;
     committedRef.current = false;
@@ -117,7 +157,7 @@ export default function useCueStrokeGesture({
   const gestureFromSideCue = useCallback((nx, ny) => {
     const cue = getCueBall?.();
     if (!cue) return null;
-    const pullNorm = clamp(ny, 0, 1);
+    const pullNorm = clamp(ny, -0.16, 1);
     const pull = pullNorm * maxPull();
     const lateral = (nx - 0.5) * 2 * (config.accuracyTolerancePx || 110) * 0.18;
     const aimAngle = getAimAngle?.() ?? 0;
@@ -131,6 +171,7 @@ export default function useCueStrokeGesture({
       sideCue: true,
       pastContact: 0,
       lateral,
+      align: clamp((nx - 0.5) * 2, -1, 1),
       restX,
       restY,
       tipX: restX - ux * pull,
@@ -150,6 +191,20 @@ export default function useCueStrokeGesture({
     peakForwardRef.current,
     deliverySpeed()
   );
+
+  /**
+   * Pace of the forward stroke for side-cue power.
+   * Median of the recent forward samples, so one jumpy frame does not max the shot,
+   * and a slow frame right at contact does not erase a firm stroke.
+   */
+  const sideStrokeSpeed = (instant = 0) => {
+    const now = Math.max(0, Number(instant) || 0);
+    const samples = deliverySpeedsRef.current;
+    if (!samples.length) return Math.max(now, peakForwardRef.current);
+    const sorted = [...samples].sort((a, b) => a - b);
+    const mid = sorted[Math.floor(sorted.length / 2)];
+    return Math.max(now, mid);
+  };
 
   const emitDeliveredTip = useCallback((lateralPx) => {
     if (!sideCueRef.current) return;
@@ -209,7 +264,10 @@ export default function useCueStrokeGesture({
 
     if (side && fromCross) {
       const pullOk = peakPullNormRef.current >= SIDE_COMMIT_PULL && committedRef.current;
-      const movingIn = speed >= SIDE_COMMIT_SPEED;
+      const gate = g?.followThrough
+        ? Math.max(Number(forwardSpeed) || 0, Number(g.contactSpeed) || 0)
+        : speed;
+      const movingIn = gate >= SIDE_COMMIT_SPEED;
       if (!(pullOk && movingIn)) {
         // Feather / incomplete — treat as practice stroke
         resetGesture();
@@ -217,8 +275,11 @@ export default function useCueStrokeGesture({
       }
     }
 
+    const sidePace = g?.followThrough
+      ? Math.max(0, Number(forwardSpeed) || 0)
+      : sideStrokeSpeed(forwardSpeed);
     let power = side
-      ? powerFromSideCueStroke(0, peakPullNormRef.current, config)
+      ? powerFromSideCueStroke(sidePace, peakPullNormRef.current, config)
       : powerFromNaturalStroke(
         Math.max(speed, Number(config.fireSpeedMin) || 0.04),
         peakPullRef.current,
@@ -250,7 +311,7 @@ export default function useCueStrokeGesture({
       intendedPower,
       deliveredPreview: power,
       lateralPx: lateralForAim,
-      forwardSpeed: speed,
+      forwardSpeed: g?.followThrough ? sidePace : speed,
       smoothness: smoothnessScore,
       english,
       englishDirection
@@ -258,7 +319,19 @@ export default function useCueStrokeGesture({
     resetGesture();
   }, [config, getTipIntent, ladderPower, mode, onFire, resetGesture]);
 
+  followApiRef.current.finish = (entry, factor) => {
+    if (!entry || followRef.current !== entry) return;
+    clearFollow();
+    if (!activeRef.current || firedRef.current) return;
+    fireShot(
+      { ...entry.g, followThrough: true, contactSpeed: entry.speed },
+      entry.speed * factor,
+      true
+    );
+  };
+
   const begin = useCallback((g, { forceStroke = false } = {}) => {
+    clearFollow();
     const cue = getCueBall?.();
     if (!cue?.visible || !g) return false;
 
@@ -272,6 +345,11 @@ export default function useCueStrokeGesture({
     peakForwardRef.current = 0;
     deliverySpeedsRef.current = [];
     contactLateralRef.current = g.lateral || 0;
+    forwardStrokeRef.current = false;
+    backAlignSamplesRef.current = [];
+    alignRef.current = clamp(Number(g.align) || 0, -1, 1);
+    backAlignRef.current = alignRef.current;
+    backAlignSamplesRef.current.push(alignRef.current);
     lastSampleRef.current = {
       t: performance.now(),
       pull: g.pull,
@@ -286,7 +364,7 @@ export default function useCueStrokeGesture({
       phaseRef.current = 'stroke';
       onStrokeStarted?.();
       const preview = sideCueRef.current
-        ? powerFromSideCueStroke(0, peakPullNormRef.current, config)
+        ? sideCueLoadedPower(peakPullNormRef.current, config)
         : powerFromPull(g.pull, config) * 0.4;
       emitPose(g.pull, g.lateral, preview);
       if (sideCueRef.current) emitDeliveredTip(g.lateral || 0);
@@ -324,7 +402,7 @@ export default function useCueStrokeGesture({
       committedRef.current = true;
     }
 
-    if (side ? pullNorm < 0.28 : g.pull < 36) {
+    if (!side && g.pull < 36) {
       contactLateralRef.current = g.lateral;
     }
 
@@ -360,15 +438,34 @@ export default function useCueStrokeGesture({
       };
     }
 
+    if (side) {
+      const align = clamp(Number(g.align) || 0, -1, 1);
+      alignRef.current = align;
+      if (forwardSpeed <= 0.00015 && !forwardStrokeRef.current) {
+        const samples = backAlignSamplesRef.current;
+        samples.push(align);
+        if (samples.length > 10) samples.shift();
+        const sorted = [...samples].sort((a, b) => a - b);
+        backAlignRef.current = sorted[Math.floor(sorted.length / 2)];
+      }
+      if (forwardSpeed > 0.00015) forwardStrokeRef.current = true;
+      if (pullNorm < 0.28 && !followRef.current) {
+        contactLateralRef.current = lateralPxFromStraight(
+          sideCueStraightness(align, backAlignRef.current),
+          config
+        );
+      }
+    }
+
     let livePower;
     if (mode === SHOOT_MODES.PULL_RELEASE) {
       livePower = powerFromPull(Math.max(g.pull, peakPullRef.current), config);
     } else if (side) {
-      livePower = powerFromSideCueStroke(
-        0,
-        Math.max(pullNorm, peakPullNormRef.current),
-        config
-      );
+      const loaded = Math.max(pullNorm, peakPullNormRef.current);
+      const comingForward = forwardSpeed > 0 || peakForwardRef.current > 0;
+      livePower = comingForward
+        ? powerFromSideCueStroke(sideStrokeSpeed(forwardSpeed), loaded, config)
+        : sideCueLoadedPower(loaded, config);
     } else {
       livePower = forwardSpeed > 0 || peakForwardRef.current > 0
         ? powerFromNaturalStroke(
@@ -385,10 +482,26 @@ export default function useCueStrokeGesture({
 
     if (prev) {
       if (side) {
-        const prevNorm = prev.pullNorm != null ? prev.pullNorm : prev.pull / maxPull();
-        const crossed = prevNorm > 0.06 && pullNorm <= 0.06 && forwardSpeed >= SIDE_COMMIT_SPEED;
-        if (crossed && committedRef.current && peakPullNormRef.current >= SIDE_COMMIT_PULL) {
-          fireShot(g, resolveDeliverySpeed(forwardSpeed), true);
+        if (followRef.current) {
+          followRef.current.pullNorm = Math.min(followRef.current.pullNorm, pullNorm);
+          followRef.current.g = g;
+          if (pullNorm <= -SIDE_FOLLOW_THROUGH) {
+            followApiRef.current.finish(followRef.current, 1);
+          }
+        } else {
+          const prevNorm = prev.pullNorm != null ? prev.pullNorm : prev.pull / maxPull();
+          const crossed = prevNorm > SIDE_CONTACT && pullNorm <= SIDE_CONTACT && forwardSpeed >= SIDE_COMMIT_SPEED;
+          if (crossed && committedRef.current && peakPullNormRef.current >= SIDE_COMMIT_PULL) {
+            const entry = { speed: sideStrokeSpeed(forwardSpeed), pullNorm, g, timer: 0 };
+            entry.timer = setTimeout(() => {
+              if (followRef.current !== entry) return;
+              followApiRef.current.finish(entry, followFactor(entry.pullNorm));
+            }, SIDE_FOLLOW_MS);
+            followRef.current = entry;
+            if (pullNorm <= -SIDE_FOLLOW_THROUGH) {
+              followApiRef.current.finish(entry, 1);
+            }
+          }
         }
       } else {
         const minFire = Math.min(0.03, Number(config.fireSpeedMin) || 0.045);
@@ -412,7 +525,12 @@ export default function useCueStrokeGesture({
     }
 
     if (sideCueRef.current) {
-      // Warm-up: let go without crossing contact — no shot.
+      const entry = followRef.current;
+      if (entry) {
+        followApiRef.current.finish(entry, followFactor(entry.pullNorm));
+        return;
+      }
+      // Warm-up: let go before the cue reaches the ball.
       resetGesture();
       return;
     }

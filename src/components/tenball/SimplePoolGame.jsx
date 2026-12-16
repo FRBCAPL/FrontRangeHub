@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import styles from './SimplePoolGame.module.css';
@@ -52,6 +52,7 @@ import SideCueShootPanel, {
   writeAdminSideCuePref
 } from './controls/SideCueShootPanel.jsx';
 import { classifyAimShot } from './shotAimClassification.js';
+import { formatSuggestedPowerLabel, suggestShotPower } from './shotPowerSuggestion.js';
 import { estimateShotDifficulty } from './shotGeometryDifficulty.js';
 import { readMutedTipSeats, writeMutedTipSeats } from './TipManager';
 import { DEFAULT_MATCH, leadingWinner, matchLabel, matchWinLine, matchWonLabel, nextBreaker } from './matchFormat';
@@ -455,18 +456,22 @@ const SimplePoolGame = ({
   });
   /** True only after EnhancedTableView WebGL is mounted — avoid blank hole while chunk loads. */
   const [enhancedReady, setEnhancedReady] = useState(false);
-  /** Admin-only: Side Cue delivery instead of Power/Spin + meters. */
-  const [adminSideCue, setAdminSideCue] = useState(() => (
-    canAdmin ? readAdminSideCuePref() : false
-  ));
+  /** Side Cue is the normal way to shoot. Meters stay in the code and can be shown again. */
+  const [adminSideCue, setAdminSideCue] = useState(() => readAdminSideCuePref());
   const [sideCueAimEnglish, setSideCueAimEnglish] = useState({
     english: 0,
     englishDirection: 90
   });
-  useEffect(() => {
-    if (!canAdmin) setAdminSideCue(false);
-  }, [canAdmin]);
-  const sideCueActive = Boolean(canAdmin && adminSideCue);
+  const sideCueActive = Boolean(adminSideCue);
+  const toggleSideCue = useCallback(() => {
+    setAdminSideCue((prev) => {
+      const next = !prev;
+      writeAdminSideCuePref(next);
+      setPowerMeterOpen(false);
+      setTimingMeterOpen(false);
+      return next;
+    });
+  }, []);
   useEffect(() => {
     if (!sideCueActive) {
       setSideCueAimEnglish({ english: 0, englishDirection: 90 });
@@ -3629,7 +3634,6 @@ const SimplePoolGame = ({
           styles.powerControl,
           styles.sideCuePowerSpacer,
           styles.englishControl,
-          styles.sideCueSlot,
           styles.fineAimLeft,
           styles.fineAimRight
         ]
@@ -3639,9 +3643,9 @@ const SimplePoolGame = ({
           const gap = parseFloat(window.getComputedStyle(cluster).columnGap) || 0;
           railsW = rails.reduce((sum, el) => sum + Math.max(el.offsetWidth, el.getBoundingClientRect().width || 0), 0)
             + gap * Math.max(0, rails.length - 1) + 16;
-          // Side Cue needs a firm reserve — do not let the felt claim that column.
+          // Side Cue is overlaid on the felt. Keep the empty spin column so the table stays centered.
           if (cluster.querySelector(`:scope > .${styles.sideCueSlot}`)) {
-            railsW = Math.max(railsW, 44 + 140 + 152 + 44 + gap * 4 + 28);
+            railsW = Math.max(railsW, 200 + 230 + gap * 2 + 28);
           }
           availW = Math.min(availW, Math.max(0, cluster.clientWidth - railsW));
         }
@@ -3664,7 +3668,6 @@ const SimplePoolGame = ({
             ...[
               styles.powerControl,
               styles.englishControl,
-              styles.sideCueSlot,
               styles.fineAimLeft,
               styles.fineAimRight
             ]
@@ -4052,8 +4055,11 @@ const SimplePoolGame = ({
       // console.log(`Trajectory - Mouse angle: ${currentAngle} | Cue ball: ${currentCueBall.x}, ${currentCueBall.y} | Game state cue ball: ${gameState.cueBall.x}, ${gameState.cueBall.y}`);
        
        // Calculate initial velocity based on power and English.
-      // Side Cue: paths use medium preview speed + tip-ball english (pull sets real power on fire).
-      const aimPower = sideCueActive ? SIDE_CUE_AIM_PREVIEW_POWER : power;
+      // Side Cue draws at the suggested pace (Try N%). The pull still sets the real shot.
+      const suggestedPace = Number(powerSuggestion?.power);
+      const aimPower = sideCueActive
+        ? (suggestedPace > 0 ? suggestedPace : SIDE_CUE_AIM_PREVIEW_POWER)
+        : power;
       const aimEngAmount = sideCueActive ? sideCueAimEnglish.english : english;
       const aimEngDir = sideCueActive ? sideCueAimEnglish.englishDirection : englishDirection;
       const baseSpeed = aimPower * MAX_SHOT_SPEED;
@@ -4125,7 +4131,7 @@ const SimplePoolGame = ({
             const minVisible = 20; // px, smaller threshold so it adapts more often
             if (segLen < minVisible) {
               // Extend along currentAngle so the player always sees a clear aim line
-              const fallbackLen = computeFallbackAimLength(power);
+              const fallbackLen = computeFallbackAimLength(aimPower);
               ctx.beginPath();
               ctx.moveTo(first.x, first.y);
               ctx.lineTo(first.x + Math.cos(currentAngle) * fallbackLen,
@@ -4169,7 +4175,7 @@ const SimplePoolGame = ({
             ctx.save();
             renderCueAimStyle(ctx);
             const start = trajectory.points[0];
-            const fallbackLen = computeFallbackAimLength(power);
+            const fallbackLen = computeFallbackAimLength(aimPower);
             const endX = start.x + Math.cos(currentAngle) * fallbackLen;
             const endY = start.y + Math.sin(currentAngle) * fallbackLen;
             ctx.beginPath();
@@ -4388,7 +4394,7 @@ const SimplePoolGame = ({
       
       // Ensure globalAlpha is reset to full opacity at the end of drawing
       ctx.globalAlpha = 1.0;
-     }, [gameState, showAimLine, aimAngle, ballImages, power, highlightedPocket, aimLocked, predictAllBallTrajectories, calledBall, calledPocket, callShot, pocketPositions, pushOutAvailable, isPushOut, getLowestNumberedBall, isRotation, isOnePocket, targetPockets, enhancedActive, english, englishDirection, vsComputer, computerAimReady, sideCueActive, sideCueAimEnglish]);
+     }, [gameState, showAimLine, aimAngle, ballImages, power, highlightedPocket, aimLocked, predictAllBallTrajectories, calledBall, calledPocket, callShot, pocketPositions, pushOutAvailable, isPushOut, getLowestNumberedBall, isRotation, isOnePocket, targetPockets, enhancedActive, english, englishDirection, vsComputer, computerAimReady, sideCueActive, sideCueAimEnglish, safetyIntent, isStraightPool]);
 
   drawRef.current = draw;
   
@@ -5139,6 +5145,34 @@ const SimplePoolGame = ({
               : (isEight || isStraightPool || !needsCall)
                 ? 'Shoot!'
                 : 'Call shot';
+  const powerSuggestion = useMemo(() => suggestShotPower({
+    cue: gameState.cueBall,
+    balls: gameState.balls,
+    aimAngle,
+    pockets: pocketPositions,
+    calledPocketId: calledPocket,
+    ownPocketId: isOnePocket ? (targetPockets?.[gameState.currentPlayer] || null) : null,
+    ballRadius: BALL_RADIUS,
+    isBreak: isBreak(gameState.gamePhase),
+    isOnePocket,
+    isPushOut,
+    safety: safetyIntent,
+    straightPool: isStraightPool
+  }), [
+    aimAngle,
+    gameState.cueBall,
+    gameState.balls,
+    gameState.gamePhase,
+    gameState.currentPlayer,
+    pocketPositions,
+    calledPocket,
+    targetPockets,
+    isOnePocket,
+    isPushOut,
+    safetyIntent,
+    isStraightPool
+  ]);
+
   const scoreLockedShotDifficulty = useCallback((ballId = null, pocketId = null) => {
     const shooter = gameState.currentPlayer;
     const ownPocketId = isOnePocket
@@ -5558,11 +5592,11 @@ const SimplePoolGame = ({
             <strong>Aim:</strong>
             {' '}
             {isStraightPool
-              ? 'Aim at any ball, Lock Aim, then Shoot. Banks / kicks / combos: pick ball + pocket in the tracker first.'
-              : 'Move the mouse or drag the cue to aim. ‹ › or the wheel fine-tune. Lock Aim, then Shoot. Banks / kicks / combos: tap ball + pocket first.'}
+              ? 'Drag the table cue to any ball, Lock Aim, then stroke the side cue. Banks / kicks / combos: pick ball + pocket in the tracker first.'
+              : 'Drag the table cue to aim. ‹ › or the wheel fine-tune. Lock Aim, then pull the side cue back and stroke through the ball. Banks / kicks / combos: tap ball + pocket first.'}
           </div>
           <div className={styles.aimPhone}>
-            <strong>Aim:</strong> Drag to aim, Lock Aim, then Shoot. Tap a pocket for banks or kicks.
+            <strong>Aim:</strong> Drag the table cue to aim, Lock Aim, then stroke the cue beside the table. Tap a pocket for banks or kicks.
           </div>
         </div>
       </div>
@@ -5908,8 +5942,29 @@ const SimplePoolGame = ({
                 />
               );
             })}
+            {powerSuggestion && !gameState.isAnimating && !computerTurn && (
+              <span
+                className={styles.powerSuggestMark}
+                style={{ bottom: `${Math.round(powerSuggestion.power * 100)}%` }}
+                title={`Suggested ${Math.round(powerSuggestion.power * 100)}%`}
+              />
+            )}
           </div>
           <span className={styles.powerValue}>{Math.round(power * 100)}%</span>
+          {powerSuggestion && !gameState.isAnimating && !computerTurn && (
+            <button
+              type="button"
+              className={
+                Math.abs(power - powerSuggestion.power) < 0.04
+                  ? `${styles.powerSuggest} ${styles.powerSuggestOn}`
+                  : styles.powerSuggest
+              }
+              title="Pace to pocket the ball you are aimed at. Click to set the meter."
+              onClick={() => setPower(powerSuggestion.power)}
+            >
+              {formatSuggestedPowerLabel(powerSuggestion)}
+            </button>
+          )}
         </div>
         )}
 
@@ -5954,26 +6009,6 @@ const SimplePoolGame = ({
               title={enhancedActive ? 'Switch to Classic graphics' : 'Switch to Enhanced graphics'}
             >
               {enhancedActive ? 'Classic' : (enhancedGraphics ? 'Loading…' : 'Enhanced')}
-            </button>
-          )}
-          {canAdmin && (
-            <button
-              type="button"
-              className={styles.enhancedToggle}
-              onClick={() => {
-                setAdminSideCue((prev) => {
-                  const next = !prev;
-                  writeAdminSideCuePref(next);
-                  setPowerMeterOpen(false);
-                  setTimingMeterOpen(false);
-                  return next;
-                });
-              }}
-              title={sideCueActive
-                ? 'Switch back to Power / Spin meters'
-                : 'Admin: try Side Cue stroke (experimental)'}
-            >
-              {sideCueActive ? 'Meters' : 'Side Cue'}
             </button>
           )}
           {turnSplash && (
@@ -6596,6 +6631,16 @@ const SimplePoolGame = ({
 
         {sideCueActive ? (
           <div className={styles.sideCueSlot}>
+            {canAdmin && (
+              <button
+                type="button"
+                className={styles.sideCueModeToggle}
+                onClick={toggleSideCue}
+                title="Show the Power / Spin meters"
+              >
+                Meters
+              </button>
+            )}
             <SideCueShootPanel
               enabled={
                 aimLocked
@@ -6614,6 +6659,16 @@ const SimplePoolGame = ({
               onFire={onSideCueFire}
               onTipPreview={onSideCueTipPreview}
               tipResetKey={sideCueTipResetKey}
+              suggestedPower={
+                powerSuggestion && !gameState.isAnimating && !computerTurn
+                  ? powerSuggestion.power
+                  : null
+              }
+              suggestedLabel={
+                powerSuggestion && !gameState.isAnimating && !computerTurn
+                  ? formatSuggestedPowerLabel(powerSuggestion)
+                  : ''
+              }
               height={Math.max(
                 220,
                 Math.min(
@@ -6625,6 +6680,16 @@ const SimplePoolGame = ({
           </div>
         ) : (
         <div className={styles.englishControl}>
+          {canAdmin && (
+            <button
+              type="button"
+              className={styles.sideCueModeToggle}
+              onClick={toggleSideCue}
+              title="Use Side Cue"
+            >
+              Side Cue
+            </button>
+          )}
           <label>Spin</label>
           <div className={styles.englishBody}>
              <div
@@ -6672,60 +6737,68 @@ const SimplePoolGame = ({
           </div>
         </div>
         )}
-        <button
-          type="button"
-          className={`${styles.fineAimButton} ${styles.fineAimLeft}`}
-          aria-label="Aim left"
-          disabled={tableLocked || gameState.isAnimating || humanControlsBlocked}
-          onPointerDown={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* hold stays on the button */ }
-            startFineAim(-1);
-          }}
-          onPointerUp={stopFineAim}
-          onPointerCancel={stopFineAim}
-        >
-          ‹
-        </button>
-        <button
-          type="button"
-          className={`${styles.fineAimButton} ${styles.fineAimRight}`}
-          aria-label="Aim right"
-          disabled={tableLocked || gameState.isAnimating || humanControlsBlocked}
-          onPointerDown={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* hold stays on the button */ }
-            startFineAim(1);
-          }}
-          onPointerUp={stopFineAim}
-          onPointerCancel={stopFineAim}
-        >
-          ›
-        </button>
         <div className={styles.clusterShoot}>
-          <button
-            type="button"
-            className={styles.shootButton}
-            disabled={sessionOver || playAgainOpen || awaitingPlayAgain || computerTurn || humanControlsBlocked || gameState.isAnimating || isSettlementLocked(settlementFault) || (!meterOpen && !isEight && aimLocked && needsCall)}
-            onPointerDown={(event) => event.preventDefault()}
-            onPointerUp={(event) => {
-              if (event.button > 0) return;
-              if (sessionOver || playAgainOpen || awaitingPlayAgain || humanControlsBlocked || isSettlementLocked(settlementFault)) return;
-              pressShoot();
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter' && event.key !== ' ') return;
-              event.preventDefault();
-              if (sessionOver || playAgainOpen || awaitingPlayAgain || humanControlsBlocked || isSettlementLocked(settlementFault)) return;
-              pressShoot();
-            }}
-          >
-            {isSettlementLocked(settlementFault)
-              ? 'Locked'
-              : (sessionOver || playAgainOpen || awaitingPlayAgain ? 'Finished' : shootLabel)}
-          </button>
+          <div className={styles.shootRow}>
+            <div className={styles.nudgeControl}>
+              <button
+                type="button"
+                className={`${styles.fineAimButton} ${styles.fineAimLeft}`}
+                aria-label="Nudge aim left"
+                disabled={tableLocked || gameState.isAnimating || humanControlsBlocked}
+                onPointerDown={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* hold stays on the button */ }
+                  startFineAim(-1);
+                }}
+                onPointerUp={stopFineAim}
+                onPointerCancel={stopFineAim}
+              >
+                ‹
+              </button>
+              <span className={styles.nudgeLabel} aria-hidden="true">Nudge</span>
+            </div>
+            <button
+              type="button"
+              className={styles.shootButton}
+              disabled={sessionOver || playAgainOpen || awaitingPlayAgain || computerTurn || humanControlsBlocked || gameState.isAnimating || isSettlementLocked(settlementFault) || (!meterOpen && !isEight && aimLocked && needsCall)}
+              onPointerDown={(event) => event.preventDefault()}
+              onPointerUp={(event) => {
+                if (event.button > 0) return;
+                if (sessionOver || playAgainOpen || awaitingPlayAgain || humanControlsBlocked || isSettlementLocked(settlementFault)) return;
+                pressShoot();
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' && event.key !== ' ') return;
+                event.preventDefault();
+                if (sessionOver || playAgainOpen || awaitingPlayAgain || humanControlsBlocked || isSettlementLocked(settlementFault)) return;
+                pressShoot();
+              }}
+            >
+              {isSettlementLocked(settlementFault)
+                ? 'Locked'
+                : (sessionOver || playAgainOpen || awaitingPlayAgain ? 'Finished' : shootLabel)}
+            </button>
+            <div className={styles.nudgeControl}>
+              <button
+                type="button"
+                className={`${styles.fineAimButton} ${styles.fineAimRight}`}
+                aria-label="Nudge aim right"
+                disabled={tableLocked || gameState.isAnimating || humanControlsBlocked}
+                onPointerDown={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* hold stays on the button */ }
+                  startFineAim(1);
+                }}
+                onPointerUp={stopFineAim}
+                onPointerCancel={stopFineAim}
+              >
+                ›
+              </button>
+              <span className={styles.nudgeLabel} aria-hidden="true">Nudge</span>
+            </div>
+          </div>
           {strokeHint && !rackFinished && (
             <p className={styles.strokeHint} role="status">{strokeHint}</p>
           )}

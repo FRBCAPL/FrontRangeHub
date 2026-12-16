@@ -1,5 +1,26 @@
 import React, { useEffect, useRef, useState } from 'react';
 import styles from './StrokeLabPage.module.css';
+import { CUE_SHAFT_URL, TIP_SPHERE_RATIO, cueHeadroom, drawCueShaft, drawHorizontalCue, drawPlayerCue, loadCuePhoto } from './sideCueDraw.js';
+import { SIDE_CUE_STRAIGHT_DEAD } from './strokeMath.js';
+
+/** Tip center sits this far down the stick overlay, at a center-ball hit. */
+const TIP_REST = 10;
+const BOTTOM_PAD = 40;
+
+/**
+ * How far the cue overlay must rise so the leather tip just meets the
+ * bottom of the spin ball. The shaft stays below the ball.
+ */
+export function strikeForCueTip(tipSize, { tuck = 4, shaft = 8 } = {}) {
+  const tipRadius = Math.max(3.5, shaft * 0.52);
+  const whiteBottom = tipSize * (0.5 + TIP_SPHERE_RATIO);
+  const tipCenter = whiteBottom + tipRadius - 2;
+  return Math.max(0, Math.round(tipSize - tuck + TIP_REST - tipCenter));
+}
+
+function strokeSpanFor(railHeight, strike = 0) {
+  return Math.max(48, (strike - TIP_REST) + railHeight - BOTTOM_PAD);
+}
 
 /**
  * Vertical cue beside the table.
@@ -17,19 +38,36 @@ export default function SideCueRail({
   livePower = 0,
   /** Lab overall power cap — meter fills relative to this so max stroke = full bar. */
   powerScale = 0.48,
+  /** 0…1 mark on the power strip for the aimed shot. */
+  suggestedPower = null,
   accuracyTolerancePx = 110,
-  /** Tip face coords from TipBallControl (−1…1). */
-  tipX = 0,
-  tipY = 0,
-  /** Live delivered tip while stroking (bleed from offline); null = same as intent. */
-  deliveredTip = null,
   /** Increment to play contact flash. */
   impactNonce = 0,
   showHints = true,
+  /** Pull the rail up so its top edge meets the bottom of the spin ball. */
+  tuck = 0,
+  /** How far the cue tip reaches above the rail, onto the spin ball. */
+  strike = 0,
+  /** Shaft thickness. Kept thin relative to the spin ball. */
+  shaft = 8,
+  /** Spin-ball pad size, so the cue tip can meet that ball. */
+  ballSize = 0,
+  /** Tip on the ball face. x right, y up (follow). */
+  tipX = 0,
+  tipY = 0,
+  /** Where the hand is on the rail, −1…1. Player cue only. */
+  align = 0,
+  /** Backswing line, −1…1. Player cue only. */
+  backAlign = 0,
+  /** vertical pull rail, or a horizontal cue pointing at the ball. */
+  axis = 'vertical',
   gesture
 }) {
   const railRef = useRef(null);
   const canvasRef = useRef(null);
+  const stickRef = useRef(null);
+  const shaftPhotoRef = useRef(null);
+  const [shaftReady, setShaftReady] = useState(false);
   const draggingRef = useRef(false);
   const [impactAlpha, setImpactAlpha] = useState(0);
 
@@ -52,6 +90,18 @@ export default function SideCueRail({
   }, [impactNonce]);
 
   useEffect(() => {
+    let live = true;
+    loadCuePhoto(CUE_SHAFT_URL).then((img) => {
+      if (!live || !img) return;
+      shaftPhotoRef.current = img;
+      setShaftReady(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -61,148 +111,72 @@ export default function SideCueRail({
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
 
+    if (axis === 'vertical') {
     ctx.fillStyle = '#121820';
     ctx.fillRect(0, 0, w, h);
+    const groove = ctx.createLinearGradient(0, 0, w, 0);
+    groove.addColorStop(0, 'rgba(0,0,0,0.62)');
+    groove.addColorStop(0.2, 'rgba(0,0,0,0.18)');
+    groove.addColorStop(0.5, 'rgba(255,255,255,0.05)');
+    groove.addColorStop(0.8, 'rgba(0,0,0,0.18)');
+    groove.addColorStop(1, 'rgba(0,0,0,0.62)');
+    ctx.fillStyle = groove;
+    ctx.fillRect(0, 0, w, h);
+    }
 
     const latNorm = Math.max(
       -1,
       Math.min(1, lateral / Math.max(40, accuracyTolerancePx))
     );
-    const absLat = Math.abs(latNorm);
-    // Good-stroke corridor: green when centered, warn when drifting
-    const corridorW = w * 0.28;
-    let corridorFill = 'rgba(110, 231, 183, 0.1)';
-    let corridorStroke = 'rgba(110, 231, 183, 0.35)';
-    if (absLat > 0.35) {
-      corridorFill = 'rgba(248, 113, 113, 0.14)';
-      corridorStroke = 'rgba(248, 113, 113, 0.55)';
-    } else if (absLat > 0.12) {
-      corridorFill = 'rgba(251, 191, 36, 0.12)';
-      corridorStroke = 'rgba(251, 191, 36, 0.45)';
+    if (showHints) {
+      const absLat = Math.abs(latNorm);
+      const corridorW = w * 0.28;
+      let corridorFill = 'rgba(110, 231, 183, 0.1)';
+      let corridorStroke = 'rgba(110, 231, 183, 0.35)';
+      if (absLat > 0.35) {
+        corridorFill = 'rgba(248, 113, 113, 0.14)';
+        corridorStroke = 'rgba(248, 113, 113, 0.55)';
+      } else if (absLat > 0.12) {
+        corridorFill = 'rgba(251, 191, 36, 0.12)';
+        corridorStroke = 'rgba(251, 191, 36, 0.45)';
+      }
+      ctx.fillStyle = corridorFill;
+      ctx.fillRect(w / 2 - corridorW / 2, 8, corridorW, h - 16);
+      ctx.strokeStyle = corridorStroke;
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([4, 4]);
+      ctx.strokeRect(w / 2 - corridorW / 2, 8, corridorW, h - 16);
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 10);
+      ctx.lineTo(w / 2, h - 10);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(212, 162, 76, 0.12)';
+      ctx.fillRect(6, h - 40, w - 12, 32);
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.font = '10px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('PULL', w / 2, h - 18);
     }
-    ctx.fillStyle = corridorFill;
-    ctx.fillRect(w / 2 - corridorW / 2, 8, corridorW, h - 16);
-    ctx.strokeStyle = corridorStroke;
-    ctx.lineWidth = 1.25;
-    ctx.setLineDash([4, 4]);
-    ctx.strokeRect(w / 2 - corridorW / 2, 8, corridorW, h - 16);
-    ctx.setLineDash([]);
-
-    // Center path
-    ctx.strokeStyle = 'rgba(255,255,255,0.2)';
-    ctx.beginPath();
-    ctx.moveTo(w / 2, 10);
-    ctx.lineTo(w / 2, h - 10);
-    ctx.stroke();
-
-    // Pull zone (bottom only — cue ball owns the hit end)
-    ctx.fillStyle = 'rgba(212, 162, 76, 0.12)';
-    ctx.fillRect(6, h - 40, w - 12, 32);
-
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.font = '10px Segoe UI, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('PULL', w / 2, h - 18);
-
-    // Fixed cue ball at contact (does not move with the stick)
-    const ballR = Math.min(18, w * 0.28);
-    const ballX = w / 2;
-    const ballY = 10 + ballR;
-    const ballGrd = ctx.createRadialGradient(
-      ballX - ballR * 0.35,
-      ballY - ballR * 0.35,
-      ballR * 0.12,
-      ballX,
-      ballY,
-      ballR
-    );
-    ballGrd.addColorStop(0, '#ffffff');
-    ballGrd.addColorStop(0.4, '#f0f0f0');
-    ballGrd.addColorStop(1, '#9a9a9a');
-    ctx.beginPath();
-    ctx.arc(ballX, ballY, ballR, 0, Math.PI * 2);
-    ctx.fillStyle = ballGrd;
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.4)';
-    ctx.lineWidth = 1.25;
-    ctx.stroke();
 
     const pullNorm = Math.max(0, Math.min(1, pull / Math.max(20, maxPull)));
-    // Intended tip (red) + delivered tip while offline (amber)
-    const intentX = ballX + tipX * (ballR * 0.92);
-    const intentY = ballY - tipY * (ballR * 0.92);
-    const dTip = deliveredTip && Number.isFinite(deliveredTip.tipX)
-      ? deliveredTip
-      : null;
-    if (dTip) {
-      const dx = ballX + dTip.tipX * (ballR * 0.92);
-      const dy = ballY - dTip.tipY * (ballR * 0.92);
-      ctx.beginPath();
-      ctx.arc(dx, dy, Math.max(4, ballR * 0.22), 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(251, 191, 36, 0.95)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-      ctx.lineWidth = 1.1;
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.arc(intentX, intentY, Math.max(3.2, ballR * 0.18), 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(220, 40, 40, 0.92)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-    ctx.lineWidth = 1.25;
-    ctx.stroke();
+    const span = strokeSpanFor(h, strike);
 
-    // Stick tip under the ball; sideways = stroke offline (aim), not english
-    const contactY = ballY + ballR + 2;
-    const stickTipY = contactY + pullNorm * (h - contactY - 48);
-    const latPx = latNorm * (w * 0.3);
-    const stickTipX = w / 2 + Math.max(-w * 0.3, Math.min(w * 0.3, latPx));
-
-    const buttY = stickTipY + Math.min(h * 0.7, 150 + pullNorm * 30);
-    ctx.strokeStyle = '#c4a574';
-    ctx.lineWidth = 8;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(stickTipX, stickTipY);
-    ctx.lineTo(stickTipX, Math.min(h - 8, buttY));
-    ctx.stroke();
-
-    ctx.strokeStyle = '#8b5a2b';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(stickTipX, stickTipY);
-    ctx.lineTo(stickTipX, stickTipY + 14);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(stickTipX, stickTipY, 3.5, 0, Math.PI * 2);
-    ctx.fillStyle = '#f5e6c8';
-    ctx.fill();
-
-    // Impact tick flash at contact
-    if (impactAlpha > 0.02) {
-      ctx.beginPath();
-      ctx.arc(ballX, ballY, ballR + 6 + (1 - impactAlpha) * 10, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(255, 236, 180, ${0.75 * impactAlpha})`;
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(ballX, ballY, ballR * 0.55, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255, 255, 255, ${0.35 * impactAlpha})`;
-      ctx.fill();
-    }
-
+    if (axis === 'vertical') {
     // Power strip tracks backswing 1:1 (half draw = half bar = half of Overall power).
     const swingNorm = Math.max(0, Math.min(1, pull / Math.max(20, maxPull)));
     const cap = Math.max(0.2, Number(powerScale) || 0.48);
     const powerNorm = livePower > 0.005
       ? Math.max(swingNorm, Math.min(1, livePower / cap))
       : swingNorm;
+    const barH = h - 24;
+    ctx.fillStyle = 'rgba(255,255,255,0.1)';
+    ctx.fillRect(w - 13, 12, 7, barH);
     if (powerNorm > 0.01) {
-      const barH = h - 24;
       const fill = barH * powerNorm;
-      ctx.fillStyle = 'rgba(255,255,255,0.1)';
-      ctx.fillRect(w - 13, 12, 7, barH);
       const grd = ctx.createLinearGradient(0, 12 + barH, 0, 12);
       grd.addColorStop(0, '#6ee7b7');
       grd.addColorStop(0.55, '#fbbf24');
@@ -210,12 +184,150 @@ export default function SideCueRail({
       ctx.fillStyle = grd;
       ctx.fillRect(w - 13, 12 + barH - fill, 7, fill);
     }
+    if (Number.isFinite(suggestedPower) && suggestedPower > 0.02) {
+      // Same span as the stick: 0 is just under the ball, full power is the bottom of the pull.
+      const suggestPull = Math.max(0, Math.min(1, suggestedPower / cap));
+      const mark = Math.max(8, TIP_REST + suggestPull * span - strike);
+      const onPace = powerNorm > 0.02 && Math.abs(powerNorm - suggestPull) < 0.05;
+      ctx.strokeStyle = onPace ? '#6ee7b7' : '#f8fafc';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(w - 14, mark);
+      ctx.lineTo(w - 4, mark);
+      ctx.stroke();
+    }
+    }
 
-    if (!enabled) {
+    if (!enabled && axis === 'vertical') {
       ctx.fillStyle = 'rgba(8, 10, 14, 0.55)';
       ctx.fillRect(0, 0, w, h);
     }
-  }, [accuracyTolerancePx, deliveredTip, enabled, height, impactAlpha, lateral, livePower, maxPull, powerScale, pull, tipX, tipY]);
+
+    if (axis === 'horizontal') {
+      const aimX = Math.max(-1, Math.min(1, tipX));
+      const aimY = Math.max(-1, Math.min(1, tipY));
+      const pullNormH = Math.max(0, Math.min(1, pull / Math.max(20, maxPull)));
+      const cueLen = Math.min(w * 0.92, 640);
+      const travel = pullNormH * cueLen * 0.55;
+      const tipHX = w - 1 - travel;
+      const midY = h * 0.48;
+      const aimLift = -aimY * 22 + aimX * 10 + latNorm * 8;
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(tipHX - cueLen * 0.45, h * 0.72, cueLen * 0.36, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const photo = shaftPhotoRef.current;
+      if (photo) {
+        drawHorizontalCue(ctx, photo, tipHX, midY, cueLen, aimLift);
+      } else {
+        drawCueShaft(ctx, tipHX, midY + aimLift, tipHX - cueLen, midY, 16, impactAlpha);
+      }
+      if (Number.isFinite(suggestedPower) && suggestedPower > 0.02) {
+        const cap = Math.max(0.2, Number(powerScale) || 0.48);
+        const suggestPull = Math.max(0, Math.min(1, suggestedPower / cap));
+        const markX = w - 1 - suggestPull * cueLen * 0.55;
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(markX, h - 10);
+        ctx.lineTo(markX, h - 4);
+        ctx.stroke();
+      }
+    }
+
+    if (axis === 'player') {
+      const pullNormP = Math.max(0, Math.min(1, pull / Math.max(20, maxPull)));
+      const travel = pullNormP * h * 0.42;
+      const alignN = Math.max(-1, Math.min(1, Number(align) || 0));
+      const backN = Math.max(-1, Math.min(1, Number(backAlign) || 0));
+      const rawDrift = alignN - backN;
+      const absDrift = Math.abs(rawDrift);
+      const pastDead = absDrift <= SIDE_CUE_STRAIGHT_DEAD
+        ? 0
+        : Math.sign(rawDrift) * (absDrift - SIDE_CUE_STRAIGHT_DEAD);
+      const drift = Math.max(-1.2, Math.min(1.2, pastDead));
+      const tipPX = w * 0.5 + drift * 14;
+      const tipPY = 7 + travel;
+      const buttX = tipPX;
+      const buttY = h - 14 + travel;
+      if (pullNormP > 0.02) {
+        const off = absDrift;
+        const guide = off <= SIDE_CUE_STRAIGHT_DEAD
+          ? 'rgba(110, 231, 183, 0.7)'
+          : off <= SIDE_CUE_STRAIGHT_DEAD + 0.28
+            ? 'rgba(251, 191, 36, 0.95)'
+            : 'rgba(248, 113, 113, 0.95)';
+        ctx.save();
+        ctx.strokeStyle = guide;
+        ctx.lineWidth = off > SIDE_CUE_STRAIGHT_DEAD ? 2 : 1.25;
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5, 4);
+        ctx.lineTo(w * 0.5, h - 6);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        if (off > SIDE_CUE_STRAIGHT_DEAD) {
+          ctx.globalAlpha = 0.45;
+          ctx.lineWidth = 10;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(tipPX, tipPY + 6);
+          ctx.lineTo(buttX, buttY - 8);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.beginPath();
+      ctx.ellipse(buttX + 6, buttY + 4, 16, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawPlayerCue(ctx, null, tipPX, tipPY, buttX, buttY);
+    }
+
+    const stick = stickRef.current;
+    const sctx = stick?.getContext('2d');
+    if (stick && sctx && axis === 'vertical') {
+      const sw = stick.width;
+      const sh = stick.height;
+      sctx.clearRect(0, 0, sw, sh);
+      const head = cueHeadroom(ballSize);
+      const sphereR = Math.max(0, ballSize) * TIP_SPHERE_RATIO;
+      const latPx = latNorm * (sw * 0.22);
+      const ballCenterY = head + strike + tuck - ballSize / 2;
+      const aimX = Math.max(-1, Math.min(1, tipX));
+      const aimY = Math.max(-1, Math.min(1, tipY));
+      const contactX = sw / 2 + aimX * 12 + latPx * 0.12;
+      const contactY = sphereR > 8
+        ? ballCenterY + sphereR - 4 - Math.max(0, aimY) * 8
+        : head + TIP_REST;
+      const buttX = contactX;
+      const buttY = Math.min(sh - 10, head + strike + h - 18);
+      const travel = pullNorm * span * 0.72;
+      const photo = shaftPhotoRef.current;
+      if (photo) {
+        const drawW = 30;
+        const drawH = drawW * (photo.height / photo.width);
+        const tipYpx = contactY + travel - 12;
+        sctx.drawImage(photo, contactX - drawW / 2, tipYpx, drawW, drawH);
+      } else {
+        drawCueShaft(
+          sctx,
+          contactX,
+          contactY + travel,
+          buttX,
+          buttY,
+          12,
+          impactAlpha,
+          0
+        );
+      }
+
+      if (!enabled) {
+        sctx.fillStyle = 'rgba(8, 10, 14, 0.45)';
+        sctx.fillRect(0, head + strike, sw, sh);
+      }
+    }
+  }, [accuracyTolerancePx, align, axis, backAlign, ballSize, enabled, height, impactAlpha, lateral, livePower, maxPull, powerScale, pull, shaft, shaftReady, showHints, strike, suggestedPower, tipX, tipY, tuck]);
 
   const mapEvent = (event) => {
     const el = railRef.current;
@@ -223,16 +335,24 @@ export default function SideCueRail({
     if (!el || !canvas || !gesture?.gestureFromSideCue) return null;
     const rect = el.getBoundingClientRect();
     const nx = Math.max(0, Math.min(1, (event.clientX - rect.left) / Math.max(1, rect.width)));
+    if (axis === 'player') {
+      const ny = (event.clientY - rect.top) / Math.max(1, rect.height);
+      const raw = (ny - 0.04) / 0.88;
+      const pullNorm = Math.max(-0.16, Math.min(1, raw));
+      return gesture.gestureFromSideCue(nx, pullNorm);
+    }
+    if (axis === 'horizontal') {
+      const fromTip = (rect.right - event.clientX) / Math.max(1, rect.width);
+      const pullNorm = Math.max(0, Math.min(1, (fromTip - 0.04) / 0.7));
+      const ny = Math.max(0, Math.min(1, (event.clientY - rect.top) / Math.max(1, rect.height)));
+      return gesture.gestureFromSideCue(ny, pullNorm);
+    }
     // Map pull to the same stroke span the stick uses (under the ball → near bottom).
     // Full-rail ny made a click near contact start at ~20%+ power / tip too far down.
-    const cw = Math.max(1, canvas.width);
     const ch = Math.max(1, canvas.height);
     const scaleY = rect.height / ch;
     const yCanvas = (event.clientY - rect.top) / Math.max(0.001, scaleY);
-    const ballR = Math.min(18, cw * 0.28);
-    const contactY = 10 + ballR + ballR + 2;
-    const strokeSpan = Math.max(40, ch - contactY - 48);
-    const pullNorm = Math.max(0, Math.min(1, (yCanvas - contactY) / strokeSpan));
+    const pullNorm = Math.max(0, Math.min(1, (yCanvas + strike - TIP_REST) / strokeSpanFor(ch, strike)));
     return gesture.gestureFromSideCue(nx, pullNorm);
   };
 
@@ -267,15 +387,37 @@ export default function SideCueRail({
     else gesture.resetGesture();
   };
 
-  const railH = Math.max(140, Math.round(height));
+  const railH = Math.max(axis === 'player' || axis === 'horizontal' ? 72 : 140, Math.round(height));
   const railW = Math.max(64, Math.round(width));
+  const strikePx = Math.max(0, Math.round(strike));
+  const headPx = cueHeadroom(ballSize);
+
+  const horizontal = axis === 'horizontal';
+  const player = axis === 'player';
+  const bare = horizontal || player;
 
   return (
-    <div className={styles.sideCueWrap} data-testid="side-cue-rail">
+    <div
+      className={styles.sideCueWrap}
+      data-testid="side-cue-rail"
+      style={bare
+        ? { width: '100%', height: railH }
+        : (tuck > 0 ? { marginTop: -Math.round(tuck), zIndex: 3 } : undefined)}
+    >
       <div
         ref={railRef}
-        className={`${styles.sideCueRail} ${enabled ? '' : styles.sideCueDisabled}`}
-        style={{ height: railH, width: railW }}
+        className={`${styles.sideCueRail} ${tuck > 0 ? styles.sideCueRailJoined : ''} ${enabled ? '' : styles.sideCueDisabled}`}
+        style={{
+          height: railH,
+          width: bare ? '100%' : railW,
+          cursor: player ? 'ns-resize' : (horizontal ? 'ew-resize' : undefined),
+          background: bare ? 'transparent' : undefined,
+          border: bare ? 'none' : undefined,
+          boxShadow: bare ? 'none' : undefined,
+          overflow: bare ? 'visible' : undefined,
+          position: player ? 'relative' : undefined,
+          pointerEvents: player ? 'none' : undefined
+        }}
         onPointerDown={handleDown}
         onPointerMove={handleMove}
         onPointerUp={handleUp}
@@ -289,9 +431,44 @@ export default function SideCueRail({
           width={railW}
           height={railH}
           className={styles.sideCueCanvas}
-          style={{ width: railW, height: '100%' }}
+          style={{
+            width: bare ? '100%' : railW,
+            height: '100%',
+            pointerEvents: 'none',
+            transform: player && pull < 0
+              ? `translateY(${Math.max(-22, (pull / Math.max(20, maxPull)) * 220)}px)`
+              : undefined
+          }}
         />
+        {player && (
+          <div
+            role="slider"
+            aria-label="Side cue"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round((pull / Math.max(20, maxPull)) * 100)}
+            aria-orientation="vertical"
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              top: 22,
+              bottom: 0,
+              pointerEvents: 'auto',
+              cursor: enabled ? 'ns-resize' : 'default'
+            }}
+          />
+        )}
       </div>
+      {!horizontal && !player && (
+      <canvas
+        ref={stickRef}
+        width={railW}
+        height={railH + strikePx + headPx}
+        className={styles.sideCueStick}
+        style={{ width: railW, height: railH + strikePx + headPx, top: -(strikePx + headPx) }}
+      />
+      )}
       {showHints && !enabled && (
         <p className={styles.sideCueHint}>Aim on the table first</p>
       )}

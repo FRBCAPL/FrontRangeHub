@@ -21,10 +21,19 @@ function entryMark() {
 }
 
 function pushEntry(layer) {
+  const fresh = layer.seq === 0;
   seqCounter += 1;
   layer.seq = seqCounter;
   const state = { ...(window.history.state || {}), [STATE_KEY]: { load: LOAD_ID, seq: layer.seq } };
-  window.history.pushState(state, '', window.location.href);
+  const mark = entryMark();
+  // Dev StrictMode runs a layer's effect twice. The first entry is already released
+  // and still on top of history; replace it so Back does not fall through every modal.
+  const orphanOnTop = fresh
+    && mark
+    && mark.load === LOAD_ID
+    && !stack.some((item) => item.seq === mark.seq);
+  if (orphanOnTop) window.history.replaceState(state, '', window.location.href);
+  else window.history.pushState(state, '', window.location.href);
   stack.push(layer);
 }
 
@@ -41,7 +50,13 @@ function onPopState() {
   if (pendingBacks > 0) pendingBacks -= 1;
   const mark = entryMark();
   const here = mark && mark.load === LOAD_ID ? mark.seq : null;
-  const keepIdx = here == null ? -1 : stack.findIndex((layer) => layer.seq === here);
+  let keepIdx = here == null ? -1 : stack.findIndex((layer) => layer.seq === here);
+  // A dead entry can sit above a modal that is still open. Close only the layers
+  // that were above it, then step back onto the live one.
+  const orphanAboveLive = keepIdx === -1 && here != null && stack.some((layer) => layer.seq < here);
+  if (orphanAboveLive) {
+    keepIdx = stack.reduce((count, layer) => count + (layer.seq < here ? 1 : 0), 0) - 1;
+  }
 
   while (stack.length - 1 > keepIdx) {
     const top = stack[stack.length - 1];
@@ -56,7 +71,8 @@ function onPopState() {
     try { top.onBack?.(); } catch { /* isolate */ }
   }
 
-  if (mark && keepIdx === -1 && pendingBacks === 0) {
+  const landedOnLive = here != null && stack.some((layer) => layer.seq === here);
+  if (mark && !landedOnLive && pendingBacks === 0 && (stack.length === 0 || orphanAboveLive)) {
     goBack();
     return;
   }

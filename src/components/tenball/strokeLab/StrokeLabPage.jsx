@@ -18,7 +18,7 @@ import useLabPhysics from './useLabPhysics.js';
 import useCueStrokeGesture from './useCueStrokeGesture.js';
 import LabTableCanvas from './LabTableCanvas.jsx';
 import CueStrokeController from './CueStrokeController.jsx';
-import SideCueRail from './SideCueRail.jsx';
+import SideCueRail, { strikeForCueTip } from './SideCueRail.jsx';
 import TipBallControl from './TipBallControl.jsx';
 import MetersMode from './MetersMode.jsx';
 import {
@@ -342,11 +342,16 @@ export default function StrokeLabPage() {
               tipY={tipPos.tipY}
               enabled={sideCueEnabled && !stroking}
               size={Math.max(76, Math.round((canvasWidth / 2) * 0.42))}
+              showHint={false}
               onTipChange={(x, y) => setTipPos({ tipX: x, tipY: y })}
             />
             <SideCueRail
               enabled={sideCueEnabled}
               height={canvasWidth / 2}
+              tuck={4}
+              shaft={8}
+              ballSize={Math.max(76, Math.round((canvasWidth / 2) * 0.42))}
+              strike={strikeForCueTip(Math.max(76, Math.round((canvasWidth / 2) * 0.42)), { tuck: 4, shaft: 8 })}
               pull={cuePose.pull}
               maxPull={config.maxPullPx}
               lateral={cuePose.lateral}

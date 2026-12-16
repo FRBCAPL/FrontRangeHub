@@ -1,0 +1,34 @@
+.wrap {
+  width: 100%;
+  margin: 0 auto 10px;
+}
+
+.caption {
+  margin: 0 0 6px;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.62);
+  text-align: center;
+}
+
+.frame {
+  --demo-scale: 0.7;
+  height: calc(450px * var(--demo-scale));
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+}
+
+.scale {
+  width: 230px;
+  flex: 0 0 auto;
+  transform: scale(var(--demo-scale));
+  transform-origin: top center;
+  touch-action: none;
+}
+
+@media (max-height: 760px) {
+  .frame {
+    --demo-scale: 0.56;
+  }
+}

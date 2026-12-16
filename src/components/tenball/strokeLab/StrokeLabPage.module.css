@@ -214,7 +214,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 0;
   flex: 0 0 auto;
 }
 
@@ -223,6 +223,8 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  position: relative;
+  z-index: 2;
 }
 
 .tipBallPad {
@@ -254,6 +256,8 @@
   align-items: center;
   gap: 4px;
   flex: 0 0 auto;
+  position: relative;
+  z-index: 1;
 }
 
 .sideCueLabels {
@@ -273,6 +277,12 @@
   box-sizing: border-box;
 }
 
+.sideCueRailJoined {
+  border-top: none;
+  border-radius: 0 0 12px 12px;
+  box-shadow: none;
+}
+
 .sideCueDisabled {
   cursor: default;
 }
@@ -281,6 +291,14 @@
   display: block;
   width: 100%;
   height: 100%;
+  pointer-events: none;
+}
+
+.sideCueStick {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
   pointer-events: none;
 }
 

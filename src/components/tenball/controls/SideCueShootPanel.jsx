@@ -3,8 +3,11 @@ import SideCueRail from '../strokeLab/SideCueRail.jsx';
 import TipBallControl from '../strokeLab/TipBallControl.jsx';
 import useCueStrokeGesture from '../strokeLab/useCueStrokeGesture.js';
 import { createDefaultLabConfig } from '../strokeLab/labConfig.js';
+import { TIP_SPHERE_RATIO } from '../strokeLab/sideCueDraw.js';
+import { sideCueLoadedPower } from '../strokeLab/strokeMath.js';
 import {
   bleedTipFromStroke,
+  clampTipToBall,
   formatTipCoachLabel,
   offlineAmount,
   playImpactTick,
@@ -12,12 +15,20 @@ import {
 } from '../strokeLab/tipEnglish.js';
 import styles from './SideCueShootPanel.module.css';
 
+/** Same green / yellow / red steps as the classic power ladder. */
+function powerReadoutColor(amount) {
+  const t = Math.max(0, Math.min(1, Number(amount) || 0));
+  if (t < 0.45) return '#22c55e';
+  if (t < 0.72) return '#facc15';
+  return '#ef4444';
+}
+
 /** Aim-path power while Side Cue is active (pull sets real shot power). */
 export const SIDE_CUE_AIM_PREVIEW_POWER = 0.5;
 
 const STORAGE_KEY = 'playPoolAdminSideCue';
 
-/** Production Side Cue: full-pull = full intent power; shipping policy still owns difficulty. */
+/** Production Side Cue: pull sets the ceiling, forward speed sets the hit. Shipping policy still owns difficulty. */
 export function createAdminSideCueConfig() {
   return {
     ...createDefaultLabConfig(),
@@ -28,11 +39,14 @@ export function createAdminSideCueConfig() {
   };
 }
 
+/** Side Cue is the default. Stored "0" keeps the classic meters for an admin who switched back. */
 export function readAdminSideCuePref() {
   try {
-    return localStorage.getItem(STORAGE_KEY) === '1';
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored == null) return true;
+    return stored === '1';
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -45,7 +59,7 @@ export function writeAdminSideCuePref(on) {
 }
 
 /**
- * Admin-only Side Cue delivery UI for Play Pool.
+ * Side Cue delivery for Play Pool.
  * Fires the same ShotIntent fields as meters → shipping policy unchanged.
  */
 export default function SideCueShootPanel({
@@ -57,6 +71,10 @@ export default function SideCueShootPanel({
   onTipPreview,
   /** Increment after each shot so tip/spin returns to center. */
   tipResetKey = 0,
+  /** 0…1 pace for the current aim. Shown under the cue. */
+  suggestedPower = null,
+  /** Ready-made line, e.g. "Try 40% to pocket". */
+  suggestedLabel = '',
   /** Kept for callers; production uses a narrow vertical stack beside the table. */
   compact = false,
   height = 220
@@ -101,15 +119,32 @@ export default function SideCueShootPanel({
   const [deliveredTip, setDeliveredTip] = useState(null);
   const [impactNonce, setImpactNonce] = useState(0);
   const [coach, setCoach] = useState(null);
+  const [powerReadout, setPowerReadout] = useState(null);
+  const hitLockRef = useRef(false);
+  const peakPullRef = useRef(0);
 
   const cueBallRef = useRef(cueBall);
   const aimAngleRef = useRef(aimAngle);
   cueBallRef.current = cueBall;
   aimAngleRef.current = aimAngle;
 
+  const showLoaded = useCallback((pullPx) => {
+    if (hitLockRef.current) return;
+    if (pullPx > peakPullRef.current) peakPullRef.current = pullPx;
+    if (peakPullRef.current <= 8) return;
+    const loaded = sideCueLoadedPower(
+      peakPullRef.current / Math.max(20, config.maxPullPx),
+      config
+    );
+    setPowerReadout({ phase: 'loaded', value: loaded });
+  }, [config]);
+
   const handleFire = useCallback((payload) => {
     const tip = tipPosRef.current;
     const delivered = bleedTipFromStroke(tip.tipX, tip.tipY, payload.lateralPx ?? 0, config);
+    hitLockRef.current = true;
+    peakPullRef.current = 0;
+    setPowerReadout({ phase: 'hit', value: Math.max(0, Math.min(1, Number(payload.power) || 0)) });
     setImpactNonce((n) => n + 1);
     playImpactTick();
     setCoach({
@@ -123,81 +158,187 @@ export default function SideCueShootPanel({
     publishTip(0, 0);
   }, [config, onFire, publishTip]);
 
+  const handlePose = useCallback((pose) => {
+    setCuePose(pose);
+    showLoaded(pose?.pull || 0);
+  }, [showLoaded]);
+
+  const handleStrokeStarted = useCallback(() => {
+    hitLockRef.current = false;
+    peakPullRef.current = 0;
+    setPowerReadout(null);
+    setStroking(true);
+  }, []);
+
+  const handleStrokeEnded = useCallback(() => {
+    setStroking(false);
+    setDeliveredTip(null);
+    if (!hitLockRef.current) {
+      peakPullRef.current = 0;
+      setPowerReadout(null);
+    }
+  }, []);
+
   const gesture = useCueStrokeGesture({
     mode: 'natural',
     config,
     getCueBall: () => cueBallRef.current,
     getAimAngle: () => aimAngleRef.current,
-    onCuePose: setCuePose,
+    onCuePose: handlePose,
     onLivePower: setLivePower,
     onFire: handleFire,
     getTipIntent: () => tipPosRef.current,
     onDeliveredTip: setDeliveredTip,
-    onStrokeStarted: () => setStroking(true),
-    onStrokeEnded: () => {
-      setStroking(false);
-      setDeliveredTip(null);
-    }
+    onStrokeStarted: handleStrokeStarted,
+    onStrokeEnded: handleStrokeEnded
   });
 
   const gestureRef = useRef(gesture);
   gestureRef.current = gesture;
   useEffect(() => {
     if (!enabled) {
+      hitLockRef.current = false;
+      peakPullRef.current = 0;
       gestureRef.current?.resetGesture?.();
       setCuePose({ pull: 0, lateral: 0 });
       setLivePower(0);
+      setPowerReadout(null);
       setStroking(false);
       setDeliveredTip(null);
     }
   }, [enabled]);
 
-  // Vertical stack: larger tip + wider rail for Play Pool admin use.
-  const tipSize = Math.max(96, Math.min(120, Math.round(Math.max(200, height) * 0.34)));
-  const railW = 108;
-  const railH = Math.max(180, Math.round(height) - tipSize - 28);
+  const laneRef = useRef(null);
+  const [laneW, setLaneW] = useState(150);
+  useEffect(() => {
+    const el = laneRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const apply = () => setLaneW(Math.max(80, Math.round(el.clientWidth)));
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const tipSize = 88;
+  const markRadius = tipSize * TIP_SPHERE_RATIO;
+  const cueShiftX = tipPos.tipX * markRadius;
+  const cueShiftY = -tipPos.tipY * markRadius;
+  const aimDragRef = useRef(null);
+
+  const aimFromDrag = (event) => {
+    const origin = aimDragRef.current;
+    if (!origin || markRadius < 1) return;
+    const dx = (event.clientX - origin.x) / markRadius;
+    const dy = -((event.clientY - origin.y) / markRadius);
+    const next = clampTipToBall(origin.tipX + dx, origin.tipY + dy);
+    publishTip(next.tipX, next.tipY);
+  };
+
+  const onAimDown = (event) => {
+    if (!(enabled && !stroking)) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    aimDragRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+      tipX: tipPosRef.current.tipX,
+      tipY: tipPosRef.current.tipY
+    };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  const onAimEnd = () => {
+    aimDragRef.current = null;
+  };
 
   return (
     <div
-      className={`${styles.panel}${compact ? ` ${styles.panelCompact}` : ''}`}
+      className={`${styles.panel} ${styles.panelWide}${compact ? ` ${styles.panelCompact}` : ''}`}
       data-testid="admin-side-cue-panel"
     >
-      <p className={styles.badge}>Admin · Side Cue</p>
-      <div className={styles.stack}>
-        <TipBallControl
-          tipX={tipPos.tipX}
-          tipY={tipPos.tipY}
-          enabled={enabled && !stroking}
-          size={tipSize}
-          onTipChange={publishTip}
-        />
-        <SideCueRail
-          enabled={enabled}
-          height={railH}
-          width={railW}
-          showHints={false}
-          pull={cuePose.pull}
-          maxPull={config.maxPullPx}
-          lateral={cuePose.lateral}
-          livePower={livePower}
-          powerScale={config.powerScale}
-          accuracyTolerancePx={config.accuracyTolerancePx}
-          tipX={tipPos.tipX}
-          tipY={tipPos.tipY}
-          deliveredTip={deliveredTip}
-          impactNonce={impactNonce}
-          gesture={gesture}
-        />
+      <div className={styles.playerScene}>
+        <div className={styles.ballSeat}>
+          <TipBallControl
+            tipX={tipPos.tipX}
+            tipY={tipPos.tipY}
+            enabled={enabled && !stroking}
+            size={tipSize}
+            showHint={false}
+            showMark={false}
+            onTipChange={publishTip}
+          />
+        </div>
+        <div
+          className={styles.cueLane}
+          ref={laneRef}
+          style={{ transform: `translate(${cueShiftX}px, ${cueShiftY}px)` }}
+        >
+          <SideCueRail
+            axis="player"
+            enabled={enabled}
+            height={280}
+            width={Math.max(120, laneW)}
+            tuck={0}
+            strike={0}
+            ballSize={tipSize}
+            tipX={tipPos.tipX}
+            tipY={tipPos.tipY}
+            align={cuePose.align || 0}
+            backAlign={cuePose.backAlign || 0}
+            showHints={false}
+            pull={cuePose.pull}
+            maxPull={config.maxPullPx}
+            lateral={cuePose.lateral}
+            livePower={livePower}
+            powerScale={config.powerScale}
+            suggestedPower={suggestedPower}
+            accuracyTolerancePx={config.accuracyTolerancePx}
+            impactNonce={impactNonce}
+            gesture={gesture}
+          />
+          <div
+            className={styles.cueAim}
+            role="button"
+            aria-label="Cue tip"
+            onPointerDown={onAimDown}
+            onPointerMove={aimFromDrag}
+            onPointerUp={onAimEnd}
+            onPointerCancel={onAimEnd}
+          />
+        </div>
+        {cuePose.pull > 8 && (
+          <div
+            className={styles.aimDot}
+            style={{ transform: `translate(${cueShiftX}px, ${cueShiftY}px)` }}
+          />
+        )}
       </div>
       {!enabled && (
         <p className={styles.hint}>Lock aim first, then stroke</p>
       )}
+      {powerReadout && (
+        <p
+          className={styles.powerReadout}
+          style={{ color: powerReadoutColor(powerReadout.value) }}
+        >
+          {powerReadout.phase === 'hit' ? 'Hit' : 'Loaded'} {Math.round(powerReadout.value * 100)}%
+        </p>
+      )}
+      {(suggestedLabel || (Number.isFinite(suggestedPower) && suggestedPower > 0)) && (
+        <p
+          className={styles.suggest}
+          title="Pace to pocket the ball you are aimed at. Compare it with Hit. It does not plan the cue ball for the next shot."
+        >
+          {suggestedLabel || `Try ${Math.round(suggestedPower * 100)}% to pocket`}
+        </p>
+      )}
       {enabled && (
-        <p className={styles.hint}>Pull down · stroke up to shoot</p>
+        <p className={styles.hint}>Drag the tip to the spot · pull back, then stroke through for power</p>
       )}
       {coach && (
         <div className={styles.coach}>
-          <span>P {Math.round((coach.power || 0) * 100)}%</span>
           <span>{coach.tipLabel}</span>
           <span>Off {Math.round((coach.offline || 0) * 100)}%</span>
         </div>

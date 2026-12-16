@@ -56,7 +56,8 @@ export function bleedTipFromStroke(tipX, tipY, lateralPx, config = {}) {
     return clampTipToBall(tipX, tipY);
   }
   const signed = Math.sign(raw) * (abs - dead);
-  const shift = clamp(signed / Math.max(8, tol - dead), -1, 1) * 0.38;
+  // A crooked side-cue stroke adds a little side. It should not rewrite the tip.
+  const shift = clamp(signed / Math.max(8, tol - dead), -1, 1) * 0.22;
   return clampTipToBall((Number(tipX) || 0) + shift, Number(tipY) || 0);
 }
 

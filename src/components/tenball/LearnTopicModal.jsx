@@ -7,6 +7,7 @@ import tenBallImg from '../../assets/tenball.svg';
 import onePocketImg from '../../assets/ball1.svg';
 import straightPoolImg from '../../assets/ball14.svg';
 import useBackClose from '@shared/hooks/useBackClose.js';
+import HowToTryIt from './howToDemos/HowToTryIt.jsx';
 import styles from './LearnTopicModal.module.css';
 
 function resolveTopicVisual(topicId = '') {
@@ -42,13 +43,14 @@ function StepBody({ item, index, total, compact }) {
         <h3>{item.title}</h3>
       </div>
       <p className={styles.content}>{item.content}</p>
+      <HowToTryIt kind={item.demo} title={item.title} />
       {item.proTip && (
         <div className={styles.tip}>
-          <FaLightbulb className={styles.tipIcon} aria-hidden />
-          <div>
+          <div className={styles.tipLabel}>
+            <FaLightbulb className={styles.tipIcon} aria-hidden />
             <h4>Tip</h4>
-            <p>{item.proTip}</p>
           </div>
+          <p>{item.proTip}</p>
         </div>
       )}
     </section>
@@ -74,6 +76,8 @@ const LearnTopicModal = ({ topic, onClose }) => {
         return;
       }
       if (!paged) return;
+      const inControl = event.target?.closest?.('button, a, input, textarea, canvas');
+      if (event.key === 'Enter' && inControl) return;
       if (event.key === 'ArrowRight' || event.key === 'Enter') {
         event.preventDefault();
         if (stepIndex >= steps.length - 1) onClose();

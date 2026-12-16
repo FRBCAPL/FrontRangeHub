@@ -29,10 +29,10 @@
 .playCluster {
   display: grid;
   /* Table column hugs the JS-sized stage so power/spin sit right beside the felt. */
-  grid-template-columns: 44px auto auto auto 44px;
+  grid-template-columns: auto auto auto;
   grid-template-areas:
-    "aimL power table spin aimR"
-    ". . shoot . .";
+    "power table spin"
+    ". shoot .";
   align-items: center;
   justify-content: center;
   justify-items: center;
@@ -77,35 +77,81 @@
   position: relative;
   z-index: 5;
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   width: 100%;
-  min-width: 140px;
-  max-width: 160px;
+  min-width: 156px;
+  max-width: 176px;
   max-height: calc(var(--spg-table-h, 360px) + 48px);
   overflow: visible;
   padding-left: 6px;
 }
 
+.sideCueModeToggle {
+  display: block;
+  margin: 0 auto 6px;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-family: inherit;
+  line-height: 1.2;
+  color: #e8eef6;
+  background: rgba(12, 16, 24, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.sideCueModeToggle:hover {
+  background: rgba(20, 28, 40, 0.88);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
 /* Keeps the table centered when Power is hidden in Side Cue mode. */
 .playCluster .sideCuePowerSpacer {
   grid-area: power;
-  min-width: 140px;
-  width: 140px;
+  min-width: 156px;
+  width: 156px;
   visibility: hidden;
   pointer-events: none;
 }
 
-.playClusterSideCue {
-  /* Reserve real columns so the felt cannot expand into Side Cue. */
-  grid-template-columns: 44px 140px auto 152px 44px;
+.playCluster.playClusterSideCue {
+  position: relative;
+  grid-template-columns: 200px auto 230px;
+  grid-template-areas:
+    "power table spin"
+    ". shoot .";
   column-gap: 18px;
 }
 
-.fineAimLeft {
-  grid-area: aimL;
+.playCluster.playClusterSideCue .sideCuePowerSpacer {
+  min-width: 200px;
+  width: 200px;
 }
 
+.playCluster.playClusterSideCue .sideCueSlot {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  grid-area: spin;
+  width: 230px;
+  max-width: 230px;
+  min-width: 0;
+  height: auto;
+  max-height: none;
+  align-self: center;
+  justify-self: center;
+  padding: 0;
+  overflow: visible;
+  z-index: 5;
+  pointer-events: auto;
+}
+
+.fineAimLeft,
 .fineAimRight {
-  grid-area: aimR;
+  flex: 0 0 auto;
 }
 
 .clusterShoot {
@@ -122,8 +168,36 @@
   margin-bottom: 2px;
 }
 
-.clusterShoot .shootButton {
-  width: min(100%, 220px);
+.shootRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 24px;
+  width: auto;
+  max-width: 100%;
+}
+
+.nudgeControl {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+}
+
+.nudgeLabel {
+  color: #ffe082;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.clusterShoot .shootRow .shootButton {
+  width: auto;
+  flex: 0 0 auto;
+  max-width: none;
 }
 
 .strokeHint {
@@ -1048,6 +1122,35 @@
   text-align: center;
 }
 
+.powerSuggestMark {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  height: 0;
+  border-top: 2px solid #f8fafc;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.powerSuggest {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #d6e4f0;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.1;
+  cursor: pointer;
+  text-align: center;
+}
+
+.powerSuggestOn {
+  color: #6ee7b7;
+}
+
 .englishBody {
   display: flex;
   flex-direction: column;
@@ -1448,11 +1551,11 @@
   }
 
   .playCluster {
-    grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr) 48px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
-      "table table table table"
-      "aimL power spin aimR"
-      "shoot shoot shoot shoot";
+      "table table"
+      "power spin"
+      "shoot shoot";
     align-items: start;
     align-content: start;
     justify-content: center;
@@ -1472,14 +1575,7 @@
     display: inline-flex;
     width: 44px;
     height: 44px;
-  }
-
-  .fineAimLeft {
-    grid-area: aimL;
-  }
-
-  .fineAimRight {
-    grid-area: aimR;
+    flex: 0 0 auto;
   }
 
   .tableContainer {
@@ -1685,7 +1781,7 @@
     grid-template-rows: minmax(0, 1fr) 40px;
     grid-template-areas:
       "power table spin"
-      "aimL shoot aimR";
+      "shoot shoot shoot";
     align-items: stretch;
     align-content: stretch;
     justify-items: stretch;
@@ -1698,16 +1794,11 @@
     width: 36px;
     height: 36px;
     font-size: 20px;
-    justify-self: center;
-    align-self: center;
+    flex: 0 0 auto;
   }
 
-  .fineAimLeft {
-    grid-area: aimL;
-  }
-
-  .fineAimRight {
-    grid-area: aimR;
+  .nudgeLabel {
+    display: none;
   }
 
   .clusterShoot {
@@ -1790,6 +1881,10 @@
 
   .powerValue {
     font-size: 0.68rem;
+  }
+
+  .powerSuggest {
+    font-size: 0.58rem;
   }
 
   .powerTrack {
@@ -1920,12 +2015,12 @@
     min-height: 0;
     width: 100%;
     display: grid;
-    /* Side rails own the gutters — power/spin never overlay aim arrows. */
+    /* Power and spin stay in the side gutters. Nudge arrows sit with Lock Aim. */
     grid-template-columns: 60px minmax(0, 1fr) 60px;
     grid-template-rows: minmax(0, 1fr) 36px;
     grid-template-areas:
       "power table spin"
-      "aimL shoot aimR";
+      "shoot shoot shoot";
     align-items: stretch;
     justify-items: stretch;
     gap: 2px 6px;
@@ -1937,16 +2032,11 @@
     width: 36px;
     height: 36px;
     font-size: 22px;
-    justify-self: center;
-    align-self: center;
+    flex: 0 0 auto;
   }
 
-  .fineAimLeft {
-    grid-area: aimL;
-  }
-
-  .fineAimRight {
-    grid-area: aimR;
+  .nudgeLabel {
+    display: none;
   }
 
   .clusterShoot {
@@ -2066,6 +2156,11 @@
     font-variant-numeric: tabular-nums;
     min-height: 1em;
     line-height: 1.1;
+  }
+
+  .powerSuggest {
+    flex: 0 0 auto;
+    font-size: 0.62rem;
   }
 
   .englishBody {
