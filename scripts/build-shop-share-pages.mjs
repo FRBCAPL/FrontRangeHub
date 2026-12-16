@@ -7,7 +7,7 @@ import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { shareCard, sharePageHtml, shopItemUrl } from '../../supabase/functions/consignment-share/shareCard.js';
+import { shareCard, sharePageHtml, shopItemUrl } from './shareCard.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.join(root, 'public', 'item-share');
