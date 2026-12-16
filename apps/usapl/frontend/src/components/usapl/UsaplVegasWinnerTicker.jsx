@@ -14,27 +14,29 @@ function loopTrack(items) {
   ];
 }
 
-export default function UsaplVegasWinnerTicker() {
-  const { board } = useUsaplVegasSeedStats();
-  const items = useMemo(
-    () => usaplWinnerTickerItems(board),
-    [board]
+/** Scrolling name line. Pass `items` for other lists; the default is division winners. */
+export function UsaplVegasTicker({
+  items,
+  label,
+  ariaLabel,
+  labelTo = null,
+  showLabel = false,
+}) {
+  const track = loopTrack(items);
+  const labelNode = labelTo ? (
+    <Link className="usapl-vegas-ticker-label" to={labelTo}>{label}</Link>
+  ) : (
+    <span className="usapl-vegas-ticker-label">{label}</span>
   );
-  const lines = items.length
-    ? items
-    : [{ key: 'placeholder', text: 'Division winners will appear here as sessions finish' }];
-  const track = loopTrack(lines);
 
   return (
     <div
-      className="usapl-vegas-ticker"
+      className={`usapl-vegas-ticker${showLabel ? ' is-cup-winners' : ''}`}
       role="marquee"
       tabIndex={0}
-      aria-label={`${USAPL_VEGAS_CUP.year} division winners`}
+      aria-label={ariaLabel}
     >
-      <Link className="usapl-vegas-ticker-label" to="/usapl/past-divisions">
-        {USAPL_VEGAS_CUP.year} Division winners
-      </Link>
+      {labelNode}
       <div className="usapl-vegas-ticker-window">
         <div className="usapl-vegas-ticker-track">
           {track.map((item) => (
@@ -45,5 +47,25 @@ export default function UsaplVegasWinnerTicker() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function UsaplVegasWinnerTicker() {
+  const { board } = useUsaplVegasSeedStats();
+  const items = useMemo(
+    () => usaplWinnerTickerItems(board),
+    [board]
+  );
+  const lines = items.length
+    ? items
+    : [{ key: 'placeholder', text: 'Division winners will appear here as sessions finish' }];
+
+  return (
+    <UsaplVegasTicker
+      items={lines}
+      label={`${USAPL_VEGAS_CUP.year} Division winners`}
+      ariaLabel={`${USAPL_VEGAS_CUP.year} division winners`}
+      labelTo="/usapl/past-divisions"
+    />
   );
 }

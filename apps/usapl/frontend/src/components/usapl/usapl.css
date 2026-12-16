@@ -2228,6 +2228,11 @@ button.usapl-vegas-fold-action {
   display: none;
 }
 
+/* After Vegas Cup: the ticker keeps its own title above the scrolling teams. */
+.usapl-vegas-welcome-row .usapl-vegas-ticker.is-cup-winners .usapl-vegas-ticker-label {
+  display: flex;
+}
+
 .usapl-vegas-nationals {
   flex: 0 0 auto;
   display: block;
@@ -2520,12 +2525,25 @@ button.usapl-vegas-fold-action {
   gap: 12px;
 }
 
-.usapl-vegas-format-guide {
+.usapl-vegas-format-guides {
   grid-column: 3;
   justify-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.usapl-vegas-format-guide {
   min-height: 36px;
   padding: 6px 16px;
   font-size: 0.88rem;
+}
+
+.usapl-vegas-handbook {
+  display: flex;
+  justify-content: center;
+  margin: 18px 0 4px;
 }
 
 @media (max-width: 640px) {
@@ -2535,9 +2553,13 @@ button.usapl-vegas-fold-action {
   }
 
   .usapl-vegas-format-title,
-  .usapl-vegas-format-guide {
+  .usapl-vegas-format-guides {
     grid-column: 1;
     justify-self: center;
+  }
+
+  .usapl-vegas-format-guides {
+    justify-content: center;
   }
 }
 
@@ -2678,9 +2700,230 @@ button.usapl-vegas-fold-action {
   margin: 12px 0 2px;
 }
 
+.usapl-vegas-going {
+  margin: 8px 0 0;
+  color: var(--usapl-gold);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.usapl-vegas-going-shout {
+  margin: 16px 0 2px;
+  padding: 6px 8px 8px;
+  font-family: "Paytone One", "Trebuchet MS", sans-serif;
+  font-size: clamp(1.35rem, 3.8vw, 2.15rem);
+  line-height: 1.15;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+  color: #ffe7a3;
+  background: radial-gradient(ellipse at center, rgba(224, 179, 77, 0.28), transparent 70%);
+  text-shadow:
+    0 0 16px rgba(224, 179, 77, 0.95),
+    0 0 32px rgba(226, 59, 74, 0.45),
+    0 4px 0 #000;
+}
+
+.usapl-vegas-going-shout::before,
+.usapl-vegas-going-shout::after {
+  content: "★";
+  display: inline-block;
+  margin: 0 0.4em;
+  color: #fff8dc;
+  font-size: 0.72em;
+  text-shadow: 0 0 12px rgba(224, 179, 77, 1);
+  animation: usapl-vegas-spark 1.5s ease-in-out infinite;
+}
+
+.usapl-vegas-going-shout::after {
+  animation-delay: 0.45s;
+}
+
+@keyframes usapl-vegas-spark {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.7; }
+  50% { transform: scale(1.28) rotate(12deg); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .usapl-vegas-going-shout::before,
+  .usapl-vegas-going-shout::after {
+    animation: none;
+  }
+}
+
+.usapl-vegas-winner-names {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.usapl-vegas-winner-names li {
+  font-size: clamp(1.35rem, 3vw, 1.8rem);
+  font-weight: 800;
+}
+
+.usapl-vegas-page-mode {
+  margin: 0 0 18px;
+  display: grid;
+  gap: 10px;
+}
+
+.usapl-vegas-page-winners {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.usapl-vegas-page-winners label {
+  display: grid;
+  gap: 4px;
+  font-weight: 700;
+}
+
+.usapl-vegas-page-winners input {
+  font: inherit;
+  font-weight: 500;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+}
+
 .usapl-vegas-hero-times {
   margin: 0;
   font-weight: 700;
+}
+
+.usapl-vegas-photos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px;
+  width: min(1100px, 100%);
+  margin: 22px auto 8px;
+}
+
+.usapl-vegas-photos figure {
+  margin: 0;
+  width: min(100%, 640px);
+}
+
+.usapl-vegas-photos figure button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid rgba(224, 179, 77, 0.55);
+  border-radius: 14px;
+  background: #14080c;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.usapl-vegas-photos figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
+.usapl-vegas-photos figcaption {
+  margin-top: 8px;
+  color: var(--usapl-gold);
+  font-weight: 800;
+}
+
+.usapl-vegas-photo-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 56px 20px 24px;
+  background: rgba(0, 0, 0, 0.88);
+}
+
+.usapl-vegas-photo-lightbox img {
+  max-width: min(960px, 94vw);
+  max-height: 90vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 12px;
+  border: 1px solid rgba(224, 179, 77, 0.55);
+}
+
+.usapl-vegas-photo-lightbox p {
+  margin: 0;
+  color: var(--usapl-gold);
+  font-weight: 800;
+}
+
+.usapl-vegas-photo-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+
+.usapl-vegas-photo-admin h3 {
+  margin: 8px 0 0;
+}
+
+.usapl-vegas-photo-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.usapl-vegas-photo-admin-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+  justify-content: center;
+  grid-template-columns: minmax(0, 560px);
+}
+
+.usapl-vegas-photo-admin-list li {
+  display: grid;
+  gap: 8px;
+}
+
+.usapl-vegas-photo-admin-list img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid rgba(224, 179, 77, 0.4);
+}
+
+.usapl-vegas-photo-admin-list label {
+  display: grid;
+  gap: 4px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.usapl-vegas-photo-admin-list input {
+  font: inherit;
+  font-weight: 500;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
 }
 
 .usapl-vegas-win {

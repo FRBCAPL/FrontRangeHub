@@ -1,6 +1,7 @@
 import React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import UsaplAdminSubnav from '../../components/usapl/UsaplAdminSubnav.jsx';
+import UsaplAdminVegasPageMode from '../../components/usapl/UsaplAdminVegasPageMode.jsx';
 import { USAPL_VEGAS_CUP } from '../../data/usaplVegasCup.js';
 import VegasCupEventPicker from './VegasCupEventPicker.jsx';
 import VegasCupEventView from './VegasCupEventView.jsx';
@@ -16,6 +17,7 @@ export default function VegasCupAdminPage() {
     <div className="usapl-page vc-page">
       <UsaplAdminSubnav />
       <h1>Vegas Cup · Tournament director</h1>
+      <UsaplAdminVegasPageMode />
       {eventId
         ? <VegasCupEventView key={eventId} eventId={eventId} year={year} onClose={() => open(null)} />
         : <VegasCupEventPicker year={year} onOpen={open} />}
