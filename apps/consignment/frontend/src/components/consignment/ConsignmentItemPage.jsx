@@ -19,6 +19,7 @@ import ConsignmentContactButton from './ConsignmentContactButton.jsx';
 import ConsignmentItemDetails from './ConsignmentItemDetails.jsx';
 import ConsignmentItemWatch from './ConsignmentItemWatch.jsx';
 import ConsignmentOfferButton from './ConsignmentOfferButton.jsx';
+import ConsignmentShareButton from './ConsignmentShareButton.jsx';
 import ConsignmentShipBox from './ConsignmentShipBox.jsx';
 import './consignment-product.css';
 
@@ -144,7 +145,10 @@ export default function ConsignmentItemPage() {
               complaintDays={shipping.complaintDays}
             />
           ) : null}
-          {isExample || isSold ? null : <ConsignmentItemWatch itemId={item.id} />}
+          <div className="cs-product-tools">
+            {isExample || isSold ? null : <ConsignmentItemWatch itemId={item.id} />}
+            <ConsignmentShareButton item={item} />
+          </div>
           <p className="cs-meta cs-pickup">
             📍 Pick up and pay in person at{' '}
             <a href={LEGENDS_MAP_URL} target="_blank" rel="noopener noreferrer">

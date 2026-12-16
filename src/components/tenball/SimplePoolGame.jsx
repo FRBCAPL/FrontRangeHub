@@ -46,6 +46,11 @@ import PlayAgainPrompt from './PlayAgainPrompt';
 import PlayerSetupModal from './PlayerSetupModal';
 import ShotTimingMeter from './ShotTimingMeter';
 import ShotPowerMeter from './ShotPowerMeter';
+import SideCueShootPanel, {
+  SIDE_CUE_AIM_PREVIEW_POWER,
+  readAdminSideCuePref,
+  writeAdminSideCuePref
+} from './controls/SideCueShootPanel.jsx';
 import { classifyAimShot } from './shotAimClassification.js';
 import { estimateShotDifficulty } from './shotGeometryDifficulty.js';
 import { readMutedTipSeats, writeMutedTipSeats } from './TipManager';
@@ -431,7 +436,9 @@ const SimplePoolGame = ({
    */
   onlineRemote = null,
   /** Optional signed-in hub account for stats only — never changes gameplay. */
-  statsAccount = null
+  statsAccount = null,
+  /** Hub admin — enables optional Side Cue shoot experiment (default meters unchanged). */
+  canAdmin = false
 }) => {
   const location = useLocation();
   // Only the standalone /simple-pool route; TenBallTutorial tracks its own sessions.
@@ -448,6 +455,29 @@ const SimplePoolGame = ({
   });
   /** True only after EnhancedTableView WebGL is mounted — avoid blank hole while chunk loads. */
   const [enhancedReady, setEnhancedReady] = useState(false);
+  /** Admin-only: Side Cue delivery instead of Power/Spin + meters. */
+  const [adminSideCue, setAdminSideCue] = useState(() => (
+    canAdmin ? readAdminSideCuePref() : false
+  ));
+  const [sideCueAimEnglish, setSideCueAimEnglish] = useState({
+    english: 0,
+    englishDirection: 90
+  });
+  useEffect(() => {
+    if (!canAdmin) setAdminSideCue(false);
+  }, [canAdmin]);
+  const sideCueActive = Boolean(canAdmin && adminSideCue);
+  useEffect(() => {
+    if (!sideCueActive) {
+      setSideCueAimEnglish({ english: 0, englishDirection: 90 });
+    }
+  }, [sideCueActive]);
+  const onSideCueTipPreview = useCallback((tip) => {
+    setSideCueAimEnglish({
+      english: tip?.english ?? 0,
+      englishDirection: tip?.englishDirection ?? 90
+    });
+  }, []);
   const enhancedActive = enhancedGraphics && enhancedReady;
   const enhancedViewRef = useRef(null);
   useEffect(() => subscribePlayPoolAdminSettings((next) => {
@@ -599,10 +629,14 @@ const SimplePoolGame = ({
   const [power, setPower] = useState(DEFAULT_SHOT_POWER);
   const [english, setEnglish] = useState(0); // English (spin) control -1 to 1
   const [englishDirection, setEnglishDirection] = useState(0); // 0-360 degrees
+  /** Bumps so Side Cue tip ball clears after each shot / stroke reset. */
+  const [sideCueTipResetKey, setSideCueTipResetKey] = useState(0);
   const resetStrokeControls = useCallback(() => {
     setPower(DEFAULT_SHOT_POWER);
     setEnglish(0);
     setEnglishDirection(0);
+    setSideCueAimEnglish({ english: 0, englishDirection: 90 });
+    setSideCueTipResetKey((n) => n + 1);
   }, []);
   const [showAimLine, setShowAimLine] = useState(true);
   const [highlightedPocket, setHighlightedPocket] = useState(null); // Pocket being aimed at
@@ -2774,7 +2808,7 @@ const SimplePoolGame = ({
   
   // Legacy animateBalls / host settle removed (4F.5 step 2) — session bridge owns physics.
 
-  const handleShoot = useCallback((timingOffset = null, powerOffset = null) => {
+  const handleShoot = useCallback((timingOffset = null, powerOffset = null, strokeOverride = null) => {
     if (gameOverRef.current || isSettlementLocked(settlementFault)) {
       setStrokeHint('Table is locked — finish the prompt or start a new rack.');
       return;
@@ -2784,7 +2818,9 @@ const SimplePoolGame = ({
       return;
     }
     if (!aimLocked) {
-      setStrokeHint('Lock aim first, then tap Shoot for the stroke meter.');
+      setStrokeHint(sideCueActive
+        ? 'Lock aim first, then use Side Cue to shoot.'
+        : 'Lock aim first, then tap Shoot for the stroke meter.');
       return;
     }
     if (showPushOutOffer) {
@@ -2795,6 +2831,12 @@ const SimplePoolGame = ({
     setStrokeHint(null);
     setPowerMeterOpen(false);
     setTimingMeterOpen(false);
+
+    const shotPower = Number.isFinite(strokeOverride?.power) ? strokeOverride.power : power;
+    const shotEnglish = Number.isFinite(strokeOverride?.english) ? strokeOverride.english : english;
+    const shotEnglishDirection = Number.isFinite(strokeOverride?.englishDirection)
+      ? strokeOverride.englishDirection
+      : englishDirection;
 
     const safetyOn = (isStraightPool || isEight) && safetyIntentRef.current;
     // Call shot only while the rack is in play — never on break, and never when
@@ -2896,13 +2938,13 @@ const SimplePoolGame = ({
         const pushOutStroke = Boolean(isPushOut) && Boolean(pushOutAvailable) && Boolean(allowPushOut);
         const result = adapter.commitAndBeginShot({
           angle: lockedShotAimRef.current ?? aimAngleRef.current ?? aimAngle,
-          power,
+          power: shotPower,
           timingOffset: typeof timingOffset === 'number' ? timingOffset : 0,
           powerOffset: typeof powerOffset === 'number'
             ? powerOffset
             : (typeof pendingPowerOffsetRef.current === 'number' ? pendingPowerOffsetRef.current : 0),
-          english,
-          englishDirection,
+          english: shotEnglish,
+          englishDirection: shotEnglishDirection,
           call: shotCall && (mustCall || isBreak(gameState.gamePhase))
             ? shotCall
             : undefined,
@@ -2971,7 +3013,7 @@ const SimplePoolGame = ({
       }
       return;
     }
-  }, [callShot, gameState.isAnimating, aimLocked, showPushOutOffer, gameState.cueBall, power, aimAngle, english, englishDirection, isPushOut, calledBall, calledPocket, gameState.gamePhase, pushOutAvailable, firstShotAfterBreak, vsComputer, humanControlsBlocked, gameState.currentPlayer, isEight, isStraightPool, isTenBallCall, confirmEightCallFromAim, peekEightCallFromAim, confirmStraightCallFromAim, peekStraightCallFromAim, confirmTenBallCallFromAim, ensureTenBallCalledBall, settlementFault, sessionMode, sessionRuntimeRef, offerTableTip, clearFoulNotice, resetStrokeControls, onlineRemoteActive, armOnlineShotWatchdog]);
+  }, [callShot, gameState.isAnimating, aimLocked, showPushOutOffer, gameState.cueBall, power, aimAngle, english, englishDirection, isPushOut, calledBall, calledPocket, gameState.gamePhase, pushOutAvailable, firstShotAfterBreak, vsComputer, humanControlsBlocked, gameState.currentPlayer, isEight, isStraightPool, isTenBallCall, confirmEightCallFromAim, peekEightCallFromAim, confirmStraightCallFromAim, peekStraightCallFromAim, confirmTenBallCallFromAim, ensureTenBallCalledBall, settlementFault, sessionMode, sessionRuntimeRef, offerTableTip, clearFoulNotice, resetStrokeControls, onlineRemoteActive, armOnlineShotWatchdog, sideCueActive]);
 
   const decisionLock = useRef(false);
   const takeDecision = useCallback((action) => {
@@ -3583,12 +3625,24 @@ const SimplePoolGame = ({
       let railsW = 0;
       // Desktop: measure the real power/spin/aim rails so they sit beside the felt, never on it.
       if (!narrow && !landscapeShort && cluster) {
-        const rails = [styles.powerControl, styles.englishControl, styles.fineAimLeft, styles.fineAimRight]
+        const rails = [
+          styles.powerControl,
+          styles.sideCuePowerSpacer,
+          styles.englishControl,
+          styles.sideCueSlot,
+          styles.fineAimLeft,
+          styles.fineAimRight
+        ]
           .map((cls) => cluster.querySelector(`:scope > .${cls}`))
           .filter(Boolean);
         if (rails.length) {
           const gap = parseFloat(window.getComputedStyle(cluster).columnGap) || 0;
-          railsW = rails.reduce((sum, el) => sum + el.offsetWidth, 0) + gap * rails.length + 8;
+          railsW = rails.reduce((sum, el) => sum + Math.max(el.offsetWidth, el.getBoundingClientRect().width || 0), 0)
+            + gap * Math.max(0, rails.length - 1) + 16;
+          // Side Cue needs a firm reserve — do not let the felt claim that column.
+          if (cluster.querySelector(`:scope > .${styles.sideCueSlot}`)) {
+            railsW = Math.max(railsW, 44 + 140 + 152 + 44 + gap * 4 + 28);
+          }
           availW = Math.min(availW, Math.max(0, cluster.clientWidth - railsW));
         }
       }
@@ -3607,7 +3661,13 @@ const SimplePoolGame = ({
         } else {
           const controlH = Math.max(
             0,
-            ...[styles.powerControl, styles.englishControl, styles.fineAimLeft, styles.fineAimRight]
+            ...[
+              styles.powerControl,
+              styles.englishControl,
+              styles.sideCueSlot,
+              styles.fineAimLeft,
+              styles.fineAimRight
+            ]
               .map((cls) => cluster.querySelector(`:scope > .${cls}`)?.offsetHeight || 0)
           );
           const extraRows = (controlH > 0 ? 1 : 0) + (shootH > 0 ? 1 : 0);
@@ -3619,8 +3679,9 @@ const SimplePoolGame = ({
       let availH = rowH > 0 ? Math.max(0, rowH - belowTable) : 0;
       if (rowH > 0) {
         availH = Math.min(availH, Math.max(0, rowH - containerPadY));
-      } else if (availH < 80) {
-        // First paint before the row has a measured height.
+      }
+      // Tiny/collapsed row (phone resize) or first paint: size from the viewport, not 0.
+      if (availH < 80) {
         availH = Math.max(140, Math.floor((typeof window !== 'undefined' ? window.innerHeight : 600) * 0.42));
       }
 
@@ -3674,6 +3735,14 @@ const SimplePoolGame = ({
       fitTableStageRef.current = () => {};
     };
   }, []);
+
+  // Re-fit when Side Cue steals/restores the spin column so the felt clears the controls.
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => {
+      fitTableStageRef.current?.();
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [sideCueActive]);
 
   // Online: share shooter aim chrome with the other seat (presentation only).
   useEffect(() => {
@@ -3982,11 +4051,15 @@ const SimplePoolGame = ({
       // Debug: Log the positions being used (commented out to reduce console clutter)
       // console.log(`Trajectory - Mouse angle: ${currentAngle} | Cue ball: ${currentCueBall.x}, ${currentCueBall.y} | Game state cue ball: ${gameState.cueBall.x}, ${gameState.cueBall.y}`);
        
-       // Calculate initial velocity based on power and English
-      const baseSpeed = power * MAX_SHOT_SPEED;
+       // Calculate initial velocity based on power and English.
+      // Side Cue: paths use medium preview speed + tip-ball english (pull sets real power on fire).
+      const aimPower = sideCueActive ? SIDE_CUE_AIM_PREVIEW_POWER : power;
+      const aimEngAmount = sideCueActive ? sideCueAimEnglish.english : english;
+      const aimEngDir = sideCueActive ? sideCueAimEnglish.englishDirection : englishDirection;
+      const baseSpeed = aimPower * MAX_SHOT_SPEED;
       const startVx = Math.cos(currentAngle) * baseSpeed;
       const startVy = Math.sin(currentAngle) * baseSpeed;
-      const aimEnglish = englishFromControl(english, englishDirection);
+      const aimEnglish = englishFromControl(aimEngAmount, aimEngDir);
       const allTrajectories = predictAllBallTrajectories(startVx, startVy, currentCueBall, {
         ignoreCuePocket: true,
         spinFollow: aimEnglish.follow,
@@ -4315,7 +4388,7 @@ const SimplePoolGame = ({
       
       // Ensure globalAlpha is reset to full opacity at the end of drawing
       ctx.globalAlpha = 1.0;
-     }, [gameState, showAimLine, aimAngle, ballImages, power, highlightedPocket, aimLocked, predictAllBallTrajectories, calledBall, calledPocket, callShot, pocketPositions, pushOutAvailable, isPushOut, getLowestNumberedBall, isRotation, isOnePocket, targetPockets, enhancedActive, english, englishDirection, vsComputer, computerAimReady]);
+     }, [gameState, showAimLine, aimAngle, ballImages, power, highlightedPocket, aimLocked, predictAllBallTrajectories, calledBall, calledPocket, callShot, pocketPositions, pushOutAvailable, isPushOut, getLowestNumberedBall, isRotation, isOnePocket, targetPockets, enhancedActive, english, englishDirection, vsComputer, computerAimReady, sideCueActive, sideCueAimEnglish]);
 
   drawRef.current = draw;
   
@@ -4683,7 +4756,8 @@ const SimplePoolGame = ({
       ? { clearScores: options, requestFlip: options }
       : {
         clearScores: !!options.clearScores,
-        requestFlip: !!options.requestFlip
+        requestFlip: !!options.requestFlip,
+        breakerSeat: options.breakerSeat
       };
     setSettlementFault(null);
     setPlayAgainOpen(false);
@@ -4709,10 +4783,14 @@ const SimplePoolGame = ({
         setLocalScores(cleared);
       }
     }
-    // Reset game keeps the same breaker; flip path remounts after the coin toss.
-    const breaker = opts.clearScores
-      ? (initialBreaker === 2 ? 2 : 1)
-      : lastBreakerRef.current;
+    // Prefer explicit seat (break-rule rematch). Else: clearScores → opening seat;
+    // reset-game keeps the same breaker; flip path remounts after the coin toss.
+    const explicit = Number(opts.breakerSeat);
+    const breaker = (explicit === 1 || explicit === 2)
+      ? explicit
+      : opts.clearScores
+        ? (initialBreaker === 2 ? 2 : 1)
+        : lastBreakerRef.current;
     lastBreakerRef.current = breaker;
 
     const syncHostFromSessionRack = (runtime) => {
@@ -4891,8 +4969,31 @@ const SimplePoolGame = ({
       computerBusy.current = false;
     }
     const singleSession = (match?.type || 'single') === 'single';
+    // Single-game session: use setup break rule (winner / loser / alternate), not coin flip.
+    // Race/best-of rematch after a clinch still flips for a fresh match.
+    if (singleSession) {
+      const format = matchRef.current || match || DEFAULT_MATCH;
+      const winner = (lastRackWinner === 1 || lastRackWinner === 2)
+        ? lastRackWinner
+        : null;
+      const rule = format.breakRule || 'alternate';
+      const effectiveRule = (winner == null && (rule === 'winner' || rule === 'loser'))
+        ? 'alternate'
+        : rule;
+      const breaker = nextBreaker({
+        breakRule: effectiveRule,
+        lastBreaker: lastBreakerRef.current,
+        winner: winner ?? 1
+      });
+      startFreshRack({
+        clearScores: false,
+        requestFlip: false,
+        breakerSeat: breaker
+      });
+      return;
+    }
     startFreshRack({
-      clearScores: !singleSession,
+      clearScores: true,
       requestFlip: true
     });
   };
@@ -4995,7 +5096,12 @@ const SimplePoolGame = ({
       pushReason: pushNeed.reason,
       isEight: Boolean(isEight),
       isStraightPool: Boolean(isStraightPool),
+      isOnePocket: Boolean(isOnePocket),
       isRotation: Boolean(isRotation),
+      // Scratch BIH (One Pocket / Straight Pool) is kitchen even when phase is play.
+      cueRegion: gameState.scratchOccurred || gameState.cueBall?.region === 'kitchen'
+        ? 'kitchen'
+        : (gameState.cueBall?.region || null),
       eightTableOpen: Boolean(isEight && tableIsOpen(playerGroups)),
       lowestId: coachLowestId,
       gameLabel: gameTypeLabel
@@ -5028,9 +5134,11 @@ const SimplePoolGame = ({
           ? 'Stroke!'
           : !aimLocked
             ? 'Lock aim'
-            : (isEight || isStraightPool || !needsCall)
-              ? 'Shoot!'
-              : 'Call shot';
+            : sideCueActive
+              ? 'Side Cue'
+              : (isEight || isStraightPool || !needsCall)
+                ? 'Shoot!'
+                : 'Call shot';
   const scoreLockedShotDifficulty = useCallback((ballId = null, pocketId = null) => {
     const shooter = gameState.currentPlayer;
     const ownPocketId = isOnePocket
@@ -5177,6 +5285,75 @@ const SimplePoolGame = ({
     setStrokeHint(null);
     setPowerMeterOpen(true);
   };
+
+  /** Shared call/aim arming for Side Cue fire (no meters). Returns false if blocked. */
+  const armShotCallForSideCue = () => {
+    if (humanControlsBlocked || sessionOver || playAgainOpen || awaitingPlayAgain || computerTurn) {
+      return false;
+    }
+    if (gameState.isAnimating || strokeActiveRef.current) return false;
+    if (!aimLocked) {
+      setStrokeHint('Lock aim first, then use Side Cue to shoot.');
+      return false;
+    }
+    if (showPushOutOffer) {
+      setStrokeHint('Choose Push Out or Shoot Normally first.');
+      return false;
+    }
+    const safetyOn = (isStraightPool || isEight) && safetyIntent;
+    const mustCall = callShot && isPlay(gameState.gamePhase) && !isPushOut && !safetyOn;
+    let shootBall = calledBall;
+    let shootPocket = calledPocket;
+    if (isEight && !safetyOn && isPlay(gameState.gamePhase)) {
+      const resolved = confirmEightCallFromAim() || peekEightCallFromAim();
+      if (!ballLockRef.current && resolved?.ball) shootBall = resolved.ball;
+      if (!pocketLockRef.current && resolved?.pocket) shootPocket = resolved.pocket;
+    } else if (isStraightPool && !safetyOn) {
+      const resolved = confirmStraightCallFromAim() || peekStraightCallFromAim();
+      if (!ballLockRef.current && resolved?.ball != null) shootBall = resolved.ball;
+      if (!pocketLockRef.current && resolved?.pocket) shootPocket = resolved.pocket;
+    } else if (isTenBallCall && mustCall) {
+      const resolved = confirmTenBallCallFromAim();
+      shootBall = resolved?.ball ?? ensureTenBallCalledBall() ?? shootBall;
+      if (!pocketLockRef.current && resolved?.pocket) shootPocket = resolved.pocket;
+      if (pocketLockRef.current && calledPocket) shootPocket = calledPocket;
+    } else if (mustCall && !(calledBall && calledPocket)) {
+      const msg = 'Aim at an object ball (or pick one in the tracker), then Lock Aim and shoot with Side Cue.';
+      setStrokeHint(msg);
+      offerTableTip('need-call', msg, { repeat: true });
+      return false;
+    }
+    if (mustCall && (shootBall == null || !shootPocket)) {
+      const msg = shootBall == null
+        ? (isTenBallCall
+          ? 'The lowest ball is your call — click the pocket you’re shooting at, then shoot.'
+          : 'Aim at an object ball (or pick one in the tracker), then Lock Aim.')
+        : 'Click the pocket you’re shooting at, or line up the straight-in and Lock Aim again.';
+      setStrokeHint(msg);
+      offerTableTip('need-call', msg, { repeat: true });
+      return false;
+    }
+    shotCallRef.current = { ball: shootBall ?? null, pocket: shootPocket ?? null };
+    lockedShotAimRef.current = aimAngleRef.current;
+    setKickRailsBeforeObject(kickRailsBeforeObjectRef.current || 0);
+    scoreLockedShotDifficulty(shootBall ?? null, shootPocket ?? null);
+    return true;
+  };
+
+  const onSideCueFire = (payload) => {
+    if (!sideCueActive) return;
+    if (!armShotCallForSideCue()) return;
+    handleShoot(
+      typeof payload?.timingOffset === 'number' ? payload.timingOffset : 0,
+      typeof payload?.powerOffset === 'number' ? payload.powerOffset : 0,
+      {
+        power: Math.max(0, Math.min(1, Number(payload?.power) || 0)),
+        english: Number.isFinite(payload?.english) ? payload.english : 0,
+        englishDirection: Number.isFinite(payload?.englishDirection) ? payload.englishDirection : 90
+      }
+    );
+  };
+
   const pressShoot = () => {
     if (humanControlsBlocked) {
       setStrokeHint('Wait for your turn to shoot.');
@@ -5217,6 +5394,21 @@ const SimplePoolGame = ({
         offerTableTip('meter-missing', 'Stroke meter did not load — Cancel and try Shoot again.', { repeat: true });
         setPowerMeterOpen(false);
       }
+      return;
+    }
+    if (sideCueActive) {
+      // Lock aim with Shoot; delivery is the Side Cue rail (no meters).
+      if (!aimLocked) {
+        if (isEight) confirmEightCallFromAim();
+        else if (isStraightPool) confirmStraightCallFromAim();
+        else if (isTenBallCall) confirmTenBallCallFromAim();
+        scoreLockedShotDifficulty();
+        lockedShotAimRef.current = aimAngleRef.current;
+        setAimLocked(true);
+        setStrokeHint('Aim locked — pull back on Side Cue, stroke up to shoot.');
+        return;
+      }
+      setStrokeHint('Use Side Cue: pull down for power, stroke up through the ball to shoot.');
       return;
     }
     openPowerMeter();
@@ -5676,7 +5868,10 @@ const SimplePoolGame = ({
       </div>
 
       <div className={styles.tableRow} ref={tableRowRef}>
-        <div className={styles.playCluster}>
+        <div className={`${styles.playCluster}${sideCueActive ? ` ${styles.playClusterSideCue}` : ''}`}>
+        {sideCueActive ? (
+          <div className={styles.sideCuePowerSpacer} aria-hidden />
+        ) : (
         <div className={styles.powerControl}>
           <span className={styles.powerHeading}>Power</span>
           <div
@@ -5716,6 +5911,7 @@ const SimplePoolGame = ({
           </div>
           <span className={styles.powerValue}>{Math.round(power * 100)}%</span>
         </div>
+        )}
 
         <div className={styles.tableContainer} ref={tableContainerRef}>
           <div className={styles.tableStage} ref={tableStageRef}>
@@ -5760,6 +5956,26 @@ const SimplePoolGame = ({
               {enhancedActive ? 'Classic' : (enhancedGraphics ? 'Loading…' : 'Enhanced')}
             </button>
           )}
+          {canAdmin && (
+            <button
+              type="button"
+              className={styles.enhancedToggle}
+              onClick={() => {
+                setAdminSideCue((prev) => {
+                  const next = !prev;
+                  writeAdminSideCuePref(next);
+                  setPowerMeterOpen(false);
+                  setTimingMeterOpen(false);
+                  return next;
+                });
+              }}
+              title={sideCueActive
+                ? 'Switch back to Power / Spin meters'
+                : 'Admin: try Side Cue stroke (experimental)'}
+            >
+              {sideCueActive ? 'Meters' : 'Side Cue'}
+            </button>
+          )}
           {turnSplash && (
             <div className={styles.turnSplash}>
               <span
@@ -5775,7 +5991,7 @@ const SimplePoolGame = ({
               </span>
             </div>
           )}
-          {powerMeterOpen && (
+          {!sideCueActive && powerMeterOpen && (
             <ShotPowerMeter
               ref={powerMeterRef}
               power={power}
@@ -5787,7 +6003,7 @@ const SimplePoolGame = ({
               onCancel={cancelPowerMeter}
             />
           )}
-          {timingMeterOpen && (
+          {!sideCueActive && timingMeterOpen && (
             <ShotTimingMeter
               ref={timingMeterRef}
               power={power}
@@ -5947,8 +6163,29 @@ const SimplePoolGame = ({
                       return;
                     }
                     const singleSession = (match?.type || 'single') === 'single';
+                    if (singleSession) {
+                      const format = matchRef.current || match || DEFAULT_MATCH;
+                      const winner = (lastRackWinner === 1 || lastRackWinner === 2)
+                        ? lastRackWinner
+                        : null;
+                      const rule = format.breakRule || 'alternate';
+                      const effectiveRule = (winner == null && (rule === 'winner' || rule === 'loser'))
+                        ? 'alternate'
+                        : rule;
+                      const breaker = nextBreaker({
+                        breakRule: effectiveRule,
+                        lastBreaker: lastBreakerRef.current,
+                        winner: winner ?? 1
+                      });
+                      startFreshRack({
+                        clearScores: false,
+                        requestFlip: false,
+                        breakerSeat: breaker
+                      });
+                      return;
+                    }
                     startFreshRack({
-                      clearScores: !singleSession,
+                      clearScores: true,
                       requestFlip: true
                     });
                   }}
@@ -6357,6 +6594,36 @@ const SimplePoolGame = ({
           </div>
         </div>
 
+        {sideCueActive ? (
+          <div className={styles.sideCueSlot}>
+            <SideCueShootPanel
+              enabled={
+                aimLocked
+                && !humanControlsBlocked
+                && !gameState.isAnimating
+                && !sessionOver
+                && !playAgainOpen
+                && !awaitingPlayAgain
+                && !computerTurn
+                && !isSettlementLocked(settlementFault)
+                && !showPushOutOffer
+                && !!gameState.cueBall?.visible
+              }
+              cueBall={gameState.cueBall}
+              aimAngle={aimAngle}
+              onFire={onSideCueFire}
+              onTipPreview={onSideCueTipPreview}
+              tipResetKey={sideCueTipResetKey}
+              height={Math.max(
+                220,
+                Math.min(
+                  380,
+                  Math.round((tableStageRef.current?.clientHeight || tableContainerRef.current?.clientHeight || 280) * 1.05)
+                )
+              )}
+            />
+          </div>
+        ) : (
         <div className={styles.englishControl}>
           <label>Spin</label>
           <div className={styles.englishBody}>
@@ -6404,6 +6671,7 @@ const SimplePoolGame = ({
             </button>
           </div>
         </div>
+        )}
         <button
           type="button"
           className={`${styles.fineAimButton} ${styles.fineAimLeft}`}

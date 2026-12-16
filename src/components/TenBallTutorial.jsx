@@ -35,6 +35,7 @@ import { LobbyChatProvider } from './tenball/online/chat/LobbyChatContext.jsx';
 import ChatDock from './tenball/online/chat/ChatDock.jsx';
 import { wakePlayPoolMpServer } from './tenball/online/mpConfig.js';
 import { readActiveOnlineRoom } from './tenball/online/onlineActiveRoom.js';
+import useFitToViewport from './tenball/online/useFitToViewport.js';
 import PlayPoolTableErrorBoundary from './tenball/PlayPoolTableErrorBoundary.jsx';
 import usePlayPoolAccount from './tenball/account/usePlayPoolAccount.js';
 import usePlayPoolBackNav from './tenball/usePlayPoolBackNav.js';
@@ -472,6 +473,14 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   const [gameMenuSlot, setGameMenuSlot] = useState(null);
   const [gameChatOpen, setGameChatOpen] = useState(false);
   const playing = currentMode === 'tutorial' || currentMode === 'game';
+  // Offline live table: give the shell a definite height so the flex felt cannot
+  // collapse to 0 after a desktop→phone resize (online already fits its own layout).
+  const offlineLiveRef = useRef(null);
+  useFitToViewport(offlineLiveRef, {
+    enabled: playing,
+    bottomGap: 8,
+    minHeight: 280
+  });
   const liveMountKey = playing ? sessionMountKeyFor(gameKey, gameType) : null;
   if (liveMountKey) activeMountKeyRef.current = liveMountKey;
   const rulesOpen = currentMode === 'tutorial' && showRules;
@@ -548,7 +557,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
       case 'tutorial':
       case 'game':
         return (
-          <div className={`${styles.tutorialContainer} pool-game-live`}>
+          <div className={`${styles.tutorialContainer} pool-game-live`} ref={offlineLiveRef}>
             <PlayPoolTableErrorBoundary
               label="offline"
               onRetry={() => setGameKey((k) => k + 1)}
@@ -607,6 +616,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
                 }}
                 menuSlot={gameMenuSlot}
                 statsAccount={playPoolAccount.account}
+                canAdmin={canAdmin}
               />
             </PlayPoolTableErrorBoundary>
           </div>

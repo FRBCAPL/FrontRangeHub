@@ -34,6 +34,15 @@ export function consignmentItemHref(itemNumber) {
   return `${origin}/#${consignmentItemPath(itemNumber)}`;
 }
 
+/**
+ * Link meant to be pasted or posted. The item id is in the query string, which Facebook keeps.
+ * index.html turns ?csitem= into the hash route before the app loads.
+ */
+export function consignmentShareHref(itemNumber, origin = '') {
+  const base = origin || (typeof window !== 'undefined' ? window.location.origin : '');
+  return `${base}/?csitem=${encodeURIComponent(String(itemNumber || ''))}`;
+}
+
 export function consignmentShopHref() {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   return `${origin}/#${CONSIGNMENT_PATH}`;

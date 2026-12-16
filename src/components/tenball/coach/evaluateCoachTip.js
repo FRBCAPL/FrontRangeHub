@@ -4,6 +4,7 @@
  */
 import {
   bihBreakTip,
+  bihKitchenPlayTip,
   bihPlayTip,
   pushOutTip,
   pushOutRecommendedTip,
@@ -35,7 +36,9 @@ export const COACH_HARD_SHOT = 0.65;
  * @property {boolean} [safetyIntent]
  * @property {boolean} [isEight]
  * @property {boolean} [isStraightPool]
+ * @property {boolean} [isOnePocket]
  * @property {boolean} [isRotation]
+ * @property {'kitchen'|'anywhere'|null|undefined} [cueRegion]
  * @property {boolean} [eightTableOpen] solids/stripes not assigned yet
  * @property {number|null|undefined} [lowestId]
  * @property {string} [gameLabel]
@@ -56,13 +59,18 @@ export function evaluateCoachTip(ctx) {
     lowestId: ctx.lowestId ?? null,
     isStraightPool: Boolean(ctx.isStraightPool),
     isEight: Boolean(ctx.isEight),
+    isOnePocket: Boolean(ctx.isOnePocket),
+    isRotation: Boolean(ctx.isRotation),
     pushReason: ctx.pushReason || null
   };
 
-  // 1) Ball in hand — placement matters most.
+  // 1) Ball in hand — placement matters most (match foul region, not only break phase).
   if (ctx.ballInHand) {
     if (phase === 'break') {
       return { key: 'coach-bih-break', text: bihBreakTip(copyCtx), priority: 40 };
+    }
+    if (ctx.cueRegion === 'kitchen') {
+      return { key: 'coach-bih-kitchen', text: bihKitchenPlayTip(copyCtx), repeat: true, priority: 40 };
     }
     return { key: 'coach-bih-play', text: bihPlayTip(copyCtx), repeat: true, priority: 40 };
   }

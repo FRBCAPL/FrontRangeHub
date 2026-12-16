@@ -66,6 +66,8 @@ export function useTableCoach({ lessonOn, offerTableTip, ctx }) {
     seat,
     ctx?.phase,
     ctx?.ballInHand,
+    ctx?.cueRegion,
+    ctx?.isOnePocket,
     ctx?.pushOutAvailable,
     ctx?.pushOutOfferVisible,
     ctx?.pushDeclined,

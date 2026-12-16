@@ -50,6 +50,16 @@
     <script>
       (function () {
         var path = window.location.pathname || '';
+        // Shop share links use ?csitem= so Facebook keeps the item. Same pattern as consignmentShare.js.
+        var shareHost = (window.location.hostname || '').toLowerCase();
+        if (shareHost !== 'fiduciarylog.com' && shareHost !== 'www.fiduciarylog.com') {
+          var shareItem = '';
+          try { shareItem = new URLSearchParams(window.location.search).get('csitem') || ''; } catch (e) { shareItem = ''; }
+          if (/^[A-Za-z0-9-]{1,40}$/.test(shareItem)) {
+            window.location.replace(window.location.origin + '/#/consignment/item/' + encodeURIComponent(shareItem));
+            return;
+          }
+        }
         // Static TV uses relative assets (tv.js, audio/), so it must load from /arcade-tv/
         if (/^\/arcade-tv\/?$/.test(path) || /^\/arcade\/(tv|leaderboard-tv)\/?$/.test(path)) {
           window.location.replace('/arcade-tv/' + window.location.search + window.location.hash);

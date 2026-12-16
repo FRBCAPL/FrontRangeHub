@@ -61,10 +61,43 @@
 }
 .playCluster .tableContainer {
   grid-area: table;
+  position: relative;
+  z-index: 1;
 }
 
 .playCluster .englishControl {
   grid-area: spin;
+}
+
+/* Admin Side Cue sits in the spin column — right of the felt (never under the table). */
+.playCluster .sideCueSlot {
+  grid-area: spin;
+  align-self: start;
+  justify-self: center;
+  position: relative;
+  z-index: 5;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 140px;
+  max-width: 160px;
+  max-height: calc(var(--spg-table-h, 360px) + 48px);
+  overflow: visible;
+  padding-left: 6px;
+}
+
+/* Keeps the table centered when Power is hidden in Side Cue mode. */
+.playCluster .sideCuePowerSpacer {
+  grid-area: power;
+  min-width: 140px;
+  width: 140px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.playClusterSideCue {
+  /* Reserve real columns so the felt cannot expand into Side Cue. */
+  grid-template-columns: 44px 140px auto 152px 44px;
+  column-gap: 18px;
 }
 
 .fineAimLeft {
@@ -1462,7 +1495,8 @@
     justify-self: end;
   }
 
-  .englishControl {
+  .englishControl,
+  .sideCueSlot {
     grid-area: spin;
     justify-self: start;
   }
@@ -1635,7 +1669,8 @@
     align-items: stretch;
     padding: 0;
     flex: 1 1 0;
-    min-height: 0;
+    /* Keep a usable felt height when chrome eats the short phone viewport. */
+    min-height: 140px;
   }
 
   .playCluster {
@@ -1736,11 +1771,13 @@
     overflow: hidden;
   }
 
-  .powerControl {
+  .powerControl,
+  .sideCuePowerSpacer {
     grid-area: power;
   }
 
-  .englishControl {
+  .englishControl,
+  .sideCueSlot {
     grid-area: spin;
   }
 
@@ -2003,11 +2040,13 @@
     pointer-events: auto;
   }
 
-  .powerControl {
+  .powerControl,
+  .sideCuePowerSpacer {
     grid-area: power;
   }
 
-  .englishControl {
+  .englishControl,
+  .sideCueSlot {
     grid-area: spin;
   }
 

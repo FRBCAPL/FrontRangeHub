@@ -96,6 +96,7 @@ import BenchmarkHarnessPage from './components/tenball/session/benchmark/Benchma
 import DecisionHarnessPage from './components/tenball/session/benchmark/DecisionHarnessPage';
 import MatchLifecycleHarnessPage from './components/tenball/session/benchmark/MatchLifecycleHarnessPage';
 import PlayPoolHarnessGate from './components/tenball/session/benchmark/PlayPoolHarnessGate';
+import StrokeLabPage from './components/tenball/strokeLab/StrokeLabPage';
 import MobileTestPage from './components/MobileTestPage';
 import AppHub from '@apps/hub/frontend/src/components/hub/AppHub';
 import LoggedOutHub from '@apps/hub/frontend/src/components/hub/LoggedOutHub';
@@ -230,6 +231,7 @@ const PATHNAME_TO_HASH_ROUTE = {
   '/arcade/admin': '#/arcade/admin',
   '/play-pool': '#/play-pool',
   '/play-pool/admin': '#/play-pool/admin',
+  '/play-pool/stroke-lab': '#/play-pool/stroke-lab',
   '/tenball-tutorial': '#/play-pool',
   '/simple-pool': '#/simple-pool',
   '/usapl': '#/usapl',
@@ -866,7 +868,10 @@ function AppContent() {
 
   // When ?preview=1 on homepage, show logged-out nav (for embed previews on frusapl.com etc.)
   const isPreviewMode = location.pathname === '/' && (location.search?.includes('preview=1') || window.location.hash?.includes('preview=1'));
-  const isPoolGame = location.pathname === '/play-pool' || location.pathname === '/tenball-tutorial' || location.pathname === '/simple-pool';
+  const isPoolGame = location.pathname === '/play-pool'
+    || location.pathname === '/tenball-tutorial'
+    || location.pathname === '/simple-pool'
+    || location.pathname === '/play-pool/stroke-lab';
 
   return (
     <div style={{ position: "relative", minHeight: "100vh", width: "100%", background: "#000" }}>
@@ -1207,6 +1212,14 @@ function AppContent() {
               element={(
                 <PlayPoolHarnessGate canAdmin={isAuthenticated && isAdmin()} adminLoading={adminLoading} title="Lifecycle harness">
                   <MatchLifecycleHarnessPage />
+                </PlayPoolHarnessGate>
+              )}
+            />
+            <Route
+              path="/play-pool/stroke-lab"
+              element={(
+                <PlayPoolHarnessGate canAdmin={isAuthenticated && isAdmin()} adminLoading={adminLoading} title="Stroke Lab">
+                  <StrokeLabPage />
                 </PlayPoolHarnessGate>
               )}
             />

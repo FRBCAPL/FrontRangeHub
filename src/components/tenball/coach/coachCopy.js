@@ -1,13 +1,24 @@
 /**
  * Situational coach copy — keep short; TipManager auto-dismisses ~8s.
- * @param {{ gameLabel?: string, lowestId?: number|null }} ctx
+ * @param {{ gameLabel?: string, lowestId?: number|null, isOnePocket?: boolean, isRotation?: boolean }} ctx
  */
 export function bihBreakTip(ctx) {
   return 'Ball in hand in the kitchen — place the cue ball for a clean hit into the rack (or the lowest ball after the break).';
 }
 
+/** Scratch / kitchen BIH during play (One Pocket, Straight Pool, etc.). */
+export function bihKitchenPlayTip(ctx) {
+  if (ctx.isOnePocket) {
+    return 'Kitchen ball in hand — place the cue behind the head string, then shoot toward your pocket.';
+  }
+  return 'Kitchen ball in hand — place the cue behind the head string.';
+}
+
 export function bihPlayTip(ctx) {
-  const lowest = ctx.lowestId != null ? ` Aim to leave shape on the ${ctx.lowestId} (or your next ball).` : '';
+  // Rotation-only shape line — One Pocket / 8-Ball should not mention "the 1".
+  const lowest = ctx.isRotation && ctx.lowestId != null
+    ? ` Aim to leave shape on the ${ctx.lowestId} (or your next ball).`
+    : '';
   return `Ball in hand anywhere — place the cue for an easy angle, not just a make.${lowest}`;
 }
 

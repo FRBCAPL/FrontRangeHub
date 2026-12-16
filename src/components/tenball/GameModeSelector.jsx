@@ -269,6 +269,11 @@ const GameModeSelector = ({
               Message admin
             </button>
           )}
+          {(canAdmin || import.meta.env.DEV) && (
+            <Link to="/play-pool/stroke-lab" className={styles.adminLink}>
+              Stroke Lab
+            </Link>
+          )}
           {canAdmin && (
             <Link to="/play-pool/admin" className={styles.adminLink}>
               Admin

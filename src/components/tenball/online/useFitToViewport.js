@@ -25,12 +25,17 @@ export default function useFitToViewport(ref, { enabled = true, bottomGap = 16, 
         ? remaining
         : Math.max(120, remaining);
       el.style.height = `${height}px`;
+      // Beat CSS `max-height: 100%` which would otherwise re-collapse to a short parent.
+      el.style.maxHeight = `${height}px`;
     };
     fit();
     window.addEventListener('resize', fit);
+    window.addEventListener('orientationchange', fit);
     return () => {
       window.removeEventListener('resize', fit);
+      window.removeEventListener('orientationchange', fit);
       el.style.height = '';
+      el.style.maxHeight = '';
     };
   }, [ref, enabled, bottomGap, minHeight, refitKey]);
 }
