@@ -25,6 +25,7 @@
       (function () {
         var host = (window.location.hostname || '').toLowerCase();
         if (host === 'fiduciarylog.com' || host === 'www.fiduciarylog.com') {
+          document.documentElement.classList.add('estate-boot');
           document.title = 'Estate Vault — Estate Inventory for Personal Representatives';
           var desc = document.querySelector('meta[name="description"]');
           if (desc) {
@@ -63,6 +64,54 @@
     <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap" rel="stylesheet">
+    <style>
+      html, body { margin: 0; background: #141414; }
+      #boot {
+        min-height: 100vh;
+        width: 100%;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        padding: 2rem 1.25rem;
+        background: radial-gradient(circle at top, #2a2418 0%, #141414 55%);
+        color: #f4f1ea;
+        font-family: system-ui, "Segoe UI", sans-serif;
+        text-align: center;
+      }
+      #boot h1 {
+        margin: 0;
+        font-size: clamp(2rem, 6vw, 3rem);
+        font-weight: 700;
+        letter-spacing: 0.03em;
+      }
+      #boot p {
+        max-width: 28rem;
+        margin: 0;
+        color: #c8c2b4;
+        line-height: 1.5;
+      }
+      #boot nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        justify-content: center;
+        margin-top: 0.5rem;
+      }
+      #boot a {
+        color: #f4f1ea;
+        text-decoration: none;
+        border: 1px solid rgba(224, 184, 76, 0.7);
+        border-radius: 999px;
+        padding: 0.45rem 0.85rem;
+      }
+      html.estate-boot, html.estate-boot body { background: #fff; color: #111; }
+      html.estate-boot #boot { background: #fff; color: #111; }
+      html.estate-boot #boot p { color: #333; }
+      html.estate-boot #boot a { color: #111; border-color: #ccc; }
+    </style>
   </head>
   <body>
     <script>
@@ -108,15 +157,15 @@
       })();
     </script>
     <div id="root">
-      <main style="max-width:40rem;margin:2rem auto;padding:0 1rem;font-family:Georgia,serif;line-height:1.5;">
+      <main id="boot">
         <h1>Front Range Pool</h1>
         <p>Colorado's home for the Front Range USA Pool League, the Ladder of Legends, and Play Pool. Sign up, check standings, and practice 8-ball, 9-ball, 10-ball, one pocket, and straight pool.</p>
-        <ul>
-          <li><a href="/">Front Range Pool home</a></li>
-          <li><a href="/#/usapl">Front Range USA Pool League</a></li>
-          <li><a href="/#/ladder">Ladder of Legends</a></li>
-          <li><a href="/#/play-pool">Play Pool</a></li>
-        </ul>
+        <nav>
+          <a href="/">Home</a>
+          <a href="/#/usapl">USA Pool League</a>
+          <a href="/#/ladder">Ladder of Legends</a>
+          <a href="/#/play-pool">Play Pool</a>
+        </nav>
       </main>
     </div>
     <script type="module" src="/src/main.jsx"></script>
