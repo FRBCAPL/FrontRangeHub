@@ -10,7 +10,7 @@ export const HOW_TO_PLAY_STEPS = [
     title: 'The cue beside the table',
     content:
       'The cue on the right is how you shoot.\n\nDrag the tip to choose where it meets the cue ball and apply spin.\nClick and pull the rest of the cue back to load power. \nThen stroke forward through the ball.\nA longer pull raises the ceiling. A faster stroke uses more of it.\n\nTry __% to pocket is the pace to make the ball you are aimed at. \nCompare it with Hit. It does not plan the cue ball for the next shot.',
-    proTip: 'Drag only the tip to move the contact point on the cue ball. \nThe rest of the cue is the pull and the stroke. \nA red dot marks that spot while the cue is pulled back.'
+    proTip: 'Smooth and consistent strokes are key. \nFaster stoke is more powerful but harder to control. \nSmooth and consistent strokes are easier to control.'
   },
   {
     demo: 'aim',

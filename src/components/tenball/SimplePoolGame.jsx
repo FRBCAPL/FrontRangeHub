@@ -52,6 +52,7 @@ import SideCueShootPanel, {
   writeAdminSideCuePref
 } from './controls/SideCueShootPanel.jsx';
 import { classifyAimShot } from './shotAimClassification.js';
+import { paintAimTrajectories } from './aimPathPaint.js';
 import { formatSuggestedPowerLabel, suggestShotPower } from './shotPowerSuggestion.js';
 import { estimateShotDifficulty } from './shotGeometryDifficulty.js';
 import { readMutedTipSeats, writeMutedTipSeats } from './TipManager';
@@ -127,7 +128,7 @@ const TOUCH_AIM_SLOP = 12;
 /** Touch drag aim follow rate (0–1). Lower = slower / less twitchy. */
 const TOUCH_AIM_SMOOTH = 0.38;
 /** Mouse hover aim follow rate (0–1). Lower = slower / less twitchy. */
-const MOUSE_AIM_SMOOTH = 0.1;
+const MOUSE_AIM_SMOOTH = 0.06;
 
 function wrapAimDelta(delta) {
   let angle = delta;
@@ -2475,42 +2476,12 @@ const SimplePoolGame = ({
     }
   }
 
-  // Render helper for trajectory path
-  function renderTrajectoryPath(ctx, points) {
-    ctx.setLineDash([]);
-    ctx.beginPath();
-    ctx.moveTo(points[0].x, points[0].y);
-    for (let i = 1; i < points.length; i++) {
-      const p = points[i];
-      ctx.lineTo(p.x, p.y);
-    }
-    ctx.stroke();
-  }
-
-  // Style helper for cue aim overlay
-  function renderCueAimStyle(ctx) {
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
-    ctx.lineWidth = aimLocked ? 3 : 2;
-    ctx.setLineDash([]);
-    ctx.globalAlpha = 0.9;
-  }
-
   // Estimate a good visible aim length when trajectory is too short (e.g., inside pocket zone)
   function computeFallbackAimLength(currentPower) {
     // Scale with table width so it feels consistent across sizes
     const base = TABLE_WIDTH * 0.3; // 30% of table width
     const variable = TABLE_WIDTH * 0.5 * currentPower; // up to +50% with power
     return base + variable; // 180px..480px @ 600px table
-  }
-
-  // Simple top-layer cue aim line for visibility over overlays
-  function renderCueAimLineTop(ctx, fromX, fromY, angle, pow) {
-    renderCueAimStyle(ctx);
-    const length = 120 + pow * 180; // dynamic with power
-    ctx.beginPath();
-    ctx.moveTo(fromX, fromY);
-    ctx.lineTo(fromX + Math.cos(angle) * length, fromY + Math.sin(angle) * length);
-    ctx.stroke();
   }
 
    // Pocket assistance system for easier pocket aiming
@@ -4104,87 +4075,18 @@ const SimplePoolGame = ({
         }
       }
        
-       // Draw each ball's trajectory (only show significant ones)
-       Object.entries(allTrajectories).forEach(([ballId, trajectory]) => {
-         // Require fewer points for cue so aim line remains visible even very close to pockets
-         const minPoints = ballId === 'cue' ? 1 : 3;
-         if (trajectory.points.length > minPoints) {
-              ctx.save();
-           
-           // Special handling for cue ball trajectory - show full trajectory as the aim line
-           if (ballId === 'cue') {
-             renderCueAimStyle(ctx);
-           } else {
-             // Object ball trajectories — solids solid; stripes same color, dashed.
-             ctx.strokeStyle = trajectory.color;
-             ctx.lineWidth = trajectory.dashed ? 2.25 : 2;
-             ctx.globalAlpha = trajectory.dashed ? 0.85 : 0.7;
-             ctx.setLineDash(trajectory.dashed ? [7, 5] : []);
-           }
-           
-          // Draw path; for cue, ensure a minimum visible length
-          if (ballId === 'cue') {
-            const pts = trajectory.points;
-            const first = pts[0];
-            const last = pts[pts.length - 1] || first;
-            const segLen = Math.hypot((last.x - first.x), (last.y - first.y));
-            const minVisible = 20; // px, smaller threshold so it adapts more often
-            if (segLen < minVisible) {
-              // Extend along currentAngle so the player always sees a clear aim line
-              const fallbackLen = computeFallbackAimLength(aimPower);
-              ctx.beginPath();
-              ctx.moveTo(first.x, first.y);
-              ctx.lineTo(first.x + Math.cos(currentAngle) * fallbackLen,
-                         first.y + Math.sin(currentAngle) * fallbackLen);
-              ctx.stroke();
-            } else {
-              renderTrajectoryPath(ctx, pts);
-            }
-          } else {
-            renderTrajectoryPath(ctx, trajectory.points);
-          }
-          ctx.restore();
-            
-          // Draw collision indicators (only for significant collisions)
-           for (let i = 1; i < trajectory.points.length; i++) {
-             const point = trajectory.points[i];
-             if (point.collision) {
-               ctx.save();
-               ctx.fillStyle = trajectory.color;
-               ctx.globalAlpha = 0.6;
-               ctx.beginPath();
-               ctx.arc(point.x, point.y, 4, 0, 2 * Math.PI);
-              ctx.fill();
-               ctx.restore();
-             }
-            
-             // Draw pocket indicators
-            if (point.pocketed) {
-              ctx.save();
-              ctx.fillStyle = '#00ff00';
-              ctx.globalAlpha = 0.8;
-              ctx.beginPath();
-               ctx.arc(point.x, point.y, 6, 0, 2 * Math.PI);
-              ctx.fill();
-              ctx.restore();
-              break;
-            }
-          }
-          } else if (ballId === 'cue') {
-            // Fallback: always render an aim line so user keeps feedback near side pockets
-            ctx.save();
-            renderCueAimStyle(ctx);
-            const start = trajectory.points[0];
-            const fallbackLen = computeFallbackAimLength(aimPower);
-            const endX = start.x + Math.cos(currentAngle) * fallbackLen;
-            const endY = start.y + Math.sin(currentAngle) * fallbackLen;
-            ctx.beginPath();
-            ctx.moveTo(start.x, start.y);
-            ctx.lineTo(endX, endY);
-          ctx.stroke();
-          ctx.restore();
-          }
-       });
+      const ownPocketId = isOnePocket ? targetPockets[gameState.currentPlayer] : null;
+      paintAimTrajectories(ctx, allTrajectories, {
+        aimLocked,
+        breaking: isBreak(gameState.gamePhase),
+        calledBall,
+        ownPocket: ownPocketId
+          ? pocketPositions.find((pocket) => pocket.id === ownPocketId) || null
+          : null,
+        pockets: pocketPositions,
+        angle: currentAngle,
+        fallbackLength: computeFallbackAimLength(aimPower)
+      });
      }
       
       // Note: the cue aim line is drawn via the cue trajectory above.

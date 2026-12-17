@@ -500,38 +500,47 @@ const tuneOnePocketMake = (shot, cue, balls, targetPocketId) => {
   if (shot.cut > ONE_POCKET_MAX_CUT) return null;
   if (shot.kind && shot.kind !== 'direct') return null;
 
-  const objectTravel = shot.calledBall != null
-    ? (() => {
-      const ball = liveBalls(balls).find((b) => b.id === shot.calledBall);
-      return ball && own ? Math.hypot(ball.x - own.x, ball.y - own.y) : 200;
-    })()
-    : 200;
-  if (objectTravel > 160) score -= (objectTravel - 160) * 2.2;
-  if (objectTravel > 220) return null;
+  const obj = shot.calledBall != null
+    ? liveBalls(balls).find((b) => b.id === shot.calledBall)
+    : null;
+  const objectTravel = obj && own ? Math.hypot(obj.x - own.x, obj.y - own.y) : 200;
+  const towardOpp = obj && opp ? Math.hypot(obj.x - opp.x, obj.y - opp.y) : 999;
+  // Closer to our hole than theirs.
+  const onOwnSide = towardOpp + 15 >= objectTravel;
+  // Jaw ball.
+  const hanger = onOwnSide && objectTravel <= 120 && shot.cut <= 0.45;
+  // Straightforward pot on our side. Run these, then play safe when they're gone.
+  const easy = onOwnSide && objectTravel <= 200 && shot.cut <= 0.52;
 
-  // Cluster near the opponent's hole — blasting here gifts them the table.
-  if (opp) {
+  if (!easy && objectTravel > 220) return null;
+  if (!easy && objectTravel > 160) score -= (objectTravel - 160) * 2.2;
+
+  // Cluster near their hole punishes a blast on their side, not a pot into ours.
+  if (opp && obj && !easy && !onOwnSide) {
     const nearOpp = liveBalls(balls).filter((ball) => (
       Math.hypot(ball.x - opp.x, ball.y - opp.y) < 95
     )).length;
     if (nearOpp >= 2) score -= 180 + nearOpp * 40;
-    // Object ball sitting on their side of the foot rail is a bad first target.
-    const obj = liveBalls(balls).find((b) => b.id === shot.calledBall);
-    if (obj) {
-      const towardOpp = Math.hypot(obj.x - opp.x, obj.y - opp.y);
-      const towardOwn = own ? Math.hypot(obj.x - own.x, obj.y - own.y) : 999;
-      if (towardOpp + 30 < towardOwn) score -= 220;
-    }
+    if (towardOpp + 30 < objectTravel) score -= 220;
   }
 
   // Prefer stun / soft — no follow-through power wars.
   power = clamp(power, 0.18, ONE_POCKET_MAX_POWER);
   score -= power * 120;
+  if (easy) score += 160;
+  if (hanger) {
+    // A jaw ball still has to reach the hole. Keep a soft pot, not a tap.
+    power = clamp(shot.power, 0.24, 0.32);
+  } else if (easy) {
+    power = clamp(shot.power * 0.8, 0.26, 0.34);
+  }
 
   return {
     ...shot,
     score,
     power,
+    hanger,
+    easy,
     english: Math.min(shot.english || 0, 0.14),
     englishDirection: 90
   };
@@ -740,11 +749,14 @@ const takeMakeOrSafety = (
     shot
     && shot.score >= minScore
     && shot.cut <= maxCut
+    && (!onePocket || shot.easy)
     && (!onePocket || (shot.power || 0) <= ONE_POCKET_MAX_POWER + 0.02)
   ) {
     const played = withAimMiss(shot, random, profile);
     if (onePocket) {
-      played.power = clamp(played.power * 0.85, 0.16, ONE_POCKET_MAX_POWER);
+      played.power = shot.hanger || shot.easy
+        ? clamp(played.power, shot.hanger ? 0.24 : 0.26, ONE_POCKET_MAX_POWER)
+        : clamp(played.power * 0.85, 0.16, ONE_POCKET_MAX_POWER);
     }
     return { ...played, canMake: true, pushOut: false, cue: null };
   }
@@ -860,10 +872,12 @@ export function planComputerShot({
     });
     const bihMin = onePocket ? ONE_POCKET_MIN_MAKE - 60 : profile.minMakeScore - 40;
     const bihMaxCut = onePocket ? ONE_POCKET_MAX_CUT : profile.maxMakeCut;
-    if (best && best.score >= bihMin && best.cut <= bihMaxCut) {
+    if (best && best.score >= bihMin && best.cut <= bihMaxCut && (!onePocket || best.easy)) {
       const played = withAimMiss(best, r, profile);
       if (onePocket) {
-        played.power = clamp(played.power * 0.8, 0.16, ONE_POCKET_MAX_POWER);
+        played.power = best.easy
+          ? clamp(played.power, best.hanger ? 0.24 : 0.26, ONE_POCKET_MAX_POWER)
+          : clamp(played.power * 0.8, 0.16, ONE_POCKET_MAX_POWER);
       }
       return {
         ...played,

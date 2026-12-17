@@ -5,8 +5,22 @@
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 
-    <title>Front Range Pool League.com</title>
-    <meta name="description" content="A modern chat and scheduling app built with React and Vite." />
+    <title>Front Range Pool — League, Ladder, and Play Pool</title>
+    <meta name="description" content="Colorado's Front Range Pool home. USA Pool League standings and sign-up, the Ladder of Legends, and Play Pool." />
+    <link rel="canonical" href="https://frontrangepool.com/" />
+    <meta property="og:title" content="Front Range Pool — League, Ladder, and Play Pool" />
+    <meta property="og:description" content="Colorado's Front Range Pool home. USA Pool League standings and sign-up, the Ladder of Legends, and Play Pool." />
+    <meta property="og:url" content="https://frontrangepool.com/" />
+    <meta property="og:type" content="website" />
+    <script type="application/ld+json" id="site-ld">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "Front Range Pool",
+        "url": "https://frontrangepool.com/",
+        "description": "Colorado's Front Range Pool home. USA Pool League standings and sign-up, the Ladder of Legends, and Play Pool."
+      }
+    </script>
     <script>
       (function () {
         var host = (window.location.hostname || '').toLowerCase();
@@ -21,6 +35,10 @@
           }
           var icon = document.querySelector('link[rel="icon"]');
           if (icon) icon.setAttribute('href', '/estate-vault/ev-app-icon.png');
+          var canonical = document.querySelector('link[rel="canonical"]');
+          if (canonical) canonical.setAttribute('href', 'https://fiduciarylog.com/estate-vault/');
+          var siteLd = document.getElementById('site-ld');
+          if (siteLd) siteLd.remove();
           function ensureMeta(attr, key, value) {
             var el = document.querySelector('meta[' + attr + '="' + key + '"]');
             if (!el) {
@@ -89,7 +107,18 @@
         }
       })();
     </script>
-    <div id="root"></div>
+    <div id="root">
+      <main style="max-width:40rem;margin:2rem auto;padding:0 1rem;font-family:Georgia,serif;line-height:1.5;">
+        <h1>Front Range Pool</h1>
+        <p>Colorado's home for the Front Range USA Pool League, the Ladder of Legends, and Play Pool. Sign up, check standings, and practice 8-ball, 9-ball, 10-ball, one pocket, and straight pool.</p>
+        <ul>
+          <li><a href="/">Front Range Pool home</a></li>
+          <li><a href="/#/usapl">Front Range USA Pool League</a></li>
+          <li><a href="/#/ladder">Ladder of Legends</a></li>
+          <li><a href="/#/play-pool">Play Pool</a></li>
+        </ul>
+      </main>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

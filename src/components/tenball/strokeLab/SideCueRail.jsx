@@ -69,6 +69,9 @@ export default function SideCueRail({
   const shaftPhotoRef = useRef(null);
   const [shaftReady, setShaftReady] = useState(false);
   const draggingRef = useRef(false);
+  /** Player cue: click position is the stroke zero. Pull is measured from there. */
+  const gripOriginRef = useRef(null);
+  const strokeArmedRef = useRef(false);
   const [impactAlpha, setImpactAlpha] = useState(0);
 
   useEffect(() => {
@@ -329,6 +332,31 @@ export default function SideCueRail({
     }
   }, [accuracyTolerancePx, align, axis, backAlign, ballSize, enabled, height, impactAlpha, lateral, livePower, maxPull, powerScale, pull, shaft, shaftReady, showHints, strike, suggestedPower, tipX, tipY, tuck]);
 
+  const GRIP_DEAD = 0.03;
+
+  const readPlayerPointer = (event) => {
+    const el = railRef.current;
+    if (!el || !gesture?.gestureFromSideCue) return null;
+    const rect = el.getBoundingClientRect();
+    const nx = Math.max(0, Math.min(1, (event.clientX - rect.left) / Math.max(1, rect.width)));
+    const ny = (event.clientY - rect.top) / Math.max(1, rect.height);
+    const raw = (ny - 0.04) / 0.88;
+    return {
+      nx,
+      pullNorm: Math.max(-0.16, Math.min(1, raw))
+    };
+  };
+
+  const pullFromGrip = (pullNorm) => {
+    const origin = gripOriginRef.current;
+    if (origin == null) return pullNorm;
+    let delta = pullNorm - origin;
+    if (delta > GRIP_DEAD) delta -= GRIP_DEAD;
+    else if (delta < -GRIP_DEAD) delta += GRIP_DEAD;
+    else delta = 0;
+    return Math.max(-0.16, Math.min(1, delta));
+  };
+
   const mapEvent = (event) => {
     const el = railRef.current;
     const canvas = canvasRef.current;
@@ -336,10 +364,9 @@ export default function SideCueRail({
     const rect = el.getBoundingClientRect();
     const nx = Math.max(0, Math.min(1, (event.clientX - rect.left) / Math.max(1, rect.width)));
     if (axis === 'player') {
-      const ny = (event.clientY - rect.top) / Math.max(1, rect.height);
-      const raw = (ny - 0.04) / 0.88;
-      const pullNorm = Math.max(-0.16, Math.min(1, raw));
-      return gesture.gestureFromSideCue(nx, pullNorm);
+      const spot = readPlayerPointer(event);
+      if (!spot) return null;
+      return gesture.gestureFromSideCue(spot.nx, pullFromGrip(spot.pullNorm));
     }
     if (axis === 'horizontal') {
       const fromTip = (rect.right - event.clientX) / Math.max(1, rect.width);
@@ -362,6 +389,13 @@ export default function SideCueRail({
     event.preventDefault();
     draggingRef.current = true;
     railRef.current?.setPointerCapture?.(event.pointerId);
+    if (axis === 'player') {
+      const spot = readPlayerPointer(event);
+      if (!spot) return;
+      gripOriginRef.current = spot.pullNorm;
+      strokeArmedRef.current = false;
+      return;
+    }
     const g = mapEvent(event);
     if (g) gesture.begin(g, { forceStroke: true });
   };
@@ -369,6 +403,15 @@ export default function SideCueRail({
   const handleMove = (event) => {
     if (!enabled || !gesture || !draggingRef.current) return;
     event.preventDefault();
+    if (axis === 'player' && !strokeArmedRef.current) {
+      const spot = readPlayerPointer(event);
+      if (!spot) return;
+      const pullNorm = pullFromGrip(spot.pullNorm);
+      if (pullNorm <= 0) return;
+      strokeArmedRef.current = true;
+      const address = gesture.gestureFromSideCue(spot.nx, 0);
+      if (address) gesture.begin({ ...address, pull: 0, pullNorm: 0, lateral: 0 }, { forceStroke: true });
+    }
     const g = mapEvent(event);
     if (g) gesture.move(g);
   };
@@ -376,13 +419,17 @@ export default function SideCueRail({
   const handleUp = (event) => {
     if (!enabled || !gesture || !draggingRef.current) return;
     event.preventDefault();
+    const armed = strokeArmedRef.current;
+    const g = armed ? mapEvent(event) : null;
     draggingRef.current = false;
+    gripOriginRef.current = null;
+    strokeArmedRef.current = false;
     try {
       railRef.current?.releasePointerCapture?.(event.pointerId);
     } catch {
       /* ignore */
     }
-    const g = mapEvent(event);
+    if (!armed) return;
     if (g) gesture.end(g);
     else gesture.resetGesture();
   };
@@ -422,8 +469,11 @@ export default function SideCueRail({
         onPointerMove={handleMove}
         onPointerUp={handleUp}
         onPointerCancel={() => {
+          const armed = strokeArmedRef.current;
           draggingRef.current = false;
-          gesture?.resetGesture?.();
+          gripOriginRef.current = null;
+          strokeArmedRef.current = false;
+          if (armed) gesture?.resetGesture?.();
         }}
       >
         <canvas
