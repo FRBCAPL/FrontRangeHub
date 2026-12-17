@@ -72,7 +72,7 @@ export default function ConfirmationModal({
     <DraggableModal
       open={open}
       onClose={onClose}
-      title="Proposal Sent!"
+      title="Nothing was recorded"
       maxWidth={modalMaxWidth}
       width={modalWidth}
     >

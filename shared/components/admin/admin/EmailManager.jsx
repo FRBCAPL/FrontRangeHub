@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { createSecureHeaders } from '@shared/utils/utils/security.js';
+import { supabaseDataService } from '@shared/services/services/supabaseDataService.js';
 import './EmailManager.css';
+
+const LADDER_NAMES = ['499-under', '500-549', '550-plus'];
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8080';
 
@@ -199,25 +202,34 @@ Front Range Pool Hub - Ladder of Legends`
   };
 
   useEffect(() => {
-    if (userPin) {
-      loadPlayers();
-    }
-  }, [userPin]);
+    loadPlayers();
+  }, []);
 
   const loadPlayers = async () => {
     try {
       setLoading(true);
       setError(null);
-      const response = await fetch(`${BACKEND_URL}/api/ladder/players`, {
-        headers: createSecureHeaders(userPin)
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setPlayers(data || []);
-      } else {
-        setMessageStatus('Error loading players');
+      const results = await Promise.all(
+        LADDER_NAMES.map((ladderName) => supabaseDataService.getLadderPlayersByNameIncludingInactive(ladderName))
+      );
+      const seen = new Set();
+      const livePlayers = [];
+      for (const result of results) {
+        for (const player of result.data || []) {
+          const email = player.users?.email || '';
+          if (!player.user_id || seen.has(player.user_id)) continue;
+          if (!email || /@(ladder\.local|ladder\.temp|example\.com)/i.test(email)) continue;
+          seen.add(player.user_id);
+          livePlayers.push({
+            _id: player.user_id,
+            firstName: player.users?.first_name || '',
+            lastName: player.users?.last_name || '',
+            email
+          });
+        }
       }
+      livePlayers.sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`));
+      setPlayers(livePlayers);
     } catch (error) {
       console.error('Error loading players:', error);
       setError(error);
@@ -317,44 +329,7 @@ Front Range Pool Hub - Ladder of Legends`
   };
 
   const sendAllLadderTestEmails = async () => {
-    if (!recipientEmail) {
-      setMessageStatus('Please enter an email address to receive the test emails');
-      return;
-    }
-
-    try {
-      setLoading(true);
-      setMessageStatus('Sending all ladder test emails...');
-
-      const response = await fetch(`${BACKEND_URL}/api/match-scheduling/test-emails`, {
-        method: 'POST',
-        headers: {
-          ...createSecureHeaders(userPin),
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          testEmail: recipientEmail
-        })
-      });
-
-      const result = await response.json();
-
-      if (result.success) {
-        setMessageStatus(`✅ All ladder test emails sent successfully! Check ${recipientEmail} for the test emails.`);
-        // Clear form
-        setRecipientEmail('');
-        setSelectedPlayers([]);
-        setSubject('');
-        setMessage('');
-      } else {
-        setMessageStatus(`❌ Error: ${result.message}`);
-      }
-    } catch (error) {
-      console.error('Error sending all ladder test emails:', error);
-      setMessageStatus('❌ Error sending test emails');
-    } finally {
-      setLoading(false);
-    }
+    setMessageStatus('Test emails are off. They send from the old server. Use Send for a real message. Nothing was sent.');
   };
 
   const getRecipientCount = () => {
@@ -366,7 +341,7 @@ Front Range Pool Hub - Ladder of Legends`
     <div className="emailManager">
       <div className="header">
         <h2>📧 Email Manager</h2>
-        <p>Send test emails, player notifications, and mass mailings</p>
+        <p>Send a real message to ladder players. Test batches are off.</p>
       </div>
 
       {messageStatus && (
@@ -524,49 +499,21 @@ Front Range Pool Hub - Ladder of Legends`
           >
             📢 Mass Email All Players
           </button>
-          <button 
-            onClick={() => {
-              setEmailType('allLadderEmails');
-              setRecipientEmail('sslampro@gmail.com');
-              setSubject('🧪 Test: All Ladder System Emails');
-              setMessage('This will send test versions of ALL ladder system emails to your email address for review.\n\nIncluding:\n- Match Scheduling (Approval, Rejection, Defender Notification, Don\'s Business Email)\n- Challenge System (Challenge Notification, Challenge Confirmation, Counter Proposals)\n- Account Management (Ladder Application Approval)\n- Total: 8 different email types');
-            }}
+          <button
+            type="button"
+            onClick={sendAllLadderTestEmails}
             className="quickBtn"
             style={{ background: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)' }}
           >
-            🧪 Test ALL Ladder Emails
+            Test emails are off
           </button>
-          <button 
-            onClick={async () => {
-              const testEmail = recipientEmail || 'sslampro@gmail.com';
-              setLoading(true);
-              setMessageStatus('Sending test ladder approval email...');
-              
-              try {
-                const response = await fetch(`${BACKEND_URL}/api/email/test-ladder-approval`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ testEmail })
-                });
-                
-                const result = await response.json();
-                
-                if (result.success) {
-                  setMessageStatus(`✅ Test ladder approval email sent to ${testEmail}`);
-                } else {
-                  setMessageStatus(`❌ Failed to send test email: ${result.message}`);
-                }
-              } catch (error) {
-                console.error('Error sending test email:', error);
-                setMessageStatus('❌ Error sending test email');
-              } finally {
-                setLoading(false);
-              }
-            }}
+          <button
+            type="button"
+            onClick={() => setMessageStatus('The approval test is off. It sends from the old server. Real approval mail still sends when you approve a player. Nothing was sent.')}
             className="quickBtn"
             style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)' }}
           >
-            🎉 Test Ladder Approval Email
+            Approval test is off
           </button>
         </div>
       </div>

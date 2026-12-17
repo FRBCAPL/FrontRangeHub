@@ -3,8 +3,8 @@
  */
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BACKEND_URL } from '@shared/config/config.js';
 import useBackClose from '@shared/hooks/useBackClose.js';
+import { sendAdminMessage } from '@shared/services/services/adminMessageService.js';
 import styles from './PlayPoolContactAdminModal.module.css';
 
 const MESSAGE_TYPE = 'play_pool_feedback';
@@ -70,27 +70,16 @@ export default function PlayPoolContactAdminModal({ isOpen, onClose }) {
         ? (user.email || 'unknown@email.com')
         : guestEmail.trim();
 
-      const response = await fetch(`${BACKEND_URL}/api/ladder/admin-messages/send`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subject: `[Play Pool] ${subject.trim()}`,
-          message: message.trim(),
-          from: fromName,
-          fromEmail,
-          type: MESSAGE_TYPE
-        })
+      const result = await sendAdminMessage({
+        subject: `[Play Pool] ${subject.trim()}`,
+        message: message.trim(),
+        from: fromName,
+        fromEmail,
+        type: MESSAGE_TYPE
       });
 
-      if (!response.ok) {
-        let detail = 'Failed to send message';
-        try {
-          const body = await response.json();
-          detail = body.message || body.error || detail;
-        } catch {
-          /* ignore */
-        }
-        throw new Error(detail);
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to send message');
       }
 
       setSent(true);

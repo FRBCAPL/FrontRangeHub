@@ -1,32 +1,48 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { BACKEND_URL } from '@shared/config/config.js';
+import { supabaseDataService } from '@shared/services/services/supabaseDataService.js';
 import styles from './PlayerManagement.module.css';
+
+const emptyForm = {
+  firstName: '',
+  lastName: '',
+  email: '',
+  phone: '',
+  division: '',
+  locations: '',
+  isApproved: true,
+  isActive: true
+};
+
+function mapAdminUser(user) {
+  const league = Array.isArray(user.league_profiles) ? user.league_profiles[0] : null;
+  return {
+    _id: user.id,
+    firstName: user.first_name || '',
+    lastName: user.last_name || '',
+    email: user.email || '',
+    phone: user.phone || '',
+    division: league?.division || '',
+    leagueProfileId: league?.id || null,
+    locations: user.locations || '',
+    isApproved: user.is_approved === true,
+    isActive: user.is_active !== false,
+    role: user.role || 'player'
+  };
+}
 
 export default function PlayerManagement() {
   const [players, setPlayers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingPlayer, setEditingPlayer] = useState(null);
   const [showAddForm, setShowAddForm] = useState(false);
-  const [formData, setFormData] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    phone: '',
-    pin: '',
-    division: '',
-    locations: '',
-    isApproved: true,
-    isActive: true
-  });
+  const [formData, setFormData] = useState(emptyForm);
 
-  // Fetch all unified players
   const fetchPlayers = async () => {
     try {
-      const response = await fetch(`${BACKEND_URL}/api/unified-auth/all-users`);
-      const data = await response.json();
-      if (data.success) {
-        setPlayers(data.users);
+      const result = await supabaseDataService.getAllUsersForAdmin();
+      if (result.success) {
+        setPlayers((result.users || []).map(mapAdminUser));
       }
     } catch (error) {
       console.error('Error fetching unified players:', error);
@@ -52,32 +68,24 @@ export default function PlayerManagement() {
   const handleAddPlayer = async (e) => {
     e.preventDefault();
     try {
-      const response = await fetch(`${BACKEND_URL}/api/unified-auth/admin/add-user`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(formData)
+      const result = await supabaseDataService.createUser({
+        first_name: formData.firstName,
+        last_name: formData.lastName,
+        email: formData.email,
+        phone: formData.phone || null,
+        locations: formData.locations || null,
+        is_active: formData.isActive,
+        is_approved: formData.isApproved,
+        is_pending_approval: !formData.isApproved,
+        role: 'player'
       });
-
-      const data = await response.json();
-      if (data.success) {
+      if (result.success) {
         setShowAddForm(false);
-        setFormData({
-          firstName: '',
-          lastName: '',
-          email: '',
-          phone: '',
-          pin: '',
-          division: '',
-          locations: '',
-          isApproved: true,
-          isActive: true
-        });
+        setFormData(emptyForm);
         fetchPlayers();
         alert('Player added successfully!');
       } else {
-        alert('Error adding player: ' + data.message);
+        alert('Error adding player: ' + (result.error || 'Unknown error'));
       }
     } catch (error) {
       console.error('Error adding player:', error);
@@ -89,32 +97,35 @@ export default function PlayerManagement() {
   const handleUpdatePlayer = async (e) => {
     e.preventDefault();
     try {
-      const response = await fetch(`${BACKEND_URL}/api/unified-auth/admin/update-user/${editingPlayer._id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(formData)
+      const result = await supabaseDataService.updateUser(editingPlayer._id, {
+        first_name: formData.firstName,
+        last_name: formData.lastName,
+        email: formData.email,
+        phone: formData.phone || null,
+        locations: formData.locations || null,
+        is_active: formData.isActive,
+        is_approved: formData.isApproved,
+        is_pending_approval: !formData.isApproved
       });
-
-      const data = await response.json();
-      if (data.success) {
+      let divisionWarning = '';
+      if (result.success && editingPlayer.leagueProfileId) {
+        const divisionResult = await supabaseDataService.updateLeagueDivision(
+          editingPlayer.leagueProfileId,
+          formData.division
+        );
+        if (!divisionResult.success) {
+          divisionWarning = divisionResult.error || 'Unknown error';
+        }
+      }
+      if (result.success) {
         setEditingPlayer(null);
-        setFormData({
-          firstName: '',
-          lastName: '',
-          email: '',
-          phone: '',
-          pin: '',
-          division: '',
-          locations: '',
-          isApproved: true,
-          isActive: true
-        });
+        setFormData(emptyForm);
         fetchPlayers();
-        alert('Player updated successfully!');
+        alert(divisionWarning
+          ? 'Player saved, but the division was not updated: ' + divisionWarning
+          : 'Player updated successfully!');
       } else {
-        alert('Error updating player: ' + data.message);
+        alert('Error updating player: ' + (result.error || 'Unknown error'));
       }
     } catch (error) {
       console.error('Error updating player:', error);
@@ -130,29 +141,24 @@ export default function PlayerManagement() {
       lastName: player.lastName || '',
       email: player.email || '',
       phone: player.phone || '',
-      pin: player.pin || '',
       division: player.division || '',
       locations: player.locations || '',
-      isApproved: player.isApproved || false,
-      isActive: player.isActive || true
+      isApproved: player.isApproved === true,
+      isActive: player.isActive !== false
     });
   };
 
   // Delete unified player
   const handleDeletePlayer = async (playerId) => {
-    if (!confirm('Are you sure you want to delete this player?')) return;
+    if (!confirm('Delete this live account? This cannot be undone.')) return;
 
     try {
-      const response = await fetch(`${BACKEND_URL}/api/unified-auth/admin/delete-user/${playerId}`, {
-        method: 'DELETE'
-      });
-
-      const data = await response.json();
-      if (data.success) {
+      const result = await supabaseDataService.deleteAdminUser(playerId);
+      if (result.success) {
         fetchPlayers();
         alert('Player deleted successfully!');
       } else {
-        alert('Error deleting player: ' + data.message);
+        alert('Error deleting player: ' + (result.error || 'Unknown error'));
       }
     } catch (error) {
       console.error('Error deleting player:', error);
@@ -214,15 +220,6 @@ export default function PlayerManagement() {
                 placeholder="Phone"
                 value={formData.phone}
                 onChange={handleInputChange}
-                required
-              />
-              <input
-                type="text"
-                name="pin"
-                placeholder="PIN"
-                value={formData.pin}
-                onChange={handleInputChange}
-                required
               />
               <input
                 type="text"
@@ -307,15 +304,6 @@ export default function PlayerManagement() {
                 placeholder="Phone"
                 value={formData.phone}
                 onChange={handleInputChange}
-                required
-              />
-              <input
-                type="text"
-                name="pin"
-                placeholder="PIN"
-                value={formData.pin}
-                onChange={handleInputChange}
-                required
               />
               <input
                 type="text"
@@ -371,7 +359,7 @@ export default function PlayerManagement() {
               <th>Name</th>
               <th>Email</th>
               <th>Phone</th>
-              <th>PIN</th>
+              <th>Division</th>
               <th>Role</th>
               <th>Status</th>
               <th>Actions</th>
@@ -383,7 +371,7 @@ export default function PlayerManagement() {
                 <td>{player.firstName} {player.lastName}</td>
                 <td>{player.email}</td>
                 <td>{player.phone}</td>
-                <td>{player.pin ? '***' : 'Not Set'}</td>
+                <td>{player.division || '—'}</td>
                 <td>{player.role || 'player'}</td>
                 <td>
                   <span className={`${styles.status} ${player.isApproved ? styles.approved : styles.pending}`}>

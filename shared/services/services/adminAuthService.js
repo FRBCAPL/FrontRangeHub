@@ -70,13 +70,13 @@ class AdminAuthService {
    * @param {string} userPin - User PIN
    * @returns {Promise<boolean>} True if super admin
    */
-  async isSuperAdmin(userEmail, userPin) {
+  async isSuperAdmin(userEmail) {
     try {
-      // First try to authenticate as admin
-      const admin = await this.authenticateAdmin(userEmail, userPin);
-      return admin && admin.role === 'super_admin';
+      const result = await supabaseDataService.getUserByEmail(userEmail);
+      if (!result.success || !result.data) return false;
+      const row = result.data;
+      return row.is_super_admin === true || row.is_platform_admin === true;
     } catch (error) {
-      console.log('🔍 User is not a super admin:', error.message);
       return false;
     }
   }

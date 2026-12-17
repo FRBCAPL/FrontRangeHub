@@ -1,18 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BACKEND_URL } from '@shared/config/config.js';
 import './GuestApp.css';
 
-// Import the actual Dashboard component
-import Dashboard from '@apps/singles-league/frontend/src/components/dashboard/Dashboard';
 import DraggableModal from '@shared/components/modal/modal/DraggableModal';
 
 const GuestLeagueApp = () => {
   const navigate = useNavigate();
      const [currentView, setCurrentView] = useState('info');
-  const [guestUser, setGuestUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [guestUser] = useState({
+    firstName: 'Guest',
+    lastName: 'User',
+    email: 'guest@frontrangepool.com',
+    pin: 'GUEST'
+  });
+  const [loading] = useState(false);
+  const [error] = useState(null);
   const [showJoinModal, setShowJoinModal] = useState(false);
      const [joinFormData, setJoinFormData] = useState({
      firstName: '',
@@ -26,42 +28,6 @@ const GuestLeagueApp = () => {
      message: ''
    });
   const [submittingJoin, setSubmittingJoin] = useState(false);
-
-  useEffect(() => {
-    authenticateGuest();
-  }, []);
-
-  const authenticateGuest = async () => {
-    try {
-      setLoading(true);
-      
-      // Authenticate with the guest user credentials
-      const response = await fetch(`${BACKEND_URL}/api/auth/login`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          identifier: 'guest@frontrangepool.com'
-        }),
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setGuestUser(data.user);
-        console.log('Guest user authenticated:', data.user);
-      } else {
-        const errorData = await response.json();
-        console.error('Guest authentication failed:', errorData);
-        setError('Failed to authenticate guest user');
-      }
-    } catch (error) {
-      console.error('Error authenticating guest:', error);
-      setError('Network error during authentication');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleBackToHub = () => {
     navigate('/');
@@ -110,56 +76,6 @@ const GuestLeagueApp = () => {
     }
   };
 
-  // Mock functions for guest mode - these will show alerts instead of real functionality
-  const guestHandlers = {
-    onScheduleMatch: () => {
-      alert('📅 Schedule Match\n\nThis feature is available to members only.\n\nContact frbcapl@gmail.com to join and start scheduling matches!');
-    },
-    onOpenChat: () => {
-      alert('💬 Chat System\n\nThis feature is available to members only.\n\nContact frbcapl@gmail.com to join and start chatting with opponents!');
-    },
-    onLogout: () => {
-      navigate('/');
-    },
-    onGoToAdmin: () => {
-      alert('🔧 Admin Access\n\nAdmin features are only available to approved administrators.\n\nContact frbcapl@gmail.com for admin access requests.');
-    },
-    onGoToPlatformAdmin: () => {
-      alert('🔧 Platform Admin\n\nPlatform admin features are only available to super administrators.\n\nContact frbcapl@gmail.com for platform admin access requests.');
-    },
-    // Phase 1 handlers
-    onOpenOpponentsModal: () => {
-      alert('👥 Opponents Modal\n\nThis feature is available to members only.\n\nContact frbcapl@gmail.com to join and view your opponents!');
-    },
-    onOpenCompletedMatchesModal: () => {
-      alert('✅ Completed Matches\n\nThis feature is available to members only.\n\nContact frbcapl@gmail.com to join and view your completed matches!');
-    },
-    onOpenStandingsModal: () => {
-      alert('📊 Standings\n\nThis feature is available to members only.\n\nContact frbcapl@gmail.com to join and view the standings!');
-    },
-    onOpenAllMatchesModal: () => {
-      alert('📋 All Matches\n\nThis feature is available to members only.\n\nContact frbcapl@gmail.com to join and view all matches!');
-    },
-    onOpenProposalListModal: () => {
-      alert('📝 Proposals\n\nThis feature is available to members only.\n\nContact frbcapl@gmail.com to join and view your proposals!');
-    },
-    onOpenSentProposalListModal: () => {
-      alert('📤 Sent Proposals\n\nThis feature is available to members only.\n\nContact frbcapl@gmail.com to join and view your sent proposals!');
-    },
-    onMatchClick: () => {
-      alert('🎯 Match Details\n\nThis feature is available to members only.\n\nContact frbcapl@gmail.com to join and view match details!');
-    },
-    onOpenMessageCenter: () => {
-      alert('💬 Message Center\n\nThis feature is available to members only.\n\nContact frbcapl@gmail.com to join and access the message center!');
-    },
-    onSmartMatchClick: () => {
-      alert('🧠 Smart Match\n\nThis feature is available to members only.\n\nContact frbcapl@gmail.com to join and use smart matchmaking!');
-    },
-    onOpenCalendar: () => {
-      alert('📅 Calendar\n\nThis feature is available to members only.\n\nContact frbcapl@gmail.com to join and access the calendar!');
-    }
-  };
-
   if (loading) {
     return (
       <div className="guest-app-container">
@@ -196,7 +112,7 @@ const GuestLeagueApp = () => {
       {/* Header */}
       <div className="guest-app-header">
         <h1>🏆 League App - Guest Preview</h1>
-        <p>Experience the actual League App interface with limited functionality</p>
+        <p>This preview shows league information. It does not load players or standings from the old database.</p>
         <div className="guest-badge">👀 Guest Mode - Limited Access</div>
         
         <div className="guest-actions">
@@ -217,149 +133,10 @@ const GuestLeagueApp = () => {
          >
            ℹ️ League Info
          </button>
-         <button 
-           className={`tab-btn ${currentView === 'app' ? 'active' : ''}`}
-           onClick={() => setCurrentView('app')}
-         >
-           🎮 Try App Interface
-         </button>
        </div>
 
       {/* Content */}
       <div className="content-area">
-        {currentView === 'app' && (
-          <div className="app-preview-section">
-            <div className="guest-notice">
-              <h3>🎮 Interactive App Preview</h3>
-              <p>You can explore the actual League App interface below. Try clicking buttons and opening modals to see how it works!</p>
-                             <div className="guest-limitations" style={{ textAlign: 'center' }}>
-                 <strong>Guest Limitations:</strong>
-                 <ul style={{ textAlign: 'left', display: 'inline-block', margin: '0.5rem auto' }}>
-                   <li>• Can view all interfaces and modals</li>
-                   <li>• Cannot submit forms or save data</li>
-                   <li>• Cannot access chat or messaging</li>
-                   <li>• Cannot schedule real matches</li>
-                   <li>• Cannot access admin features</li>
-                 </ul>
-               </div>
-            </div>
-
-            {/* Actual Dashboard Component with real guest user data */}
-            <div className="dashboard-preview">
-              {(() => {
-                console.log('🎮 Guest App Debug - Dashboard Props:', {
-                  effectivePhase: "scheduled",
-                  hasSeasonData: true,
-                  completedMatches: [
-                    {
-                      _id: 'guest-match-1',
-                      player1Id: 'Guest User',
-                      player2Id: 'John Smith',
-                      winner: 'Guest User',
-                      score: '5-3',
-                      matchDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
-                      status: 'completed'
-                    },
-                    {
-                      _id: 'guest-match-2',
-                      player1Id: 'Guest User',
-                      player2Id: 'Jane Doe',
-                      winner: 'Jane Doe',
-                      score: '3-5',
-                      matchDate: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000),
-                      status: 'completed'
-                    }
-                  ],
-                  totalRequiredMatches: 6,
-                  pendingCount: 2,
-                  sentCount: 1
-                });
-                return null;
-              })()}
-              <Dashboard
-                playerName={guestUser?.firstName || 'Guest'}
-                playerLastName={guestUser?.lastName || 'User'}
-                senderEmail={guestUser?.email || 'guest@frontrangepool.com'}
-                onScheduleMatch={guestHandlers.onScheduleMatch}
-                onOpenChat={guestHandlers.onOpenChat}
-                onLogout={guestHandlers.onLogout}
-                userPin={guestUser?.pin || 'GUEST'}
-                onGoToAdmin={guestHandlers.onGoToAdmin}
-                onGoToPlatformAdmin={guestHandlers.onGoToPlatformAdmin}
-                // Phase 1 Example Data - Show Phase 1 overlay for guest preview
-                effectivePhase="scheduled"
-                seasonData={{
-                  _id: 'guest-season-1',
-                  name: 'BCAPL Singles Division - Guest Preview',
-                  division: 'FRBCAPL TEST',
-                  startDate: new Date(),
-                  endDate: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000), // 60 days from now
-                  phase1EndDate: new Date(Date.now() + 42 * 24 * 60 * 60 * 1000), // 42 days from now
-                  totalWeeks: 10,
-                  currentWeek: 3,
-                  isActive: true
-                }}
-                completedMatches={[
-                  {
-                    _id: 'guest-match-1',
-                    player1Id: 'Guest User',
-                    player2Id: 'John Smith',
-                    winner: 'Guest User',
-                    score: '5-3',
-                    matchDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
-                    status: 'completed'
-                  },
-                  {
-                    _id: 'guest-match-2',
-                    player1Id: 'Guest User',
-                    player2Id: 'Jane Doe',
-                    winner: 'Jane Doe',
-                    score: '3-5',
-                    matchDate: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000),
-                    status: 'completed'
-                  }
-                ]}
-                totalRequiredMatches={6}
-                selectedDivision="FRBCAPL TEST"
-                pendingCount={2}
-                sentCount={1}
-                upcomingMatches={[
-                  {
-                    _id: 'guest-upcoming-1',
-                    player1Id: 'Guest User',
-                    player2Id: 'Mike Johnson',
-                    proposedDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-                    status: 'pending'
-                  }
-                ]}
-                allPlayers={[
-                  { firstName: 'Guest', lastName: 'User', email: 'guest@frontrangepool.com' },
-                  { firstName: 'John', lastName: 'Smith', email: 'john@example.com' },
-                  { firstName: 'Jane', lastName: 'Doe', email: 'jane@example.com' },
-                  { firstName: 'Mike', lastName: 'Johnson', email: 'mike@example.com' }
-                ]}
-                standings={[
-                  { rank: 1, playerName: 'John Smith', points: 120, matchesPlayed: 6 },
-                  { rank: 2, playerName: 'Jane Doe', points: 110, matchesPlayed: 6 },
-                  { rank: 3, playerName: 'Guest User', points: 100, matchesPlayed: 6 },
-                  { rank: 4, playerName: 'Mike Johnson', points: 90, matchesPlayed: 6 }
-                ]}
-                // Phase 1 handlers
-                onOpenOpponentsModal={guestHandlers.onOpenOpponentsModal}
-                onOpenCompletedMatchesModal={guestHandlers.onOpenCompletedMatchesModal}
-                onOpenStandingsModal={guestHandlers.onOpenStandingsModal}
-                onOpenAllMatchesModal={guestHandlers.onOpenAllMatchesModal}
-                onOpenProposalListModal={guestHandlers.onOpenProposalListModal}
-                onOpenSentProposalListModal={guestHandlers.onOpenSentProposalListModal}
-                onMatchClick={guestHandlers.onMatchClick}
-                onOpenMessageCenter={guestHandlers.onOpenMessageCenter}
-                onSmartMatchClick={guestHandlers.onSmartMatchClick}
-                onOpenCalendar={guestHandlers.onOpenCalendar}
-              />
-            </div>
-          </div>
-        )}
-
         {currentView === 'info' && (
           <div className="info-section">
             <h2>League Information</h2>

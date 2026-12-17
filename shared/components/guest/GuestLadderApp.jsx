@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BACKEND_URL } from '@shared/config/config.js';
 import './GuestApp.css';
 
 // Import the actual LadderApp component
@@ -12,9 +11,14 @@ import UnifiedHubAuth from '@shared/components/auth/UnifiedHubAuth';
 const GuestLadderApp = () => {
   const navigate = useNavigate();
   const [currentView, setCurrentView] = useState('info');
-  const [guestUser, setGuestUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [guestUser] = useState({
+    firstName: 'Guest',
+    lastName: 'User',
+    email: 'guest@frontrangepool.com',
+    pin: 'GUEST'
+  });
+  const [loading] = useState(false);
+  const [error] = useState(null);
   const [showLadderModal, setShowLadderModal] = useState(false);
   const [showSignupForm, setShowSignupForm] = useState(false);
   const [joinFormData, setJoinFormData] = useState({
@@ -33,15 +37,11 @@ const GuestLadderApp = () => {
     locations: ''
   });
   const [submittingJoin, setSubmittingJoin] = useState(false);
-  const [paymentConfig, setPaymentConfig] = useState(null);
-  const [showPaymentInstructions, setShowPaymentInstructions] = useState(false);
   const [isClaimMode, setIsClaimMode] = useState(false);
   const [selectedLadderPosition, setSelectedLadderPosition] = useState(null);
   const [generatedPin, setGeneratedPin] = useState('');
 
   useEffect(() => {
-    authenticateGuest();
-    loadPaymentConfig();
     checkPaymentStatus();
     
     // Check if we should automatically open the ladder modal (params may be in hash for HashRouter)
@@ -78,126 +78,12 @@ const GuestLadderApp = () => {
       const paymentSuccess = urlParams.get('paymentSuccess');
       
       if (paymentSuccess === 'true') {
-        console.log('🎉 User returned from successful payment!');
-        
-        // Show success message
-        alert('🎉 Welcome back! Your payment was successful and your ladder position has been claimed. You now have access to all ladder features!');
-        
-        // Clear URL params while preserving hash path
+        alert('This payment return is from the old server. It does not change the live ladder. Use Claim your position on the sign-in screen.');
         clearHashParams();
-        
-        // Mark the position as claimed (this will remove the claim button)
-        // We'll need to get this from the payment success page or store it in localStorage
-        const lastClaimedPosition = JSON.parse(localStorage.getItem('lastClaimedPosition') || '{}');
-        if (lastClaimedPosition.ladder && lastClaimedPosition.position) {
-          markPositionAsClaimed(lastClaimedPosition.ladder, lastClaimedPosition.position);
-          localStorage.removeItem('lastClaimedPosition'); // Clean up
-        }
+        localStorage.removeItem('lastClaimedPosition');
       }
     } catch (error) {
       console.error('Error checking payment status:', error);
-    }
-  };
-
-  // Load payment configuration
-  const loadPaymentConfig = async () => {
-    try {
-      const response = await fetch(`${BACKEND_URL}/api/payment-config`);
-      if (response.ok) {
-        const config = await response.json();
-        console.log('Payment config loaded:', config);
-        console.log('Config structure:', config.config);
-        console.log('Promotional message:', config.promotionalMessage);
-        setPaymentConfig(config);
-      } else {
-        console.error('Failed to load payment config:', response.status);
-      }
-    } catch (error) {
-      console.error('Error loading payment config:', error);
-    }
-  };
-
-  const handlePaymentMethodChange = (e) => {
-    const method = e.target.value;
-    setJoinFormData(prev => ({ ...prev, paymentMethod: method }));
-    
-    // Show payment instructions when method is selected
-    if (method) {
-      setShowPaymentInstructions(true);
-    } else {
-      setShowPaymentInstructions(false);
-    }
-  };
-
-  const getPaymentInstructions = (method) => {
-    if (!paymentConfig || !paymentConfig.config) return 'Loading payment instructions...';
-    
-    const methods = paymentConfig.config.paymentMethods;
-    const contactInfo = paymentConfig.config.contactInfo;
-    
-    switch (method) {
-      case 'venmo':
-        return methods.venmo?.enabled ? 
-          `If directed by admin: send the amount they specify to ${methods.venmo.username}\nInclude your name, email, and what the payment is for (e.g. credits). Ladder access is free; match reporting is paid in the app when you post results.` :
-          'Venmo payments are currently unavailable';
-      case 'cashapp':
-        return methods.cashapp?.enabled ? 
-          `If directed by admin: send the amount they specify to ${methods.cashapp.username}\nInclude your name, email, and what the payment is for (e.g. credits). Ladder access is free; match reporting is paid in the app when you post results.` :
-          'CashApp payments are currently unavailable';
-      case 'creditCard':
-        return methods.creditCard?.enabled ? 
-          `Credit/Debit card payments available. Contact: ${contactInfo?.adminPhone || 'frbcapl@gmail.com'}` :
-          'Credit card payments are currently unavailable';
-      case 'applePay':
-        return methods.applePay?.enabled ? 
-          `Apple Pay available. Contact: ${contactInfo?.adminPhone || 'frbcapl@gmail.com'}` :
-          'Apple Pay is currently unavailable';
-      case 'googlePay':
-        return methods.googlePay?.enabled ? 
-          `Google Pay available. Contact: ${contactInfo?.adminPhone || 'frbcapl@gmail.com'}` :
-          'Google Pay is currently unavailable';
-      case 'cash':
-        return methods.cash?.enabled ? 
-          `Cash payments accepted. Contact: ${contactInfo?.adminPhone || 'frbcapl@gmail.com'}` :
-          'Cash payments are currently unavailable';
-      case 'check':
-        return methods.check?.enabled ? 
-          `Check payments accepted. Contact: ${contactInfo?.adminPhone || 'frbcapl@gmail.com'}` :
-          'Check payments are currently unavailable';
-      default:
-        return 'Please select a payment method';
-    }
-  };
-
-  const authenticateGuest = async () => {
-    try {
-      setLoading(true);
-      
-      // Authenticate with the guest user credentials
-      const response = await fetch(`${BACKEND_URL}/api/auth/login`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          identifier: 'guest@frontrangepool.com'
-        }),
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setGuestUser(data.user);
-        console.log('Guest user authenticated:', data.user);
-      } else {
-        const errorData = await response.json();
-        console.error('Guest authentication failed:', errorData);
-        setError('Failed to authenticate guest user');
-      }
-    } catch (error) {
-      console.error('Error authenticating guest:', error);
-      setError('Network error during authentication');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -259,140 +145,9 @@ const GuestLadderApp = () => {
       let successMessage = '';
       
       if (isClaimMode) {
-        // Handle claiming existing ladder position
-        if (joinFormData.payNow && joinFormData.paymentMethod) {
-          console.log('🔍 Creating payment session for claim...');
-          console.log('Payment Method:', joinFormData.paymentMethod);
-          
-          console.log('🚀 About to call payment API for claim...');
-          console.log('🔍 Request body for claim:', {
-            playerName: `${joinFormData.firstName} ${joinFormData.lastName}`,
-            email: joinFormData.email,
-            paymentMethod: joinFormData.paymentMethod,
-            amount: 5.00,
-            claimData: {
-              ladder: selectedLadderPosition.ladder,
-              position: selectedLadderPosition.position,
-              generatedPin: generatedPin
-            }
-          });
-          // Create payment session for immediate access
-          const paymentResponse = await fetch(`${BACKEND_URL}/api/monetization/create-membership-payment`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              playerName: `${joinFormData.firstName} ${joinFormData.lastName}`,
-              email: joinFormData.email,
-              paymentMethod: joinFormData.paymentMethod,
-              amount: 5.00,
-              claimData: {
-                ladder: selectedLadderPosition.ladder,
-                position: selectedLadderPosition.position,
-                generatedPin: generatedPin
-              }
-            })
-          });
-
-          console.log('Payment Response Status:', paymentResponse.status);
-          const paymentData = await paymentResponse.json();
-          console.log('Payment Response Data:', paymentData);
-
-          if (!paymentResponse.ok) {
-            throw new Error('Failed to create payment session. Please try again.');
-          }
-
-          console.log('Payment session created for claim:', paymentData);
-          
-                     // Handle Square payment redirect
-           if (paymentData.paymentType === 'square_redirect' && paymentData.paymentUrl) {
-             // Store the claimed position for later verification
-             localStorage.setItem('lastClaimedPosition', JSON.stringify({
-               ladder: selectedLadderPosition.ladder,
-               position: selectedLadderPosition.position
-             }));
-             
-             // Redirect to Square payment page
-             window.location.href = paymentData.paymentUrl;
-             return; // Don't show success message, user is being redirected
-           }
-          
-          // Handle manual payment methods
-          successMessage = `🎯 Ladder Position Claim Submitted!\n\nYou have submitted a claim for Position #${selectedLadderPosition.position} in the ${selectedLadderPosition.ladder} ladder.\n\nName: ${joinFormData.firstName} ${joinFormData.lastName}\nEmail: ${joinFormData.email}\nGenerated PIN: ${generatedPin}\n\nPlease complete your payment using the instructions above. Once payment is verified, you'll have immediate access to all ladder features!`;
-        } else {
-          // Send claim request to admin for approval
-                     const claimResponse = await fetch(`${BACKEND_URL}/api/ladder/submit-claim`, {
-             method: 'POST',
-             headers: {
-               'Content-Type': 'application/json',
-             },
-             body: JSON.stringify({
-               firstName: joinFormData.firstName,
-               lastName: joinFormData.lastName,
-               email: joinFormData.email,
-               phone: joinFormData.phone,
-               ladder: selectedLadderPosition.ladder,
-               position: selectedLadderPosition.position,
-               generatedPin: generatedPin,
-               fargoRate: joinFormData.fargoRate,
-               message: joinFormData.message
-               // availability and locations removed - will be handled later with profile edit
-             })
-           });
-
-          if (!claimResponse.ok) {
-            throw new Error('Failed to submit claim request. Please try again.');
-          }
-
-          const claimData = await claimResponse.json();
-          console.log('Claim submitted:', claimData);
-          
-          successMessage = `🎯 Ladder Position Claim Submitted!\n\nYou have submitted a claim for Position #${selectedLadderPosition.position} in the ${selectedLadderPosition.ladder} ladder.\n\nName: ${joinFormData.firstName} ${joinFormData.lastName}\nEmail: ${joinFormData.email}\nGenerated PIN: ${generatedPin}\n\nYour claim has been sent to admin for approval. Ladder access is free — after approval you can challenge and use the ladder. When you win a match, the winner pays the match reporting fee when posting results (see ladder rules for $10 standard, late, and forfeit amounts).\n\nWe'll contact you at ${joinFormData.email} within 24-48 hours with the approval decision.`;
-        }
+        successMessage = 'This claim form is off. It used to send the claim to the old server, and that did not update the live ladder. Use Claim your position on the sign-in screen. Nothing was changed.';
       } else {
-        // Handle joining as new player (existing logic)
-        if (joinFormData.payNow && joinFormData.paymentMethod) {
-          console.log('🔍 Creating payment session for new player...');
-          console.log('Payment Method:', joinFormData.paymentMethod);
-          
-          const paymentResponse = await fetch(`${BACKEND_URL}/api/monetization/create-membership-payment`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              playerName: `${joinFormData.firstName} ${joinFormData.lastName}`,
-              email: joinFormData.email,
-              paymentMethod: joinFormData.paymentMethod,
-              amount: 5.00
-            })
-          });
-
-          if (!paymentResponse.ok) {
-            throw new Error('Failed to create payment session. Please try again.');
-          }
-
-          const paymentData = await paymentResponse.json();
-          console.log('Payment session created:', paymentData);
-          console.log('Payment Type:', paymentData.paymentType);
-          console.log('Payment URL:', paymentData.paymentUrl);
-          
-          // Handle Square payment redirect for new player membership
-          if (paymentData.paymentType === 'square_redirect' && paymentData.paymentUrl) {
-            // Redirect to Square payment page
-            window.location.href = paymentData.paymentUrl;
-            return; // Don't show success message, user is being redirected
-          }
-        }
-        
-        successMessage = `📈 Thank you for your interest in joining the Ladder of Legends!\n\nWe've received your application:\n\nName: ${joinFormData.firstName} ${joinFormData.lastName}\nEmail: ${joinFormData.email}\nExperience: ${joinFormData.experience}${joinFormData.fargoRate ? `\nFargoRate: ${joinFormData.fargoRate}` : ''}${joinFormData.currentLeague ? `\nCurrent League: ${joinFormData.currentLeague}` : ''}${joinFormData.currentRanking ? `\nCurrent Ranking: ${joinFormData.currentRanking}` : ''}`;
-        
-        if (joinFormData.payNow && joinFormData.paymentMethod) {
-          successMessage += `\n\nPayment Method: ${joinFormData.paymentMethod}\nPlease complete your payment using the instructions above.`;
-        }
-        
-        successMessage += `\n\nWe'll contact you at ${joinFormData.email} within 24-48 hours to set up your ladder profile and get you started challenging players!\n\nIn the meantime, you can also reach us directly at: frbcapl@gmail.com`;
+        successMessage = `Thank you for your interest in joining the Ladder of Legends.\n\nName: ${joinFormData.firstName} ${joinFormData.lastName}\nEmail: ${joinFormData.email}\nExperience: ${joinFormData.experience}${joinFormData.fargoRate ? `\nFargoRate: ${joinFormData.fargoRate}` : ''}${joinFormData.currentLeague ? `\nCurrent League: ${joinFormData.currentLeague}` : ''}${joinFormData.currentRanking ? `\nCurrent Ranking: ${joinFormData.currentRanking}` : ''}\n\nThis form does not charge a fee and does not change the live ladder. Email frbcapl@gmail.com and we will follow up.`;
       }
       
       alert(successMessage);
@@ -1108,62 +863,26 @@ const GuestLadderApp = () => {
               />
             </div>
 
-            {/* Fees info — ladder access is free; reporting fees when you post results */}
-            {!paymentConfig?.promotionalMessage && (
-              <div style={{ 
-                marginBottom: '0.8rem',
-                padding: '0.6rem',
-                background: 'linear-gradient(135deg, rgba(76, 175, 80, 0.12) 0%, rgba(76, 175, 80, 0.06) 100%)',
-                border: '1px solid rgba(76, 175, 80, 0.35)',
-                borderRadius: '8px',
-                boxShadow: '0 2px 6px rgba(76, 175, 80, 0.15)'
+            <div style={{ 
+              marginBottom: '0.8rem',
+              padding: '0.6rem',
+              background: 'linear-gradient(135deg, rgba(76, 175, 80, 0.12) 0%, rgba(76, 175, 80, 0.06) 100%)',
+              border: '1px solid rgba(76, 175, 80, 0.35)',
+              borderRadius: '8px',
+              boxShadow: '0 2px 6px rgba(76, 175, 80, 0.15)'
+            }}>
+              <p style={{ color: '#4caf50', fontWeight: '600', fontSize: '0.85rem', margin: '0 0 0.35rem 0' }}>
+                Ladder access is free
+              </p>
+              <p style={{ 
+                color: '#b0b0b0', 
+                fontSize: '0.75rem', 
+                margin: '0',
+                lineHeight: '1.35'
               }}>
-                <p style={{ color: '#4caf50', fontWeight: '600', fontSize: '0.85rem', margin: '0 0 0.35rem 0' }}>
-                  💳 Ladder access is free
-                </p>
-                <p style={{ 
-                  color: '#b0b0b0', 
-                  fontSize: '0.75rem', 
-                  margin: '0',
-                  lineHeight: '1.35'
-                }}>
-                  No monthly fee. After approval, buy credits or pay in the app when the winner reports a match ($10 standard: $5 prize pool, $5 platform; +$5 late after 48h goes entirely to the prize pool; admin-confirmed forfeit $5 total per rules).
-                </p>
-              </div>
-            )}
-            
-            {/* Promotional Message - Show during promotional period */}
-            {paymentConfig?.promotionalMessage && (
-              <div style={{
-                marginBottom: '0.8rem',
-                padding: '0.8rem',
-                background: 'rgba(255, 215, 0, 0.15)',
-                border: '1px solid rgba(255, 215, 0, 0.4)',
-                borderRadius: '8px',
-                textAlign: 'center',
-                boxShadow: '0 2px 8px rgba(255, 215, 0, 0.2)'
-              }}>
-                <p style={{
-                  color: '#ffd700',
-                  fontSize: '0.8rem',
-                  margin: '0',
-                  fontWeight: '600',
-                  lineHeight: '1.3'
-                }}>
-                  🎉 {paymentConfig.promotionalMessage}
-                </p>
-                <p style={{
-                  color: '#ffd700',
-                  fontSize: '0.65rem',
-                  margin: '0.3rem 0 0 0',
-                  fontWeight: '400',
-                  opacity: 0.9
-                }}>
-                  Free account creation — no cost to create an account!<br/>
-                  Ladder access is free; match reporting fees apply when the winner posts results (see ladder rules).
-                </p>
-              </div>
-            )}
+                No monthly fee. Match reporting is paid in the app when a result is posted.
+              </p>
+            </div>
 
             <div style={{
               display: 'flex',

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import DraggableModal from '@shared/components/modal/modal/DraggableModal';
-import { BACKEND_URL } from '@shared/config/config.js';
+import { sendAdminMessage } from '@shared/services/services/adminMessageService.js';
 
 const ContactAdminModal = ({ isOpen, onClose }) => {
   const [selectedContactMethod, setSelectedContactMethod] = useState('');
@@ -70,22 +70,10 @@ const ContactAdminModal = ({ isOpen, onClose }) => {
         type: 'ladder_admin_message'
       };
 
-      // Send message via public endpoint (no auth required - for contact form from landing/signup)
-      const response = await fetch(`${BACKEND_URL}/api/ladder/admin-messages/send`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(messageData)
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to send message');
+      const result = await sendAdminMessage(messageData);
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to send message');
       }
-
-      const result = await response.json();
-      console.log('Message sent successfully:', result);
 
       setMessageSent(true);
       setSubject('');

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { BACKEND_URL } from '@shared/config/config.js';
+import { getMyCredits, useCredits, recordLadderPayment } from '@shared/services/services/ladderCreditService.js';
+import { LADDER_PAYMENT_METHODS } from './ladderPaymentMethods.js';
 import {
   getMatchReportingBaseDollars,
   getMatchReportingFeeDollars,
@@ -83,7 +84,6 @@ const LadderMatchReportingModal = ({
   const [userPaymentHistory, setUserPaymentHistory] = useState(null);
   const [userCredits, setUserCredits] = useState(0);
   const [availablePaymentMethods, setAvailablePaymentMethods] = useState([]);
-  const [paymentConfig, setPaymentConfig] = useState(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -181,19 +181,10 @@ const LadderMatchReportingModal = ({
     setAdminConfirmedForfeit(false);
   }, [selectedMatch?._id]);
 
-  const loadPaymentMethods = async () => {
-    try {
-      const response = await fetch(`${BACKEND_URL}/api/monetization/payment-methods`);
-      if (response.ok) {
-        const data = await response.json();
-        setAvailablePaymentMethods(data.paymentMethods);
-        setPaymentConfig(data);
-        if (data.paymentMethods.length > 0) {
-          setPaymentMethod(data.paymentMethods[0].id);
-        }
-      }
-    } catch (error) {
-      console.error('Error loading payment methods:', error);
+  const loadPaymentMethods = () => {
+    setAvailablePaymentMethods(LADDER_PAYMENT_METHODS);
+    if (LADDER_PAYMENT_METHODS.length > 0) {
+      setPaymentMethod(LADDER_PAYMENT_METHODS[0].id);
     }
   };
 
@@ -289,9 +280,8 @@ const LadderMatchReportingModal = ({
 
   const loadUserPaymentData = async () => {
     try {
-      const response = await fetch(`${BACKEND_URL}/api/monetization/user-payment-data/${playerName}`);
-      if (response.ok) {
-        const data = await response.json();
+      const data = await getMyCredits();
+      if (data.success) {
         setUserPaymentHistory(data.paymentHistory);
         setUserCredits(data.credits || 0);
       }
@@ -458,19 +448,6 @@ const LadderMatchReportingModal = ({
     return options;
   };
 
-  // Determine user trust level and payment method
-  const getUserTrustLevel = () => {
-    if (!userPaymentHistory) return 'new';
-    
-    const totalPayments = userPaymentHistory.totalPayments || 0;
-    const failedPayments = userPaymentHistory.failedPayments || 0;
-    const successRate = totalPayments > 0 ? (totalPayments - failedPayments) / totalPayments : 0;
-    
-    if (totalPayments >= 10 && successRate >= 0.95) return 'trusted';
-    if (totalPayments >= 3 && successRate >= 0.8) return 'verified';
-    return 'new';
-  };
-
   const canUseCredits = () => {
     const isLate = !!(matchDate && isPastMatchReportingDeadline(matchDate, { isAdmin: false }));
     const fee = getMatchReportingFeeDollars({ adminConfirmedForfeit, isLate });
@@ -614,23 +591,13 @@ const LadderMatchReportingModal = ({
       }
       const isLate = !!(matchDate && isPastMatchReportingDeadline(matchDate, { isAdmin: false }));
       const fee = getMatchReportingFeeDollars({ adminConfirmedForfeit, isLate });
-      const reportingFeeBaseDollars = getMatchReportingBaseDollars({ adminConfirmedForfeit });
-      const response = await fetch(`${BACKEND_URL}/api/monetization/use-credits`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          playerEmail: playerName,
-          amount: fee,
-          description: 'Ladder match reporting fee',
-          reportingFeeBaseDollars
-        })
-      });
+      const creditResult = await useCredits(fee, 'Ladder match reporting fee', 'match_fee');
 
-      if (response.ok) {
+      if (creditResult.success) {
         await submitMatchResult(scoreOverride);
-        setUserCredits(prev => prev - fee);
+        setUserCredits(creditResult.credits ?? 0);
       } else {
-        throw new Error('Failed to use credits');
+        throw new Error(creditResult.error || 'Failed to use credits');
       }
     } catch (error) {
       console.error('Credit payment error:', error);
@@ -658,71 +625,29 @@ const LadderMatchReportingModal = ({
 
       const isLate = !!(matchDate && isPastMatchReportingDeadline(matchDate, { isAdmin: false }));
       const fee = getMatchReportingFeeDollars({ adminConfirmedForfeit, isLate });
-      const reportingFeeBaseDollars = getMatchReportingBaseDollars({ adminConfirmedForfeit });
+      const reportedScore = formatScore(winnerGames, loserGames);
 
-      const paymentPromises = [
-        fetch(`${BACKEND_URL}/api/monetization/record-payment`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            type: 'match_fee',
-            playerEmail: playerName,
-            playerName: playerName,
-            amount: fee,
-            reportingFeeBaseDollars,
-            paymentMethod: 'cash',
-            matchId: selectedMatch._id,
-            playerId: playerName,
-            description: `Match reporting fee for ${selectedMatch.senderName} vs ${selectedMatch.receiverName}`,
-            notes: `Cash payment at Legends red dropbox - Match reporting fee for ${selectedMatch.senderName} vs ${selectedMatch.receiverName}`,
-            status: 'pending_verification'
-          })
-        })
-      ];
+      const paymentResult = await recordLadderPayment({
+        type: 'match_fee',
+        amount: fee,
+        paymentMethod: 'cash',
+        matchId: selectedMatch._id,
+        description: `Match reporting fee for ${selectedMatch.senderName} vs ${selectedMatch.receiverName}`,
+        notes: `Cash at Legends red dropbox. ${selectedMatch.senderName} vs ${selectedMatch.receiverName}. Reported score: ${reportedScore}. Live ladder positions stay until an admin reports the match.`
+      });
 
-      // Wait for all payments to be recorded
-      const responses = await Promise.all(paymentPromises);
-      const allSuccessful = responses.every(response => response.ok);
-      
-      if (allSuccessful) {
-        // Check if any payments require verification
-        const paymentResponses = await Promise.all(
-          responses.map(async r => {
-            try {
-              return await r.json();
-            } catch (e) {
-              console.error('Error parsing payment response:', e, r);
-              return { success: false, error: 'Failed to parse response' };
-            }
-          })
-        );
-        
-        // Check if all payments succeeded
-        const allSucceeded = paymentResponses.every(r => r.success !== false);
-        
-        if (!allSucceeded) {
-          const failedResponses = paymentResponses.filter(r => !r.success);
-          console.error('Some payments failed:', failedResponses);
-          throw new Error(`Failed to record payment(s): ${failedResponses.map(r => r.error || r.message || 'Unknown error').join(', ')}`);
-        }
-        
-        const needsVerification = paymentResponses.some(r => r.payment?.status === 'pending_verification' || r.requiresVerification);
+      if (paymentResult.success) {
+        const needsVerification = paymentResult.status === 'pending_verification';
         
         if (needsVerification) {
-          await recordMatchWithPendingPayment(formatScore(winnerGames, loserGames));
-          
           const paymentAmount = fee.toFixed(0);
-          setMessage(`💰 Cash Payment Recorded Successfully!
+          setMessage(`Cash payment recorded.
 
-🎯 Match Result Submitted
-💵 Amount Due: $${paymentAmount} cash
-📦 Drop Location: RED dropbox at Legends Brews & Cues
+Amount due: $${paymentAmount} cash
+Drop location: red dropbox at Legends Brews & Cues
+Reported score: ${reportedScore}
 
-✅ Your match result has been recorded and is pending admin verification. Once your cash payment is verified, ladder positions will be updated automatically.
-
-Thank you for your payment!`);
+The live ladder is unchanged. Positions stay until an admin reports the match after the cash is confirmed.`);
         } else {
           // Payment processed immediately; pass score from form so it's always saved (same for all ladders)
           await submitMatchResult(formatScore(winnerGames, loserGames));
@@ -743,71 +668,13 @@ Great game! Your match is now complete and reflected in the ladder rankings.`);
           }
         }, 8000);
       } else {
-        // Check response status and get error details
-        const failedResponses = responses.filter(r => !r.ok);
-        const errorDetails = await Promise.all(
-          failedResponses.map(async r => {
-            try {
-              const errorData = await r.json();
-              return errorData.message || errorData.error || `HTTP ${r.status}: ${r.statusText}`;
-            } catch (e) {
-              return `HTTP ${r.status}: ${r.statusText}`;
-            }
-          })
-        );
-        throw new Error(`Failed to record cash payment(s): ${errorDetails.join(', ')}`);
+        throw new Error(paymentResult.error || 'Failed to record cash payment');
       }
     } catch (error) {
       console.error('Cash payment error:', error);
       setError(`Failed to record cash payment: ${error.message}. Please try again or contact support.`);
     } finally {
       setPaymentProcessing(false);
-    }
-  };
-
-  const recordMatchWithPendingPayment = async (scoreOverride = null) => {
-    try {
-      const scoreToSave = scoreOverride != null && String(scoreOverride).trim() !== '' ? String(scoreOverride).trim() : score;
-      let raceLength = 5;
-      if (scoreFormat === 'other' && customRaceTo) {
-        raceLength = parseInt(customRaceTo) || 5;
-      } else if (scoreFormat && scoreFormat.startsWith('race-to-')) {
-        raceLength = parseInt(scoreFormat.split('-')[2]) || 5;
-      }
-
-      const response = await fetch(`${BACKEND_URL}/api/ladder/matches/${selectedMatch._id}/record-pending-payment`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          winner: winner === selectedMatch.senderName ? selectedMatch.senderId : selectedMatch.receiverId,
-          score: scoreToSave,
-          notes: (() => {
-            const isLate = !!(matchDate && isPastMatchReportingDeadline(matchDate, { isAdmin: false }));
-            return [notes?.trim() || '', adminConfirmedForfeit ? '[Reduced fee: admin-confirmed forfeit]' : '', isLate ? `[Late reporting: $${LADDER_MATCH_REPORTING_LATE_FEE} fee applied]` : ''].filter(Boolean).join('\n') || null;
-          })(),
-          reportedBy: selectedMatch.player1?.email && String(selectedMatch.player1.email).toLowerCase() === String(playerName).toLowerCase()
-            ? selectedMatch.senderId
-            : selectedMatch.receiverId,
-          reportedAt: new Date().toISOString(),
-          paymentMethod: 'cash',
-          gameType: gameType,
-          raceLength: raceLength
-        })
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to record match with pending payment');
-      }
-
-      // Update local state to remove from pending matches
-      setPendingMatches(prev => prev.filter(m => m._id !== selectedMatch._id));
-      
-    } catch (error) {
-      console.error('Error recording match with pending payment:', error);
-      throw error;
     }
   };
 
@@ -822,43 +689,22 @@ Great game! Your match is now complete and reflected in the ladder rankings.`);
     try {
       const isLate = !!(matchDate && isPastMatchReportingDeadline(matchDate, { isAdmin: false }));
       const fee = getMatchReportingFeeDollars({ adminConfirmedForfeit, isLate });
-      const reportingFeeBaseDollars = getMatchReportingBaseDollars({ adminConfirmedForfeit });
 
-      const paymentPromises = [
-        fetch(`${BACKEND_URL}/api/monetization/record-payment`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            type: 'match_fee',
-            playerEmail: playerName,
-            playerName: playerName,
-            amount: fee,
-            reportingFeeBaseDollars,
-            paymentMethod: paymentMethodId,
-            matchId: selectedMatch._id,
-            playerId: playerName,
-            description: `Match reporting fee for ${selectedMatch.senderName} vs ${selectedMatch.receiverName}`,
-            notes: `Match reporting fee for ${selectedMatch.senderName} vs ${selectedMatch.receiverName}`,
-            status: 'completed'
-          })
-        })
-      ];
-
-      const responses = await Promise.all(paymentPromises);
-      const allSuccessful = responses.every(response => response.ok);
+      const paymentResult = await recordLadderPayment({
+        type: 'match_fee',
+        amount: fee,
+        paymentMethod: paymentMethodId,
+        matchId: selectedMatch._id,
+        description: `Match reporting fee for ${selectedMatch.senderName} vs ${selectedMatch.receiverName}`,
+        notes: `Match reporting fee for ${selectedMatch.senderName} vs ${selectedMatch.receiverName}`
+      });
+      const allSuccessful = paymentResult.success;
       
       if (allSuccessful) {
-        const trustLevel = getUserTrustLevel();
-        if (trustLevel === 'new') {
-          setMessage(`💰 Payment Recorded Successfully!
+        if (paymentResult.status === 'pending_verification') {
+          setMessage(`Payment recorded.
 
-🎯 Match Result Submitted  
-⏳ Pending Admin Verification
-📊 Ladder positions will update once verified
-
-Your payment has been recorded and your match result submitted. Admin will verify and process your match shortly.`);
+The live ladder is unchanged. Positions stay until an admin reports the match after the payment is confirmed.`);
           setTimeout(() => {
             onClose();
             onMatchReported();

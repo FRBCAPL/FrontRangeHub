@@ -1,32 +1,13 @@
 /**
  * Play Pool admin inbox — messages sent from the beta “Message admin” form.
- * Same atlasbackend AdminMessage collection as Ladder Contact Admin.
+ * Same Supabase admin_messages inbox as Ladder Contact Admin.
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { BACKEND_URL } from '@shared/config/config.js';
-import { supabase } from '@shared/config/supabase.js';
 import styles from './PlayPoolAdmin.module.css';
 import useBackClose from '@shared/hooks/useBackClose.js';
+import { listAdminMessages, updateAdminMessage } from '@shared/services/services/adminMessageService.js';
 
 const TYPE = 'play_pool_feedback';
-
-/** Prefer live Supabase session (auto-refreshed); fall back to stored hub JWT. */
-async function authHeaders() {
-  const headers = { 'Content-Type': 'application/json' };
-  try {
-    const { data } = await supabase.auth.getSession();
-    const access = data?.session?.access_token;
-    if (access) {
-      headers.Authorization = `Bearer ${access}`;
-      return headers;
-    }
-  } catch {
-    /* use stored token */
-  }
-  const token = localStorage.getItem('authToken') || localStorage.getItem('userToken') || '';
-  if (token) headers.Authorization = `Bearer ${token}`;
-  return headers;
-}
 
 function formatWhen(value) {
   if (!value) return '—';
@@ -57,22 +38,14 @@ export default function PlayPoolAdminMessages() {
     setLoading(true);
     setError('');
     try {
-      const qs = new URLSearchParams({ type: TYPE, limit: '80' });
-      if (statusFilter) qs.set('status', statusFilter);
-      const res = await fetch(`${BACKEND_URL}/api/ladder/admin-messages?${qs}`, {
-        headers: await authHeaders()
+      const data = await listAdminMessages({
+        type: TYPE,
+        status: statusFilter,
+        limit: 80
       });
-      if (!res.ok) {
-        let detail = `Could not load messages (${res.status})`;
-        try {
-          const body = await res.json();
-          detail = body.message || body.error || detail;
-        } catch {
-          /* ignore */
-        }
-        throw new Error(detail);
+      if (!data.success) {
+        throw new Error(data.error || 'Could not load messages');
       }
-      const data = await res.json();
       setMessages(Array.isArray(data.messages) ? data.messages : []);
     } catch (err) {
       setMessages([]);
@@ -90,20 +63,12 @@ export default function PlayPoolAdminMessages() {
     setActionBusy(true);
     setError('');
     try {
-      const res = await fetch(`${BACKEND_URL}/api/ladder/admin-messages/${messageId}/${action}`, {
-        method: 'PUT',
-        headers: await authHeaders(),
-        body: JSON.stringify(extra)
+      const result = await updateAdminMessage(messageId, action, {
+        adminNotes: extra.adminNotes || '',
+        repliedBy: extra.repliedBy || 'Admin'
       });
-      if (!res.ok) {
-        let detail = `Update failed (${res.status})`;
-        try {
-          const body = await res.json();
-          detail = body.message || body.error || detail;
-        } catch {
-          /* ignore */
-        }
-        throw new Error(detail);
+      if (!result.success) {
+        throw new Error(result.error || 'Update failed');
       }
       setSelected(null);
       setAdminNotes('');
@@ -120,11 +85,7 @@ export default function PlayPoolAdminMessages() {
     setAdminNotes(msg.adminNotes || '');
     if (msg.status === 'new' && msg._id) {
       try {
-        await fetch(`${BACKEND_URL}/api/ladder/admin-messages/${msg._id}/read`, {
-          method: 'PUT',
-          headers: await authHeaders(),
-          body: '{}'
-        });
+        await updateAdminMessage(msg._id, 'read');
         setMessages((prev) => prev.map((m) => (
           m._id === msg._id ? { ...m, status: 'read' } : m
         )));

@@ -8,7 +8,8 @@ import {
   LADDER_TV_TICKER_PRESET_SECS
 } from '@shared/utils/utils/ladderTvTickerStorage.js';
 import { csvToJson, getSampleCSV, validatePlayerData } from '@shared/utils/utils/csvToJson';
-import { BACKEND_URL, PUBLIC_APP_URL } from '@shared/config/config.js';
+import { PUBLIC_APP_URL } from '@shared/config/config.js';
+import { supabaseDataService } from '@shared/services/services/supabaseDataService.js';
 import './LadderManagement.css';
 
 const LadderManagement = ({ userEmail, userPin }) => {
@@ -67,11 +68,23 @@ const LadderManagement = ({ userEmail, userPin }) => {
   const loadLadderData = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`${BACKEND_URL}/api/ladder/admin/${selectedLadder}`);
-      if (response.ok) {
-        const data = await response.json();
-        setLadderData(data);
+      const result = await supabaseDataService.getLadderPlayersByNameIncludingInactive(selectedLadder);
+      if (result.success && Array.isArray(result.data)) {
+        const transformed = result.data
+          .map((player) => ({
+            _id: player.user_id,
+            firstName: player.users?.first_name || 'Unknown',
+            lastName: player.users?.last_name || 'Unknown',
+            email: player.users?.email || '',
+            position: player.position,
+            fargoRate: player.fargo_rate ?? 0,
+            isActive: player.is_active === true,
+            immunityUntil: player.immunity_until
+          }))
+          .sort((a, b) => (a.position ?? 9999) - (b.position ?? 9999));
+        setLadderData(transformed);
       } else {
+        setLadderData([]);
         setMessage('Failed to load ladder data');
       }
     } catch (error) {
@@ -82,102 +95,12 @@ const LadderManagement = ({ userEmail, userPin }) => {
     }
   };
 
-  const handleImport = async () => {
-    try {
-      setLoading(true);
-      setMessage('');
-
-      let parsedData;
-      
-      if (importMode === 'csv') {
-        // Convert CSV to JSON
-        try {
-          const players = csvToJson(importData);
-          const validation = validatePlayerData(players);
-          
-          if (validation.errors.length > 0) {
-            setMessage(`Validation errors found: ${validation.errors.length} errors. Please check your data.`);
-            return;
-          }
-          
-          parsedData = validation.valid;
-        } catch (error) {
-          setMessage('Invalid CSV format. Please check your data.');
-          return;
-        }
-      } else {
-        // Parse JSON format
-        try {
-          parsedData = JSON.parse(importData);
-        } catch (error) {
-          setMessage('Invalid JSON format. Please check your data.');
-          return;
-        }
-      }
-
-              const response = await fetch(`${BACKEND_URL}/api/ladder/import`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          ladderData: parsedData,
-          ladderName: selectedLadder
-        })
-      });
-
-      const result = await response.json();
-      
-      if (response.ok) {
-        setMessage(`Import completed! Imported: ${result.results.imported}, Skipped: ${result.results.skipped}`);
-        setImportData('');
-        loadLadderData(); // Reload the data
-      } else {
-        setMessage(`Import failed: ${result.error}`);
-      }
-    } catch (error) {
-      console.error('Error importing data:', error);
-      setMessage('Error importing data');
-    } finally {
-      setLoading(false);
-    }
+  const handleImport = () => {
+    setMessage('Import is off. A sheet pasted here would replace live ladder ranks. Nothing was changed.');
   };
 
   const handleUpdatePositions = async () => {
-    try {
-      setLoading(true);
-      setMessage('');
-
-      const positions = ladderData.map((player, index) => ({
-        email: player.email,
-        position: index + 1
-      }));
-
-              const response = await fetch(`${BACKEND_URL}/api/ladder/update-positions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          ladderName: selectedLadder,
-          positions: positions
-        })
-      });
-
-      const result = await response.json();
-      
-      if (response.ok) {
-        setMessage(`Positions updated! Updated: ${result.results.updated}`);
-        loadLadderData(); // Reload the data
-      } else {
-        setMessage(`Update failed: ${result.error}`);
-      }
-    } catch (error) {
-      console.error('Error updating positions:', error);
-      setMessage('Error updating positions');
-    } finally {
-      setLoading(false);
-    }
+    setMessage('This list is the live ladder. Change one player\'s rank from Ladder Player Admin. Bulk renumber on this screen is not switched yet.');
   };
 
   const exportToCSV = () => {
@@ -202,9 +125,7 @@ const LadderManagement = ({ userEmail, userPin }) => {
   };
 
   const openFargoUpdater = () => {
-    // Open the Fargo updater in a new window/tab
-    const fargoUpdaterUrl = `${BACKEND_URL.replace('/api', '')}/static/fargo-updater.html`;
-    window.open(fargoUpdaterUrl, '_blank', 'width=1200,height=800,scrollbars=yes,resizable=yes');
+    setMessage('The old Fargo page is off. It writes the old database, not this ladder. Use Bulk Fargo Update or edit one player in Ladder Player Admin. Nothing was changed.');
   };
 
   // Match result functions
@@ -267,21 +188,40 @@ const LadderManagement = ({ userEmail, userPin }) => {
       setLoading(true);
       setMessage('');
 
-      const response = await fetch(`${BACKEND_URL}/api/ladder/${LEAGUE_ID}/ladders/${selectedLadder}/matches`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          ...matchFormData,
-          matchDate: new Date(matchFormData.matchDate).toISOString()
-        })
+      const created = await supabaseDataService.createMatch({
+        player1Id: matchFormData.player1Id,
+        player2Id: matchFormData.player2Id,
+        ladderName: selectedLadder,
+        matchType: 'challenge',
+        matchDate: new Date(matchFormData.matchDate).toISOString(),
+        raceLength: parseInt(String(matchFormData.matchFormat || '').replace(/\D/g, ''), 10) || 5,
+        gameType: '9-ball',
+        location: matchFormData.location,
+        notes: matchFormData.notes
       });
 
-      const result = await response.json();
-      
-      if (response.ok) {
-        setMessage(`Match result recorded successfully! ${result.message}`);
+      if (!created.success || !created.data?.id) {
+        setMessage(`Match recording failed: ${created.error || 'Could not create the match'}`);
+        return;
+      }
+
+      const scored = await supabaseDataService.updateMatchStatus(
+        created.data.id,
+        'completed',
+        { winnerId: matchFormData.winnerId },
+        matchFormData.score,
+        matchFormData.notes,
+        new Date(matchFormData.matchDate).toISOString()
+      );
+
+      if (!scored.success) {
+        await supabaseDataService.deleteMatch(created.data.id);
+        setMessage(`Match recording failed: ${scored.error || 'Could not save the result'}`);
+        return;
+      }
+
+      if (scored.success) {
+        setMessage('Match result recorded successfully!');
         setShowMatchForm(false);
         setMatchFormData({
           player1Id: '',
@@ -297,9 +237,7 @@ const LadderManagement = ({ userEmail, userPin }) => {
           location: '',
           notes: ''
         });
-        loadLadderData(); // Reload to show updated positions
-      } else {
-        setMessage(`Match recording failed: ${result.message || result.error}`);
+        loadLadderData();
       }
     } catch (error) {
       console.error('Error recording match result:', error);
@@ -309,13 +247,43 @@ const LadderManagement = ({ userEmail, userPin }) => {
     }
   };
 
+  const toHistoryRow = (match) => {
+    const playedOn = match.match_date || match.scheduled_date || null;
+    const playedDate = playedOn ? new Date(playedOn) : null;
+    const dateInput = playedDate && !isNaN(playedDate.getTime()) ? playedDate.toISOString().split('T')[0] : '';
+    return {
+      id: match.id,
+      matchDate: playedOn,
+      score: match.score || '',
+      matchFormat: match.race_length ? `race-to-${match.race_length}` : (match.match_type || 'N/A'),
+      location: match.location || '',
+      verificationStatus: match.status || 'recorded',
+      notes: match.notes || '',
+      status: match.status || 'completed',
+      raceLength: match.race_length || 5,
+      gameType: match.game_type || '9-ball',
+      completedDate: dateInput,
+      winner: {
+        id: match.winner_id,
+        name: match.winner_name || 'N/A',
+        position: match.winner_position
+      },
+      loser: {
+        id: match.loser_id,
+        name: match.loser_name || 'N/A',
+        position: match.loser_position
+      },
+      player1: { id: match.winner_id, name: match.winner_name || 'N/A' },
+      player2: { id: match.loser_id, name: match.loser_name || 'N/A' }
+    };
+  };
+
   const loadMatchHistory = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`${BACKEND_URL}/api/ladder/${LEAGUE_ID}/ladders/${selectedLadder}/matches`);
-      if (response.ok) {
-        const data = await response.json();
-        setMatchHistory(data.matches || []);
+      const result = await supabaseDataService.getAllMatchesForLadder(selectedLadder);
+      if (result.success) {
+        setMatchHistory((result.matches || []).map(toHistoryRow));
       } else {
         setMessage('Failed to load match history');
       }
@@ -327,36 +295,24 @@ const LadderManagement = ({ userEmail, userPin }) => {
     }
   };
 
-  // Handle editing a match
-  const handleEditMatch = async (match) => {
-    try {
-      // Fetch full match details
-      const response = await fetch(`${BACKEND_URL}/api/ladder/${LEAGUE_ID}/ladders/${selectedLadder}/matches/${match.id}`);
-      if (response.ok) {
-        const data = await response.json();
-        setEditingMatch(data.match);
-        setEditMatchFormData({
-          winner: data.match.winner?.id || '',
-          score: data.match.score || '',
-          notes: data.match.notes || '',
-          adminNotes: data.match.adminNotes || '',
-          completedDate: data.match.completedDate ? new Date(data.match.completedDate).toISOString().split('T')[0] : '',
-          scheduledDate: data.match.scheduledDate ? new Date(data.match.scheduledDate).toISOString().split('T')[0] : '',
-          venue: data.match.venue || '',
-          entryFee: data.match.entryFee || 0,
-          raceLength: data.match.raceLength || 5,
-          gameType: data.match.gameType || '8-ball',
-          tableSize: data.match.tableSize || '7-foot',
-          status: data.match.status || 'scheduled'
-        });
-        setShowEditMatchForm(true);
-      } else {
-        setMessage('Failed to load match details');
-      }
-    } catch (error) {
-      console.error('Error loading match details:', error);
-      setMessage('Error loading match details');
-    }
+  // Handle editing a match. This updates the match record only and does not move ladder ranks.
+  const handleEditMatch = (match) => {
+    setEditingMatch(match);
+    setEditMatchFormData({
+      winner: match.winner?.id || '',
+      score: match.score || '',
+      notes: match.notes || '',
+      adminNotes: '',
+      completedDate: match.completedDate || '',
+      scheduledDate: match.completedDate || '',
+      venue: match.location || '',
+      entryFee: 0,
+      raceLength: match.raceLength || 5,
+      gameType: match.gameType || '9-ball',
+      tableSize: '7-foot',
+      status: match.status || 'scheduled'
+    });
+    setShowEditMatchForm(true);
   };
 
   // Handle deleting a match
@@ -371,19 +327,13 @@ const LadderManagement = ({ userEmail, userPin }) => {
     
     try {
       setLoading(true);
-      const response = await fetch(`${BACKEND_URL}/api/ladder/${LEAGUE_ID}/ladders/${selectedLadder}/matches/${matchToDelete.id}`, {
-        method: 'DELETE'
-      });
-      
-      if (response.ok) {
-        setMessage('Match deleted successfully');
-        // Reload match history
+      const result = await supabaseDataService.deleteMatch(matchToDelete.id);
+
+      if (result.success) {
+        setMessage('Match deleted. Ladder ranks were not changed.');
         await loadMatchHistory();
-        // Reload ladder data to update positions
-        await loadLadderData();
       } else {
-        const errorData = await response.json();
-        setMessage(`Failed to delete match: ${errorData.message || 'Unknown error'}`);
+        setMessage(`Failed to delete match: ${result.error || 'Unknown error'}`);
       }
     } catch (error) {
       console.error('Error deleting match:', error);
@@ -403,25 +353,32 @@ const LadderManagement = ({ userEmail, userPin }) => {
     
     try {
       setLoading(true);
-      const response = await fetch(`${BACKEND_URL}/api/ladder/${LEAGUE_ID}/ladders/${selectedLadder}/matches/${editingMatch.id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(editMatchFormData)
+      const player1 = editingMatch.player1;
+      const player2 = editingMatch.player2;
+      const winnerId = editMatchFormData.winner;
+      const winner = winnerId === player2?.id ? player2 : player1;
+      const loser = winnerId === player2?.id ? player1 : player2;
+      const result = await supabaseDataService.updateMatch(editingMatch.id, {
+        winner_id: winner?.id,
+        winner_name: winner?.name,
+        loser_id: loser?.id,
+        loser_name: loser?.name,
+        score: editMatchFormData.score,
+        notes: editMatchFormData.notes,
+        status: editMatchFormData.status,
+        location: editMatchFormData.venue,
+        race_length: editMatchFormData.raceLength ? parseInt(editMatchFormData.raceLength, 10) : undefined,
+        game_type: editMatchFormData.gameType,
+        match_date: editMatchFormData.completedDate || editMatchFormData.scheduledDate || undefined
       });
-      
-      if (response.ok) {
-        setMessage('Match updated successfully');
+
+      if (result.success) {
+        setMessage('Match updated. Ladder ranks were not changed.');
         setShowEditMatchForm(false);
         setEditingMatch(null);
-        // Reload match history
         await loadMatchHistory();
-        // Reload ladder data to update positions if winner was changed
-        await loadLadderData();
       } else {
-        const errorData = await response.json();
-        setMessage(`Failed to update match: ${errorData.message || 'Unknown error'}`);
+        setMessage(`Failed to update match: ${result.error || 'Unknown error'}`);
       }
     } catch (error) {
       console.error('Error updating match:', error);
@@ -446,7 +403,7 @@ const LadderManagement = ({ userEmail, userPin }) => {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
           <div>
             <h2>Ladder Management</h2>
-            <p>Import and manage ladder data from Google Sheets</p>
+            <p>Live ladder. Sheet import is off so ranks stay as they are.</p>
           </div>
           <button
             type="button"
@@ -487,12 +444,7 @@ const LadderManagement = ({ userEmail, userPin }) => {
       <div className="import-section">
         <h3>Import Data from Google Sheets</h3>
         <div className="import-instructions">
-          <p><strong>Instructions:</strong></p>
-          <ol>
-            <li>Export your Google Sheet as CSV</li>
-            <li>Choose your import format below</li>
-            <li>Paste the data and click Import</li>
-          </ol>
+          <p><strong>Import is off.</strong> This page shows the live ladder. Sending a sheet would replace those ranks, so the button does not upload anything.</p>
           
           <div className="import-mode-selector">
             <label>
@@ -549,7 +501,7 @@ const LadderManagement = ({ userEmail, userPin }) => {
             disabled={loading || !importData.trim()}
             className="import-btn"
           >
-            {loading ? 'Importing...' : 'Import Data'}
+            Import is off
           </button>
         </div>
       </div>
@@ -566,7 +518,7 @@ const LadderManagement = ({ userEmail, userPin }) => {
               {loading ? 'Updating...' : 'Update Positions'}
             </button>
             <button onClick={openFargoUpdater} className="fargo-btn">
-              🎯 Update Fargo Ratings
+              Fargo page is off
             </button>
             <button onClick={() => setShowTvLinksModal(true)} className="fargo-btn" style={{ background: 'linear-gradient(135deg, #6d28d9, #8b5cf6)' }}>
               📺 TV Displays
@@ -620,7 +572,7 @@ const LadderManagement = ({ userEmail, userPin }) => {
             
             {ladderData.length === 0 && (
               <div className="no-data">
-                No players found in this ladder. Import some data to get started!
+                No players found in this ladder.
               </div>
             )}
           </div>
@@ -1062,10 +1014,12 @@ const LadderManagement = ({ userEmail, userPin }) => {
                       <tr key={match.id || index}>
                         <td>{formatDateForDisplay(match.matchDate)}</td>
                         <td>
-                          <strong>{match.winner.name}</strong> (#{match.winner.position})
+                          <strong>{match.winner?.name || 'N/A'}</strong>
+                          {match.winner?.position != null ? ` (#${match.winner.position})` : ''}
                         </td>
                         <td>
-                          {match.loser.name} (#{match.loser.position})
+                          {match.loser?.name || 'N/A'}
+                          {match.loser?.position != null ? ` (#${match.loser.position})` : ''}
                         </td>
                         <td>{match.score}</td>
                         <td>{match.matchFormat || 'N/A'}</td>

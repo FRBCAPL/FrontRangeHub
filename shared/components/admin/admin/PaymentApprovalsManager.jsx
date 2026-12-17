@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabaseDataService } from '@shared/services/services/supabaseDataService.js';
-
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8080';
+import { listPendingLadderPayments, verifyLadderPayment } from '@shared/services/services/ladderCreditService.js';
 
 const PaymentApprovalsManager = ({ userToken, selectedLadder = '499-under' }) => {
   const [pendingPayments, setPendingPayments] = useState([]);
@@ -28,9 +27,8 @@ const PaymentApprovalsManager = ({ userToken, selectedLadder = '499-under' }) =>
   const loadPendingPayments = async () => {
     setPaymentLoading(true);
     try {
-      const response = await fetch(`${BACKEND_URL}/api/monetization/pending-payments?t=${Date.now()}`);
-      if (response.ok) {
-        const data = await response.json();
+      const data = await listPendingLadderPayments();
+      if (data.success) {
         const payments = data.pendingPayments || [];
         setPendingPayments(payments);
         await loadPlayerNames(payments);
@@ -48,19 +46,15 @@ const PaymentApprovalsManager = ({ userToken, selectedLadder = '499-under' }) =>
 
   const handleApprovePayment = async (paymentId, approved) => {
     try {
-      const response = await fetch(`${BACKEND_URL}/api/monetization/verify-payment/${paymentId}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          verified: approved,
-          adminNotes: approved ? 'Approved by ladder admin' : 'Rejected by ladder admin'
-        })
-      });
-      if (response.ok) {
+      const data = await verifyLadderPayment(
+        paymentId,
+        approved,
+        approved ? 'Approved by ladder admin' : 'Rejected by ladder admin'
+      );
+      if (data.success) {
         await loadPendingPayments();
       } else {
-        const data = await response.json().catch(() => ({}));
-        alert(`Failed: ${data.message || 'Could not update payment'}`);
+        alert(`Failed: ${data.error || 'Could not update payment'}`);
       }
     } catch (err) {
       console.error('Error approving payment:', err);
@@ -68,24 +62,8 @@ const PaymentApprovalsManager = ({ userToken, selectedLadder = '499-under' }) =>
     }
   };
 
-  const handleCleanupDuplicates = async () => {
-    if (!window.confirm('This will remove duplicate membership payments for the same player, keeping only the latest one. Continue?')) return;
-    try {
-      const response = await fetch(`${BACKEND_URL}/api/monetization/cleanup-duplicates`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' }
-      });
-      if (response.ok) {
-        const result = await response.json();
-        alert(`✅ ${result.message}`);
-        await loadPendingPayments();
-      } else {
-        alert('❌ Failed to cleanup duplicates');
-      }
-    } catch (err) {
-      console.error('Error cleaning up duplicates:', err);
-      alert('❌ Error cleaning up duplicates');
-    }
+  const handleCleanupDuplicates = () => {
+    alert('Cleanup is off. It deletes old membership payments on the old server. Pending payments are unchanged.');
   };
 
   const filteredPayments = pendingPayments.filter(payment => {
@@ -189,7 +167,7 @@ const PaymentApprovalsManager = ({ userToken, selectedLadder = '499-under' }) =>
           background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
           color: 'white', border: 'none', padding: '10px 20px', borderRadius: '6px', cursor: 'pointer'
         }}>
-          🧹 Cleanup Duplicates
+          Cleanup is off
         </button>
       </div>
 

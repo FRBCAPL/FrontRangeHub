@@ -79,9 +79,7 @@ applyFrusaplHostRedirect();
 
 // Main pages/components
 import ConfirmMatch from "./components/ConfirmMatch";
-import Dashboard from "@apps/singles-league/frontend/src/components/dashboard/Dashboard.jsx";
-import MatchChat from "@apps/singles-league/frontend/src/components/chat/MatchChat.jsx";
-import AdminDashboard from "@apps/singles-league/frontend/src/components/dashboard/AdminDashboard.jsx";
+import LeagueScreensOff from "@apps/singles-league/frontend/src/components/dashboard/LeagueScreensOff.jsx";
 import PlatformAdminDashboard from "@shared/components/PlatformAdminDashboard";
 import AdminInbox from "@apps/hub/frontend/src/components/admin-inbox/AdminInbox.jsx";
 import AdminLadderApplicationsPage from "@apps/hub/frontend/src/components/admin-inbox/AdminLadderApplicationsPage.jsx";
@@ -115,7 +113,7 @@ import SimpleLadderEmbed from '@apps/ladder/frontend/src/components/ladder/Simpl
 import PlayerManagement from '@shared/components/admin/admin/PlayerManagement';
 import UserProfileModal from '@shared/components/modal/modal/UserProfileModal';
 import DuesTracker from '@apps/dues-tracker/frontend/src/components/dues/DuesTracker';
-import LegendsPoolLeagueTracker from './components/legends/LegendsPoolLeagueTracker';
+import LegendsTrackerOff from './components/legends/LegendsTrackerOff';
 import TournamentBracketApp from '@apps/tournament-bracket/frontend/src/components/tournament/TournamentBracketApp';
 import TournamentBracketGate from '@apps/tournament-bracket/frontend/src/components/tournament/TournamentBracketGate';
 import CashClimbTvView from '@apps/tournament-bracket/frontend/src/components/tournament/cash-climb/CashClimbTvView';
@@ -209,6 +207,7 @@ function MainApp({
 const PATHNAME_TO_HASH_ROUTE = {
   '/ladder': '#/ladder',
   '/guest/ladder': '#/guest/ladder',
+  '/payment-success': '#/payment-success',
   '/hub': '#/ladder',
   '/tournament-bracket': '#/tournament-bracket',
   '/tournament-bracket/tv': '#/tournament-bracket/tv',
@@ -350,6 +349,14 @@ function AppContent() {
     const pathMatch = pathname.match(/transactionId=([^&/]+)/i) || pathname.match(/transaction_id=([^&/]+)/i) || pathname.match(/orderId=([^&/]+)/i);
     const transactionIdFromPath = pathMatch ? pathMatch[1] : null;
     const transactionId = q.get('transactionId') || q.get('transaction_id') || transactionIdFromPath;
+    const fromBcaCard = q.get('bca_card_return') === '1' || hash.includes('bca_card_return=1');
+    const bcaSessionId = q.get('session_id');
+    if (fromBcaCard && bcaSessionId && !hash.includes('bca_card_return=1')) {
+      const newHash = '#/ladder?bca_card_return=1&session_id=' + encodeURIComponent(bcaSessionId);
+      if (pathname !== '/' && pathname !== '') window.history.replaceState(null, '', '/' + (window.location.search || '') + hash);
+      window.location.hash = newHash;
+      return;
+    }
     const fromCredit = q.get('credit_purchase_success') === '1' || hash.includes('credit_purchase_success=1');
     const fromMembership = q.get('membership_purchase_success') === '1' || hash.includes('membership_purchase_success=1');
     const fromSquareReturn = transactionId || pathname.includes('transactionId=') || pathname.includes('orderId=');
@@ -369,7 +376,7 @@ function AppContent() {
       }
     } else if (fromSquareReturn && !hash.startsWith('#/ladder')) {
       try { sessionStorage.setItem('credit_purchase_return', '1'); } catch (_) {}
-      const newHash = '#/ladder?tab=payment-dashboard&membership_purchase_success=1' + (transactionId ? '&transactionId=' + encodeURIComponent(transactionId) : '');
+      const newHash = '#/ladder?tab=payment-dashboard&credit_purchase_success=1' + (transactionId ? '&transactionId=' + encodeURIComponent(transactionId) : '');
       if (pathname !== '/' && pathname !== '') window.history.replaceState(null, '', '/' + (window.location.search || '') + hash);
       window.location.hash = newHash;
     }
@@ -910,17 +917,7 @@ function AppContent() {
                  isAuthenticated ? (
                    <AppRouteWrapper appName="Front Range Pool League">
                     <main className="main-app-content">
-                      <Dashboard
-                        playerName={userFirstName}
-                        playerLastName={userLastName}
-                        senderEmail={userEmail}
-                        onScheduleMatch={() => {}}
-                        onOpenChat={() => (window.location.hash = "#/league/chat")}
-                        userPin={userPin}
-                        onGoToAdmin={() => {}}
-                        onGoToPlatformAdmin={() => navigate("/platform-admin")}
-                        isAdmin={isAdminState}
-                      />
+                      <LeagueScreensOff title="Singles league" />
                     </main>
                   </AppRouteWrapper>
                 ) : (
@@ -935,11 +932,7 @@ function AppContent() {
                  isAuthenticated ? (
                    <AppRouteWrapper appName="Front Range Pool League - Chat">
                     <main className="main-app-content">
-                      <MatchChat
-                        userName={`${userFirstName} ${userLastName}`}
-                        userEmail={userEmail}
-                        userPin={userPin}
-                      />
+                      <LeagueScreensOff title="Singles league chat" />
                     </main>
                   </AppRouteWrapper>
                 ) : (
@@ -1054,7 +1047,7 @@ function AppContent() {
                  isAuthenticated && isAdmin() ? (
                    <AppRouteWrapper appName="Singles League Admin">
                      <div className="admin-app-content">
-                       <AdminDashboard userToken={userToken} />
+                       <LeagueScreensOff title="Singles league admin" />
                      </div>
                    </AppRouteWrapper>
                  ) : (
@@ -1304,7 +1297,7 @@ function AppContent() {
               element={
                 <AppRouteWrapper appName="Legends Pool League Tracker">
                   <main className="main-app-content">
-                    <LegendsPoolLeagueTracker />
+                    <LegendsTrackerOff />
                   </main>
                 </AppRouteWrapper>
               }

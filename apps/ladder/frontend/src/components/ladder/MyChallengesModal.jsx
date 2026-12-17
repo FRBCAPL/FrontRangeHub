@@ -8,9 +8,11 @@ const MyChallengesModal = ({
   pendingChallenges = [],
   sentChallenges = [],
   scheduledMatches = [],
+  pendingReschedules = [],
   onViewChallenge,
   onReportMatch,
   onRescheduleRequest,
+  onRespondReschedule,
   onReportNoShow,
 }) => {
   const [activeTab, setActiveTab] = useState('pending');
@@ -184,7 +186,9 @@ const MyChallengesModal = ({
                     const raceLength = match.raceLength || match.race_length || '5';
                     const gameType = match.gameType || match.game_type || '8-Ball';
                     const matchType = match.matchType || match.match_type || 'challenge';
-                    const rescheduleCount = match.rescheduleCount || 0;
+                    const rescheduleCount = match.rescheduleCount || match.reschedule_count || 0;
+                    const matchKey = match.id || match._id;
+                    const openRequest = pendingReschedules.find((item) => item.matchId === matchKey && item.status === 'pending');
                     const scheduledTime = match.scheduledDate ? new Date(match.scheduledDate) : null;
                     const thirtyMinLater = scheduledTime ? new Date(scheduledTime.getTime() + 30 * 60 * 1000) : null;
                     const canReportNoShow = scheduledTime && thirtyMinLater && new Date() >= thirtyMinLater;
@@ -208,7 +212,15 @@ const MyChallengesModal = ({
                           <button className="my-challenge-btn report" onClick={() => onReportMatch(match)}>
                             📊 Report Score
                           </button>
-                          {rescheduleCount < 2 && (
+                          {openRequest?.role === 'respond' ? (
+                            <button className="my-challenge-btn reschedule" onClick={() => onRespondReschedule(openRequest)}>
+                              📅 Reply to reschedule
+                            </button>
+                          ) : openRequest ? (
+                            <span className="my-challenge-btn reschedule" style={{ cursor: 'default' }}>
+                              Waiting on a reply
+                            </span>
+                          ) : rescheduleCount < 2 && (
                             <button className="my-challenge-btn reschedule" onClick={() => onRescheduleRequest(match)}>
                               📅 Reschedule ({rescheduleCount}/2)
                             </button>

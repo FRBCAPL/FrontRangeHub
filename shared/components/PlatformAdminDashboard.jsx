@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { BACKEND_URL } from '@shared/config/config.js';
-import adminAuthService from '@shared/services/services/adminAuthService.js';
+import { supabase } from '@shared/config/supabase.js';
 import { 
   FaSpinner, 
   FaCheckCircle, 
@@ -32,15 +31,6 @@ export default function PlatformAdminDashboard() {
   const [leagues, setLeagues] = useState([]);
   const [operators, setOperators] = useState([]);
   const [admins, setAdmins] = useState([]);
-
-  // Get admin credentials from authentication service
-  const getAdminCredentials = () => {
-    const currentAdmin = adminAuthService.getCurrentAdmin();
-    if (!currentAdmin) {
-      throw new Error('No authenticated admin found');
-    }
-    return { email: currentAdmin.email, pin: currentAdmin.pin };
-  };
 
   // Modal states
   const [showCreateLeague, setShowCreateLeague] = useState(false);
@@ -89,52 +79,37 @@ export default function PlatformAdminDashboard() {
 
   const loadDashboardData = async () => {
     setLoading(true);
+    setError('');
     try {
-      const { email, pin } = getAdminCredentials();
-      
-      const headers = {
-        'Content-Type': 'application/json',
-        'x-admin-email': email,
-        'x-admin-pin': pin
-      };
+      const { data, error: queryError } = await supabase
+        .from('users')
+        .select('id, email, first_name, last_name, is_admin, is_super_admin, is_platform_admin')
+        .or('is_admin.eq.true,is_super_admin.eq.true,is_platform_admin.eq.true')
+        .order('first_name');
 
-      const [statsRes, leaguesRes, operatorsRes, adminsRes] = await Promise.all([
-        fetch(`${BACKEND_URL}/api/platform/stats`, { headers }),
-        fetch(`${BACKEND_URL}/api/platform/leagues`, { headers }),
-        fetch(`${BACKEND_URL}/api/platform/operators`, { headers }),
-        fetch(`${BACKEND_URL}/api/platform/admins`, { headers })
-      ]);
+      if (queryError) throw queryError;
 
-      if (statsRes.ok) {
-        const statsData = await statsRes.json();
-        setStats(statsData);
-      } else {
-        console.error('Stats response error:', statsRes.status, await statsRes.text());
-      }
-      
-      if (leaguesRes.ok) {
-        const leaguesData = await leaguesRes.json();
-        setLeagues(leaguesData.leagues || []);
-      } else {
-        console.error('Leagues response error:', leaguesRes.status, await leaguesRes.text());
-      }
-      
-      if (operatorsRes.ok) {
-        const operatorsData = await operatorsRes.json();
-        setOperators(operatorsData.operators || []);
-      } else {
-        console.error('Operators response error:', operatorsRes.status, await operatorsRes.text());
-      }
-      
-      if (adminsRes.ok) {
-        const adminsData = await adminsRes.json();
-        setAdmins(adminsData.admins || []);
-      } else {
-        console.error('Admins response error:', adminsRes.status, await adminsRes.text());
-      }
+      const rows = (data || []).map((row) => ({
+        _id: row.id,
+        firstName: row.first_name || '',
+        lastName: row.last_name || '',
+        email: row.email || '',
+        role: row.is_super_admin || row.is_platform_admin ? 'super_admin' : 'admin',
+        lastLoginAt: null
+      }));
 
-    } catch (error) {
-      setError('Failed to load dashboard data');
+      setAdmins(rows);
+      setLeagues([]);
+      setOperators([]);
+      setStats({
+        stats: {
+          leagues: { total: 0, active: 0 },
+          operators: 0,
+          admins: rows.length
+        }
+      });
+    } catch (loadError) {
+      setError('Could not load hub admins. Nothing was changed.');
     } finally {
       setLoading(false);
     }
@@ -142,118 +117,23 @@ export default function PlatformAdminDashboard() {
 
   const handleCreateLeague = async (e) => {
     e.preventDefault();
-    setLoading(true);
-    setError('');
-
-    try {
-      const { email, pin } = getAdminCredentials();
-      const response = await fetch(`${BACKEND_URL}/api/platform/leagues`, {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          ...leagueForm,
-          adminEmail: email, // Include credentials in body for POST requests
-          adminPin: pin
-        })
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        setSuccess('League created successfully!');
-        setShowCreateLeague(false);
-        setLeagueForm({ leagueId: '', name: '', description: '', adminEmail: '', adminName: '', operatorEmail: '' });
-        loadDashboardData();
-      } else {
-        setError(data.message || 'Failed to create league');
-      }
-    } catch (error) {
-      setError('Network error. Please try again.');
-    } finally {
-      setLoading(false);
-    }
+    setError('This screen does not create leagues. Ladder positions were not changed.');
   };
 
   const handleCreateOperator = async (e) => {
     e.preventDefault();
-    setLoading(true);
-    setError('');
-
-    try {
-      const { email, pin } = getAdminCredentials();
-      const response = await fetch(`${BACKEND_URL}/api/platform/operators`, {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          ...operatorForm,
-          adminEmail: email, // Include credentials in body for POST requests
-          adminPin: pin
-        })
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        setSuccess('Operator created successfully!');
-        setShowCreateOperator(false);
-        setOperatorForm({ email: '', firstName: '', lastName: '', phone: '', password: '' });
-        loadDashboardData();
-      } else {
-        setError(data.message || 'Failed to create operator');
-      }
-    } catch (error) {
-      setError('Network error. Please try again.');
-    } finally {
-      setLoading(false);
-    }
+    setError('This screen does not add operators. Ladder positions were not changed.');
   };
 
   const handleCreateAdmin = async (e) => {
     e.preventDefault();
-    setLoading(true);
-    setError('');
-
-    try {
-      const { email, pin } = getAdminCredentials();
-      const response = await fetch(`${BACKEND_URL}/api/platform/admins`, {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          ...adminForm,
-          adminEmail: email, // Include credentials in body for POST requests
-          adminPin: pin
-        })
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        setSuccess('Admin created successfully!');
-        setShowCreateAdmin(false);
-        setAdminForm({
-          email: '', firstName: '', lastName: '', phone: '', password: '',
-          role: 'admin', permissions: { canCreateLeagues: false, canDeleteLeagues: false, canManageLeagueOperators: false, canViewAllLeagueData: false, canManageBilling: false, canViewSystemLogs: false }
-        });
-        loadDashboardData();
-      } else {
-        setError(data.message || 'Failed to create admin');
-      }
-    } catch (error) {
-      setError('Network error. Please try again.');
-    } finally {
-      setLoading(false);
-    }
+    setError('This screen does not add admins or passwords. Ladder positions were not changed.');
   };
 
   const renderOverview = () => (
     <div className="overview-section">
       <h2>Platform Overview</h2>
+      <p>Hub admins on this screen come from Supabase. Leagues and operators are not created here, and ladder positions are not changed.</p>
       
       {stats && (
         <div className="stats-grid">

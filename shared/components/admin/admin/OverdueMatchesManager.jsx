@@ -1,6 +1,48 @@
 import React, { useState, useEffect } from 'react';
-import { BACKEND_URL } from '@shared/config/config.js';
+import { supabaseDataService } from '@shared/services/services/supabaseDataService.js';
 import './OverdueMatchesManager.css';
+
+const GRACE_DAYS = 3;
+
+function splitName(fullName) {
+  const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+  return {
+    firstName: parts[0] || 'Unknown',
+    lastName: parts.slice(1).join(' ')
+  };
+}
+
+function isOverdueMatch(match) {
+  const status = String(match.status || '').toLowerCase();
+  if (status === 'overdue') return true;
+  if (status !== 'scheduled') return false;
+  const when = match.match_date || match.scheduled_date;
+  if (!when) return false;
+  const scheduled = new Date(when);
+  if (Number.isNaN(scheduled.getTime())) return false;
+  const graceMs = GRACE_DAYS * 24 * 60 * 60 * 1000;
+  return Date.now() - scheduled.getTime() > graceMs;
+}
+
+function toOverdueCard(match) {
+  return {
+    _id: match.id,
+    scheduledDate: match.match_date || match.scheduled_date,
+    matchType: match.match_type || 'challenge',
+    venue: match.location || '',
+    notes: match.notes || '',
+    player1: {
+      ...splitName(match.winner_name),
+      position: match.winner_position,
+      email: ''
+    },
+    player2: {
+      ...splitName(match.loser_name),
+      position: match.loser_position,
+      email: ''
+    }
+  };
+}
 
 const OverdueMatchesManager = ({ selectedLadder, userPin }) => {
   const [overdueMatches, setOverdueMatches] = useState([]);
@@ -15,17 +57,14 @@ const OverdueMatchesManager = ({ selectedLadder, userPin }) => {
     setLoading(true);
     try {
       // Fetch all matches for the selected ladder
-      const response = await fetch(`${BACKEND_URL}/api/ladder/front-range-pool-hub/ladders/${selectedLadder}/matches`);
-      
-      if (response.ok) {
-        const allMatches = await response.json();
-        
-        // Filter for overdue status
-        const overdue = allMatches.filter(m => m.status === 'overdue');
-        
+      const result = await supabaseDataService.getAllMatchesForLadder(selectedLadder);
+      if (result.success) {
+        const overdue = (result.matches || [])
+          .filter(isOverdueMatch)
+          .map(toOverdueCard);
         setOverdueMatches(overdue);
       } else {
-        console.error('Failed to load matches');
+        console.error('Failed to load matches', result.error);
       }
     } catch (error) {
       console.error('Error loading overdue matches:', error);
@@ -39,25 +78,24 @@ const OverdueMatchesManager = ({ selectedLadder, userPin }) => {
     
     switch(action) {
       case 'cancel':
-        confirmMessage = `Cancel this match?\n\n${match.player1?.firstName} ${match.player1?.lastName} vs ${match.player2?.firstName} ${match.player2?.lastName}\n\nThis will remove the match from the system with no position changes.`;
+        confirmMessage = `Cancel this match?\n\n${match.player1?.firstName} ${match.player1?.lastName} vs ${match.player2?.firstName} ${match.player2?.lastName}\n\nThis marks the match cancelled and does not change ladder ranks.`;
         break;
       case 'reschedule':
         const newDate = prompt(`Reschedule this match to (YYYY-MM-DD):`);
         if (!newDate) return;
+        const parsedDate = new Date(newDate);
+        if (Number.isNaN(parsedDate.getTime())) {
+          setMessage('Enter a date as YYYY-MM-DD');
+          return;
+        }
         
         try {
-          const response = await fetch(`${BACKEND_URL}/api/ladder/front-range-pool-hub/ladders/${selectedLadder}/matches/${match._id}`, {
-            method: 'PUT',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              scheduledDate: new Date(newDate).toISOString(),
-              status: 'scheduled'
-            }),
+          const result = await supabaseDataService.updateMatch(match._id, {
+            match_date: parsedDate.toISOString(),
+            status: 'scheduled'
           });
 
-          if (response.ok) {
+          if (result.success) {
             setMessage(`✅ Match rescheduled to ${newDate}`);
             await loadOverdueMatches();
           } else {
@@ -74,18 +112,14 @@ const OverdueMatchesManager = ({ selectedLadder, userPin }) => {
 
     try {
       if (action === 'cancel') {
-        const response = await fetch(`${BACKEND_URL}/api/ladder/front-range-pool-hub/ladders/${selectedLadder}/matches/${match._id}`, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            status: 'cancelled',
-            adminNotes: 'Match cancelled due to being overdue'
-          }),
+        const result = await supabaseDataService.updateMatch(match._id, {
+          status: 'cancelled',
+          notes: match.notes
+            ? `${match.notes}\nCancelled because it was overdue.`
+            : 'Cancelled because it was overdue.'
         });
 
-        if (response.ok) {
+        if (result.success) {
           setMessage('✅ Match cancelled');
           await loadOverdueMatches();
         } else {

@@ -2,7 +2,15 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { BACKEND_URL, PUBLIC_APP_URL } from '@shared/config/config.js';
+import {
+  downloadLadderBackup,
+  getLadderBackup,
+  latestLadderBackupDate,
+  listLadderBackups,
+  saveLadderBackup
+} from './ladderBackupStore.js';
 import { supabaseDataService } from '@shared/services/services/supabaseDataService.js';
+import { listPendingLadderPayments, verifyLadderPayment } from '@shared/services/services/ladderCreditService.js';
 import { supabase } from '@shared/config/supabase.js';
 import DraggableModal from '@shared/components/modal/modal/DraggableModal';
 import LadderApplicationsManager from '@shared/components/admin/admin/LadderApplicationsManager';
@@ -10,8 +18,6 @@ import MatchManager from '@shared/components/admin/admin/MatchManager';
 import EmailManager from '@shared/components/admin/admin/EmailManager';
 import ForfeitRequestsManager from '@shared/components/admin/admin/ForfeitRequestsManager';
 import OverdueMatchesManager from '@shared/components/admin/admin/OverdueMatchesManager';
-import ComprehensiveTestSection from '@shared/components/admin/admin/ComprehensiveTestSection';
-import TestEnvironmentAdmin from '@shared/components/admin/admin/TestEnvironmentAdmin';
 import TournamentAdminDashboard from '@shared/components/tournament/TournamentAdminDashboard';
 import PaymentApprovalsManager from '@shared/components/admin/admin/PaymentApprovalsManager';
 import BulkFargoUpdateModal from '@shared/components/admin/admin/BulkFargoUpdateModal';
@@ -1133,15 +1139,13 @@ export default function LadderPlayerManagement({ userToken }) {
   };
 
   const openFargoUpdater = () => {
-    // Open the Fargo updater in a new window/tab
-    const fargoUpdaterUrl = `${BACKEND_URL.replace('/api', '')}/static/fargo-updater.html`;
-    window.open(fargoUpdaterUrl, '_blank', 'width=1200,height=800,scrollbars=yes,resizable=yes');
+    setMessage('The old Fargo page is off. Edit one player here, or use Bulk Fargo Update. Nothing was changed.');
+    clearMessage();
   };
 
   const openLadderPromotion = () => {
-    // Open the ladder promotion tool in a new window/tab
-    const promotionUrl = `${BACKEND_URL.replace('/api', '')}/static/ladder-promotion.html`;
-    window.open(promotionUrl, '_blank', 'width=1200,height=800,scrollbars=yes,resizable=yes');
+    setMessage('The old promotion page is off. It moves players on the old database, not this ladder. Nothing was changed.');
+    clearMessage();
   };
 
   // Handle editing a pending match (already approved)
@@ -1303,96 +1307,8 @@ export default function LadderPlayerManagement({ userToken }) {
         setLoading(false);
         return;
       }
-      
-      // Atlas/MongoDB flow (legacy)
-      const approveResponse = await fetch(`${BACKEND_URL}/api/match-scheduling/${match._id}/approve`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          reviewedBy: 'Admin',
-          adminNotes: 'Approved by ladder admin'
-        })
-      });
 
-      if (approveResponse.ok) {
-        // Now add the match to both individual calendars AND the main ladder calendar
-        try {
-          // 1. Add to individual player calendars
-          const calendarResponse = await fetch(`${BACKEND_URL}/api/calendar/add-match`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              title: `${match.challenger?.firstName} ${match.challenger?.lastName} vs ${match.defender?.firstName} ${match.defender?.lastName}`,
-              description: `Match Type: ${match.matchType}\nLocation: ${match.location}\nNotes: ${match.notes || 'N/A'}`,
-              location: match.location,
-              startDateTime: match.scheduledDate,
-              endDateTime: new Date(new Date(match.scheduledDate).getTime() + 2 * 60 * 60 * 1000).toISOString(), // 2 hours later
-              matchDetails: {
-                challenger: `${match.challenger?.firstName} ${match.challenger?.lastName}`,
-                defender: `${match.defender?.firstName} ${match.defender?.lastName}`,
-                matchType: match.matchType,
-                division: selectedLadder,
-                proposalId: match._id
-              }
-            })
-          });
-
-          // 2. Create ladder match record for main public calendar (only if we have valid player IDs)
-          let ladderMatchResponse = null;
-          if (match.challengerId && match.defenderId && match.challengerId !== 'unknown' && match.defenderId !== 'unknown') {
-            // Use Supabase instead of MongoDB backend
-            const matchData = {
-              challenger_id: match.challengerId,
-              defender_id: match.defenderId,
-              challenger_name: `${match.challenger?.firstName} ${match.challenger?.lastName}`,
-              defender_name: `${match.defender?.firstName} ${match.defender?.lastName}`,
-              match_type: match.matchType || 'challenge',
-              scheduled_date: match.scheduledDate,
-              location: match.location,
-              notes: match.notes || '',
-              status: 'scheduled'
-            };
-            
-            ladderMatchResponse = await supabaseDataService.createMatch(matchData);
-          } else {
-            console.warn('⚠️ Skipping ladder match creation - missing or invalid player IDs:', {
-              challengerId: match.challengerId,
-              defenderId: match.defenderId
-            });
-          }
-
-          if (calendarResponse.ok && (ladderMatchResponse === null || ladderMatchResponse.success)) {
-            if (ladderMatchResponse === null) {
-              setMessage('✅ Match approved and added to individual calendars! (Skipped main ladder calendar due to missing player IDs)');
-            } else {
-              setMessage('✅ Match approved and added to both individual calendars and main ladder calendar!');
-            }
-            // Refresh the pending matches list
-            loadPendingMatches();
-          } else if (calendarResponse.ok) {
-            setMessage('✅ Match approved and added to individual calendars, but failed to add to main ladder calendar.');
-            loadPendingMatches();
-          } else if (ladderMatchResponse && ladderMatchResponse.success) {
-            setMessage('✅ Match approved and added to main ladder calendar, but failed to add to individual calendars.');
-            loadPendingMatches();
-          } else {
-            setMessage('✅ Match approved, but failed to add to calendars. Please add manually.');
-            loadPendingMatches();
-          }
-        } catch (calendarError) {
-          console.error('Error adding to calendar:', calendarError);
-          setMessage('✅ Match approved, but failed to add to calendars. Please add manually.');
-        }
-        
-        await loadPendingMatches(); // Reload the list
-      } else {
-        const errorData = await approveResponse.json();
-        setMessage(`❌ Failed to approve request: ${errorData.message || 'Unknown error'}`);
-      }
+      setMessage('❌ This request is not a current ladder scheduling request.');
     } catch (error) {
       console.error('Error approving match scheduling request:', error);
       setMessage('❌ Error approving match scheduling request');
@@ -1423,24 +1339,7 @@ export default function LadderPlayerManagement({ userToken }) {
         return;
       }
 
-      const response = await fetch(`${BACKEND_URL}/api/match-scheduling/${match._id}/reject`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          reviewedBy: 'Admin',
-          adminNotes: reason
-        })
-      });
-
-      if (response.ok) {
-        setMessage('❌ Match scheduling request rejected.');
-        await loadPendingMatches(); // Reload the list
-      } else {
-        const errorData = await response.json();
-        setMessage(`❌ Failed to reject request: ${errorData.message || 'Unknown error'}`);
-      }
+      setMessage('❌ This request is not a current ladder scheduling request.');
     } catch (error) {
       console.error('Error rejecting match scheduling request:', error);
       setMessage('❌ Error rejecting match scheduling request');
@@ -1602,58 +1501,55 @@ export default function LadderPlayerManagement({ userToken }) {
   // LMS tracking functions
   const loadLmsMatches = async () => {
     try {
-      const response = await fetch(`${BACKEND_URL}/api/ladder/${LEAGUE_ID}/ladders/${selectedLadder}/matches`);
-      if (response.ok) {
-        const data = await response.json();
-        // Filter for completed matches that need LMS entry or are in progress
-        const completedMatches = data.matches.filter(match => 
-          match.status === 'completed' && 
-          (!match.lmsStatus || match.lmsStatus === 'not_entered' || match.lmsStatus === 'scheduled')
-        );
-        
-        // Sort LMS matches by date (most recent first)
-        completedMatches.sort((a, b) => {
-          const dateA = new Date(a.completedDate || a.scheduledDate);
-          const dateB = new Date(b.completedDate || b.scheduledDate);
-          return dateB - dateA; // Most recent first
-        });
-        
-        console.log('LMS Matches data:', completedMatches);
-        // Debug the first match to see date structure
-        if (completedMatches.length > 0) {
-          console.log('First match date data:', {
-            completedDate: completedMatches[0].completedDate,
-            scheduledDate: completedMatches[0].scheduledDate,
-            completedDateType: typeof completedMatches[0].completedDate,
-            scheduledDateType: typeof completedMatches[0].scheduledDate,
-            fullMatch: completedMatches[0]
-          });
-        }
-        setLmsMatches(completedMatches);
-        setLmsRefreshKey(Date.now());
+      const result = await supabaseDataService.getAllMatchesForLadder(selectedLadder);
+      if (!result.success) {
+        setMessage('❌ Could not load LMS matches');
+        clearMessage();
+        return;
       }
+
+      const completedMatches = (result.matches || [])
+        .filter((match) => {
+          const status = String(match.status || '').toLowerCase();
+          const lmsStatus = match.lms_status || 'not_entered';
+          return status === 'completed' && (lmsStatus === 'not_entered' || lmsStatus === 'scheduled');
+        })
+        .map((match) => ({
+          _id: match.id,
+          id: match.id,
+          status: match.status,
+          lmsStatus: match.lms_status || 'not_entered',
+          completedDate: match.match_date,
+          scheduledDate: match.match_date,
+          winner: match.winner_name || 'N/A',
+          loser: match.loser_name || 'N/A',
+          score: match.score,
+          venue: match.location,
+          matchType: match.match_type
+        }))
+        .sort((a, b) => new Date(b.completedDate || 0) - new Date(a.completedDate || 0));
+
+      setLmsMatches(completedMatches);
+      setLmsRefreshKey(Date.now());
     } catch (error) {
       console.error('Error loading LMS matches:', error);
     }
   };
 
+  const saveLmsStatus = (matchId, lmsStatus) => {
+    return supabaseDataService.setMatchLmsStatus(matchId, lmsStatus);
+  };
+
   const markMatchAsLmsScheduled = async (matchId) => {
     try {
-      const response = await fetch(`${BACKEND_URL}/api/ladder/${LEAGUE_ID}/ladders/${selectedLadder}/matches/${matchId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          lmsStatus: 'scheduled',
-          lmsScheduledAt: new Date().toISOString()
-        })
-      });
-      
-      if (response.ok) {
+      const result = await saveLmsStatus(matchId, 'scheduled');
+      if (result.success) {
         setMessage('✅ Match marked as scheduled in LMS');
         clearMessage();
         await loadLmsMatches();
+      } else {
+        setMessage(`❌ ${result.error || 'Error updating LMS status'}`);
+        clearMessage();
       }
     } catch (error) {
       console.error('Error updating LMS status:', error);
@@ -1664,21 +1560,14 @@ export default function LadderPlayerManagement({ userToken }) {
 
   const markMatchAsLmsCompleted = async (matchId) => {
     try {
-      const response = await fetch(`${BACKEND_URL}/api/ladder/${LEAGUE_ID}/ladders/${selectedLadder}/matches/${matchId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          lmsStatus: 'completed',
-          lmsCompletedAt: new Date().toISOString()
-        })
-      });
-      
-      if (response.ok) {
+      const result = await saveLmsStatus(matchId, 'completed');
+      if (result.success) {
         setMessage('✅ Match marked as scored in LMS');
         clearMessage();
         await loadLmsMatches();
+      } else {
+        setMessage(`❌ ${result.error || 'Error updating LMS status'}`);
+        clearMessage();
       }
     } catch (error) {
       console.error('Error updating LMS status:', error);
@@ -1716,151 +1605,130 @@ export default function LadderPlayerManagement({ userToken }) {
     }
   };
 
-  // Create backup of ladder data
+  const buildLiveSnapshot = async (ladderName) => {
+    const [playersResult, matchesResult] = await Promise.all([
+      supabaseDataService.getLadderPlayersByNameIncludingInactive(ladderName),
+      supabaseDataService.getAllMatchesForLadder(ladderName)
+    ]);
+    if (!playersResult.success) {
+      throw new Error(playersResult.error || 'Could not read the live ladder');
+    }
+    if (!matchesResult.success) {
+      throw new Error(matchesResult.error || 'Could not read match history');
+    }
+
+    const players = (playersResult.data || []).map((row) => ({
+      userId: row.user_id,
+      firstName: row.users?.first_name || '',
+      lastName: row.users?.last_name || '',
+      email: row.users?.email || '',
+      position: row.position,
+      isActive: row.is_active === true,
+      fargoRate: row.fargo_rate
+    }));
+    const matches = (matchesResult.matches || []).map((row) => ({
+      id: row.id,
+      matchDate: row.match_date,
+      status: row.status,
+      winnerName: row.winner_name,
+      loserName: row.loser_name,
+      score: row.score
+    }));
+
+    return {
+      id: `${ladderName}-${Date.now()}`,
+      ladderName,
+      backupDate: new Date().toISOString(),
+      players,
+      matches,
+      summary: {
+        totalPlayers: players.length,
+        activePlayers: players.filter((player) => player.isActive).length,
+        totalMatches: matches.length,
+        completedMatches: matches.filter((match) => match.status === 'completed').length
+      }
+    };
+  };
+
+  // Copy of the live ladder. This does not change ranks.
   const createBackup = async () => {
-    if (!confirm('This will create a backup of the current ladder data. Continue?')) {
+    if (!confirm('Save a copy of the live ladder and download it? Ranks stay as they are.')) {
       return;
     }
 
     try {
-      setMessage('💾 Creating backup...');
+      setMessage('💾 Saving a copy of the live ladder...');
       setLoading(true);
-
-      const response = await fetch(`${BACKEND_URL}/api/ladder/admin/ladders/${selectedLadder}/backup`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || localStorage.getItem('userToken')}`
-        }
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        setMessage(`✅ Backup created successfully! ${data.message}`);
-        clearMessage();
-      } else {
-        setMessage(`❌ Error: ${data.error || 'Failed to create backup'}`);
-        clearMessage();
-      }
+      const snapshot = await buildLiveSnapshot(selectedLadder);
+      saveLadderBackup(snapshot);
+      downloadLadderBackup(snapshot);
+      setMessage(`✅ Copy saved. ${snapshot.summary.activePlayers} active players. Ladder ranks were not changed.`);
+      clearMessage();
     } catch (error) {
       console.error('Error creating backup:', error);
-      setMessage('❌ Error creating backup');
+      setMessage(`❌ ${error.message || 'Could not save a ladder copy'}`);
       clearMessage();
     } finally {
       setLoading(false);
     }
   };
 
-  // View ladder backups
   const viewBackups = async () => {
-    try {
-      setMessage('📋 Loading backups...');
-      setLoading(true);
-
-      const response = await fetch(`${BACKEND_URL}/api/ladder/admin/ladders/${selectedLadder}/backups`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || localStorage.getItem('userToken')}`
-        }
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        setBackups(data.backups);
-        setShowBackupsModal(true);
-        setMessage('✅ Backups loaded successfully');
-        clearMessage();
-      } else {
-        setMessage(`❌ Error: ${data.error || 'Failed to load backups'}`);
-        clearMessage();
-      }
-    } catch (error) {
-      console.error('Error loading backups:', error);
-      setMessage('❌ Error loading backups');
-      clearMessage();
-    } finally {
-      setLoading(false);
-    }
+    setBackups(listLadderBackups(selectedLadder));
+    setShowBackupsModal(true);
+    setMessage('These copies are from this browser. Restoring them does not run, so ranks stay put.');
+    clearMessage();
   };
 
-  // Preview backup restore
+  const downloadSavedBackup = (backupId) => {
+    const snapshot = getLadderBackup(backupId);
+    if (!snapshot) {
+      setMessage('❌ That copy is no longer in this browser.');
+      clearMessage();
+      return;
+    }
+    downloadLadderBackup(snapshot);
+  };
+
+  // Compare a saved copy with the live ladder. Does not write.
   const previewRestore = async (backupId) => {
     try {
-      setMessage('🔍 Loading backup preview...');
+      setMessage('🔍 Comparing that copy with the live ladder...');
       setLoading(true);
-
-      const response = await fetch(`${BACKEND_URL}/api/ladder/admin/ladders/${selectedLadder}/restore-preview`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || localStorage.getItem('userToken')}`
-        },
-        body: JSON.stringify({ backupId: backupId })
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        setRestorePreviewData(data);
-        setShowRestorePreview(true);
-        setMessage('✅ Preview loaded successfully');
-        clearMessage();
-      } else {
-        setMessage(`❌ Error: ${data.error || 'Failed to load preview'}`);
-        clearMessage();
+      const snapshot = getLadderBackup(backupId);
+      if (!snapshot) {
+        throw new Error('That copy is no longer in this browser.');
       }
+      const live = await buildLiveSnapshot(selectedLadder);
+      const liveByUser = new Map(live.players.map((player) => [player.userId, player]));
+      const changes = snapshot.players
+        .map((saved) => {
+          const current = liveByUser.get(saved.userId);
+          const bothNumbers = current && saved.position != null && current.position != null;
+          return {
+            name: `${saved.firstName} ${saved.lastName}`.trim(),
+            email: saved.email,
+            currentPosition: current ? (current.position ?? '—') : 'not on ladder',
+            backupPosition: saved.position ?? '—',
+            positionChange: bothNumbers ? saved.position - current.position : 0,
+            note: current ? null : 'Not on the live ladder'
+          };
+        })
+        .filter((change) => change.currentPosition !== change.backupPosition);
+
+      setRestorePreviewData({
+        backupId,
+        backupDate: snapshot.backupDate,
+        backupPlayers: snapshot.players,
+        currentPlayers: live.players,
+        changes
+      });
+      setShowRestorePreview(true);
+      setMessage('✅ Comparison ready. Ladder ranks were not changed.');
+      clearMessage();
     } catch (error) {
       console.error('Error loading preview:', error);
-      setMessage('❌ Error loading preview');
-      clearMessage();
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Restore from backup
-  const restoreBackup = async (backupId) => {
-    if (!confirm('⚠️ WARNING: This will restore the ladder to the state it was in when this backup was created. This will overwrite all current ladder data. Are you absolutely sure you want to continue?')) {
-      return;
-    }
-
-    if (!confirm('🚨 FINAL WARNING: This action cannot be undone. All current ladder data will be lost and replaced with the backup data. Continue?')) {
-      return;
-    }
-
-    try {
-      setMessage('🔄 Restoring backup...');
-      setLoading(true);
-
-      const response = await fetch(`${BACKEND_URL}/api/ladder/admin/ladders/${selectedLadder}/restore`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || localStorage.getItem('userToken')}`
-        },
-        body: JSON.stringify({ backupId: backupId })
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        setMessage('✅ Backup restored successfully! Refreshing ladder data...');
-        clearMessage();
-        
-        // Refresh the ladder data
-        setTimeout(() => {
-          window.location.reload();
-        }, 2000);
-      } else {
-        setMessage(`❌ Error: ${data.error || 'Failed to restore backup'}`);
-        clearMessage();
-      }
-    } catch (error) {
-      console.error('Error restoring backup:', error);
-      setMessage('❌ Error restoring backup');
+      setMessage(`❌ ${error.message || 'Could not compare that copy'}`);
       clearMessage();
     } finally {
       setLoading(false);
@@ -1972,75 +1840,45 @@ export default function LadderPlayerManagement({ userToken }) {
     }
   };
 
-  // Check auto backup status
-  const checkAutoBackupStatus = async () => {
-    try {
-      setMessage('🤖 Checking auto backup status...');
-      setLoading(true);
-
-      const response = await fetch(`${BACKEND_URL}/api/ladder/admin/auto-backup/status`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || localStorage.getItem('userToken')}`
-        }
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        setAutoBackupStatus(data.status);
-        setShowAutoBackupModal(true);
-        setMessage('✅ Auto backup status loaded');
-        clearMessage();
-      } else {
-        setMessage(`❌ Error: ${data.error || 'Failed to load auto backup status'}`);
-        clearMessage();
-      }
-    } catch (error) {
-      console.error('Error checking auto backup status:', error);
-      setMessage('❌ Error checking auto backup status');
-      clearMessage();
-    } finally {
-      setLoading(false);
-    }
+  const checkAutoBackupStatus = () => {
+    setAutoBackupStatus({
+      isRunning: false,
+      nextScheduledBackup: 'Off. Use Backup Ladder for a copy of the live ladder.',
+      lastBackupTime: latestLadderBackupDate()
+    });
+    setShowAutoBackupModal(true);
   };
 
-  // Trigger manual auto backup
   const triggerAutoBackup = async () => {
-    if (!confirm('This will create automatic backups for all ladders. Continue?')) {
+    if (!confirm('Save a copy of all three live ladders? Ranks stay as they are.')) {
       return;
     }
 
     try {
-      setMessage('🤖 Triggering auto backup for all ladders...');
+      setMessage('💾 Saving copies of the live ladders...');
       setLoading(true);
-
-      const response = await fetch(`${BACKEND_URL}/api/ladder/admin/auto-backup/trigger`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || localStorage.getItem('userToken')}`
-        }
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        setMessage(`✅ Auto backup completed! ${data.result.successful} ladders backed up successfully`);
-        clearMessage();
-        
-        // Refresh the status
-        setTimeout(() => {
-          checkAutoBackupStatus();
-        }, 1000);
-      } else {
-        setMessage(`❌ Error: ${data.error || 'Failed to trigger auto backup'}`);
-        clearMessage();
+      const snapshots = [];
+      for (const ladderName of ['499-under', '500-549', '550-plus']) {
+        const snapshot = await buildLiveSnapshot(ladderName);
+        saveLadderBackup(snapshot);
+        snapshots.push(snapshot);
       }
+      downloadLadderBackup({
+        id: `all-ladders-${Date.now()}`,
+        ladderName: 'all-ladders',
+        backupDate: new Date().toISOString(),
+        ladders: snapshots
+      });
+      setAutoBackupStatus({
+        isRunning: false,
+        nextScheduledBackup: 'Off. Copies are in this browser and in the downloaded file.',
+        lastBackupTime: new Date().toISOString()
+      });
+      setMessage(`✅ Saved ${snapshots.length} ladder copies. Ranks were not changed.`);
+      clearMessage();
     } catch (error) {
-      console.error('Error triggering auto backup:', error);
-      setMessage('❌ Error triggering auto backup');
+      console.error('Error saving ladder copies:', error);
+      setMessage(`❌ ${error.message || 'Could not save ladder copies'}`);
       clearMessage();
     } finally {
       setLoading(false);
@@ -2059,33 +1897,30 @@ export default function LadderPlayerManagement({ userToken }) {
       return;
     }
 
+    const player1 = ladderPlayers.find((player) => player._id === swapFormData.player1Id);
+    const player2 = ladderPlayers.find((player) => player._id === swapFormData.player2Id);
+    if (!player1 || !player2) {
+      alert('Could not find both players on this ladder');
+      return;
+    }
+
     try {
       setMessage('🔄 Swapping player positions...');
       setLoading(true);
 
-      const response = await fetch(`${BACKEND_URL}/api/ladder/admin/players/swap-positions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          player1Id: swapFormData.player1Id,
-          player2Id: swapFormData.player2Id
-        })
-      });
+      await supabaseDataService.swapPositions(
+        selectedLadder,
+        player1._id,
+        player2._id,
+        player1.position,
+        player2.position
+      );
 
-      const data = await response.json();
-
-      if (data.success) {
-        setMessage(`✅ Positions swapped successfully!`);
-        clearMessage();
-        setShowSwapModal(false);
-        setSwapFormData({ player1Id: '', player2Id: '' });
-        await fetchLadderPlayers();
-      } else {
-        setMessage(`❌ Error: ${data.error || 'Failed to swap positions'}`);
-        clearMessage();
-      }
+      setMessage('✅ Positions swapped successfully!');
+      clearMessage();
+      setShowSwapModal(false);
+      setSwapFormData({ player1Id: '', player2Id: '' });
+      await fetchLadderPlayers();
     } catch (error) {
       console.error('Error swapping positions:', error);
       setMessage('❌ Error swapping positions');
@@ -2100,13 +1935,11 @@ export default function LadderPlayerManagement({ userToken }) {
     setPaymentLoading(true);
     try {
       // Add cache-busting parameter to ensure fresh data
-      const response = await fetch(`${BACKEND_URL}/api/monetization/pending-payments?t=${Date.now()}`);
-      if (response.ok) {
-        const data = await response.json();
-        console.log('📊 Pending payments response:', data);
+      const data = await listPendingLadderPayments();
+      if (data.success) {
         setPendingPayments(data.pendingPayments || []);
       } else {
-        setMessage('Failed to load pending payments');
+        setMessage(data.error || 'Failed to load pending payments');
       }
     } catch (error) {
       console.error('Error loading pending payments:', error);
@@ -2118,18 +1951,13 @@ export default function LadderPlayerManagement({ userToken }) {
 
   const handleApprovePayment = async (paymentId, approved) => {
     try {
-      const response = await fetch(`${BACKEND_URL}/api/monetization/verify-payment/${paymentId}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          verified: approved,
-          adminNotes: approved ? 'Approved by ladder admin' : 'Rejected by ladder admin'
-        })
-      });
+      const data = await verifyLadderPayment(
+        paymentId,
+        approved,
+        approved ? 'Approved by ladder admin' : 'Rejected by ladder admin'
+      );
 
-      if (response.ok) {
+      if (data.success) {
         setMessage(`✅ Payment ${approved ? 'approved' : 'rejected'} successfully!`);
         clearMessage();
         await loadPendingPayments(); // Reload the list
@@ -2520,7 +2348,7 @@ export default function LadderPlayerManagement({ userToken }) {
                       transition: 'all 0.3s ease'
                     }}
                   >
-                    ⬆️ Promote Players
+                    Promotion page is off
                   </button>
                 </div>
               </div>
@@ -2679,7 +2507,7 @@ export default function LadderPlayerManagement({ userToken }) {
                       transition: 'all 0.3s ease'
                     }}
                   >
-                    🎯 Individual Fargo Update
+                    Fargo page is off
                   </button>
                   <button 
                     onClick={fixAllPositions}
@@ -2730,7 +2558,10 @@ export default function LadderPlayerManagement({ userToken }) {
                     📋 View Backups
                   </button>
                   <button 
-                    onClick={() => setCurrentView('comprehensive-test')}
+                    onClick={() => {
+                      setMessage('The old test runner is off. It runs on the old server, not this ladder. Nothing was changed.');
+                      clearMessage();
+                    }}
                     style={{
                       background: 'linear-gradient(135deg, #ff6b35, #f7931e)',
                       color: 'white',
@@ -2743,10 +2574,13 @@ export default function LadderPlayerManagement({ userToken }) {
                       transition: 'all 0.3s ease'
                     }}
                   >
-                    🧪 Run Comprehensive Test
+                    Tests are off
                   </button>
                   <button 
-                    onClick={() => setCurrentView('test-environment')}
+                    onClick={() => {
+                      setMessage('The old test environment is off. It creates players and matches on the old server. Nothing was changed.');
+                      clearMessage();
+                    }}
                     style={{
                       background: 'linear-gradient(135deg, #f59e0b, #d97706)',
                       color: 'white',
@@ -2759,7 +2593,7 @@ export default function LadderPlayerManagement({ userToken }) {
                       transition: 'all 0.3s ease'
                     }}
                   >
-                    🎯 Test Environment
+                    Test environment is off
                   </button>
                   <button 
                     onClick={checkAutoBackupStatus}
@@ -4151,28 +3985,9 @@ export default function LadderPlayerManagement({ userToken }) {
           </button>
           
           <button 
-            onClick={async () => {
-              if (window.confirm('This will remove duplicate membership payments for the same player, keeping only the latest one. Continue?')) {
-                try {
-                  const response = await fetch(`${BACKEND_URL}/api/monetization/cleanup-duplicates`, {
-                    method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json'
-                    }
-                  });
-                  
-                  if (response.ok) {
-                    const result = await response.json();
-                    alert(`✅ ${result.message}`);
-                    await loadPendingPayments(); // Refresh the list
-                  } else {
-                    alert('❌ Failed to cleanup duplicates');
-                  }
-                } catch (error) {
-                  console.error('Error cleaning up duplicates:', error);
-                  alert('❌ Error cleaning up duplicates');
-                }
-              }
+            onClick={() => {
+              setMessage('Cleanup is off. It deletes old membership payments on the old server. Pending payments are unchanged.');
+              clearMessage();
             }}
             style={{
               background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
@@ -4183,7 +3998,7 @@ export default function LadderPlayerManagement({ userToken }) {
               cursor: 'pointer'
             }}
           >
-            🧹 Cleanup Duplicates
+            Cleanup is off
           </button>
         </div>
         
@@ -4573,9 +4388,9 @@ export default function LadderPlayerManagement({ userToken }) {
     ) : currentView === 'emails' ? (
       <EmailManager userToken={userToken} />
     ) : currentView === 'comprehensive-test' ? (
-      <ComprehensiveTestSection backendUrl={BACKEND_URL} />
+      <p style={{ color: '#fff', textAlign: 'center', padding: '24px' }}>The old test runner is off. It runs on the old server, not this ladder. Nothing was changed.</p>
     ) : currentView === 'test-environment' ? (
-      <TestEnvironmentSection backendUrl={BACKEND_URL} />
+      <p style={{ color: '#fff', textAlign: 'center', padding: '24px' }}>The old test environment is off. It creates players and matches on the old server. Nothing was changed.</p>
     ) : currentView === 'payments' ? (
       <PaymentApprovalsManager userToken={userToken} selectedLadder={selectedLadder} />
     ) : currentView === 'forfeits' ? (
@@ -5293,9 +5108,9 @@ export default function LadderPlayerManagement({ userToken }) {
                       👁️ Preview Changes
                     </button>
                     <button
-                      onClick={() => restoreBackup(backup.id)}
+                      onClick={() => downloadSavedBackup(backup.id)}
                       style={{
-                        background: 'linear-gradient(135deg, #ef4444, #dc2626)',
+                        background: 'linear-gradient(135deg, #6c5ce7, #a29bfe)',
                         color: 'white',
                         border: 'none',
                         padding: '6px 12px',
@@ -5305,7 +5120,7 @@ export default function LadderPlayerManagement({ userToken }) {
                         fontWeight: 'bold'
                       }}
                     >
-                      🔄 Restore
+                      💾 Download
                     </button>
                   </div>
                 </div>
@@ -5400,7 +5215,8 @@ export default function LadderPlayerManagement({ userToken }) {
                           fontSize: '14px',
                           fontWeight: 'bold'
                         }}>
-                          {change.positionChange === 0 ? 'No Change' :
+                          {change.note ? change.note :
+                           change.positionChange === 0 ? 'No Change' :
                            change.positionChange > 0 ? `↓ ${change.positionChange} spots` : 
                            `↑ ${Math.abs(change.positionChange)} spots`}
                         </div>
@@ -5432,24 +5248,9 @@ export default function LadderPlayerManagement({ userToken }) {
             >
               Cancel
             </button>
-            <button
-              onClick={() => {
-                setShowRestorePreview(false);
-                restoreBackup(restorePreviewData.backupId);
-              }}
-              style={{
-                background: 'linear-gradient(135deg, #ef4444, #dc2626)',
-                color: 'white',
-                border: 'none',
-                padding: '10px 20px',
-                borderRadius: '6px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: 'bold'
-              }}
-            >
-              🔄 Confirm Restore
-            </button>
+            <span style={{ color: '#fbbf24', fontSize: '14px' }}>
+              Restore is off. This comparison does not change ranks.
+            </span>
           </div>
         </div>
       </DraggableModal>
@@ -5514,16 +5315,13 @@ export default function LadderPlayerManagement({ userToken }) {
             <h4 style={{ color: '#60a5fa', margin: '0 0 10px 0' }}>ℹ️ How It Works</h4>
             <div style={{ color: '#ccc', fontSize: '14px', lineHeight: '1.5' }}>
               <div style={{ marginBottom: '8px' }}>
-                • <strong>Automatic:</strong> Backs up all ladders daily at 2:00 AM Mountain Time
+                • <strong>Manual:</strong> The old nightly backup is off
               </div>
               <div style={{ marginBottom: '8px' }}>
-                • <strong>Complete:</strong> Captures all player positions, stats, and match data
-              </div>
-              <div style={{ marginBottom: '8px' }}>
-                • <strong>Safe:</strong> Creates timestamped backups without affecting current data
+                • <strong>Live copy:</strong> Backup All Ladders Now reads the current ladders
               </div>
               <div>
-                • <strong>Recovery:</strong> Use "View Backups" to restore from any backup
+                • <strong>Ranks stay:</strong> A copy can be downloaded. It cannot be restored from here
               </div>
             </div>
           </div>

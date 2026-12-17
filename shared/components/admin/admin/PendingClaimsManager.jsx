@@ -1,13 +1,30 @@
 import React, { useState, useEffect } from 'react';
-import { BACKEND_URL } from '@shared/config/config.js';
+import { supabaseDataService } from '@shared/services/services/supabaseDataService.js';
 import './PendingClaimsManager.css';
+
+function mapPendingUser(user) {
+  const ladder = Array.isArray(user.ladder_profiles) ? user.ladder_profiles[0] : null;
+  return {
+    id: user.id,
+    firstName: user.first_name || '',
+    lastName: user.last_name || '',
+    email: user.email || '',
+    phone: user.phone || '',
+    submittedAt: user.created_at,
+    claimMessage: user.claim_message || '',
+    ladderInfo: ladder ? {
+      position: ladder.position,
+      fargoRate: ladder.fargo_rate,
+      wins: ladder.wins || 0,
+      losses: ladder.losses || 0
+    } : null
+  };
+}
 
 const PendingClaimsManager = ({ onClose }) => {
   const [claims, setClaims] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [selectedClaim, setSelectedClaim] = useState(null);
-  const [approvalPin, setApprovalPin] = useState('');
   const [processing, setProcessing] = useState(false);
 
   useEffect(() => {
@@ -16,13 +33,11 @@ const PendingClaimsManager = ({ onClose }) => {
 
   const fetchPendingClaims = async () => {
     try {
-      const response = await fetch(`${BACKEND_URL}/api/auth/pending-claims`);
-      const data = await response.json();
-
-      if (response.ok && data.success) {
-        setClaims(data.claims);
+      const result = await supabaseDataService.getPendingUsers();
+      if (result.success) {
+        setClaims((result.users || []).map(mapPendingUser));
       } else {
-        setError(data.message || 'Error fetching pending claims');
+        setError(result.error || 'Error fetching pending claims');
       }
     } catch (error) {
       console.error('Fetch claims error:', error);
@@ -33,13 +48,7 @@ const PendingClaimsManager = ({ onClose }) => {
   };
 
   const handleApprove = async (claimId) => {
-    if (!approvalPin.trim()) {
-      setError('Please enter a PIN for the user');
-      return;
-    }
-
-    if (approvalPin.length < 4) {
-      setError('PIN must be at least 4 characters');
+    if (!confirm('Approve this account? They can sign in after this. Ladder ranks are not changed.')) {
       return;
     }
 
@@ -47,27 +56,12 @@ const PendingClaimsManager = ({ onClose }) => {
     setError('');
 
     try {
-      const response = await fetch(`${BACKEND_URL}/api/auth/approve-account-claim`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          claimId: claimId,
-          pin: approvalPin
-        })
-      });
-
-      const data = await response.json();
-
-      if (response.ok && data.success) {
-        // Remove the approved claim from the list
+      const result = await supabaseDataService.approveUser(claimId);
+      if (result.success) {
         setClaims(prev => prev.filter(claim => claim.id !== claimId));
-        setSelectedClaim(null);
-        setApprovalPin('');
         alert('Account claim approved successfully!');
       } else {
-        setError(data.message || 'Error approving claim');
+        setError(result.error || 'Error approving claim');
       }
     } catch (error) {
       console.error('Approve error:', error);
@@ -78,7 +72,7 @@ const PendingClaimsManager = ({ onClose }) => {
   };
 
   const handleReject = async (claimId) => {
-    if (!confirm('Are you sure you want to reject this account claim? This action cannot be undone.')) {
+    if (!confirm('Reject this account? They stay off the approved list. Ladder ranks are not changed.')) {
       return;
     }
 
@@ -86,25 +80,12 @@ const PendingClaimsManager = ({ onClose }) => {
     setError('');
 
     try {
-      const response = await fetch(`${BACKEND_URL}/api/auth/reject-account-claim`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          claimId: claimId
-        })
-      });
-
-      const data = await response.json();
-
-      if (response.ok && data.success) {
-        // Remove the rejected claim from the list
+      const result = await supabaseDataService.rejectUser(claimId);
+      if (result.success) {
         setClaims(prev => prev.filter(claim => claim.id !== claimId));
-        setSelectedClaim(null);
-        alert('Account claim rejected successfully!');
+        alert('Account claim rejected.');
       } else {
-        setError(data.message || 'Error rejecting claim');
+        setError(result.error || 'Error rejecting claim');
       }
     } catch (error) {
       console.error('Reject error:', error);
@@ -183,7 +164,7 @@ const PendingClaimsManager = ({ onClose }) => {
                   <div className="claim-actions">
                     <button
                       className="approve-btn"
-                      onClick={() => setSelectedClaim(claim)}
+                      onClick={() => handleApprove(claim.id)}
                       disabled={processing}
                     >
                       Approve
@@ -202,50 +183,6 @@ const PendingClaimsManager = ({ onClose }) => {
           )}
         </div>
 
-        {/* Approval Modal */}
-        {selectedClaim && (
-          <div className="approval-modal-overlay">
-            <div className="approval-modal">
-              <div className="approval-modal-header">
-                <h3>Approve Account for {selectedClaim.firstName} {selectedClaim.lastName}</h3>
-                <button className="close-btn" onClick={() => setSelectedClaim(null)}>&times;</button>
-              </div>
-              
-              <div className="approval-modal-content">
-                <p>Set a PIN for this user:</p>
-                <div className="form-group">
-                  <input
-                    type="text"
-                    value={approvalPin}
-                    onChange={(e) => setApprovalPin(e.target.value)}
-                    placeholder="Enter 4-digit PIN"
-                    maxLength="4"
-                    pattern="[0-9]*"
-                  />
-                </div>
-                
-                <div className="approval-modal-actions">
-                  <button
-                    className="cancel-btn"
-                    onClick={() => {
-                      setSelectedClaim(null);
-                      setApprovalPin('');
-                    }}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    className="confirm-approve-btn"
-                    onClick={() => handleApprove(selectedClaim.id)}
-                    disabled={processing || approvalPin.length < 4}
-                  >
-                    {processing ? 'Approving...' : 'Approve Account'}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

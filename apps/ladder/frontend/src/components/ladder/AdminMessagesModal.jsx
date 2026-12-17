@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import DraggableModal from '@shared/components/modal/modal/DraggableModal';
-import { BACKEND_URL } from '@shared/config/config.js';
+import { getAdminMessageStats, listAdminMessages, updateAdminMessage } from '@shared/services/services/adminMessageService.js';
 
 const AdminMessagesModal = ({ isOpen, onClose }) => {
   const [messages, setMessages] = useState([]);
@@ -20,15 +20,16 @@ const AdminMessagesModal = ({ isOpen, onClose }) => {
   const fetchMessages = async () => {
     setLoading(true);
     try {
-      const queryParams = new URLSearchParams();
-      if (filters.status) queryParams.append('status', filters.status);
-      if (filters.type) queryParams.append('type', filters.type);
-      if (filters.priority) queryParams.append('priority', filters.priority);
-
-      const response = await fetch(`${BACKEND_URL}/api/ladder/admin-messages?${queryParams}`);
-      if (response.ok) {
-        const data = await response.json();
+      const data = await listAdminMessages({
+        status: filters.status,
+        type: filters.type,
+        priority: filters.priority,
+        limit: 80
+      });
+      if (data.success) {
         setMessages(data.messages || []);
+      } else {
+        alert(data.error || 'Failed to load messages');
       }
     } catch (error) {
       console.error('Error fetching messages:', error);
@@ -39,9 +40,8 @@ const AdminMessagesModal = ({ isOpen, onClose }) => {
 
   const fetchStats = async () => {
     try {
-      const response = await fetch(`${BACKEND_URL}/api/ladder/admin-messages/stats`);
-      if (response.ok) {
-        const data = await response.json();
+      const data = await getAdminMessageStats();
+      if (data.success) {
         setStats(data.stats || {});
       }
     } catch (error) {
@@ -59,22 +59,18 @@ const AdminMessagesModal = ({ isOpen, onClose }) => {
   const handleMessageAction = async (messageId, action, additionalData = {}) => {
     setActionLoading(true);
     try {
-      const response = await fetch(`${BACKEND_URL}/api/ladder/admin-messages/${messageId}/${action}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(additionalData)
+      const result = await updateAdminMessage(messageId, action, {
+        adminNotes: additionalData.adminNotes || '',
+        repliedBy: additionalData.repliedBy || 'Admin'
       });
 
-      if (response.ok) {
+      if (result.success) {
         await fetchMessages();
         await fetchStats();
         setSelectedMessage(null);
         setAdminNotes('');
       } else {
-        const errorData = await response.json();
-        alert(`Error: ${errorData.message || 'Failed to update message'}`);
+        alert(`Error: ${result.error || 'Failed to update message'}`);
       }
     } catch (error) {
       console.error('Error updating message:', error);

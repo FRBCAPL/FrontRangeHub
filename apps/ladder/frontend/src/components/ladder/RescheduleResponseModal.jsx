@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import DraggableModal from '@shared/components/modal/modal/DraggableModal';
-import { BACKEND_URL } from '@shared/config/config.js';
 import { getMinDateForInput } from '@shared/utils/utils/dateUtils';
+import { formatRescheduleDay, respondToReschedule } from './ladderRescheduleService.js';
 import './RescheduleResponseModal.css';
 
 const RescheduleResponseModal = ({ 
@@ -32,21 +32,15 @@ const RescheduleResponseModal = ({
     setError('');
 
     try {
-      const response = await fetch(`${BACKEND_URL}/api/reschedule/${rescheduleRequest._id}/accept`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          selectedDate,
-          selectedTime: rescheduleRequest.proposedTimes?.[selectedDate] || null,
-          responseNote: responseNote.trim()
-        }),
+      const result = await respondToReschedule({
+        requestId: rescheduleRequest._id,
+        action: 'accept',
+        selectedDate,
+        selectedTime: rescheduleRequest.proposedTimes?.[selectedDate] || null,
+        responseNote: responseNote.trim()
       });
 
-      const result = await response.json();
-
-      if (!response.ok) {
+      if (!result.success) {
         throw new Error(result.error || 'Failed to accept reschedule');
       }
 
@@ -68,19 +62,13 @@ const RescheduleResponseModal = ({
     setError('');
 
     try {
-      const response = await fetch(`${BACKEND_URL}/api/reschedule/${rescheduleRequest._id}/decline`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          responseNote: responseNote.trim()
-        }),
+      const result = await respondToReschedule({
+        requestId: rescheduleRequest._id,
+        action: 'decline',
+        responseNote: responseNote.trim()
       });
 
-      const result = await response.json();
-
-      if (!response.ok) {
+      if (!result.success) {
         throw new Error(result.error || 'Failed to decline reschedule');
       }
 
@@ -132,21 +120,15 @@ const RescheduleResponseModal = ({
     setError('');
 
     try {
-      const response = await fetch(`${BACKEND_URL}/api/reschedule/${rescheduleRequest._id}/counter`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          proposedDates: counterDates,
-          proposedTimes: counterTimes,
-          reason: counterReason.trim() || 'Counter-proposal with different dates'
-        }),
+      const result = await respondToReschedule({
+        requestId: rescheduleRequest._id,
+        action: 'counter',
+        counterDates,
+        counterTimes,
+        counterReason: counterReason.trim() || 'Counter-proposal with different dates'
       });
 
-      const result = await response.json();
-
-      if (!response.ok) {
+      if (!result.success) {
         throw new Error(result.error || 'Failed to submit counter-proposal');
       }
 
@@ -212,7 +194,7 @@ const RescheduleResponseModal = ({
                 Proposed Dates from {requesterName}
               </h4>
               {rescheduleRequest.proposedDates.map((date, index) => {
-                const dateStr = new Date(date).toISOString().split('T')[0];
+                const dateStr = String(date).slice(0, 10);
                 const time = rescheduleRequest.proposedTimes?.[dateStr] || rescheduleRequest.proposedTimes?.[date];
                 
                 return (
@@ -238,12 +220,7 @@ const RescheduleResponseModal = ({
                       style={{ marginRight: '12px' }}
                     />
                     <span style={{ color: '#e0e0e0', fontSize: '0.95rem' }}>
-                      {new Date(date).toLocaleDateString('en-US', {
-                        weekday: 'long',
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric'
-                      })}
+                      {formatRescheduleDay(date)}
                       {time && ` at ${new Date(`2000-01-01T${time}`).toLocaleTimeString('en-US', {
                         hour: 'numeric',
                         minute: '2-digit',
@@ -395,17 +372,12 @@ const RescheduleResponseModal = ({
                 Original Proposed Dates:
               </h5>
               {rescheduleRequest.proposedDates.map((date, index) => {
-                const dateStr = new Date(date).toISOString().split('T')[0];
+                const dateStr = String(date).slice(0, 10);
                 const time = rescheduleRequest.proposedTimes?.[dateStr] || rescheduleRequest.proposedTimes?.[date];
                 
                 return (
                   <div key={index} style={{ color: '#e0e0e0', fontSize: '0.85rem', marginBottom: '4px' }}>
-                    • {new Date(date).toLocaleDateString('en-US', {
-                      weekday: 'long',
-                      year: 'numeric',
-                      month: 'long',
-                      day: 'numeric'
-                    })}
+                    • {formatRescheduleDay(date)}
                     {time && ` at ${new Date(`2000-01-01T${time}`).toLocaleTimeString('en-US', {
                       hour: 'numeric',
                       minute: '2-digit',
@@ -503,12 +475,7 @@ const RescheduleResponseModal = ({
                       }}
                     >
                       <span style={{ color: '#e0e0e0', fontSize: '0.9rem' }}>
-                        {new Date(date).toLocaleDateString('en-US', {
-                          weekday: 'long',
-                          year: 'numeric',
-                          month: 'long',
-                          day: 'numeric'
-                        })}
+                        {formatRescheduleDay(date)}
                         {counterTimes[date] && ` at ${new Date(`2000-01-01T${counterTimes[date]}`).toLocaleTimeString('en-US', {
                           hour: 'numeric',
                           minute: '2-digit',

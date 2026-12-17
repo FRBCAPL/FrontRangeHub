@@ -1,7 +1,6 @@
 import React, { memo, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { checkPaymentStatus, showPaymentRequiredModal } from '@shared/utils/utils/paymentStatus.js';
 import { formatDateForDisplay, isImmunityActive } from '@shared/utils/utils/dateUtils';
 import { getCurrentPhase } from '@shared/utils/utils/phaseSystem.js';
 import PromotionalPeriodModal from '@shared/components/modal/modal/PromotionalPeriodModal.jsx';
@@ -11,8 +10,8 @@ import ImmunityInfoModal from './ImmunityInfoModal';
 import FastTrackStatus from './FastTrackStatus';
 import FastTrackModal from './FastTrackModal';
 import PlayerChoiceModal from './PlayerChoiceModal';
-import { BACKEND_URL } from '@shared/config/config.js';
 import { supabaseDataService } from '@shared/services/services/supabaseDataService.js';
+import { BACKEND_URL } from '@shared/config/config.js';
 import { isSanctionedForCurrentSeason } from './ladderSanctionDisplay.js';
 
 const UserStatusCard = memo(({ 
@@ -35,6 +34,7 @@ const UserStatusCard = memo(({
   const [loadingDeclineStatus, setLoadingDeclineStatus] = useState(false);
   const [showDeclineRulesModal, setShowDeclineRulesModal] = useState(false);
   const [showBCASanctioningModal, setShowBCASanctioningModal] = useState(false);
+  const [bcaCardNotice, setBcaCardNotice] = useState('');
   const [showFastTrackModal, setShowFastTrackModal] = useState(false);
   const [showPlayerChoiceModal, setShowPlayerChoiceModal] = useState(false);
   const [showMembershipStatusModal, setShowMembershipStatusModal] = useState(false);
@@ -70,6 +70,46 @@ const UserStatusCard = memo(({
     window.addEventListener('openProfileModal', handleOpenProfileModal);
     return () => window.removeEventListener('openProfileModal', handleOpenProfileModal);
   }, [setShowProfileModal]);
+
+  useEffect(() => {
+    const hash = window.location.hash || '';
+    const search = window.location.search || '';
+    const query = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : search.replace(/^\?/, '');
+    const params = new URLSearchParams(query);
+    if (params.get('bca_card_return') !== '1') return;
+    const sessionId = params.get('session_id');
+    const playerEmail = userLadderData?.email || userLadderData?.unifiedAccount?.email;
+    if (!sessionId || !playerEmail) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetch(`${BACKEND_URL}/api/monetization/complete-bca-card-return`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId, playerEmail })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (cancelled) return;
+        setBcaCardNotice(data.message || 'The card return did not change the sanction flag.');
+        if (response.ok && data.success) {
+          const cleanHash = (window.location.hash || '#/ladder')
+            .replace(/[?&]bca_card_return=1&?/g, '')
+            .replace(/[?&]session_id=[^&]+&?/g, '')
+            .replace(/\?&/, '?')
+            .replace(/\?$/, '');
+          const cleanSearch = (window.location.search || '')
+            .replace(/[?&]bca_card_return=1&?/g, '')
+            .replace(/[?&]session_id=[^&]+&?/g, '')
+            .replace(/\?&/, '?')
+            .replace(/\?$/, '');
+          window.history.replaceState(null, '', (window.location.pathname || '/') + cleanSearch + (cleanHash || '#/ladder'));
+        }
+      } catch (_) {
+        if (!cancelled) setBcaCardNotice('The card return did not change the sanction flag.');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [userLadderData?.email, userLadderData?.unifiedAccount?.email]);
 
   // Fetch decline status and grace period when user data changes
   useEffect(() => {
@@ -184,8 +224,18 @@ const UserStatusCard = memo(({
     setLoadingMembershipStatus(true);
     setShowMembershipStatusModal(true);
     try {
-      const paymentStatus = await checkPaymentStatus(userLadderData.email);
-      setMembershipStatus(paymentStatus);
+      const paymentStatus = await supabaseDataService.getPaymentStatus(userLadderData.email);
+      const statusValue = paymentStatus?.status || paymentStatus?.membership_status || 'inactive';
+      const hasMembership = paymentStatus?.hasMembership === true || paymentStatus?.has_membership === true;
+      const isCurrent = hasMembership && (statusValue === 'active' || statusValue === 'free_phase');
+      setMembershipStatus({
+        isCurrent,
+        message: isCurrent
+          ? 'Membership is active on the live ladder.'
+          : 'No active membership is on the live ladder.',
+        lastPayment: paymentStatus?.current_period_start || paymentStatus?.period_start || paymentStatus?.membership_start || paymentStatus?.updated_at || null,
+        nextDue: paymentStatus?.current_period_end || paymentStatus?.period_end || paymentStatus?.membership_end || paymentStatus?.next_due || null
+      });
     } catch (error) {
       setMembershipStatus({
         isCurrent: false,
@@ -442,6 +492,9 @@ const UserStatusCard = memo(({
       <div className="user-status-card">
         <div className="status-info user-status-card-content" style={isMobileLayout ? { paddingTop: '8px' } : undefined}>
           <h3>Your Ladder Status</h3>
+          {bcaCardNotice ? (
+            <p style={{ color: '#e2e8f0', fontSize: '0.85rem', margin: '8px 0 0' }}>{bcaCardNotice}</p>
+          ) : null}
         <div className="status-details">
           {isMobileLayout ? (
             <div className="status-item" style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', textAlign: 'center', width: '100%' }}>

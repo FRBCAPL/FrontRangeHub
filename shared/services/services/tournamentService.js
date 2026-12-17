@@ -301,8 +301,8 @@ const tournamentService = {
   },
 
   /**
-   * Update payment status for registration
-   * Automatically adds $10 to ladder prize pool when marked as paid
+   * Update payment status for a tournament registration.
+   * Recalculates the live tournament totals. Does not write the old prize pool.
    */
   async updatePaymentStatus(registrationId, paymentStatus, paymentConfirmation = null) {
     try {
@@ -320,56 +320,20 @@ const tournamentService = {
 
       if (error) throw error;
 
-      // If payment is confirmed, update tournament totals AND add to prize pool
       if (paymentStatus === 'paid') {
         const { data: registration } = await supabase
           .from('tournament_registrations')
-          .select('tournament_id, player_id, player_name, payment_amount')
+          .select('tournament_id')
           .eq('id', registrationId)
           .single();
 
-        if (registration) {
-          // Update tournament totals
-          await supabase.rpc('calculate_tournament_totals', { 
-            tournament_uuid: registration.tournament_id 
+        if (registration?.tournament_id) {
+          await supabase.rpc('calculate_tournament_totals', {
+            tournament_uuid: registration.tournament_id
           });
-          
-          // Get tournament info for ladder name
-          const { data: tournament } = await supabase
-            .from('tournament_events')
-            .select('ladder_name, name')
-            .eq('id', registration.tournament_id)
-            .single();
-          
-          // Add $10 to ladder prize pool via backend API
-          if (tournament) {
-            try {
-              const response = await fetch('/api/monetization/tournament-entry', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  tournamentId: registration.tournament_id,
-                  tournamentName: tournament.name,
-                  ladderName: tournament.ladder_name,
-                  playerId: registration.player_id,
-                  playerName: registration.player_name,
-                  entryFee: registration.payment_amount || 20
-                })
-              });
-              
-              if (response.ok) {
-                console.log('✅ Added $10 to ladder prize pool');
-              } else {
-                console.warn('⚠️ Failed to add to prize pool, but payment confirmed');
-              }
-            } catch (apiError) {
-              console.warn('⚠️ Prize pool API error:', apiError);
-              // Don't fail the payment confirmation if prize pool fails
-            }
-          }
         }
       }
-      
+
       return { success: true, data };
     } catch (error) {
       console.error('Error updating payment status:', error);

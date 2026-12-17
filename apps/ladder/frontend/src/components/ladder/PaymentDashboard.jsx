@@ -20,6 +20,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { BACKEND_URL } from '@shared/config/config.js';
+import { getMyCredits, useCredits, recordLadderPayment } from '@shared/services/services/ladderCreditService.js';
+import { LADDER_PAYMENT_METHODS } from './ladderPaymentMethods.js';
 import { getCurrentPhase } from '@shared/utils/utils/phaseSystem.js';
 import {
   REPORT_RESULTS_MENU_LABEL,
@@ -157,6 +159,7 @@ const PaymentDashboard = ({ isOpen, onClose, playerEmail, isFreePeriod, paymentC
 
       const runCompletion = async () => {
         try {
+          let creditDone = false;
           if (transactionId) {
             const res = await fetch(`${BACKEND_URL}/api/monetization/complete-credit-purchase-return`, {
               method: 'POST',
@@ -165,69 +168,43 @@ const PaymentDashboard = ({ isOpen, onClose, playerEmail, isFreePeriod, paymentC
             });
             const data = await res.json().catch(() => ({}));
             if (res.ok && data.success) {
-              setMessage(data.alreadyProcessed ? 'Credits were already added.' : `✅ Payment successful! Credits added. New balance: $${(data.newBalance || 0).toFixed(2)}`);
+              setMessage(data.alreadyProcessed ? 'Credits were already added.' : `Payment successful. $${(data.amount || 0).toFixed(2)} was added. The balance on this screen is the current one.`);
               setError('');
               setActiveTab('overview');
+              creditDone = true;
               await loadAccountData(false);
-              return;
-            }
-            const isNotCredit = res.status === 400 && (data.message || '').toLowerCase().includes('not a credit');
-            if (isNotCredit) {
-              const memRes = await fetch(`${BACKEND_URL}/api/monetization/complete-membership-purchase-return`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ transactionId, playerEmail })
-              });
-              const memData = await memRes.json().catch(() => ({}));
-              if (memRes.ok && memData.membershipUpdated) {
-                setMessage('✅ Ladder account payment recorded. Thank you.');
-                setError('');
-                setActiveTab('overview');
-                await loadAccountData(false);
-                return;
-              }
-              setMessage(memData.message || 'Could not complete ladder account payment. Try "Check for my payment" or contact support.');
             }
           }
-          if (fromMembershipPurchaseReturn) {
-            const memRes = await fetch(`${BACKEND_URL}/api/monetization/check-and-complete-membership-purchase`, {
+          if (!creditDone && (fromCreditPurchaseReturn || transactionId)) {
+            const res = await fetch(`${BACKEND_URL}/api/monetization/check-and-complete-credit-purchase`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ playerEmail })
             });
-            const memData = await memRes.json().catch(() => ({}));
-            if (memRes.ok && memData.membershipUpdated) {
-              setMessage('✅ Ladder account payment recorded. Thank you.');
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.success) {
+              setMessage(data.alreadyProcessed ? 'Credits were already added.' : `Payment successful. $${(data.amount || 0).toFixed(2)} was added. The balance on this screen is the current one.`);
               setError('');
               setActiveTab('overview');
+              creditDone = true;
+              await loadAccountData(false);
+            } else if (fromCreditPurchaseReturn || transactionId) {
+              setMessage(data.message || 'Checking for your payment… If you just paid, try opening this dashboard again in a few seconds.');
+              setError('');
+              loadAccountData(false);
             }
-            await loadAccountData(false);
           }
-          if (fromCreditPurchaseReturn && !fromMembershipPurchaseReturn) {
-            const res = await fetch(`${BACKEND_URL}/api/monetization/check-and-complete-credit-purchase`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ playerEmail })
-          });
-          const data = await res.json().catch(() => ({}));
-          if (res.ok && data.success) {
-            setMessage(data.alreadyProcessed ? 'Credits were already added.' : `✅ Payment successful! $${(data.amount || 0).toFixed(2)} credits added. New balance: $${(data.newBalance || 0).toFixed(2)}`);
+          if (!creditDone && fromMembershipPurchaseReturn && !fromCreditPurchaseReturn && !transactionId) {
+            setMessage('Ladder access is free. This return does not change the live ladder.');
             setError('');
-            setActiveTab('overview');
             await loadAccountData(false);
-          } else if (fromCreditPurchaseReturn) {
-            setMessage(data.message || 'Checking for your payment… If you just paid, try opening this dashboard again in a few seconds.');
-            setError('');
-            loadAccountData(false);
-          }
           }
         } catch (_) {
-          if (fromCreditPurchaseReturn) {
+          if (fromCreditPurchaseReturn || transactionId) {
             setMessage('Payment completed. If credits don’t appear, click "Check for my payment" below.');
             loadAccountData(false);
-          }
-          if (fromMembershipPurchaseReturn) {
-            setMessage('Payment completed. If your account does not update, open this dashboard again or contact support.');
+          } else if (fromMembershipPurchaseReturn) {
+            setMessage('Ladder access is free. This return does not change the live ladder.');
             loadAccountData(false);
           }
         } finally {
@@ -306,41 +283,23 @@ const PaymentDashboard = ({ isOpen, onClose, playerEmail, isFreePeriod, paymentC
   const handleRefresh = async () => {
     setCheckPaymentLoading(true);
     setError('');
-    setMessage('Checking for your Square payment (credits or ladder account)…');
+    setMessage('Checking for your Square credit payment…');
     try {
       const baseUrl = BACKEND_URL || (import.meta.env?.DEV ? 'http://localhost:8080' : '');
-      const [creditRes, membershipRes] = await Promise.all([
-        fetch(`${baseUrl}/api/monetization/check-and-complete-credit-purchase`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ playerEmail })
-        }),
-        fetch(`${baseUrl}/api/monetization/check-and-complete-membership-purchase`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ playerEmail })
-        })
-      ]);
+      const creditRes = await fetch(`${baseUrl}/api/monetization/check-and-complete-credit-purchase`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerEmail })
+      });
       const creditData = await creditRes.json().catch(() => ({}));
-      const membershipData = await membershipRes.json().catch(() => ({}));
       const creditOk = creditRes.ok && creditData.success;
-      const membershipOk = membershipRes.ok && membershipData.membershipUpdated;
-      const parts = [];
       if (creditOk) {
-        parts.push(creditData.alreadyProcessed ? 'Credits were already added.' : `✅ Credits: $${(creditData.amount || 0).toFixed(2)} added. New balance: $${(creditData.newBalance || 0).toFixed(2)}`);
-      }
-      if (membershipOk) {
-        parts.push('✅ Ladder account payment applied.');
-      }
-      if (parts.length) {
-        setMessage(parts.join(' '));
+        setMessage(creditData.alreadyProcessed ? 'Credits were already added.' : `$${(creditData.amount || 0).toFixed(2)} was added. The balance on this screen is the current one.`);
         setError('');
       } else if (creditRes.ok && creditData.message) {
         setMessage(creditData.message);
-      } else if (membershipRes.ok && membershipData.message) {
-        setMessage(membershipData.message);
       } else {
-        setMessage(creditData.message || membershipData.message || 'No new Square payment found. If you just paid, wait a moment and try again.');
+        setMessage(creditData.message || 'No new Square payment found. If you just paid, wait a moment and try again.');
       }
       await loadAccountData(true);
     } catch (err) {
@@ -354,73 +313,34 @@ const PaymentDashboard = ({ isOpen, onClose, playerEmail, isFreePeriod, paymentC
   const loadAccountData = async (showLoading = true) => {
     try {
       if (showLoading) setLoading(true);
-      console.log(`🔍 Loading account data for: ${playerEmail}`);
-      console.log(`📡 URL: ${BACKEND_URL}/api/monetization/user-payment-data/${playerEmail}`);
-      
-      const response = await fetch(`${BACKEND_URL}/api/monetization/user-payment-data/${playerEmail}`);
-      console.log(`📊 Response status: ${response.status}`);
-      
-      if (response.ok) {
-        const data = await response.json();
-        console.log('📊 Account data loaded:', data);
-        setAccountData({
+      const data = await getMyCredits();
+      if (data.success) {
+        setAccountData(prev => ({
+          ...prev,
           credits: data.credits || 0,
           totalPurchased: data.totalPurchased ?? 0,
           totalUsed: data.totalUsed ?? 0,
-          membership: data.membership || null,
           paymentHistory: data.paymentHistory?.recentPayments || [],
           trustLevel: data.paymentHistory?.trustLevel || 'new',
           stats: data.paymentHistory || {}
-        });
-        setError(''); // Clear any previous errors
+        }));
+        setError('');
       } else {
-        const errorData = await response.json().catch(() => ({}));
-        console.error('❌ Failed to load account data:', response.status, errorData);
-        
-        // Provide fallback data when endpoint is not available
-setAccountData({
-        credits: 0,
-        totalPurchased: 0,
-        totalUsed: 0,
-        membership: null,
-        paymentHistory: [],
-        trustLevel: 'new',
-        stats: { totalPayments: 0, failedPayments: 0, successRate: 0 }
-      });
-        setError('Payment system temporarily unavailable. Using default settings.');
+        setError(data.error || 'Credit balance could not be loaded. Nothing was charged.');
       }
     } catch (error) {
-      console.error('❌ Network error loading account data:', error);
-      
-      // Provide fallback data on network error
-      setAccountData({
-        credits: 0,
-        totalPurchased: 0,
-        totalUsed: 0,
-        membership: null,
-        paymentHistory: [],
-        trustLevel: 'new',
-        stats: { totalPayments: 0, failedPayments: 0, successRate: 0 }
-      });
-      setError('Network error. Using default settings.');
+      console.error('Error loading credit balance:', error);
+      setError('Credit balance could not be loaded. Nothing was charged.');
     } finally {
       setLoading(false);
     }
   };
 
-  const loadPaymentMethods = async () => {
-    try {
-      const response = await fetch(`${BACKEND_URL}/api/monetization/payment-methods`);
-      if (response.ok) {
-        const data = await response.json();
-        setAvailablePaymentMethods(data.paymentMethods || []);
-        if (data.paymentMethods.length > 0) {
-          setPurchaseForm(prev => ({ ...prev, paymentMethod: data.paymentMethods[0].id }));
-          setMembershipForm(prev => ({ ...prev, paymentMethod: data.paymentMethods[0].id }));
-        }
-      }
-    } catch (error) {
-      console.error('Error loading payment methods:', error);
+  const loadPaymentMethods = () => {
+    setAvailablePaymentMethods(LADDER_PAYMENT_METHODS);
+    if (LADDER_PAYMENT_METHODS.length > 0) {
+      setPurchaseForm(prev => ({ ...prev, paymentMethod: LADDER_PAYMENT_METHODS[0].id }));
+      setMembershipForm(prev => ({ ...prev, paymentMethod: LADDER_PAYMENT_METHODS[0].id }));
     }
   };
 
@@ -442,6 +362,24 @@ setAccountData({
       }
       
       const isCashPayment = purchaseForm.paymentMethod === 'cash';
+
+      if (isCashPayment) {
+        const paymentResult = await recordLadderPayment({
+          amount,
+          paymentMethod: 'cash',
+          type: 'credits_purchase',
+          description: `Credits purchase - $${Number(amount).toFixed(2)}`,
+          notes: `Cash payment at Legends red dropbox - Credit purchase $${Number(amount).toFixed(2)}`
+        });
+        if (!paymentResult.success) {
+          setError(paymentResult.error || 'Failed to record cash payment');
+          return;
+        }
+        setMessage('Cash payment recorded. Drop it in the red dropbox at Legends. Credits are added only after an admin approves the payment.');
+        await loadAccountData();
+        setPurchaseForm({ amount: 20, paymentMethod: purchaseForm.paymentMethod, customAmount: '' });
+        return;
+      }
       
       const response = await fetch(`${BACKEND_URL}/api/monetization/purchase-credits`, {
         method: 'POST',
@@ -520,22 +458,17 @@ setAccountData({
           return;
         }
         
-        const response = await fetch(`${BACKEND_URL}/api/monetization/use-credits`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            playerEmail,
-            amount: membershipPrice,
-            description: 'Ladder account (optional legacy) — ladder access is free'
-          })
-        });
+        const creditResult = await useCredits(
+          membershipPrice,
+          'Ladder account (optional legacy) — ladder access is free',
+          'match_fee'
+        );
         
-        if (response.ok) {
+        if (creditResult.success) {
           setMessage('✅ Ladder account payment completed using credits.');
           await loadAccountData();
         } else {
-          const errorData = await response.json();
-          setError(errorData.message || 'Failed to complete ladder account payment with credits');
+          setError(creditResult.error || 'Failed to complete ladder account payment with credits');
         }
         return;
       }
@@ -570,21 +503,16 @@ setAccountData({
       }
       
       // Handle other payment methods (cash, etc.)
-      const response = await fetch(`${BACKEND_URL}/api/monetization/record-payment`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          playerEmail,
-          amount: membershipPrice,
-          paymentMethod: membershipForm.paymentMethod,
-          description: `Ladder account optional payment - ${phaseDescription}`,
-          type: 'membership',
-          requiresVerification: false, // Let backend determine based on payment method and trust level
-          notes: isCashPayment ? 
-            `Cash payment at Legends red dropbox - Ladder account (optional) ${phaseDescription}` :
-            `Ladder account payment via dashboard - ${phaseDescription}`
-        })
+      const paymentResult = await recordLadderPayment({
+        amount: membershipPrice,
+        paymentMethod: membershipForm.paymentMethod,
+        description: `Ladder account optional payment - ${phaseDescription}`,
+        type: 'membership',
+        notes: isCashPayment ?
+          `Cash payment at Legends red dropbox - Ladder account (optional) ${phaseDescription}` :
+          `Ladder account payment via dashboard - ${phaseDescription}`
       });
+      const response = { ok: paymentResult.success, json: async () => ({ ...paymentResult, message: paymentResult.error }) };
       
       if (response.ok) {
         const data = await response.json();
@@ -678,18 +606,9 @@ setAccountData({
           setError(`Insufficient credits. You have $${(accountData.credits || 0).toFixed(2)} but need $${amount.toFixed(2)}`);
           return;
         }
-        const res = await fetch(`${BACKEND_URL}/api/monetization/use-credits`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            playerEmail,
-            amount,
-            description: 'Tournament Entry Fee'
-          })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          setError(data.message || data.error || 'Failed to use credits');
+        const data = await useCredits(amount, 'Tournament Entry Fee', 'tournament_entry');
+        if (!data.success) {
+          setError(data.error || 'Failed to use credits');
           return;
         }
         const updateRes = await tournamentService.updatePaymentStatus(registrationId, 'paid');
@@ -701,22 +620,16 @@ setAccountData({
           setError('Payment recorded but registration update failed. Contact admin.');
         }
       } else if (tournamentEntryMethod === 'cash') {
-        const res = await fetch(`${BACKEND_URL}/api/monetization/record-payment`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            playerEmail,
-            amount,
-            paymentMethod: 'cash',
-            type: 'tournament_entry',
-            tournamentRegistrationId: registrationId,
-            description: `Tournament entry fee - ${paymentContext.tournamentName || 'Tournament'}`,
-            notes: `Cash payment at Legends red dropbox - Tournament entry $${amount}`
-          })
+        const data = await recordLadderPayment({
+          amount,
+          paymentMethod: 'cash',
+          type: 'tournament_entry',
+          tournamentRegistrationId: registrationId,
+          description: `Tournament entry fee - ${paymentContext.tournamentName || 'Tournament'}`,
+          notes: `Cash payment at Legends red dropbox - Tournament entry $${amount}`
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          setError(data.message || data.error || 'Failed to record cash payment');
+        if (!data.success) {
+          setError(data.error || 'Failed to record cash payment');
           return;
         }
         setMessage('✅ Cash payment recorded! Drop your payment in the red dropbox at Legends. Admin will verify and confirm your entry.');

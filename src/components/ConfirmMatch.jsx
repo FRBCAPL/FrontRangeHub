@@ -2,11 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ConfirmationModal from "./modal/ConfirmationModal";
 import CounterProposalModal from "./modal/CounterProposalModal";
-import { sendConfirmationEmail } from '../utils/emailHelpers';
 import BilliardBall from "./BilliardBall";
-import styles from "./ConfirmMatch.module.css";
-import Highlight from "./Highlight";
-import { BACKEND_URL } from '../config.js';
 
 // Utility function to format date as MM-DD-YYYY
 function formatDateMMDDYYYY(dateStr) {
@@ -93,72 +89,7 @@ export default function ConfirmMatch() {
   }, [isCounterAction]);
 
   const handleConfirm = () => {
-    console.log("CONFIRM BUTTON CLICKED");
-    const confirmationMessage = `Hi ${from},
-
-Your match is CONFIRMED for ${day}, ${date} at ${time} (${location}).
-
-Game Type: ${gameType || "N/A"}
-Race to: ${raceLength || "N/A"}
-
-Confirmed by: ${to}
-${proposalNote ? `
-
-Original note from your opponent:
-"${proposalNote}"
-` : ""}
-${userNote ? `
-
-Your reply note:
-"${userNote}"
-` : ""}
-
-Good luck and have fun!`;
-
-    const params = {
-      to_email: proposerEmail,
-      to_name: from,
-      day,
-      date,
-      time,
-      location,
-      message: confirmationMessage,
-      confirmed_by: to,
-      proposal_note: proposalNote || "",
-      confirmation_note: userNote || "",
-      gameType: gameType || "",
-      raceLength: raceLength || "",
-    };
-
-    sendConfirmationEmail(params);
-
-    // Update proposal status to confirmed
-    if (proposalId) {
-      fetch(`${BACKEND_URL}/api/proposals/${proposalId}/status`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          status: 'confirmed',
-          note: userNote
-        }),
-      })
-      .then(response => {
-        if (!response.ok) {
-          throw new Error('Failed to confirm proposal');
-        }
-        console.log("Proposal confirmed successfully");
-        setShowModal(true);
-      })
-      .catch(error => {
-        console.error("Error confirming proposal:", error);
-        alert("Failed to confirm proposal: " + error.message);
-      });
-    } else {
-      console.log("No proposalId provided - showing confirmation modal");
-      setShowModal(true);
-    }
+    setShowModal(true);
   };
 
   return (
@@ -254,7 +185,7 @@ Good luck and have fun!`;
            color: "#faf6f6",
            textAlign: "center"
          }}>
-           You are about to confirm this match. Your opponent will be notified by email and the match will be added to your app calendar!
+           This link does not record the match, notify your opponent, or change the ladder.
          </p>
 
                  <div style={{
@@ -434,7 +365,7 @@ Good luck and have fun!`;
 
                  <ConfirmationModal
            open={showModal}
-           message="Match confirmed! The opponent has been notified and the match has been added to your app calendar."
+           message="This link does not record the match or change the ladder."
            proposalNote={proposalNote}
            confirmationNote={userNote}
            gameType={gameType}

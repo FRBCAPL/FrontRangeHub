@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { BACKEND_URL } from '@shared/config/config.js';
+import { recordLadderPayment } from '@shared/services/services/ladderCreditService.js';
 import DraggableModal from '@shared/components/modal/modal/DraggableModal';
 import { createPortal } from 'react-dom';
+import { getLiveBcaSanctionStatus } from './bcaSanctionStatus.js';
 
 const BCASanctioningPaymentModal = ({ 
   isOpen, 
@@ -10,7 +12,6 @@ const BCASanctioningPaymentModal = ({
   playerEmail,
   onSuccess 
 }) => {
-  console.log('🏆 BCASanctioningPaymentModal rendered with props:', { isOpen, playerName, playerEmail });
   const [loading, setLoading] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('stripe');
   const [error, setError] = useState('');
@@ -25,15 +26,8 @@ const BCASanctioningPaymentModal = ({
 
   const fetchBCAStatus = async () => {
     try {
-      console.log('🏆 Fetching BCA status for:', playerEmail);
-      const response = await fetch(`${BACKEND_URL}/api/monetization/bca-sanctioning-status/${encodeURIComponent(playerEmail)}`);
-      if (response.ok) {
-        const data = await response.json();
-        console.log('🏆 BCA status response:', data);
-        setBcaStatus(data);
-      } else {
-        console.log('🏆 BCA status fetch failed:', response.status);
-      }
+      const data = await getLiveBcaSanctionStatus(playerEmail);
+      setBcaStatus(data);
     } catch (error) {
       console.error('Error fetching BCA status:', error);
     }
@@ -84,27 +78,19 @@ const BCASanctioningPaymentModal = ({
   };
 
   const processCashPayment = async () => {
-    // Record cash payment
-    const response = await fetch(`${BACKEND_URL}/api/monetization/bca-sanctioning`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        playerEmail,
-        playerName,
-        paymentMethod: 'cash',
-        amount: 25.00
-      })
+    const paymentResult = await recordLadderPayment({
+      amount: 25,
+      paymentMethod: 'cash',
+      type: 'sanction',
+      description: 'BCA Sanctioning Fee',
+      notes: 'Cash at Legends red dropbox. BCA sanctioning fee. This does not mark the player sanctioned and does not change ladder positions.'
     });
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || 'Failed to record payment');
+    if (!paymentResult.success) {
+      throw new Error(paymentResult.error || 'Failed to record payment');
     }
 
-    setMessage('✅ Cash payment recorded! Please drop your $25 payment in the red dropbox at Legends. Your BCA sanctioning will be activated once admin receives and approves your payment.');
+    setMessage('Cash payment recorded. Drop $25 in the red dropbox at Legends. An admin approves the payment. This does not mark you sanctioned and does not change ladder positions.');
     
     setTimeout(() => {
       onSuccess && onSuccess(data);
@@ -277,7 +263,7 @@ const BCASanctioningPaymentModal = ({
                     onChange={(e) => setPaymentMethod(e.target.value)}
                     style={{ marginRight: '8px' }}
                   />
-                  💳 Credit Card (Instant)
+                  💳 Credit Card
                 </label>
                 <label style={{ 
                   display: 'flex', 
@@ -383,7 +369,7 @@ const BCASanctioningPaymentModal = ({
             <ul style={{ color: '#e0e0e0', paddingLeft: '15px', margin: 0, fontSize: '0.9rem' }}>
               <li>Drop $25.00 in the red dropbox at Legends</li>
               <li>Include a note with your name and "BCA Sanctioning"</li>
-              <li>Your sanctioning will be activated once admin receives payment</li>
+              <li>An admin approves the payment. This does not mark you sanctioned.</li>
               <li>You'll receive confirmation when processed</li>
             </ul>
           </div>

@@ -20,7 +20,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { createPortal } from 'react-dom';
-import { checkPaymentStatus, showPaymentRequiredModal } from '@shared/utils/utils/paymentStatus.js';
 import { supabaseDataService } from '@shared/services/services/supabaseDataService.js';
 import { supabase } from '@shared/config/supabase.js';
 import { getCurrentPhase } from '@shared/utils/utils/phaseSystem.js';
@@ -79,6 +78,7 @@ import MyChallengesModal from './MyChallengesModal';
 import ForfeitReportModal from './ForfeitReportModal';
 import RescheduleRequestModal from './RescheduleRequestModal';
 import RescheduleResponseModal from './RescheduleResponseModal';
+import { listMyRescheduleRequests } from './ladderRescheduleService.js';
 import PaymentDashboard from './PaymentDashboard';
 import NotificationPermissionModal from '@shared/components/notifications/NotificationPermissionModal';
 import notificationService from '@shared/services/services/notificationService';
@@ -228,6 +228,7 @@ const LadderApp = ({
   const [showRescheduleResponseModal, setShowRescheduleResponseModal] = useState(false);
   const [selectedMatchForAction, setSelectedMatchForAction] = useState(null);
   const [selectedRescheduleRequest, setSelectedRescheduleRequest] = useState(null);
+  const [pendingReschedules, setPendingReschedules] = useState([]);
 
   /** Dev: `/ladder?preview_match_payment=1` (or `dev_report_payment=1`) auto-opens Report Match on the payment UI preview. */
   useEffect(() => {
@@ -1679,6 +1680,13 @@ const LadderApp = ({
       
       console.log('🔍 Filtered user scheduled matches:', userScheduledMatches);
       setScheduledMatches(userScheduledMatches);
+      try {
+        const rescheduleResult = await listMyRescheduleRequests();
+        setPendingReschedules(rescheduleResult.requests || []);
+      } catch (rescheduleError) {
+        console.warn('Reschedule list unavailable:', rescheduleError);
+        setPendingReschedules([]);
+      }
     } catch (error) {
       console.error('Error loading challenges:', error);
     }
@@ -2342,9 +2350,7 @@ const LadderApp = ({
           const data = {};
           
           for (const ladder of ladders) {
-            const response = await fetch(`${BACKEND_URL}/api/ladder/ladders/${ladder}/players`);
-            const result = await response.json();
-            data[ladder] = Array.isArray(result) ? result : [];
+            data[ladder] = [];
           }
           
           setAllLaddersData(data);
@@ -3659,6 +3665,7 @@ const LadderApp = ({
          pendingChallenges={pendingChallenges}
          sentChallenges={sentChallenges}
          scheduledMatches={scheduledMatches}
+         pendingReschedules={pendingReschedules}
          onViewChallenge={(challenge) => {
            setShowChallengesModal(false);
            setSelectedChallenge(challenge);
@@ -3673,6 +3680,11 @@ const LadderApp = ({
            setShowChallengesModal(false);
            setSelectedMatchForAction(match);
            setShowRescheduleRequestModal(true);
+         }}
+         onRespondReschedule={(request) => {
+           setShowChallengesModal(false);
+           setSelectedRescheduleRequest(request);
+           setShowRescheduleResponseModal(true);
          }}
          onReportNoShow={(match) => {
            setShowChallengesModal(false);
@@ -3946,8 +3958,8 @@ const LadderApp = ({
          console.log('Reschedule requested:', result);
          setShowRescheduleRequestModal(false);
          setSelectedMatchForAction(null);
-         // Reload matches
          loadData();
+         loadChallenges();
        }}
      />
      
@@ -3964,8 +3976,8 @@ const LadderApp = ({
          console.log('Reschedule response:', action, result);
          setShowRescheduleResponseModal(false);
          setSelectedRescheduleRequest(null);
-         // Reload matches
          loadData();
+         loadChallenges();
        }}
      />
 

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import DraggableModal from '@shared/components/modal/modal/DraggableModal';
-import { BACKEND_URL } from '@shared/config/config.js';
 import { getMinDateForInput } from '@shared/utils/utils/dateUtils';
+import { formatRescheduleDay, requestMatchReschedule } from './ladderRescheduleService.js';
 import './RescheduleRequestModal.css';
 
 const RescheduleRequestModal = ({ 
@@ -66,26 +66,15 @@ const RescheduleRequestModal = ({
     }
 
     try {
-      const currentUserId = currentUser.playerId || currentUser._id;
-      
-      const response = await fetch(`${BACKEND_URL}/api/reschedule/request`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          matchId: match._id,
-          requestedBy: currentUserId,
-          proposedDates,
-          proposedTimes,
-          reason: reason.trim()
-        }),
+      const result = await requestMatchReschedule({
+        matchId: match._id || match.id,
+        proposedDates,
+        proposedTimes,
+        reason: reason.trim()
       });
 
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.error || result.message || 'Failed to submit reschedule request');
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to submit reschedule request');
       }
 
       if (onRescheduleSubmitted) {
@@ -108,19 +97,17 @@ const RescheduleRequestModal = ({
 
   if (!isOpen || !match) return null;
 
-  const rescheduleCount = match.rescheduleCount || 0;
+  const rescheduleCount = match.rescheduleCount || match.reschedule_count || 0;
   const canReschedule = rescheduleCount < 2;
-
-  // Determine opponent name
-  const player1Id = match.player1?._id || match.challenger?._id;
-  const currentUserId = currentUser.playerId || currentUser._id;
-  
-  const player1Name = match.player1 ? `${match.player1.firstName} ${match.player1.lastName}` : 
-                      match.challenger ? `${match.challenger.firstName} ${match.challenger.lastName}` : 'Player 1';
-  const player2Name = match.player2 ? `${match.player2.firstName} ${match.player2.lastName}` : 
-                      match.defender ? `${match.defender.firstName} ${match.defender.lastName}` : 'Player 2';
-  
-  const opponentName = currentUserId === player1Id ? player2Name : player1Name;
+  const scheduledDate = match.scheduledDate || match.match_date;
+  const myName = `${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim().toLowerCase();
+  const winnerName = match.winner_name || (match.player1 ? `${match.player1.firstName || ''} ${match.player1.lastName || ''}`.trim() : '');
+  const loserName = match.loser_name || (match.player2 ? `${match.player2.firstName || ''} ${match.player2.lastName || ''}`.trim() : '');
+  const opponentName = myName && myName === winnerName.toLowerCase()
+    ? (loserName || 'Opponent')
+    : myName && myName === loserName.toLowerCase()
+      ? (winnerName || 'Opponent')
+      : (loserName || winnerName || 'Opponent');
 
   return (
     <DraggableModal
@@ -170,14 +157,14 @@ const RescheduleRequestModal = ({
               <h4 style={{ color: '#ff4444', margin: '0 0 12px 0' }}>Current Schedule</h4>
               <div style={{ color: '#e0e0e0', fontSize: '0.9rem' }}>
                 <div><strong>Opponent:</strong> {opponentName}</div>
-                <div><strong>Scheduled:</strong> {new Date(match.scheduledDate).toLocaleString('en-US', {
+                <div><strong>Scheduled:</strong> {scheduledDate ? new Date(scheduledDate).toLocaleString('en-US', {
                   weekday: 'long',
                   year: 'numeric',
                   month: 'long',
                   day: 'numeric',
                   hour: 'numeric',
                   minute: '2-digit'
-                })}</div>
+                }) : 'Not scheduled'}</div>
                 {match.venue && <div><strong>Location:</strong> {match.venue}</div>}
               </div>
             </div>
@@ -270,12 +257,7 @@ const RescheduleRequestModal = ({
                       }}
                     >
                       <span style={{ color: '#e0e0e0', fontSize: '0.9rem' }}>
-                        {new Date(date).toLocaleDateString('en-US', {
-                          weekday: 'long',
-                          year: 'numeric',
-                          month: 'long',
-                          day: 'numeric'
-                        })}
+                        {formatRescheduleDay(date)}
                         {proposedTimes[date] && ` at ${new Date(`2000-01-01T${proposedTimes[date]}`).toLocaleTimeString('en-US', {
                           hour: 'numeric',
                           minute: '2-digit',

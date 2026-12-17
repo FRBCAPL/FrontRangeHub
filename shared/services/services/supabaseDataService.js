@@ -477,7 +477,8 @@ class SupabaseDataService {
       const allowed = [
         'match_date', 'game_type', 'race_length', 'status', 'score', 'notes', 'location',
         'winner_id', 'loser_id', 'winner_name', 'loser_name',
-        'winner_position', 'loser_position', 'match_type', 'ladder_id'
+        'winner_position', 'loser_position', 'match_type', 'ladder_id',
+        'lms_status', 'lms_scheduled_at', 'lms_completed_at'
       ];
 
       // Always normalize and include match_date when provided (so date edits persist)
@@ -558,6 +559,35 @@ class SupabaseDataService {
       console.error('Error deleting match:', error);
       return { success: false, error: error.message };
     }
+  }
+
+  /**
+   * Record whether a completed match has been entered in the external LMS.
+   * Does not change ladder ranks.
+   */
+  async setMatchLmsStatus(matchId, lmsStatus) {
+    const now = new Date().toISOString();
+    const updates = { lms_status: lmsStatus };
+    if (lmsStatus === 'scheduled') updates.lms_scheduled_at = now;
+    if (lmsStatus === 'completed') updates.lms_completed_at = now;
+
+    const saved = await this.updateMatch(matchId, updates);
+    if (!saved.success) return saved;
+
+    const { data, error } = await supabase
+      .from('matches')
+      .select('lms_status')
+      .eq('id', matchId)
+      .maybeSingle();
+
+    if (error || !data || data.lms_status !== lmsStatus) {
+      return {
+        success: false,
+        error: 'LMS status is not on the live matches table yet. Run FrontEnd/supabase-migrations/ladder-match-lms-status-2026-12.sql in the Supabase SQL editor, then try again.'
+      };
+    }
+
+    return { success: true };
   }
 
   /**
@@ -3354,6 +3384,23 @@ class SupabaseDataService {
   }
 
   /**
+   * Update the division on an existing league profile.
+   */
+  async updateLeagueDivision(profileId, division) {
+    try {
+      const { error } = await supabase
+        .from('league_profiles')
+        .update({ division: division || null })
+        .eq('id', profileId);
+      if (error) throw error;
+      return { success: true };
+    } catch (error) {
+      console.error('Error updating league division:', error);
+      return { success: false, error: error.message };
+    }
+  }
+
+  /**
    * Delete user for admin management
    */
   async deleteAdminUser(userId) {
@@ -3384,7 +3431,10 @@ class SupabaseDataService {
           ladder_profiles (
             id,
             ladder_name,
-            position
+            position,
+            fargo_rate,
+            wins,
+            losses
           )
         `)
         .eq('is_pending_approval', true)
