@@ -1,5 +1,5 @@
 .container {
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 20px;
   background: rgba(255, 255, 255, 0.1);
@@ -9,6 +9,140 @@
   color: white;
   scroll-margin-top: 0;
   scroll-padding-top: 0;
+}
+
+.adminShell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.topBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.topBar h2 {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 650;
+}
+
+.topBarActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.viewTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.viewTab,
+.viewTabActive,
+.quietButton {
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  border-radius: 999px;
+}
+
+.viewTab,
+.viewTabActive {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: transparent;
+  color: #f4f1ea;
+}
+
+.tabCount {
+  min-width: 1.1rem;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(224, 184, 76, 0.9);
+  color: #1a1408;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.viewTab {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.viewTabActive {
+  border: 1px solid rgba(224, 184, 76, 0.75);
+  background: rgba(224, 184, 76, 0.16);
+}
+
+.actionBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quietButton {
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f4f1ea;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+}
+
+.quietButton:hover:not(:disabled) {
+  border-color: rgba(224, 184, 76, 0.7);
+}
+
+.quietButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.moreTools {
+  color: #c8c2b4;
+  font-size: 13px;
+}
+
+.moreTools summary {
+  cursor: pointer;
+  width: fit-content;
+  margin-bottom: 8px;
+}
+
+.toolLabel {
+  margin: 10px 0 6px;
+  color: #c8c2b4;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.playerSearch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  color: #f4f1ea;
+  font-size: 13px;
+}
+
+.playerSearch input {
+  min-width: 14rem;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.25);
+  color: #f4f1ea;
+  font: inherit;
 }
 
 .header {
@@ -411,22 +545,21 @@
 }
 
 .table {
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
   background: rgba(255, 255, 255, 0.05);
   border-radius: 10px;
-  overflow: hidden;
-  table-layout: fixed;
+  table-layout: auto;
 }
 
 .table th,
 .table td {
-  padding: 12px;
+  padding: 8px 10px;
   text-align: left;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  vertical-align: middle;
 }
 
 .table th {
@@ -502,19 +635,35 @@
 /* Player list action buttons - keep text in buttons */
 .playerActionButtons {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 4px;
-  min-width: 72px;
 }
 
-.playerActionButtons .editButton,
-.playerActionButtons .deleteButton,
-.playerActionButtons .emailButton {
+.playerActionButtons button {
+  margin: 0;
+  min-width: 0;
+  padding: 4px 8px;
+  font-size: 12px;
   white-space: nowrap;
-  flex-shrink: 0;
-  min-width: 72px;
-  box-sizing: border-box;
-  text-align: center;
+  flex: 0 0 auto;
+}
+
+.moveDownButton,
+.grantTrackButton {
+  border: none;
+  border-radius: 4px;
+  color: #fff;
+  cursor: pointer;
+}
+
+.moveDownButton {
+  background: #6d28d9;
+}
+
+.grantTrackButton {
+  background: #047857;
 }
 
 .editButton,

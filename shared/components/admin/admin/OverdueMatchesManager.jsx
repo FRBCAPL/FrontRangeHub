@@ -12,7 +12,7 @@ function splitName(fullName) {
   };
 }
 
-function isOverdueMatch(match) {
+export function isOverdueMatch(match) {
   const status = String(match.status || '').toLowerCase();
   if (status === 'overdue') return true;
   if (status !== 'scheduled') return false;

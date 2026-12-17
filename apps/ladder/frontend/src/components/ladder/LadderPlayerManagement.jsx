@@ -31,6 +31,8 @@ import {
   LADDER_TV_TICKER_PRESET_SECS
 } from '@shared/utils/utils/ladderTvTickerStorage.js';
 import styles from './LadderPlayerManagement.module.css';
+import { useLadderAdminCounts } from './useLadderAdminCounts.js';
+import LadderAdminToolbar from './LadderAdminToolbar.jsx';
 import { isSanctionedForCurrentSeason, coerceSanctionedFlag, parseSanctionYear } from './ladderSanctionDisplay.js';
 
 export default function LadderPlayerManagement({ userToken }) {
@@ -64,6 +66,7 @@ export default function LadderPlayerManagement({ userToken }) {
   
   // Ladder selection state
   const [selectedLadder, setSelectedLadder] = useState('499-under');
+  const [playerQuery, setPlayerQuery] = useState('');
   
   // Quick add player states
   const [showQuickAddForm, setShowQuickAddForm] = useState(false);
@@ -1972,682 +1975,74 @@ export default function LadderPlayerManagement({ userToken }) {
     }
   };
 
+  const attentionCounts = useLadderAdminCounts(selectedLadder, currentView);
+  const playerQueryText = playerQuery.trim().toLowerCase();
+  const playersOnThisLadder = ladderPlayers.filter((player) => player.ladderName === selectedLadder);
+  const visiblePlayers = playersOnThisLadder
+    .filter((player) => {
+      if (!playerQueryText) return true;
+      const name = `${player.firstName || ''} ${player.lastName || ''}`.toLowerCase();
+      return name.includes(playerQueryText);
+    })
+    .sort((a, b) => {
+      const aActive = a.isActive !== false ? 1 : 0;
+      const bActive = b.isActive !== false ? 1 : 0;
+      if (aActive !== bActive) return bActive - aActive;
+      return (a.position ?? 9999) - (b.position ?? 9999);
+    });
+
   if (loading) {
     return <div className={styles.container}>Loading ladder players...</div>;
   }
 
   return (
     <div className={styles.container}>
-      <div className={styles.header}>
-        <h2>
-    {currentView === 'players' ? 'Ladder Player Management' : 
-     currentView === 'matches' ? 'Ladder Match Manager' :
-     currentView === 'emails' ? 'Email Manager' :
-     currentView === 'payments' ? 'Payment Approvals' :
-     currentView === 'forfeits' ? 'Forfeit Requests' :
-     currentView === 'overdue' ? 'Overdue Matches' :
-     currentView === 'tournaments' ? 'Tournament Management' :
-     currentView === 'test-environment' ? 'Test Environment' :
-     currentView === 'comprehensive-test' ? 'Comprehensive Test Suite' : 'Ladder Admin'}
-        </h2>
-         <div className={styles.headerContent}>
-           {currentView !== 'players' && (
-           <div className={styles.ladderSelector}>
-             <label htmlFor="ladderSelect">Select Ladder:</label>
-             <select
-               id="ladderSelect"
-               value={selectedLadder}
-               onChange={(e) => setSelectedLadder(e.target.value)}
-               className={styles.ladderSelect}
-             >
-               <option value="499-under">499 & Under</option>
-               <option value="500-549">500-549</option>
-               <option value="550-plus">550+</option>
-               <option value="test-ladder">🧪 Test Ladder</option>
-             </select>
-           </div>
-           )}
-                       <div className={styles.headerButtons} style={{ 
-                         display: 'flex', 
-                         flexWrap: 'wrap', 
-                         gap: '10px', 
-                         justifyContent: 'center',
-                         marginBottom: '15px'
-                       }}>
-        <button
-          type="button"
-          onClick={() => navigate('/ladder')}
-          style={{
-            background: 'rgba(139, 92, 246, 0.25)',
-            color: '#e2e8f0',
-            border: '1px solid rgba(139, 92, 246, 0.5)',
-            padding: '10px 16px',
-            borderRadius: '6px',
-            cursor: 'pointer',
-            fontSize: '14px',
-            fontWeight: 'bold'
-          }}
-        >
-          ← Ladder Home
-        </button>
-        {currentView !== 'players' && (
-          <button
-            onClick={() => setCurrentView('players')}
-            style={{
-              background: 'linear-gradient(135deg, #0ea5e9, #0284c7)',
-              color: 'white',
-              border: 'none',
-              padding: '10px 16px',
-              borderRadius: '6px',
-              cursor: 'pointer',
-              fontSize: '14px',
-              fontWeight: 'bold'
-            }}
-          >
-            ← Return to Admin
-          </button>
-        )}
-        <button 
-          className={styles.addButton}
-          onClick={() => {
-            window.scrollTo(0, 0);
-            setShowAddForm(true);
-          }}
-          style={{
-            background: 'linear-gradient(135deg, #28a745, #20c997)',
-            color: 'white',
-            border: 'none',
-            padding: '10px 16px',
-            borderRadius: '6px',
-            cursor: 'pointer',
-            fontSize: '14px',
-            fontWeight: 'bold'
-          }}
-        >
-          ➕ Add Player
-        </button>
-        <button 
-          onClick={() => {
-            alert('Button clicked!');
-            console.log('🧪 Setting message state...');
-            setShowQuickAddForm(true);
-            setMessage('🧪 Test message - Quick Add form opened');
-            console.log('🧪 Message state should be set now');
-            setTimeout(() => {
-              console.log('🧪 Clearing message...');
-              clearMessage();
-            }, 3000);
-          }}
-          style={{
-            background: 'linear-gradient(135deg, #28a745, #20c997)',
-            color: 'white',
-            border: 'none',
-            padding: '10px 16px',
-            borderRadius: '6px',
-            cursor: 'pointer',
-            fontSize: '14px',
-            fontWeight: 'bold'
-          }}
-        >
-          ⚡ Quick Add Player
-        </button>
-        <button 
-          className={styles.createMatchButton}
-          onClick={() => {
-            window.scrollTo(0, 0);
-            setShowCreateMatchForm(true);
-          }}
-          disabled={ladderPlayers.filter(p => p.ladderName === selectedLadder).length < 2}
-          style={{
-            background: 'linear-gradient(135deg, #667eea, #764ba2)',
-            color: 'white',
-            border: 'none',
-            padding: '10px 16px',
-            borderRadius: '6px',
-            cursor: 'pointer',
-            fontSize: '14px',
-            fontWeight: 'bold'
-          }}
-        >
-          🎱 Create Match
-        </button>
-        <button 
-          className={styles.pendingMatchesButton}
-          onClick={() => {
-            setShowPendingMatches(true);
-            loadPendingMatches();
-          }}
-          style={{
-            background: 'linear-gradient(135deg, #f093fb, #f5576c)',
-            color: 'white',
-            border: 'none',
-            padding: '10px 16px',
-            borderRadius: '6px',
-            cursor: 'pointer',
-            fontSize: '14px',
-            fontWeight: 'bold'
-          }}
-        >
-          ⏳ Pending Matches
-        </button>
-        <button
-          onClick={() => setShowTvLinksModal(true)}
-          style={{
-            background: 'linear-gradient(135deg, #6d28d9, #8b5cf6)',
-            color: 'white',
-            border: 'none',
-            padding: '10px 16px',
-            borderRadius: '6px',
-            cursor: 'pointer',
-            fontSize: '14px',
-            fontWeight: 'bold'
-          }}
-        >
-          📺 TV Displays
-        </button>
-      </div>
-         </div>
-      </div>
+      <LadderAdminToolbar
+        currentView={currentView}
+        onView={setCurrentView}
+        selectedLadder={selectedLadder}
+        onLadder={setSelectedLadder}
+        onHome={() => navigate('/ladder')}
+        counts={attentionCounts}
+        canMakeMatch={playersOnThisLadder.length >= 2}
+        showMatchHistory={showMatchHistory}
+        onAddPlayer={() => { window.scrollTo(0, 0); setShowAddForm(true); }}
+        onQuickAdd={() => setShowQuickAddForm(true)}
+        onApplications={() => setShowApplicationsManager(true)}
+        onScoreMatch={() => { window.scrollTo(0, 0); setShowMatchForm(true); }}
+        onCreateMatch={() => { window.scrollTo(0, 0); setShowCreateMatchForm(true); }}
+        onPendingMatches={() => { setShowPendingMatches(true); loadPendingMatches(); }}
+        onToggleHistory={() => {
+          setShowMatchHistory(!showMatchHistory);
+          if (!showMatchHistory) loadMatchHistory();
+        }}
+        onLms={() => {
+          setShowLmsTracking(true);
+          setLmsMatches([]);
+          setTimeout(() => { loadLmsMatches(); }, 100);
+        }}
+        onSwap={() => setShowSwapModal(true)}
+        onFindUser={() => { setShowFindUserModal(true); setFindUserSearch(''); setFindUserResults([]); setLinkToPositionUser(null); setLinkToPositionNum(''); }}
+        onTv={() => setShowTvLinksModal(true)}
+        onBackup={createBackup}
+        onViewBackups={viewBackups}
+        onFixPositions={fixAllPositions}
+        onBulkFargo={() => setShowBulkFargoModal(true)}
+        onAutoBackup={checkAutoBackupStatus}
+        onSmackBack={async () => {
+          const player1Id = prompt('Enter Player 1 ID (from Supabase users table) to check SmackBack eligibility:');
+          if (player1Id) {
+            const result = await supabaseDataService.checkSmackBackEligibility(player1Id);
+            if (result.eligible) {
+              alert(`SmackBack eligible. Expires: ${result.eligibleUntil.toLocaleString()}. Days remaining: ${result.daysRemaining}`);
+            } else {
+              alert(`Not eligible for SmackBack. ${result.reason || ''}`);
+            }
+          }
+        }}
+      />
     {currentView === 'players' ? (
       <>
-      <div style={{ 
-        display: 'flex', 
-        flexWrap: 'wrap', 
-        gap: '8px', 
-        justifyContent: 'center',
-        marginTop: '10px',
-        padding: '15px',
-        background: 'rgba(0, 0, 0, 0.05)',
-        borderRadius: '8px',
-        border: '1px solid rgba(255, 255, 255, 0.1)'
-      }}>
-        <h5 style={{ 
-          width: '100%', 
-          textAlign: 'center', 
-          color: '#fff', 
-          margin: '0 0 10px 0', 
-          fontSize: '14px',
-          fontWeight: 'bold'
-        }}>
-          🔧 Management Views
-        </h5>
-        <button 
-          className={styles.matchManagerButton}
-          onClick={() => setCurrentView('matches')}
-          style={{ 
-            background: 'linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%)', 
-            color: 'white',
-            border: 'none',
-            padding: '8px 12px',
-            borderRadius: '5px',
-            cursor: 'pointer',
-            fontSize: '12px',
-            fontWeight: 'bold'
-          }}
-        >
-          🎯 Match Manager
-        </button>
-        <button 
-          className={styles.emailManagerButton}
-          onClick={() => setCurrentView('emails')}
-          style={{ 
-            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', 
-            color: 'white',
-            border: 'none',
-            padding: '8px 12px',
-            borderRadius: '5px',
-            cursor: 'pointer',
-            fontSize: '12px',
-            fontWeight: 'bold'
-          }}
-        >
-          📧 Email Manager
-        </button>
-        <button 
-          className={styles.paymentManagerButton}
-          onClick={() => setCurrentView('payments')}
-          style={{ 
-            background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', 
-            color: 'white',
-            border: 'none',
-            padding: '8px 12px',
-            borderRadius: '5px',
-            cursor: 'pointer',
-            fontSize: '12px',
-            fontWeight: 'bold'
-          }}
-        >
-          💰 Payment Approvals
-        </button>
-        <button 
-          className={styles.forfeitManagerButton}
-          onClick={() => setCurrentView('forfeits')}
-          style={{ 
-            background: 'linear-gradient(135deg, #dc2626 0%, #991b1b 100%)', 
-            color: 'white',
-            border: 'none',
-            padding: '8px 12px',
-            borderRadius: '5px',
-            cursor: 'pointer',
-            fontSize: '12px',
-            fontWeight: 'bold'
-          }}
-        >
-          📝 Forfeit Requests
-        </button>
-        <button 
-          className={styles.overdueManagerButton}
-          onClick={() => setCurrentView('overdue')}
-          style={{ 
-            background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)', 
-            color: 'white',
-            border: 'none',
-            padding: '8px 12px',
-            borderRadius: '5px',
-            cursor: 'pointer',
-            fontSize: '12px',
-            fontWeight: 'bold'
-          }}
-        >
-          ⚠️ Overdue Matches
-        </button>
-        <button 
-          className={styles.tournamentManagerButton}
-          onClick={() => {
-            console.log('🏆 Tournaments button clicked');
-            console.log('🏆 Current view before:', currentView);
-            setCurrentView('tournaments');
-            console.log('🏆 Setting view to tournaments');
-          }}
-          style={{ 
-            background: 'linear-gradient(135deg, #00ff00 0%, #00cc00 100%)', 
-            color: 'black',
-            border: 'none',
-            padding: '8px 12px',
-            borderRadius: '5px',
-            cursor: 'pointer',
-            fontSize: '12px',
-            fontWeight: 'bold'
-          }}
-        >
-          🏆 Tournaments
-        </button>
-      </div>
-
-      {/* Organized Admin Controls */}
-            <div style={{ 
-              display: 'flex', 
-              flexDirection: 'column', 
-              gap: '15px', 
-              marginTop: '20px',
-              padding: '20px',
-              background: 'rgba(0, 0, 0, 0.1)',
-              borderRadius: '10px',
-              border: '1px solid rgba(255, 255, 255, 0.1)'
-            }}>
-              {/* Player Management Section */}
-              <div style={{ marginBottom: '10px' }}>
-                <h4 style={{ 
-                  color: '#fff', 
-                  margin: '0 0 10px 0', 
-                  fontSize: '16px', 
-                  fontWeight: 'bold',
-                  textAlign: 'center',
-                  background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                  padding: '8px',
-                  borderRadius: '5px'
-                }}>
-                  👥 Player Management
-                </h4>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center' }}>
-                  <button 
-                    className={styles.addButton}
-                    onClick={() => setShowAddForm(true)}
-                    style={{
-                      background: 'linear-gradient(135deg, #28a745, #20c997)',
-                      color: 'white',
-                      border: 'none',
-                      padding: '10px 16px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    ➕ Add Player
-                  </button>
-                  <button 
-                    className={styles.applicationsButton}
-                    onClick={() => setShowApplicationsManager(true)}
-                    style={{
-                      background: 'linear-gradient(135deg, #ff6b6b, #ee5a24)',
-                      color: 'white',
-                      border: 'none',
-                      padding: '10px 16px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    🏆 View Applications
-                  </button>
-                  <button 
-                    onClick={openLadderPromotion}
-                    style={{
-                      background: 'linear-gradient(135deg, #28a745, #20c997)',
-                      color: 'white',
-                      border: 'none',
-                      padding: '10px 16px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    Promotion page is off
-                  </button>
-                </div>
-              </div>
-
-              {/* Match Management Section */}
-              <div style={{ marginBottom: '10px' }}>
-                <h4 style={{ 
-                  color: '#fff', 
-                  margin: '0 0 10px 0', 
-                  fontSize: '16px', 
-                  fontWeight: 'bold',
-                  textAlign: 'center',
-                  background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
-                  padding: '8px',
-                  borderRadius: '5px'
-                }}>
-                  🎱 Match Management
-                </h4>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center' }}>
-                  <button 
-                    className={styles.matchButton}
-                    onClick={() => {
-                      window.scrollTo(0, 0);
-                      setShowMatchForm(true);
-                    }}
-                    disabled={ladderPlayers.filter(p => p.ladderName === selectedLadder).length < 2}
-                    style={{
-                      background: 'linear-gradient(135deg, #667eea, #764ba2)',
-                      color: 'white',
-                      border: 'none',
-                      padding: '10px 16px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    📝 Score Match
-                  </button>
-                  <button 
-                    onClick={async () => {
-                      const player1Id = prompt('Enter Player 1 ID (from Supabase users table) to check SmackBack eligibility:');
-                      if (player1Id) {
-                        const result = await supabaseDataService.checkSmackBackEligibility(player1Id);
-                        if (result.eligible) {
-                          alert(`✅ SmackBack ELIGIBLE!\n\nExpires: ${result.eligibleUntil.toLocaleString()}\nDays remaining: ${result.daysRemaining}`);
-                        } else {
-                          alert(`❌ NOT Eligible for SmackBack\n\nReason: ${result.reason}`);
-                        }
-                      }
-                    }}
-                    style={{
-                      background: 'linear-gradient(135deg, #8b5cf6, #6d28d9)',
-                      color: 'white',
-                      border: 'none',
-                      padding: '10px 16px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    🔄 Check SmackBack Eligibility
-                  </button>
-                  <button 
-                    className={styles.historyButton}
-                    onClick={() => {
-                      setShowMatchHistory(!showMatchHistory);
-                      if (!showMatchHistory) {
-                        loadMatchHistory();
-                      }
-                    }}
-                    style={{
-                      background: 'linear-gradient(135deg, #667eea, #764ba2)',
-                      color: 'white',
-                      border: 'none',
-                      padding: '10px 16px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    📊 {showMatchHistory ? 'Hide History' : 'View History'}
-                  </button>
-                  <button 
-                    onClick={() => {
-                      setShowLmsTracking(true);
-                      setLmsMatches([]);
-                      setTimeout(() => {
-                        loadLmsMatches();
-                      }, 100);
-                    }}
-                    style={{
-                      background: 'linear-gradient(135deg, #6c5ce7, #a29bfe)',
-                      color: 'white',
-                      border: 'none',
-                      padding: '10px 16px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    📈 LMS Tracking
-                  </button>
-                </div>
-              </div>
-
-              {/* System Tools Section */}
-              <div style={{ marginBottom: '10px' }}>
-                <h4 style={{ 
-                  color: '#fff', 
-                  margin: '0 0 10px 0', 
-                  fontSize: '16px', 
-                  fontWeight: 'bold',
-                  textAlign: 'center',
-                  background: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
-                  padding: '8px',
-                  borderRadius: '5px'
-                }}>
-                  ⚙️ System Tools
-                </h4>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center' }}>
-                  <button 
-                    onClick={() => setShowBulkFargoModal(true)}
-                    style={{
-                      background: 'linear-gradient(135deg, #e74c3c, #c0392b)',
-                      color: 'white',
-                      border: 'none',
-                      padding: '10px 16px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    📋 Bulk Fargo Update
-                  </button>
-                  <button 
-                    onClick={openFargoUpdater}
-                    style={{
-                      background: 'linear-gradient(135deg, #ff6b6b, #ee5a24)',
-                      color: 'white',
-                      border: 'none',
-                      padding: '10px 16px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    Fargo page is off
-                  </button>
-                  <button 
-                    onClick={fixAllPositions}
-                    style={{
-                      background: 'linear-gradient(135deg, #00b894, #00cec9)',
-                      color: 'white',
-                      border: 'none',
-                      padding: '10px 16px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    🔢 Fix Positions
-                  </button>
-                  <button 
-                    onClick={createBackup}
-                    style={{
-                      background: 'linear-gradient(135deg, #6c5ce7, #a29bfe)',
-                      color: 'white',
-                      border: 'none',
-                      padding: '10px 16px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    💾 Backup Ladder
-                  </button>
-                  <button 
-                    onClick={viewBackups}
-                    style={{
-                      background: 'linear-gradient(135deg, #fd79a8, #fdcb6e)',
-                      color: 'white',
-                      border: 'none',
-                      padding: '10px 16px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    📋 View Backups
-                  </button>
-                  <button 
-                    onClick={() => {
-                      setMessage('The old test runner is off. It runs on the old server, not this ladder. Nothing was changed.');
-                      clearMessage();
-                    }}
-                    style={{
-                      background: 'linear-gradient(135deg, #ff6b35, #f7931e)',
-                      color: 'white',
-                      border: 'none',
-                      padding: '10px 16px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    Tests are off
-                  </button>
-                  <button 
-                    onClick={() => {
-                      setMessage('The old test environment is off. It creates players and matches on the old server. Nothing was changed.');
-                      clearMessage();
-                    }}
-                    style={{
-                      background: 'linear-gradient(135deg, #f59e0b, #d97706)',
-                      color: 'white',
-                      border: 'none',
-                      padding: '10px 16px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    Test environment is off
-                  </button>
-                  <button 
-                    onClick={checkAutoBackupStatus}
-                    style={{
-                      background: 'linear-gradient(135deg, #00b894, #00a085)',
-                      color: 'white',
-                      border: 'none',
-                      padding: '10px 16px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    🤖 Auto Backup Status
-                  </button>
-                  <button 
-                    onClick={() => setShowSwapModal(true)}
-                    style={{
-                      background: 'linear-gradient(135deg, #f39c12, #e67e22)',
-                      color: 'white',
-                      border: 'none',
-                      padding: '10px 16px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    🔄 Swap Positions
-                  </button>
-                  <button 
-                    onClick={() => { setShowFindUserModal(true); setFindUserSearch(''); setFindUserResults([]); setLinkToPositionUser(null); setLinkToPositionNum(''); }}
-                    style={{
-                      background: 'linear-gradient(135deg, #9b59b6, #8e44ad)',
-                      color: 'white',
-                      border: 'none',
-                      padding: '10px 16px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      transition: 'all 0.3s ease'
-                    }}
-                    title="Find user by name or email (e.g. to recover details of a removed player)"
-                  >
-                    🔍 Find User
-                  </button>
-                </div>
-              </div>
-            </div>
-
       {/* Message Display */}
       {message && (
         <div style={{
@@ -3872,355 +3267,50 @@ export default function LadderPlayerManagement({ userToken }) {
         </DraggableModal>
       )}
 
-      <div>
-             {/* Players List - Single Ladder View */}
-       <div className={styles.ladderSection}>
+      <div className={styles.ladderSection}>
          <h3 className={styles.ladderTitle}>
            {selectedLadder === '499-under' ? '499 & Under' : 
             selectedLadder === '500-549' ? '500-549' : 
             selectedLadder === '550-plus' ? '550+' : selectedLadder} Ladder
          </h3>
+        <label className={styles.playerSearch}>
+          <span>Find a player</span>
+          <input
+            type="search"
+            value={playerQuery}
+            onChange={(event) => setPlayerQuery(event.target.value)}
+            placeholder="First or last name"
+          />
+        </label>
         
-        {/* Payment Type Filter */}
-        <div style={{ marginBottom: '20px' }}>
-          <label style={{ color: '#fff', marginRight: '10px', fontSize: '14px' }}>
-            Filter by Payment Type:
-          </label>
-          <select
-            value={selectedPaymentType}
-            onChange={(e) => setSelectedPaymentType(e.target.value)}
-            style={{
-              background: 'rgba(255, 255, 255, 0.1)',
-              color: '#fff',
-              border: '1px solid rgba(255, 255, 255, 0.3)',
-              borderRadius: '6px',
-              padding: '8px 12px',
-              fontSize: '14px',
-              minWidth: '200px'
-            }}
-          >
-            <option value="all">All Payment Types</option>
-            <option value="credits_purchase">💰 Credits Purchase</option>
-            <option value="membership">👤 Membership</option>
-            <option value="match_reporting">🏆 Match Reporting</option>
-            <option value="sanction">📋 Sanction</option>
-          </select>
-        </div>
-        
-        {(() => {
-          // Calculate summary counts based on current filter
-          const summary = pendingPayments.reduce((acc, payment) => {
-            // Apply payment type filter
-            if (selectedPaymentType !== 'all' && payment.type !== selectedPaymentType) {
-              return acc;
-            }
-            
-            // Apply ladder filter for match reporting
-            if (payment.type === 'match_reporting' && payment.ladderName !== selectedLadder) {
-              return acc;
-            }
-            
-            if (['credits_purchase', 'membership', 'sanction'].includes(payment.type)) {
-              acc[payment.type] = (acc[payment.type] || 0) + 1;
-            } else if (payment.type === 'match_reporting') {
-              acc['match_reporting'] = (acc['match_reporting'] || 0) + 1;
-            }
-            return acc;
-          }, {});
-          
-          const totalCount = Object.values(summary).reduce((sum, count) => sum + count, 0);
-          
-          if (totalCount > 0) {
-            return (
-              <div style={{
-                background: 'rgba(255, 255, 255, 0.05)',
-                borderRadius: '8px',
-                padding: '15px',
-                marginBottom: '20px',
-                border: '1px solid rgba(255, 255, 255, 0.1)'
-              }}>
-                <div style={{ color: '#fff', fontWeight: 'bold', marginBottom: '10px' }}>
-                  📊 Payment Summary ({totalCount} total)
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '15px' }}>
-                  {Object.entries(summary).map(([type, count]) => {
-                    const typeConfig = {
-                      'credits_purchase': { label: 'Credits', color: '#10b981', icon: '💰' },
-                      'membership': { label: 'Membership', color: '#3b82f6', icon: '👤' },
-                      'match_reporting': { label: 'Match Reporting', color: '#f59e0b', icon: '🏆' },
-                      'sanction': { label: 'Sanction', color: '#8b5cf6', icon: '📋' }
-                    };
-                    const config = typeConfig[type];
-                    return (
-                      <div key={type} style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '5px',
-                        color: config?.color || '#fff',
-                        fontSize: '14px'
-                      }}>
-                        {config?.icon} {config?.label}: {count}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          }
-          return null;
-        })()}
-        <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', flexWrap: 'wrap' }}>
-          <button 
-            onClick={loadPendingPayments}
-            style={{
-              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-              color: 'white',
-              border: 'none',
-              padding: '10px 20px',
-              borderRadius: '6px',
-              cursor: 'pointer'
-            }}
-          >
-            🔄 Refresh Pending Payments
-          </button>
-          
-          <button 
-            onClick={() => {
-              setMessage('Cleanup is off. It deletes old membership payments on the old server. Pending payments are unchanged.');
-              clearMessage();
-            }}
-            style={{
-              background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-              color: 'white',
-              border: 'none',
-              padding: '10px 20px',
-              borderRadius: '6px',
-              cursor: 'pointer'
-            }}
-          >
-            Cleanup is off
-          </button>
-        </div>
-        
-        {paymentLoading ? (
-          <div style={{ textAlign: 'center', padding: '20px', color: '#fff' }}>
-            Loading pending payments...
-          </div>
-        ) : (() => {
-          // Check if there are any payments after filtering
-          const filteredPayments = pendingPayments.filter(payment => {
-            // Apply payment type filter
-            if (selectedPaymentType !== 'all' && payment.type !== selectedPaymentType) {
-              return false;
-            }
-            
-            // Apply ladder filter for match reporting
-            if (payment.type === 'match_reporting' && payment.ladderName !== selectedLadder) {
-              return false;
-            }
-            
-            return true;
-          });
-          
-          return filteredPayments.length === 0 ? (
-            <div style={{ 
-              padding: '20px', 
-              background: 'rgba(76, 175, 80, 0.1)', 
-              borderRadius: '8px',
-              color: '#4caf50',
-              textAlign: 'center'
-            }}>
-              ✅ No pending payments requiring approval
-              {selectedPaymentType !== 'all' && ` for ${selectedPaymentType.replace('_', ' ')}`}
-              {selectedPaymentType === 'match_reporting' && ` in ${selectedLadder}`}
-            </div>
-          ) : (
-          <div style={{ maxHeight: '500px', overflowY: 'auto' }}>
-            {(() => {
-              // Filter payments based on type and ladder
-              const filteredPayments = pendingPayments.filter(payment => {
-                // Apply payment type filter
-                if (selectedPaymentType !== 'all' && payment.type !== selectedPaymentType) {
-                  return false;
-                }
-                
-                // Apply ladder filter for match reporting
-                if (payment.type === 'match_reporting' && payment.ladderName !== selectedLadder) {
-                  return false;
-                }
-                
-                return true;
-              });
-
-              // Group filtered payments by type
-              const groupedPayments = filteredPayments.reduce((groups, payment) => {
-                const type = payment.type;
-                if (!groups[type]) {
-                  groups[type] = [];
-                }
-                groups[type].push(payment);
-                return groups;
-              }, {});
-
-              // Define type colors and labels
-              const typeConfig = {
-                'credits_purchase': { label: 'Credits Purchase', color: '#10b981', icon: '💰' },
-                'membership': { label: 'Membership', color: '#3b82f6', icon: '👤' },
-                'match_reporting': { label: 'Match Reporting', color: '#f59e0b', icon: '🏆' },
-                'sanction': { label: 'Sanction', color: '#8b5cf6', icon: '📋' }
-              };
-
-              return Object.entries(groupedPayments).map(([type, payments]) => (
-                <div key={type} style={{ marginBottom: '20px' }}>
-                  <div style={{
-                    background: `linear-gradient(135deg, ${typeConfig[type]?.color || '#6b7280'}20, ${typeConfig[type]?.color || '#6b7280'}10)`,
-                    border: `1px solid ${typeConfig[type]?.color || '#6b7280'}40`,
-                    borderRadius: '8px',
-                    padding: '10px',
-                    marginBottom: '10px'
-                  }}>
-                    <h4 style={{ 
-                      color: typeConfig[type]?.color || '#fff', 
-                      margin: '0 0 10px 0',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px'
-                    }}>
-                      {typeConfig[type]?.icon || '📄'} {typeConfig[type]?.label || type.replace('_', ' ').toUpperCase()} ({payments.length})
-                    </h4>
-                  </div>
-                  
-                  {payments.map((payment) => (
-                    <div key={payment._id} style={{
-                      padding: '15px',
-                      marginBottom: '10px',
-                      background: 'rgba(255, 255, 255, 0.05)',
-                      borderRadius: '8px',
-                      border: `1px solid ${typeConfig[type]?.color || 'rgba(255, 255, 255, 0.1)'}40`
-                    }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-                        <div style={{ flex: '1', minWidth: '200px' }}>
-                          <div style={{ color: '#fff', fontWeight: 'bold', marginBottom: '5px' }}>
-                            ${payment.amount} - {typeConfig[type]?.label || payment.type.replace('_', ' ').toUpperCase()}
-                          </div>
-                          <div style={{ color: '#ccc', fontSize: '14px' }}>
-                            Player: {payment.playerEmail}
-                          </div>
-                          <div style={{ color: '#ccc', fontSize: '14px' }}>
-                            Method: {payment.paymentMethod} • Date: {new Date(payment.createdAt).toLocaleDateString()}
-                          </div>
-                          {payment.ladderName && (
-                            <div style={{ color: '#ccc', fontSize: '14px' }}>
-                              Ladder: {payment.ladderName}
-                            </div>
-                          )}
-                          {payment.description && (
-                            <div style={{ color: '#ccc', fontSize: '14px' }}>
-                              Description: {payment.description}
-                            </div>
-                          )}
-                        </div>
-                        <div style={{ display: 'flex', gap: '10px' }}>
-                          <button
-                            onClick={() => handleApprovePayment(payment._id, true)}
-                            style={{
-                              background: '#4CAF50',
-                              color: 'white',
-                              border: 'none',
-                              padding: '8px 16px',
-                              borderRadius: '4px',
-                              cursor: 'pointer',
-                              fontSize: '12px'
-                            }}
-                          >
-                            ✅ Approve
-                          </button>
-                          <button
-                            onClick={() => handleApprovePayment(payment._id, false)}
-                            style={{
-                              background: '#f44336',
-                              color: 'white',
-                              border: 'none',
-                              padding: '8px 16px',
-                              borderRadius: '4px',
-                              cursor: 'pointer',
-                              fontSize: '12px'
-                            }}
-                          >
-                            ❌ Reject
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ));
-            })()}
-          </div>
-          )
-        })()}
-      </div>
-
-        <div
-          style={{
-            marginBottom: '16px',
-            display: 'flex',
-            justifyContent: 'center',
-            width: '100%',
-            flexWrap: 'wrap'
-          }}
-        >
-          <div className={styles.ladderSelector}>
-            <label htmlFor="ladderSelectPlayers">Select Ladder:</label>
-            <select
-              id="ladderSelectPlayers"
-              value={selectedLadder}
-              onChange={(e) => setSelectedLadder(e.target.value)}
-              className={styles.ladderSelect}
-            >
-              <option value="499-under">499 & Under</option>
-              <option value="500-549">500-549</option>
-              <option value="550-plus">550+</option>
-              <option value="test-ladder">🧪 Test Ladder</option>
-            </select>
-          </div>
-        </div>
-
         <div className={styles.playersList}>
-           {ladderPlayers.filter(player => player.ladderName === selectedLadder).length > 0 ? (
+           {playersOnThisLadder.length === 0 ? (
+             <div className={styles.noPlayers}>No players in this ladder yet</div>
+           ) : visiblePlayers.length === 0 ? (
+             <div className={styles.noPlayers}>No players match that name</div>
+           ) : (
         <table className={styles.table}>
           <thead>
             <tr>
-              <th style={{width: '8%'}}>Position</th>
-              <th style={{width: '16%'}}>Name</th>
-              <th style={{width: '22%'}}>Email</th>
-              <th style={{width: '11%'}}>Phone</th>
-              <th style={{width: '9%'}}>Fargo Rate</th>
-              <th
-                style={{width: '8%'}}
-                title="Matches main ladder: ✓ when sanctioned for the current season (incl. prior calendar year with flag on)"
-              >
+              <th>Position</th>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Phone</th>
+              <th>Fargo Rate</th>
+              <th title="Matches main ladder: ✓ when sanctioned for the current season (incl. prior calendar year with flag on)">
                 BCA
               </th>
-              <th style={{width: '11%'}}>Account</th>
-              <th style={{width: '7%'}}>Status</th>
-              <th style={{width: '8%'}}>Actions</th>
+              <th>Account</th>
+              <th>Status</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
-                 {ladderPlayers
-                   .filter(player => player.ladderName === selectedLadder)
-                   .sort((a, b) => {
-                     const aActive = a.isActive !== false ? 1 : 0;
-                     const bActive = b.isActive !== false ? 1 : 0;
-                     if (aActive !== bActive) return bActive - aActive;
-                     return (a.position ?? 9999) - (b.position ?? 9999);
-                   })
-                   .map((player, index) => (
+                 {visiblePlayers.map((player, index) => (
               <tr key={player._id || player.email} style={player.isActive === false ? { opacity: 0.85, background: 'rgba(0,0,0,0.15)' } : undefined}>
                      <td>{player.position != null ? player.position : (player.isActive === false ? '—' : index + 1)}</td>
                 <td>{player.firstName} {player.lastName}</td>
-                <td style={{whiteSpace: 'normal', wordBreak: 'break-all'}}>
+                <td>
                   {(player.unifiedAccount?.email || player.email) && (player.unifiedAccount?.email || player.email) !== 'unknown@email.com' ? (
                     <span style={{
                       color: /@(ladder\.local|ladder\.temp|test|temp|local|fake|example|dummy)/i.test(player.unifiedAccount?.email || player.email || '') 
@@ -4304,21 +3394,21 @@ export default function LadderPlayerManagement({ userToken }) {
                     {(player.ladderName === '500-549' && (player.fargoRate ?? 0) < 500) || (player.ladderName === '550-plus' && (player.fargoRate ?? 0) < 550) ? (
                       <button
                         type="button"
+                        className={styles.moveDownButton}
                         onClick={() => handleMoveDownWithFastTrack(player)}
                         title="Move to lower ladder with 2 reverse fast track challenges (4 weeks)"
-                        style={{ padding: '4px 8px', fontSize: '11px', background: 'linear-gradient(135deg, #8b5cf6, #6d28d9)', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', whiteSpace: 'nowrap' }}
                       >
-                        ↓ Fast track
+                        Move down
                       </button>
                     ) : null}
                     {player.ladderName === '499-under' ? (
                       <button
                         type="button"
+                        className={styles.grantTrackButton}
                         onClick={() => handleGrantReverseFastTrack(player)}
                         title="Grant 2 reverse fast track challenges (4 weeks)"
-                        style={{ padding: '4px 8px', fontSize: '11px', background: 'linear-gradient(135deg, #059669, #047857)', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', whiteSpace: 'nowrap' }}
                       >
-                        Grant fast track
+                        Fast track
                       </button>
                     ) : null}
                     <button 
@@ -4334,8 +3424,6 @@ export default function LadderPlayerManagement({ userToken }) {
             ))}
           </tbody>
         </table>
-           ) : (
-             <div className={styles.noPlayers}>No players in this ladder yet</div>
            )}
         </div>
       </div>
