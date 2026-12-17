@@ -58,6 +58,15 @@ export function DuezyLearnMoreModal({ open, onClose, onStart }) {
       glowColor="#6366f1"
       textColor="#fff"
       maxWidth="640px"
+      maxHeight="calc(100vh - 2rem)"
+      className="dzi-learn-modal"
+      style={{
+        width: 'min(640px, 95vw)',
+        minWidth: 0,
+        maxHeight: 'calc(100vh - 2rem)',
+        height: 'auto',
+        overflow: 'hidden',
+      }}
     >
       <div className="dzi-learn">
         <h3 className="dzi-headline">Stop chasing dues. Start knowing.</h3>
