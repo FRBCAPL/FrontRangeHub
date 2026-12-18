@@ -156,4 +156,29 @@
   .tipText {
     font-size: 0.9rem;
   }
+}
+
+/* Portrait: sit under the felt so the table stays readable. */
+@media (max-width: 520px) and (orientation: portrait) {
+  .tipContainer {
+    top: auto;
+    bottom: 28%;
+    max-width: min(300px, 92vw);
+    width: min(300px, 92vw);
+    min-width: 0;
+    transform: translateX(-50%);
+  }
+
+  .tipContainer.show {
+    transform: translateX(-50%);
+  }
+
+  .tipContent {
+    padding: 10px 12px;
+  }
+
+  .tipText {
+    font-size: 0.82rem;
+    line-height: 1.35;
+  }
 } 

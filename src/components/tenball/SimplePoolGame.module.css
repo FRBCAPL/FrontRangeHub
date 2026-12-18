@@ -1736,11 +1736,23 @@
  * - Thin ball tracker so the flex row keeps height for the table
  */
 @media (max-width: 520px) and (orientation: portrait) {
+  /*
+   * Pack the whole play stack (table → cue → aim → balls) under the scoreboard.
+   * Do not flex-grow a void between Lock Aim and the ball row.
+   */
   .simplePoolGame {
     position: relative;
-    gap: 2px;
-    padding: 0 0 28px;
-    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
+    gap: 4px;
+    padding: 0;
+    /* Hug content — height:100% was stretching a canyon above the nav. */
+    height: auto !important;
+    max-height: none;
+    flex: 0 0 auto !important;
+    overflow: visible;
   }
 
   .aimingInstructions {
@@ -1753,11 +1765,13 @@
 
   .sessionBoardCompact {
     display: flex;
+    flex: 0 0 auto;
     min-height: 22px;
     padding: 1px 6px;
   }
 
   .tableNotices {
+    flex: 0 0 auto;
     min-height: 0;
     height: auto;
   }
@@ -1770,23 +1784,23 @@
   .tableRow {
     align-items: flex-start;
     padding: 0;
-    flex: 1 1 0;
-    /* Keep a usable felt height when chrome eats the short phone viewport. */
-    min-height: 160px;
+    flex: 0 0 auto;
+    min-height: 0;
+    width: 100%;
+    overflow: visible;
   }
 
-  /* Balls float over the felt — do not steal flex height from the table. */
+  /* In-flow under Lock Aim — never pinned to the screen bottom. */
   .ballTracker {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 5;
-    max-height: 26px;
-    padding: 0 4px 2px;
+    position: static;
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: center;
+    gap: 3px;
+    max-height: 28px;
+    padding: 2px 4px 0;
     margin: 0;
-    background: linear-gradient(180deg, transparent, rgba(8, 12, 20, 0.82));
-    pointer-events: auto;
+    background: transparent;
   }
 
   .controls {
@@ -1795,14 +1809,13 @@
 
   .playCluster {
     position: relative;
-    flex: 1 1 0;
-    height: 100%;
+    flex: 0 0 auto;
+    height: auto;
     max-height: none;
     min-height: 0;
     width: 100%;
     display: grid;
     grid-template-columns: 52px minmax(0, 1fr) 52px;
-    /* Pack from the top — 1fr left a huge empty band above a width-capped 2:1 table. */
     grid-template-rows: auto auto;
     grid-template-areas:
       "power table spin"
@@ -1816,16 +1829,18 @@
   }
 
   /*
-   * Compact Side Cue: overlay on the LEFT (kitchen) so the rack stays visible,
-   * and the table can use the full width (2:1 is width-limited on phones).
+   * Side Cue docks UNDER the felt (not over the kitchen) so the full-width
+   * 2:1 table stays clear, then Lock Aim, then balls — one tight stack.
    */
   .playCluster.playClusterSideCue {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto;
+    grid-template-rows: auto auto auto;
     grid-template-areas:
       "table"
+      "cue"
       "shoot";
     column-gap: 0;
+    row-gap: 4px;
     align-items: start;
     align-content: start;
   }
@@ -1849,24 +1864,26 @@
   }
 
   .playCluster.playClusterSideCue .sideCueSlot {
-    position: absolute;
-    left: 2px;
+    position: relative;
+    grid-area: cue;
+    left: auto;
     right: auto;
-    top: 0;
+    top: auto;
     bottom: auto;
     z-index: 6;
-    width: 72px;
-    max-width: 72px;
-    height: var(--spg-table-h, 180px);
-    max-height: var(--spg-table-h, 180px);
+    width: 100%;
+    max-width: 100%;
+    height: 100px !important;
+    max-height: 100px !important;
     overflow: hidden;
     pointer-events: auto;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(8, 12, 20, 0.55);
+    background: rgba(8, 12, 20, 0.4);
     border-radius: 10px;
     transform: none;
+    padding: 0;
   }
 
   .playCluster.playClusterSideCue .sideCueModeToggle {

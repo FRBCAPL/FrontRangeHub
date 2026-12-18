@@ -3616,11 +3616,11 @@ const SimplePoolGame = ({
         typeof window !== 'undefined'
         && window.matchMedia('(max-width: 520px) and (orientation: portrait)').matches;
       const sideBySide = landscapeShort || portraitCompact;
-      // Compact Side Cue overlays the felt — do not reserve a side column.
+      // Landscape Side Cue overlays the felt; portrait docks it under the table.
       const sidePad = landscapeShort
         ? (sideCueActive ? 4 : 120)
         : portraitCompact
-          ? (sideCueActive ? 4 : 112)
+          ? (sideCueActive ? 0 : 112)
           : narrow ? 24 : 260;
       const bottomPad = landscapeShort ? 36 : portraitCompact ? 40 : narrow ? 100 : 56;
       const containerPadY = (() => {
@@ -3671,7 +3671,13 @@ const SimplePoolGame = ({
         const rowGap = parseFloat(gcs.rowGap) || 0;
         const shootH = cluster.querySelector(`:scope > .${styles.clusterShoot}`)?.offsetHeight || 0;
         if (sideBySide) {
-          const measured = shootH + (shootH > 0 ? rowGap : 0) + containerPadY;
+          // Portrait docks Side Cue under the felt — count that row too.
+          const cueH = portraitCompact && sideCueActive
+            ? (cluster.querySelector(`:scope > .${styles.sideCueSlot}`)?.offsetHeight || 0)
+            : 0;
+          const measured = shootH + cueH
+            + ((shootH > 0 ? 1 : 0) + (cueH > 0 ? 1 : 0)) * rowGap
+            + containerPadY;
           belowTable = measured > 28 ? measured : bottomPad + containerPadY;
         } else {
           const controlH = Math.max(
@@ -3698,6 +3704,15 @@ const SimplePoolGame = ({
         // Prefer the laid-out grid cell over row-minus-guess (avoids short-changing landscape).
         availH = Math.max(0, tableCellH - containerPadY);
       }
+      // Portrait: hug-layout rowH includes the stage — subtracting docked cue made a
+      // feedback loop that shrank the felt. Size from viewport width; chrome is below.
+      if (portraitCompact) {
+        const chromeBudget = (sideCueActive ? 104 : 0) + 56 + 32 + 44;
+        availH = Math.max(
+          140,
+          Math.floor((typeof window !== 'undefined' ? window.innerHeight : 800) - chromeBudget - 24)
+        );
+      }
       // Tiny/collapsed row (phone resize) or first paint: size from the viewport, not 0.
       if (availH < 80) {
         availH = Math.max(
@@ -3718,7 +3733,8 @@ const SimplePoolGame = ({
         availH,
         Math.floor((typeof window !== 'undefined' ? window.innerHeight : 800) * maxHFrac)
       );
-      if (rowH > 0 && tableCellH <= 80) {
+      // Portrait hug-layout: do not re-cap with rowH−chrome (that shrinks the 2:1 felt).
+      if (rowH > 0 && tableCellH <= 80 && !portraitCompact) {
         availH = Math.min(availH, Math.max(0, rowH - belowTable));
       }
       if (railsW && cluster) {
@@ -6626,12 +6642,18 @@ const SimplePoolGame = ({
               }
               height={
                 sideCueCompact
-                  ? Math.max(
-                    140,
-                    Math.min(
-                      320,
-                      Math.round(tableStageRef.current?.clientHeight || tableContainerRef.current?.clientHeight || 180)
-                    )
+                  ? (
+                    // Portrait docks a short cue strip under the table; landscape overlays the felt height.
+                    typeof window !== 'undefined'
+                    && window.matchMedia('(max-width: 520px) and (orientation: portrait)').matches
+                      ? 96
+                      : Math.max(
+                        140,
+                        Math.min(
+                          320,
+                          Math.round(tableStageRef.current?.clientHeight || tableContainerRef.current?.clientHeight || 180)
+                        )
+                      )
                   )
                   : Math.max(
                     220,

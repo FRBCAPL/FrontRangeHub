@@ -473,12 +473,30 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
   const [gameMenuSlot, setGameMenuSlot] = useState(null);
   const [gameChatOpen, setGameChatOpen] = useState(false);
   const playing = currentMode === 'tutorial' || currentMode === 'game';
+  // Portrait phones: hug the play stack (table → cue → aim → balls → nav).
+  // useFitToViewport would force a full-viewport shell and leave a canyon of empty space.
+  const [portraitHugLayout, setPortraitHugLayout] = useState(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia('(max-width: 520px) and (orientation: portrait)').matches;
+  });
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia('(max-width: 520px) and (orientation: portrait)');
+    const sync = () => setPortraitHugLayout(mq.matches);
+    sync();
+    if (mq.addEventListener) mq.addEventListener('change', sync);
+    else mq.addListener(sync);
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener('change', sync);
+      else mq.removeListener(sync);
+    };
+  }, []);
   // Offline live table: give the shell a definite height so the flex felt cannot
   // collapse to 0 after a desktop→phone resize (online already fits its own layout).
   const offlineLiveRef = useRef(null);
   useFitToViewport(offlineLiveRef, {
-    enabled: playing,
-    bottomGap: 8,
+    enabled: playing && !portraitHugLayout,
+    bottomGap: portraitHugLayout ? 8 : 40,
     minHeight: 280
   });
   const liveMountKey = playing ? sessionMountKeyFor(gameKey, gameType) : null;

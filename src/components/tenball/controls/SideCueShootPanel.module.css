@@ -48,6 +48,32 @@
   display: none;
 }
 
+/* Portrait dock: short strip under the table (parent caps height ~118px). */
+@media (max-width: 520px) and (orientation: portrait) {
+  .panelCompact {
+    max-width: 200px;
+    max-height: 112px;
+    gap: 0;
+  }
+
+  .panelCompact.panelWide {
+    max-width: 200px;
+  }
+
+  .panelCompact .playerScene {
+    width: 120px;
+  }
+
+  .panelCompact .cueLane {
+    margin-top: -28px;
+  }
+
+  .panelCompact .suggest {
+    font-size: 0.58rem;
+    max-width: 160px;
+  }
+}
+
 .badge {
   margin: 0;
   font-size: 0.65rem;
