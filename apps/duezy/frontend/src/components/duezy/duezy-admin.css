@@ -1,3 +1,37 @@
+.dz-admin-pending {
+  border-color: rgba(250, 204, 21, 0.35);
+  background: rgba(250, 204, 21, 0.06);
+}
+.dz-admin-pending .dz-h3 { margin: 0; }
+.dz-admin-pending-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dz-admin-pending-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--dz-line);
+  background: rgba(0, 0, 0, 0.18);
+}
+.dz-admin-pending-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.dz-admin-pending-info span,
+.dz-admin-pending-info small { color: var(--dz-muted); font-size: 0.85rem; }
+.dz-admin-pending-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
 .dz-admin-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));

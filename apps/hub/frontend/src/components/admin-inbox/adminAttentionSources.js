@@ -59,7 +59,7 @@ export const ATTENTION_GROUPS = [
     app: 'Duezy',
     icon: '💵',
     items: [
-      { key: 'duezy_operators', label: 'League operator accounts to approve', to: '/dues-tracker' },
+      { key: 'duezy_operators', label: 'League operators to approve for Duezy', to: '/duezy/admin' },
     ],
   },
   {

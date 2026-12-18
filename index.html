@@ -152,7 +152,12 @@
           window.location.replace('/arcade-tv/' + window.location.search + window.location.hash);
           return;
         }
-        var match = path.match(/^\/(arcade-kiosk-lite|dues-tracker)\/?$/);
+        // Classic dues-tracker → new Duezy only
+        if (/^\/dues-tracker(\/|$)/.test(path)) {
+          window.location.replace('/duezy' + window.location.search + window.location.hash);
+          return;
+        }
+        var match = path.match(/^\/(arcade-kiosk-lite)\/?$/);
         if (match) {
           window.location.replace('/' + match[1] + '/index.html' + window.location.search + window.location.hash);
           return;
@@ -200,7 +205,7 @@
             <a href="https://www.cuesync.us/" target="_blank" rel="noopener noreferrer">CueSync</a>
             <a href="/#/estateit">Estate Vault</a>
             <a href="/#/itemsure">ItemSure</a>
-            <a href="/dues-tracker/index.html">Dues Tracker</a>
+            <a href="/duezy">Duezy</a>
             <a href="/#/legends">Legends Brews &amp; Cues</a>
           </div>
         </nav>

@@ -24,7 +24,7 @@ const EmbedLanding = () => {
   const base = typeof window !== 'undefined' ? window.location.origin : '';
   const hubUrl = `${base}/#/ladder`;
   const cuelessUrl = `${base}/#/cueless`;
-  const duesTrackerUrl = `${base}/dues-tracker/index.html`;
+  const duesTrackerUrl = `${base}/duezy`;
 
   const [showLadderModal, setShowLadderModal] = useState(false);
   const [showScheduleModal, setShowScheduleModal] = useState(false);

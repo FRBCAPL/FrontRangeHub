@@ -3,6 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="refresh" content="0;url=/duezy">
+    <script>
+      // Classic dues-tracker is retired — always open the new Duezy app.
+      (function () {
+        var dest = '/duezy';
+        var hash = window.location.hash || '';
+        if (/access_token=|type=recovery|error=/.test(hash)) {
+          try { localStorage.setItem('__DUEZY_OAUTH__', 'true'); } catch (e) {}
+          dest = '/#/duezy/oauth?' + hash.replace(/^#/, '');
+        }
+        window.location.replace(window.location.origin + dest);
+      })();
+    </script>
     <meta name="copyright" content="Duezy is owned by Front Range Pool League. © 2026. All rights reserved.">
     <base href="/dues-tracker/">
     <title>Duezy – League Dues, Sorted</title>

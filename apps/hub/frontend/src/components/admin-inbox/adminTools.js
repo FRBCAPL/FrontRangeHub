@@ -8,7 +8,7 @@ export const ADMIN_TOOLS = [
   { label: 'USA Pool League admin', icon: '🎱', to: '/usapl/admin' },
   { label: 'Play Pool admin', icon: '🕹️', to: '/play-pool/admin' },
   { label: 'Tournaments', icon: '🎯', to: '/tournament-bracket' },
-  { label: 'Duezy', icon: '💵', to: '/dues-tracker' },
+  { label: 'Duezy', icon: '💵', to: '/duezy/admin' },
   { label: 'Estate Vault', icon: '🏛️', to: '/estateit/super' },
   { label: 'Singles League admin', icon: '⚙️', to: '/admin' },
 ];

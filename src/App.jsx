@@ -24,27 +24,21 @@ applyEstateAuthLanding();
   const hasTokensInHash = hash && (hash.includes('access_token') || hash.includes('type=recovery'));
   
   if (isDuesTrackerOAuth && (hasTokensInPathname || hasTokensInHash)) {
-    console.log('🚨 Dues Tracker OAuth detected in App.jsx - IMMEDIATELY redirecting');
-    console.log('🔍 Pathname:', pathname);
-    console.log('🔍 Hash:', hash);
-    
-    // Clear the flag
+    console.log('🚨 Classic dues-tracker OAuth → new Duezy');
     localStorage.removeItem('__DUES_TRACKER_OAUTH__');
-    
-    // Convert pathname tokens to hash format if needed
-    let finalHash = hash;
-    if (hasTokensInPathname && !hasTokensInHash) {
-      // Extract tokens from pathname and put them in hash
+    try { localStorage.setItem('__DUEZY_OAUTH__', 'true'); } catch (_) { /* ignore */ }
+
+    let payload = '';
+    if (hasTokensInHash) {
+      payload = hash.replace(/^#/, '');
+    } else {
       const tokenMatch = pathname.match(/(access_token=[^&]+.*)/);
-      if (tokenMatch) {
-        finalHash = '#' + tokenMatch[1];
-      }
+      if (tokenMatch) payload = tokenMatch[1];
     }
-    
-    // Redirect to Dues Tracker with tokens
-    const duesTrackerUrl = window.location.origin + '/dues-tracker/index.html' + finalHash;
-    console.log('🔍 Redirecting to:', duesTrackerUrl);
-    window.location.replace(duesTrackerUrl);
+    const duezyUrl = payload
+      ? `${window.location.origin}/#/duezy/oauth?${payload}`
+      : `${window.location.origin}/duezy`;
+    window.location.replace(duezyUrl);
   }
 })();
 
@@ -112,7 +106,7 @@ import EmbedApp from './EmbedApp';
 import SimpleLadderEmbed from '@apps/ladder/frontend/src/components/ladder/SimpleLadderEmbed';
 import PlayerManagement from '@shared/components/admin/admin/PlayerManagement';
 import UserProfileModal from '@shared/components/modal/modal/UserProfileModal';
-import DuesTracker from '@apps/dues-tracker/frontend/src/components/dues/DuesTracker';
+// Classic dues-tracker UI is retired; /dues-tracker routes Navigate to /duezy.
 import LegendsTrackerOff from './components/legends/LegendsTrackerOff';
 import TournamentBracketApp from '@apps/tournament-bracket/frontend/src/components/tournament/TournamentBracketApp';
 import TournamentBracketGate from '@apps/tournament-bracket/frontend/src/components/tournament/TournamentBracketGate';
@@ -304,12 +298,15 @@ function AppContent() {
     const pathname = window.location.pathname || '';
     const search = window.location.search || '';
     if (hash.startsWith('#/') || hash.length > 1) return;
+    if (pathname === '/dues-tracker' || pathname.startsWith('/dues-tracker/')) {
+      window.location.replace(`${window.location.origin}/duezy${search}`);
+      return;
+    }
     if (
       pathname === '/ladder-embed' ||
       pathname === '/ladder-tv' ||
       pathname === '/arcade' ||
-      pathname.startsWith('/arcade/') ||
-      pathname.startsWith('/dues-tracker')
+      pathname.startsWith('/arcade/')
     ) {
       return;
     }
@@ -1102,17 +1099,9 @@ function AppContent() {
                }
              />
 
-             {/* Dues Tracker Route - Public (has its own authentication) */}
-             <Route
-               path="/dues-tracker"
-               element={
-                 <AppRouteWrapper appName="USA Pool League Dues Tracker">
-                   <main className="main-app-content">
-                     <DuesTracker />
-                   </main>
-                 </AppRouteWrapper>
-               }
-             />
+             {/* Classic dues-tracker retired → new Duezy */}
+             <Route path="/dues-tracker" element={<Navigate to="/duezy" replace />} />
+             <Route path="/dues-tracker/*" element={<Navigate to="/duezy" replace />} />
              
              {/* Player Management Route */}
              <Route

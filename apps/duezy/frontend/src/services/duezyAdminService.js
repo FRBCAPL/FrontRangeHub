@@ -12,7 +12,13 @@ async function adminRequest(path, body) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok || json.success === false) throw new Error(json.error || `Admin request failed (${res.status})`);
+  if (!res.ok || json.success === false) {
+    const detail = json.error || json.message || '';
+    if (res.status === 404) {
+      throw new Error(detail || `Admin API route not found (${path}). Deploy the latest atlasbackend.`);
+    }
+    throw new Error(detail || `Admin request failed (${res.status})`);
+  }
   return json;
 }
 
@@ -29,3 +35,6 @@ export const getAccount = (ownerId) => adminRequest(`/accounts/${ownerId}`);
 export const setComp = (ownerId, on, reason) => adminRequest(`/accounts/${ownerId}/comp`, { on, reason });
 export const extendTrial = (ownerId, days, reason) => adminRequest(`/accounts/${ownerId}/extend-trial`, { days, reason });
 export const getSupportLeague = (leagueId) => adminRequest(`/leagues/${leagueId}`);
+export const listPendingOperators = async () => (await adminRequest('/operators/pending')).operators;
+export const approveOperator = (id) => adminRequest(`/operators/${id}/approve`, {});
+export const rejectOperator = (id, reason) => adminRequest(`/operators/${id}/reject`, { reason });

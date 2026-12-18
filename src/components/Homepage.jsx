@@ -145,8 +145,7 @@ const Homepage = ({ canRunTournament = false }) => {
   };
 
   const handleNavigateToDuesTracker = () => {
-    // Navigate directly to the static HTML file to avoid React Router interference
-    window.location.href = '/dues-tracker/index.html';
+    navigate('/duezy');
   };
 
   const handleNavigateToArcade = (tab = 'find') => {

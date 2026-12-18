@@ -66,7 +66,8 @@ export default function AdminInbox() {
 
       <p className="ai-note">
         Updates every minute while the site is open. Duezy and Estate Vault use their own sign-ins, so
-        you may need to sign in there after clicking. A dash means that app's tables aren't set up in Supabase.
+        you may need to sign in there after clicking. Duezy approvals open new Duezy Admin only
+        (classic dues-tracker is retired). A dash means that app&apos;s tables aren&apos;t set up in Supabase.
       </p>
     </div>
   );
