@@ -15,7 +15,13 @@
   max-height: 100%;
   gap: 2px;
   padding: 0;
-  overflow: hidden;
+  overflow: visible;
+}
+
+/* Match PC: tip ball under the floating cue tip so tip stays grabable. */
+.panelCompact .ballSeat {
+  position: relative;
+  z-index: 2;
 }
 
 .panelCompact.panelWide {
@@ -28,7 +34,16 @@
 
 .panelCompact .cueLane {
   height: auto;
-  margin-top: -32px;
+  /* Tuck tip onto the spin ball (same idea as desktop -51px on 88px tip). */
+  margin-top: -34px;
+  z-index: 6;
+}
+
+.panelCompact .cueAim {
+  width: 48px;
+  height: 44px;
+  margin-left: -24px;
+  top: -6px;
 }
 
 .panelCompact .hint {
@@ -48,29 +63,53 @@
   display: none;
 }
 
-/* Portrait dock: short strip under the table (parent caps height ~118px). */
+/* Portrait dock: tip/spin ball above the cue (vertical), under the table. */
 @media (max-width: 520px) and (orientation: portrait) {
   .panelCompact {
-    max-width: 200px;
-    max-height: 112px;
+    max-width: 96px;
+    max-height: none;
     gap: 0;
+    overflow: visible;
   }
 
   .panelCompact.panelWide {
-    max-width: 200px;
+    max-width: 96px;
   }
 
   .panelCompact .playerScene {
-    width: 120px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    width: 88px;
+    max-width: 88px;
+    gap: 0;
+    overflow: visible;
+  }
+
+  .panelCompact .ballSeat {
+    flex: 0 0 auto;
+    z-index: 2;
   }
 
   .panelCompact .cueLane {
-    margin-top: -28px;
+    flex: 0 0 auto;
+    width: 88px;
+    /* Float tip over spin ball like PC; tip tracks via lane translate. */
+    margin-top: -38px;
+    overflow: visible;
+    z-index: 6;
+  }
+
+  .panelCompact .cueAim {
+    width: 52px;
+    height: 48px;
+    margin-left: -26px;
+    top: -8px;
   }
 
   .panelCompact .suggest {
-    font-size: 0.58rem;
-    max-width: 160px;
+    font-size: 0.55rem;
+    max-width: 88px;
   }
 }
 
@@ -129,10 +168,13 @@
   width: 28px;
   height: 22px;
   margin-left: -14px;
-  z-index: 5;
+  z-index: 8;
   pointer-events: auto;
   cursor: grab;
   touch-action: none;
+  /* Keep tip hit target above the spin ball and stroke rail. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .aimDot {

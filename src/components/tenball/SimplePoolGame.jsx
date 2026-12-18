@@ -3616,7 +3616,7 @@ const SimplePoolGame = ({
         typeof window !== 'undefined'
         && window.matchMedia('(max-width: 520px) and (orientation: portrait)').matches;
       const sideBySide = landscapeShort || portraitCompact;
-      // Landscape Side Cue overlays the felt; portrait docks it under the table.
+      // Landscape Side Cue overlays; portrait docks tip+cue under the table.
       const sidePad = landscapeShort
         ? (sideCueActive ? 4 : 120)
         : portraitCompact
@@ -3707,7 +3707,7 @@ const SimplePoolGame = ({
       // Portrait: hug-layout rowH includes the stage — subtracting docked cue made a
       // feedback loop that shrank the felt. Size from viewport width; chrome is below.
       if (portraitCompact) {
-        const chromeBudget = (sideCueActive ? 104 : 0) + 56 + 32 + 44;
+        const chromeBudget = (sideCueActive ? 236 : 0) + 56 + 36 + 44;
         availH = Math.max(
           140,
           Math.floor((typeof window !== 'undefined' ? window.innerHeight : 800) - chromeBudget - 24)
@@ -6646,7 +6646,7 @@ const SimplePoolGame = ({
                     // Portrait docks a short cue strip under the table; landscape overlays the felt height.
                     typeof window !== 'undefined'
                     && window.matchMedia('(max-width: 520px) and (orientation: portrait)').matches
-                      ? 96
+                      ? 172
                       : Math.max(
                         140,
                         Math.min(

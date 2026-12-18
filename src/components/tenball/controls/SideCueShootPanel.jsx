@@ -221,11 +221,22 @@ export default function SideCueShootPanel({
     return () => ro.disconnect();
   }, [compact]);
 
-  const tipSize = compact ? 56 : 88;
-  const railHeight = Math.max(compact ? 140 : 220, Math.round(Number(height) || (compact ? 180 : 280)));
+  const portraitDock = Boolean(
+    compact
+    && typeof window !== 'undefined'
+    && window.matchMedia?.('(max-width: 520px) and (orientation: portrait)')?.matches
+  );
+  // Compact uses a slightly smaller tip ball; cue tip still floats over it like desktop.
+  const tipSize = portraitDock ? 64 : compact ? 56 : 88;
+  const railHeight = portraitDock
+    ? Math.max(168, Math.min(210, Math.round(Number(height) || 180)))
+    : Math.max(compact ? 140 : 220, Math.round(Number(height) || (compact ? 180 : 280)));
   const markRadius = tipSize * TIP_SPHERE_RATIO;
   const cueShiftX = tipPos.tipX * markRadius;
   const cueShiftY = -tipPos.tipY * markRadius;
+  // Same as PC: move the cue tip over the contact point on the spin ball.
+  const laneShiftX = cueShiftX;
+  const laneShiftY = cueShiftY;
   const aimDragRef = useRef(null);
 
   const aimFromDrag = (event) => {
@@ -277,7 +288,7 @@ export default function SideCueShootPanel({
           ref={laneRef}
           style={{
             height: railHeight,
-            transform: `translate(${cueShiftX}px, ${cueShiftY}px)`
+            transform: `translate(${laneShiftX}px, ${laneShiftY}px)`
           }}
         >
           <SideCueRail

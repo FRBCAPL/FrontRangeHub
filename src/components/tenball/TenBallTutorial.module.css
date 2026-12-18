@@ -45,6 +45,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
+  background: #1a1a2e;
 }
 
 
@@ -216,24 +217,27 @@
     height: 100%;
     max-height: 100%;
     padding: 2px 4px 4px;
-    gap: 4px;
+    gap: 2px;
+    /* Scoreboard/table at top, nav pinned to the bottom edge. */
     justify-content: flex-start;
+    background: #1a1a2e;
   }
 
-  /* Hug the play stack — do not stretch a canyon of empty space above the nav. */
   .container:has(:global(.pool-game-live)) .tutorialContainer {
-    overflow: visible;
-    flex: 0 0 auto !important;
+    overflow: hidden;
+    flex: 1 1 auto !important;
     min-height: 0;
-    height: auto !important;
+    height: 100% !important;
     max-height: none !important;
+    display: flex;
+    flex-direction: column;
   }
 
-  /* Live portrait: Back + Chat + Game menu sit right under the ball row. */
+  /* Live portrait: menu sits on the bottom of the screen. */
   .container:has(:global(.pool-game-live)) .navigation {
     flex: 0 0 auto !important;
     gap: 4px;
-    padding: 4px 2px 2px;
+    padding: 4px 2px 6px;
     min-height: 0;
     margin-top: 0 !important;
   }

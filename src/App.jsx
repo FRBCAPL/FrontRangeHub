@@ -887,7 +887,8 @@ function AppContent() {
           const isLadderRoute = location.pathname.startsWith('/ladder');
           const isEmbedPreview = location.pathname === '/embed-preview';
           const isAdminHome = ['/admin/inbox', '/admin/ladder-applications', '/admin/payments'].includes(location.pathname);
-          return !isLadderRoute && !isEmbedPreview && !isAdminHome && !isEstateInventory && !isUsaplLeague && !isConsignment && !isLegends && location.pathname !== '/tournament-bracket/tv' && !isBreakAndRunDisplayPath(location.pathname) && <FloatingLogos />;
+          // Play Pool: floating partner logos bleed through the live table (esp. portrait hug layout).
+          return !isLadderRoute && !isEmbedPreview && !isAdminHome && !isEstateInventory && !isUsaplLeague && !isConsignment && !isLegends && !isPoolGame && location.pathname !== '/tournament-bracket/tv' && !isBreakAndRunDisplayPath(location.pathname) && <FloatingLogos />;
         })()}
         {!isEstateInventory && location.pathname !== '/tournament-bracket/tv' && !isBreakAndRunDisplayPath(location.pathname) ? (
                          <HubNavigation 

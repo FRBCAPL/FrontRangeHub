@@ -1737,8 +1737,8 @@
  */
 @media (max-width: 520px) and (orientation: portrait) {
   /*
-   * Pack the whole play stack (table → cue → aim → balls) under the scoreboard.
-   * Do not flex-grow a void between Lock Aim and the ball row.
+   * Portrait live: scoreboard top → table + side cue → Lock Aim →
+   * flex gap → ball tracker at bottom (nav sits under the game shell).
    */
   .simplePoolGame {
     position: relative;
@@ -1746,13 +1746,14 @@
     flex-direction: column;
     justify-content: flex-start;
     align-items: stretch;
-    gap: 4px;
+    gap: 2px;
     padding: 0;
-    /* Hug content — height:100% was stretching a canyon above the nav. */
-    height: auto !important;
-    max-height: none;
-    flex: 0 0 auto !important;
-    overflow: visible;
+    height: 100% !important;
+    max-height: 100%;
+    flex: 1 1 auto !important;
+    min-height: 0;
+    overflow: hidden;
+    background: #1a1a2e;
   }
 
   .aimingInstructions {
@@ -1768,6 +1769,7 @@
     flex: 0 0 auto;
     min-height: 22px;
     padding: 1px 6px;
+    margin-bottom: 14px;
   }
 
   .tableNotices {
@@ -1782,15 +1784,17 @@
   }
 
   .tableRow {
-    align-items: flex-start;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
     padding: 0;
-    flex: 0 0 auto;
+    flex: 1 1 auto;
     min-height: 0;
     width: 100%;
-    overflow: visible;
+    overflow: hidden;
   }
 
-  /* In-flow under Lock Aim — never pinned to the screen bottom. */
+  /* Balls stay just above the menu at the bottom of the screen. */
   .ballTracker {
     position: static;
     flex: 0 0 auto;
@@ -1798,9 +1802,10 @@
     justify-content: center;
     gap: 3px;
     max-height: 28px;
-    padding: 2px 4px 0;
-    margin: 0;
-    background: transparent;
+    padding: 6px 4px 4px;
+    margin: 4px 0 0;
+    background: #1a1a2e;
+    z-index: 8;
   }
 
   .controls {
@@ -1809,8 +1814,8 @@
 
   .playCluster {
     position: relative;
-    flex: 0 0 auto;
-    height: auto;
+    flex: 1 1 auto;
+    height: 100%;
     max-height: none;
     min-height: 0;
     width: 100%;
@@ -1829,35 +1834,44 @@
   }
 
   /*
-   * Side Cue docks UNDER the felt (not over the kitchen) so the full-width
-   * 2:1 table stays clear, then Lock Aim, then balls — one tight stack.
+   * Table under scoreboard; tip/cue + Lock Aim pushed down with margin-top:auto
+   * so the empty space sits between the felt and the controls.
    */
   .playCluster.playClusterSideCue {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto;
-    grid-template-areas:
-      "table"
-      "cue"
-      "shoot";
-    column-gap: 0;
-    row-gap: 4px;
-    align-items: start;
-    align-content: start;
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    max-height: 100%;
+    gap: 4px;
+    padding: 0 2px;
+    overflow: hidden;
+  }
+
+  /* Flexible spacer between table and tip/cue + Lock Aim. */
+  .playCluster.playClusterSideCue::after {
+    content: '';
+    flex: 1 1 24%;
+    min-height: 20px;
+    max-height: 56px;
+    order: 2;
+    pointer-events: none;
   }
 
   .playCluster.playClusterSideCue .sideCuePowerSpacer {
-    display: none;
+    display: none !important;
   }
 
   .playCluster.playClusterSideCue .tableContainer {
-    grid-area: table;
     position: relative;
+    flex: 0 0 auto;
+    order: 1;
     width: 100%;
     height: auto;
     min-height: 0;
-    max-height: none;
-    align-self: start;
-    justify-self: stretch;
     background: #1a1a2e;
     overflow: visible;
     padding: 0;
@@ -1865,17 +1879,15 @@
 
   .playCluster.playClusterSideCue .sideCueSlot {
     position: relative;
-    grid-area: cue;
-    left: auto;
-    right: auto;
-    top: auto;
-    bottom: auto;
+    flex: 0 0 auto;
+    order: 3;
+    margin-top: 0;
     z-index: 6;
     width: 100%;
     max-width: 100%;
-    height: 100px !important;
-    max-height: 100px !important;
-    overflow: hidden;
+    height: 220px !important;
+    max-height: 220px !important;
+    overflow: visible;
     pointer-events: auto;
     display: flex;
     align-items: center;
@@ -1883,7 +1895,7 @@
     background: rgba(8, 12, 20, 0.4);
     border-radius: 10px;
     transform: none;
-    padding: 0;
+    padding: 2px 0;
   }
 
   .playCluster.playClusterSideCue .sideCueModeToggle {
@@ -1891,7 +1903,11 @@
   }
 
   .playCluster.playClusterSideCue .clusterShoot {
-    grid-area: shoot;
+    flex: 0 0 auto;
+    order: 4;
+    width: 100%;
+    margin-bottom: 6px;
+    z-index: 6;
   }
 
   .fineAimButton {
@@ -1925,6 +1941,12 @@
   .strokeHint {
     font-size: 11px;
     max-width: 100%;
+    margin: 0;
+    line-height: 1.15;
+  }
+
+  .playCluster.playClusterSideCue .strokeHint {
+    display: none;
   }
 
   .tableContainer {

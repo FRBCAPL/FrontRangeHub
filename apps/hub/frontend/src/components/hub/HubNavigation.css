@@ -1056,6 +1056,7 @@ html body .hub-navigation.homepage-nav .nav-content {
     max-height: 100dvh !important;
     min-height: 0 !important;
     overflow: hidden !important;
+    background: #1a1a2e !important;
   }
 
   html:has(.pool-game-live) .main-content-wrapper.pool-game-shell > * {
