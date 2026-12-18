@@ -996,8 +996,10 @@ html body .hub-navigation.homepage-nav .nav-content {
   overflow: hidden !important;
 }
 
-/* Live table: lock overflow so the canvas layout stays stable. */
+/* Live table: lock overflow and flex-fill so the felt can use leftover height. */
 .main-content-wrapper.pool-game-shell:has(.pool-game-live) {
+  display: flex !important;
+  flex-direction: column !important;
   padding-top: var(--hub-nav-h, 72px) !important;
   height: 100dvh !important;
   max-height: 100dvh !important;
@@ -1005,6 +1007,14 @@ html body .hub-navigation.homepage-nav .nav-content {
   max-width: none !important;
   overflow: hidden !important;
   box-sizing: border-box !important;
+}
+
+.main-content-wrapper.pool-game-shell:has(.pool-game-live) > * {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 /*

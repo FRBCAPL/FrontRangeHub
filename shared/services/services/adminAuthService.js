@@ -20,7 +20,7 @@ class AdminAuthService {
    */
   async authenticateAdmin(email, pin) {
     try {
-      console.log('🔐 Authenticating admin:', email);
+      if (import.meta.env.DEV) console.log('Authenticating admin');
       
       const response = await fetch(`${this.backendUrl}/api/platform/login`, {
         method: 'POST',
@@ -48,10 +48,10 @@ class AdminAuthService {
         // Store JWT token if provided (for unified authentication)
         if (data.token) {
           localStorage.setItem('authToken', data.token);
-          console.log('🔑 JWT token stored for unified authentication');
+          if (import.meta.env.DEV) console.log('JWT token stored for unified authentication');
         }
         
-        console.log('✅ Admin authenticated:', data.admin.email, 'Role:', data.admin.role);
+        if (import.meta.env.DEV) console.log('Admin authenticated, role:', data.admin.role);
         return data.admin;
       } else {
         throw new Error('Invalid response from server');
@@ -89,13 +89,8 @@ class AdminAuthService {
    */
   async isAdmin(userEmail, userPin) {
     try {
-      console.log('🔍 Checking admin status for:', userEmail);
-      console.log('🔍 UserPin received:', userPin);
-      
       // Use Supabase to check admin status
       const result = await supabaseDataService.getUserByEmail(userEmail);
-      
-      console.log('🔍 Supabase query result:', result);
       
       if (result.success && result.data) {
         const isAdminUser = result.data.is_admin === true;

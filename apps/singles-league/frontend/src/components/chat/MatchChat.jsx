@@ -9,18 +9,11 @@ import DivisionSelectorModal from '@shared/components/modal/modal/DivisionSelect
 
 import styles from "./MatchChat.module.css";
 import { BACKEND_URL } from '@shared/config/config.js';
+import { getBackendAuthHeaders } from '@shared/utils/utils/backendAuthHeaders.js';
 
-// Try multiple ways to access the environment variable
-const apiKey = import.meta.env.VITE_STREAM_API_KEY || 'nbvut8j4y6se';
-console.log('🔑 Stream Chat API Key:', apiKey);
-console.log('🔑 Environment variables:', import.meta.env);
-
-// Debug: Check if API key is valid
-if (!apiKey) {
-  console.error('❌ VITE_STREAM_API_KEY is not set!');
-  console.error('❌ Please check your .env file in the FrontEnd directory');
-} else {
-  console.log('✅ VITE_STREAM_API_KEY is set:', apiKey);
+const apiKey = import.meta.env.VITE_STREAM_API_KEY || '';
+if (!apiKey && import.meta.env.DEV) {
+  console.error('VITE_STREAM_API_KEY is not set');
 }
 const API_BASE = BACKEND_URL;
 const GENERAL_CHANNEL_ID = "general";
@@ -147,7 +140,7 @@ export default function MatchChat({ userName, userEmail, userPin, channelId, onC
         const userId = cleanId(userEmail);
         const response = await fetch(`${API_BASE}/token`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: await getBackendAuthHeaders(),
           body: JSON.stringify({ userId }),
         });
         

@@ -459,6 +459,30 @@ const SimplePoolGame = ({
   const [enhancedReady, setEnhancedReady] = useState(false);
   /** Side Cue is the normal way to shoot. Meters stay in the code and can be shown again. */
   const [adminSideCue, setAdminSideCue] = useState(() => readAdminSideCuePref());
+  /**
+   * Narrow phones / short landscape: keep Side Cue, but use a slim rail so the
+   * desktop 200px+230px columns do not crush the felt.
+   */
+  const [sideCueCompact, setSideCueCompact] = useState(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia(
+      '(max-width: 719px), (orientation: landscape) and (max-height: 520px)'
+    ).matches;
+  });
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia(
+      '(max-width: 719px), (orientation: landscape) and (max-height: 520px)'
+    );
+    const sync = () => setSideCueCompact(mq.matches);
+    sync();
+    if (mq.addEventListener) mq.addEventListener('change', sync);
+    else mq.addListener(sync);
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener('change', sync);
+      else mq.removeListener(sync);
+    };
+  }, []);
   const [sideCueAimEnglish, setSideCueAimEnglish] = useState({
     english: 0,
     englishDirection: 90
@@ -478,13 +502,20 @@ const SimplePoolGame = ({
       setSideCueAimEnglish({ english: 0, englishDirection: 90 });
     }
   }, [sideCueActive]);
+  useEffect(() => {
+    if (sideCueCompact) setEnhancedReady(false);
+  }, [sideCueCompact]);
   const onSideCueTipPreview = useCallback((tip) => {
     setSideCueAimEnglish({
       english: tip?.english ?? 0,
       englishDirection: tip?.englishDirection ?? 90
     });
   }, []);
-  const enhancedActive = enhancedGraphics && enhancedReady;
+  /**
+   * Compact Side Cue phones: Classic 2D owns the felt. Enhanced leaves a transparent
+   * canvas until WebGL is ready, which on small stages looked like a hole in the table.
+   */
+  const enhancedActive = enhancedGraphics && enhancedReady && !sideCueCompact;
   const enhancedViewRef = useRef(null);
   useEffect(() => subscribePlayPoolAdminSettings((next) => {
     const allow = next?.allowClassicGraphics === true;
@@ -3585,7 +3616,12 @@ const SimplePoolGame = ({
         typeof window !== 'undefined'
         && window.matchMedia('(max-width: 520px) and (orientation: portrait)').matches;
       const sideBySide = landscapeShort || portraitCompact;
-      const sidePad = landscapeShort ? 140 : portraitCompact ? 120 : narrow ? 24 : 260;
+      // Compact Side Cue uses one slim right rail (~96px); meters use two 52px gutters.
+      const sidePad = landscapeShort
+        ? (sideCueActive ? 112 : 140)
+        : portraitCompact
+          ? (sideCueActive ? 108 : 120)
+          : narrow ? 24 : 260;
       const bottomPad = landscapeShort ? 40 : portraitCompact ? 44 : narrow ? 100 : 56;
       const containerPadY = (() => {
         const cs = window.getComputedStyle(container);
@@ -5872,7 +5908,7 @@ const SimplePoolGame = ({
 
         <div className={styles.tableContainer} ref={tableContainerRef}>
           <div className={styles.tableStage} ref={tableStageRef}>
-          {enhancedGraphics && (
+          {enhancedGraphics && !sideCueCompact && (
             <Suspense fallback={null}>
               <EnhancedTableView
                 ref={enhancedViewRef}
@@ -5903,7 +5939,7 @@ const SimplePoolGame = ({
               <span className={styles.tableLoadingCopy}>Setting the table…</span>
             </div>
           )}
-          {allowClassicGraphics && (
+          {allowClassicGraphics && !sideCueCompact && (
             <button
               type="button"
               className={styles.enhancedToggle}
@@ -6561,6 +6597,7 @@ const SimplePoolGame = ({
               onFire={onSideCueFire}
               onTipPreview={onSideCueTipPreview}
               tipResetKey={sideCueTipResetKey}
+              compact={sideCueCompact}
               suggestedPower={
                 powerSuggestion && !gameState.isAnimating && !computerTurn
                   ? powerSuggestion.power
@@ -6571,13 +6608,23 @@ const SimplePoolGame = ({
                   ? formatSuggestedPowerLabel(powerSuggestion)
                   : ''
               }
-              height={Math.max(
-                220,
-                Math.min(
-                  380,
-                  Math.round((tableStageRef.current?.clientHeight || tableContainerRef.current?.clientHeight || 280) * 1.05)
-                )
-              )}
+              height={
+                sideCueCompact
+                  ? Math.max(
+                    160,
+                    Math.min(
+                      280,
+                      Math.round(tableStageRef.current?.clientHeight || tableContainerRef.current?.clientHeight || 180)
+                    )
+                  )
+                  : Math.max(
+                    220,
+                    Math.min(
+                      380,
+                      Math.round((tableStageRef.current?.clientHeight || tableContainerRef.current?.clientHeight || 280) * 1.05)
+                    )
+                  )
+              }
             />
           </div>
         ) : (

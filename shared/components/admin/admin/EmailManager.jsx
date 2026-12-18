@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { createSecureHeaders } from '@shared/utils/utils/security.js';
+import { getBackendAuthHeaders } from '@shared/utils/utils/backendAuthHeaders.js';
 import { supabaseDataService } from '@shared/services/services/supabaseDataService.js';
 import './EmailManager.css';
 
@@ -301,10 +301,7 @@ Front Range Pool Hub - Ladder of Legends`
 
       const response = await fetch(`${BACKEND_URL}/api/admin/send-email`, {
         method: 'POST',
-        headers: {
-          ...createSecureHeaders(userPin),
-          'Content-Type': 'application/json'
-        },
+        headers: await getBackendAuthHeaders(),
         body: JSON.stringify(emailData)
       });
 

@@ -35,6 +35,7 @@ import {
 } from '@shared/utils/utils/ladderPaymentCopy.js';
 import tournamentService from '@shared/services/services/tournamentService';
 import useBackClose from '@shared/hooks/useBackClose.js';
+import { getBackendAuthHeaders } from '@shared/utils/utils/backendAuthHeaders.js';
 
 const PaymentDashboard = ({ isOpen, onClose, playerEmail, isFreePeriod, paymentContext }) => {
   const [activeTab, setActiveTab] = useState('overview');
@@ -163,7 +164,7 @@ const PaymentDashboard = ({ isOpen, onClose, playerEmail, isFreePeriod, paymentC
           if (transactionId) {
             const res = await fetch(`${BACKEND_URL}/api/monetization/complete-credit-purchase-return`, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: await getBackendAuthHeaders(),
               body: JSON.stringify({ transactionId, playerEmail })
             });
             const data = await res.json().catch(() => ({}));
@@ -178,7 +179,7 @@ const PaymentDashboard = ({ isOpen, onClose, playerEmail, isFreePeriod, paymentC
           if (!creditDone && (fromCreditPurchaseReturn || transactionId)) {
             const res = await fetch(`${BACKEND_URL}/api/monetization/check-and-complete-credit-purchase`, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: await getBackendAuthHeaders(),
               body: JSON.stringify({ playerEmail })
             });
             const data = await res.json().catch(() => ({}));
@@ -288,7 +289,7 @@ const PaymentDashboard = ({ isOpen, onClose, playerEmail, isFreePeriod, paymentC
       const baseUrl = BACKEND_URL || (import.meta.env?.DEV ? 'http://localhost:8080' : '');
       const creditRes = await fetch(`${baseUrl}/api/monetization/check-and-complete-credit-purchase`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getBackendAuthHeaders(),
         body: JSON.stringify({ playerEmail })
       });
       const creditData = await creditRes.json().catch(() => ({}));
@@ -383,7 +384,7 @@ const PaymentDashboard = ({ isOpen, onClose, playerEmail, isFreePeriod, paymentC
       
       const response = await fetch(`${BACKEND_URL}/api/monetization/purchase-credits`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getBackendAuthHeaders(),
         body: JSON.stringify({
           playerEmail,
           amount,

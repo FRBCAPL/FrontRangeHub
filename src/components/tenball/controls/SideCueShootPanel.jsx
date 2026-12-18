@@ -209,18 +209,20 @@ export default function SideCueShootPanel({
   }, [enabled]);
 
   const laneRef = useRef(null);
-  const [laneW, setLaneW] = useState(150);
+  const [laneW, setLaneW] = useState(compact ? 88 : 150);
   useEffect(() => {
     const el = laneRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return undefined;
-    const apply = () => setLaneW(Math.max(80, Math.round(el.clientWidth)));
+    const minW = compact ? 64 : 80;
+    const apply = () => setLaneW(Math.max(minW, Math.round(el.clientWidth)));
     apply();
     const ro = new ResizeObserver(apply);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [compact]);
 
-  const tipSize = 88;
+  const tipSize = compact ? 56 : 88;
+  const railHeight = Math.max(compact ? 140 : 220, Math.round(Number(height) || (compact ? 180 : 280)));
   const markRadius = tipSize * TIP_SPHERE_RATIO;
   const cueShiftX = tipPos.tipX * markRadius;
   const cueShiftY = -tipPos.tipY * markRadius;
@@ -273,13 +275,16 @@ export default function SideCueShootPanel({
         <div
           className={styles.cueLane}
           ref={laneRef}
-          style={{ transform: `translate(${cueShiftX}px, ${cueShiftY}px)` }}
+          style={{
+            height: railHeight,
+            transform: `translate(${cueShiftX}px, ${cueShiftY}px)`
+          }}
         >
           <SideCueRail
             axis="player"
             enabled={enabled}
-            height={280}
-            width={Math.max(120, laneW)}
+            height={railHeight}
+            width={Math.max(compact ? 72 : 120, laneW)}
             tuck={0}
             strike={0}
             ballSize={tipSize}

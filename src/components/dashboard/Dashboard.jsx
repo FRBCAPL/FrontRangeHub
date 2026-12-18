@@ -272,12 +272,8 @@ export default function Dashboard({
     updateCompletedMatch 
   } = useMatches(fullName, selectedDivision, effectivePhase);
 
-  // Check if user is super admin
-  const isSuperAdmin = () => {
-    const superAdminEmails = ['frbcapl@gmail.com', 'sslampro@gmail.com'];
-    const superAdminPin = import.meta.env.VITE_SUPER_ADMIN_PIN || '777777';
-    return superAdminEmails.includes(senderEmail.toLowerCase()) && userPin === superAdminPin;
-  };
+  // Super-admin UI follows hub admin flag from Supabase — not a client-side PIN.
+  const isSuperAdmin = () => Boolean(isAdmin);
 
   // Auto-updating hooks for other data
   const {

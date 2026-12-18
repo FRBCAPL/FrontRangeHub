@@ -246,6 +246,9 @@
   aspect-ratio: 2 / 1;
   /* Inline width/height from fitTableStage (row-bounded). */
   overflow: hidden;
+  /* Felt fallback so a transparent Enhanced canvas never shows the desktop through. */
+  background: radial-gradient(ellipse at 50% 48%, #1a6b3a 0%, #0f4a28 55%, #0a2f1a 100%);
+  border-radius: 5px;
 }
 
 .turnSplash {
@@ -1787,6 +1790,44 @@
     justify-items: stretch;
     gap: 4px 6px;
     padding: 0 2px;
+    column-gap: 6px;
+  }
+
+  /* Compact Side Cue: slim right rail sized to the table (not the leftover column). */
+  .playCluster.playClusterSideCue {
+    grid-template-columns: 0 minmax(0, 1fr) 96px;
+    column-gap: 4px;
+    align-items: center;
+  }
+
+  .playCluster.playClusterSideCue .sideCuePowerSpacer {
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+    height: 0;
+    pointer-events: none;
+  }
+
+  .playCluster.playClusterSideCue .tableContainer {
+    height: auto;
+    max-height: 100%;
+    align-self: center;
+    background: #1a1a2e;
+  }
+
+  .playCluster.playClusterSideCue .sideCueSlot {
+    min-width: 0;
+    max-width: 96px;
+    width: 100%;
+    height: auto;
+    max-height: 100%;
+    overflow: hidden;
+    align-self: center;
+    justify-self: stretch;
+  }
+
+  .playCluster.playClusterSideCue .sideCueModeToggle {
+    display: none;
   }
 
   .fineAimButton {
@@ -2025,6 +2066,43 @@
     justify-items: stretch;
     gap: 2px 6px;
     padding: 0 4px;
+    column-gap: 6px;
+  }
+
+  .playCluster.playClusterSideCue {
+    grid-template-columns: 0 minmax(0, 1fr) 100px;
+    column-gap: 4px;
+    align-items: center;
+  }
+
+  .playCluster.playClusterSideCue .sideCuePowerSpacer {
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+    height: 0;
+    pointer-events: none;
+  }
+
+  .playCluster.playClusterSideCue .tableContainer {
+    height: auto;
+    max-height: 100%;
+    align-self: center;
+    background: #1a1a2e;
+  }
+
+  .playCluster.playClusterSideCue .sideCueSlot {
+    min-width: 0;
+    max-width: 100px;
+    width: 100%;
+    height: auto;
+    max-height: 100%;
+    overflow: hidden;
+    align-self: center;
+    justify-self: stretch;
+  }
+
+  .playCluster.playClusterSideCue .sideCueModeToggle {
+    display: none;
   }
 
   .fineAimButton {

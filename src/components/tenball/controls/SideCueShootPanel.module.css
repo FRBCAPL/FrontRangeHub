@@ -11,8 +11,41 @@
 }
 
 .panelCompact {
-  max-width: 140px;
+  max-width: 96px;
   max-height: 100%;
+  gap: 2px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.panelCompact.panelWide {
+  max-width: 96px;
+}
+
+.panelCompact .playerScene {
+  width: 88px;
+}
+
+.panelCompact .cueLane {
+  height: auto;
+  margin-top: -32px;
+}
+
+.panelCompact .hint {
+  display: none;
+}
+
+.panelCompact .suggest {
+  font-size: 0.62rem;
+  max-width: 88px;
+}
+
+.panelCompact .powerReadout {
+  font-size: 0.85rem;
+}
+
+.panelCompact .coach {
+  display: none;
 }
 
 .badge {

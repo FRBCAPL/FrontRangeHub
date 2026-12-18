@@ -24,14 +24,27 @@
   padding-bottom: 32px;
 }
 
-/* Fallback when :has is available but menuMode class missed (older mounts). */
-.container:not(:has(.pool-game-live)) {
+/*
+ * Fallback when menuMode class missed (older mounts).
+ * `.pool-game-live` is a plain global class on the table mount — must use :global
+ * or :has() looks for a hashed local class and always misses (felt collapses).
+ */
+.container:not(:has(:global(.pool-game-live))) {
   height: auto;
   max-height: none;
   min-height: 0;
   flex: 0 0 auto;
   overflow: visible;
   padding-bottom: 32px;
+}
+
+/* Live match: fill the pool-game-shell under the hub nav. */
+.container:has(:global(.pool-game-live)) {
+  height: 100%;
+  max-height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
 }
 
 
@@ -192,13 +205,19 @@
   }
 
   .container.menuMode,
-  .container:not(:has(.pool-game-live)) {
+  .container:not(:has(:global(.pool-game-live))) {
     height: auto;
     max-height: none;
     overflow: visible;
     padding-bottom: 24px;
   }
-  
+
+  .container:has(:global(.pool-game-live)) .tutorialContainer {
+    overflow: hidden;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+  }
 
   .backButton {
     position: static;
@@ -219,7 +238,7 @@
 
   /* Keep launcher reachable in short landscape (One Pocket row below the fold). */
   .container.menuMode,
-  .container:not(:has(.pool-game-live)) {
+  .container:not(:has(:global(.pool-game-live))) {
     height: auto;
     max-height: none;
     overflow: visible;

@@ -33,6 +33,7 @@ import {
 import styles from './LadderPlayerManagement.module.css';
 import { useLadderAdminCounts } from './useLadderAdminCounts.js';
 import LadderAdminToolbar from './LadderAdminToolbar.jsx';
+import { getBackendAuthHeaders } from '@shared/utils/utils/backendAuthHeaders.js';
 import { isSanctionedForCurrentSeason, coerceSanctionedFlag, parseSanctionYear } from './ladderSanctionDisplay.js';
 
 export default function LadderPlayerManagement({ userToken }) {
@@ -1812,9 +1813,7 @@ export default function LadderPlayerManagement({ userToken }) {
 
         const emailResponse = await fetch(`${BACKEND_URL}/api/email/send-ladder-approval`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
+          headers: await getBackendAuthHeaders(),
           body: JSON.stringify(emailData)
         });
 
