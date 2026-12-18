@@ -212,6 +212,13 @@
     padding-bottom: 24px;
   }
 
+  .container:has(:global(.pool-game-live)) {
+    height: 100%;
+    max-height: 100%;
+    padding: 2px 4px 4px;
+    gap: 2px;
+  }
+
   .container:has(:global(.pool-game-live)) .tutorialContainer {
     overflow: hidden;
     flex: 1 1 auto;
@@ -219,21 +226,37 @@
     height: 100%;
   }
 
+  /* Live portrait: Back + Game menu only — hide Tutorial/How-to to free vertical space. */
+  .container:has(:global(.pool-game-live)) .navigation {
+    flex: 0 0 auto;
+    gap: 4px;
+    padding: 0 2px;
+    min-height: 0;
+  }
+
+  .container:has(:global(.pool-game-live)) .navigation > .backButton:nth-of-type(2),
+  .container:has(:global(.pool-game-live)) .navigation > .backButton:nth-of-type(3) {
+    display: none;
+  }
+
   .backButton {
     position: static;
     transform: none;
-    margin-bottom: 15px;
+    margin-bottom: 0;
+    padding: 4px 10px;
+    font-size: 0.8rem;
   }
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
+  /* Hub nav is hidden while live — do not reserve --hub-nav-h or the felt collapses. */
   .container {
-    height: calc(100dvh - var(--hub-nav-h, 64px));
-    max-height: calc(100dvh - var(--hub-nav-h, 64px));
+    height: 100%;
+    max-height: 100%;
     min-height: 0;
     overflow: hidden;
-    padding: 2px 4px;
-    gap: 2px;
+    padding: 0;
+    gap: 0;
   }
 
   /* Keep launcher reachable in short landscape (One Pocket row below the fold). */
@@ -245,7 +268,7 @@
     padding: 6px 8px 24px;
   }
 
-  .container:has(.tutorialContainer) {
+  .container:has(:global(.pool-game-live)) {
     flex: 1 1 auto;
     height: 100%;
     max-height: 100%;
@@ -261,21 +284,31 @@
     height: 100%;
   }
 
-  /* Live landscape: hide secondary nav — Game menu keeps Edit/Reset/Leave. */
-  .navigation {
+  /* Live landscape: Game menu only — every other button steals felt height. */
+  .container:has(:global(.pool-game-live)) .navigation {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    z-index: 8;
     display: flex;
     flex: 0 0 auto;
     height: auto;
     min-height: 0;
     align-items: center;
-    justify-content: center;
-    padding: 0 2px;
-    z-index: 7;
-    gap: 4px;
+    justify-content: flex-end;
+    padding: 0;
+    gap: 0;
+    width: auto;
+    max-width: none;
+    pointer-events: none;
   }
 
-  .navigation > .backButton {
-    display: none;
+  .container:has(:global(.pool-game-live)) .navigation > :not(.gameMenuSlot) {
+    display: none !important;
+  }
+
+  .container:has(:global(.pool-game-live)) .navigation .gameMenuSlot {
+    pointer-events: auto;
   }
 
   .navigation .gameMenuSlot button {

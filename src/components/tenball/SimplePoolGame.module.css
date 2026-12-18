@@ -1737,7 +1737,10 @@
  */
 @media (max-width: 520px) and (orientation: portrait) {
   .simplePoolGame {
+    position: relative;
     gap: 2px;
+    padding: 0 0 28px;
+    height: 100%;
   }
 
   .aimingInstructions {
@@ -1750,8 +1753,8 @@
 
   .sessionBoardCompact {
     display: flex;
-    min-height: 26px;
-    padding: 2px 6px;
+    min-height: 22px;
+    padding: 1px 6px;
   }
 
   .tableNotices {
@@ -1765,11 +1768,29 @@
   }
 
   .tableRow {
-    align-items: stretch;
+    align-items: flex-start;
     padding: 0;
     flex: 1 1 0;
     /* Keep a usable felt height when chrome eats the short phone viewport. */
-    min-height: 140px;
+    min-height: 160px;
+  }
+
+  /* Balls float over the felt — do not steal flex height from the table. */
+  .ballTracker {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    max-height: 26px;
+    padding: 0 4px 2px;
+    margin: 0;
+    background: linear-gradient(180deg, transparent, rgba(8, 12, 20, 0.82));
+    pointer-events: auto;
+  }
+
+  .controls {
+    display: none;
   }
 
   .playCluster {
@@ -1781,53 +1802,79 @@
     width: 100%;
     display: grid;
     grid-template-columns: 52px minmax(0, 1fr) 52px;
-    grid-template-rows: minmax(0, 1fr) 40px;
+    /* Pack from the top — 1fr left a huge empty band above a width-capped 2:1 table. */
+    grid-template-rows: auto auto;
     grid-template-areas:
       "power table spin"
       "shoot shoot shoot";
-    align-items: stretch;
-    align-content: stretch;
+    align-items: start;
+    align-content: start;
     justify-items: stretch;
     gap: 4px 6px;
     padding: 0 2px;
     column-gap: 6px;
   }
 
-  /* Compact Side Cue: slim right rail sized to the table (not the leftover column). */
+  /*
+   * Compact Side Cue: overlay on the LEFT (kitchen) so the rack stays visible,
+   * and the table can use the full width (2:1 is width-limited on phones).
+   */
   .playCluster.playClusterSideCue {
-    grid-template-columns: 0 minmax(0, 1fr) 96px;
-    column-gap: 4px;
-    align-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      "table"
+      "shoot";
+    column-gap: 0;
+    align-items: start;
+    align-content: start;
   }
 
   .playCluster.playClusterSideCue .sideCuePowerSpacer {
-    min-width: 0;
-    max-width: none;
-    width: 100%;
-    height: 0;
-    pointer-events: none;
+    display: none;
   }
 
   .playCluster.playClusterSideCue .tableContainer {
+    grid-area: table;
+    position: relative;
+    width: 100%;
     height: auto;
-    max-height: 100%;
-    align-self: center;
+    min-height: 0;
+    max-height: none;
+    align-self: start;
+    justify-self: stretch;
     background: #1a1a2e;
+    overflow: visible;
+    padding: 0;
   }
 
   .playCluster.playClusterSideCue .sideCueSlot {
-    min-width: 0;
-    max-width: 96px;
-    width: 100%;
-    height: auto;
-    max-height: 100%;
+    position: absolute;
+    left: 2px;
+    right: auto;
+    top: 0;
+    bottom: auto;
+    z-index: 6;
+    width: 72px;
+    max-width: 72px;
+    height: var(--spg-table-h, 180px);
+    max-height: var(--spg-table-h, 180px);
     overflow: hidden;
-    align-self: center;
-    justify-self: stretch;
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(8, 12, 20, 0.55);
+    border-radius: 10px;
+    transform: none;
   }
 
   .playCluster.playClusterSideCue .sideCueModeToggle {
     display: none;
+  }
+
+  .playCluster.playClusterSideCue .clusterShoot {
+    grid-area: shoot;
   }
 
   .fineAimButton {
@@ -1866,35 +1913,35 @@
   .tableContainer {
     grid-area: table;
     position: relative;
-    align-self: stretch;
+    align-self: start;
     justify-self: stretch;
     width: 100%;
     max-width: 100%;
     min-height: 0;
-    height: 100%;
-    padding: 2px;
+    height: auto;
+    padding: 0;
     gap: 0;
-    overflow: hidden;
+    overflow: visible;
     justify-content: center;
     align-items: center;
   }
 
   .tableStage {
     max-width: 100%;
-    max-height: 100%;
+    max-height: none;
   }
 
   .powerControl,
   .englishControl {
     position: relative;
     z-index: 5;
-    align-self: stretch;
+    align-self: start;
     justify-self: stretch;
     width: 100%;
     min-width: 0;
     min-height: 0;
-    height: 100%;
-    max-height: 100%;
+    height: var(--spg-table-h, 180px);
+    max-height: var(--spg-table-h, 180px);
     gap: 2px;
     padding: 4px 2px;
     border-radius: 10px;
@@ -1954,12 +2001,6 @@
     font-size: 9px;
   }
 
-  .ballTracker {
-    gap: 2px;
-    padding: 2px 2px 0;
-    max-height: 28px;
-  }
-
   .trackerBall {
     width: 22px;
     height: 22px;
@@ -1986,7 +2027,8 @@
     height: 100%;
     min-height: 0;
     overflow: hidden;
-    padding: 0;
+    /* Ball tracker overlays the bottom edge — keep a slim safe strip only. */
+    padding: 0 0 18px;
   }
 
   .aimingInstructions {
@@ -1999,6 +2041,11 @@
 
   .sessionBoardCompact {
     display: flex;
+    flex: 0 0 auto;
+    min-height: 18px;
+    max-height: 20px;
+    padding: 0 4px;
+    font-size: 11px;
   }
 
   .tableNotices {
@@ -2007,7 +2054,7 @@
     flex: 0 0 auto;
     width: 100%;
     max-width: 100%;
-    height: 16px;
+    height: 14px;
     min-height: 0;
     z-index: 2;
     overflow: hidden;
@@ -2020,7 +2067,7 @@
   }
 
   .callShotNotice {
-    height: 16px;
+    height: 14px;
     max-width: 100%;
     white-space: nowrap;
     font-size: 10px;
@@ -2041,7 +2088,7 @@
   .tableRow {
     display: flex;
     flex: 1 1 0;
-    min-height: 0;
+    min-height: 140px;
     width: 100%;
     overflow: hidden;
     padding: 0;
@@ -2057,52 +2104,72 @@
     width: 100%;
     display: grid;
     /* Power and spin stay in the side gutters. Nudge arrows sit with Lock Aim. */
-    grid-template-columns: 60px minmax(0, 1fr) 60px;
-    grid-template-rows: minmax(0, 1fr) 36px;
+    grid-template-columns: 52px minmax(0, 1fr) 52px;
+    grid-template-rows: minmax(0, 1fr) 34px;
     grid-template-areas:
       "power table spin"
       "shoot shoot shoot";
     align-items: stretch;
     justify-items: stretch;
-    gap: 2px 6px;
-    padding: 0 4px;
-    column-gap: 6px;
+    gap: 2px 4px;
+    padding: 0 2px;
+    column-gap: 4px;
   }
 
+  /* Compact Side Cue: overlay rail — table gets the full landscape width. */
   .playCluster.playClusterSideCue {
-    grid-template-columns: 0 minmax(0, 1fr) 100px;
-    column-gap: 4px;
-    align-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 34px;
+    grid-template-areas:
+      "table"
+      "shoot";
+    column-gap: 0;
+    align-items: stretch;
   }
 
   .playCluster.playClusterSideCue .sideCuePowerSpacer {
-    min-width: 0;
-    max-width: none;
-    width: 100%;
-    height: 0;
-    pointer-events: none;
+    display: none;
   }
 
   .playCluster.playClusterSideCue .tableContainer {
-    height: auto;
-    max-height: 100%;
-    align-self: center;
-    background: #1a1a2e;
+    grid-area: table;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 120px;
+    max-height: none;
+    align-self: stretch;
+    justify-self: stretch;
+    background: #0b1220;
+    overflow: visible;
   }
 
   .playCluster.playClusterSideCue .sideCueSlot {
-    min-width: 0;
-    max-width: 100px;
-    width: 100%;
-    height: auto;
-    max-height: 100%;
+    position: absolute;
+    right: 2px;
+    top: 50%;
+    bottom: auto;
+    z-index: 6;
+    width: 76px;
+    max-width: 76px;
+    height: var(--spg-table-h, 200px);
+    max-height: var(--spg-table-h, 200px);
     overflow: hidden;
-    align-self: center;
-    justify-self: stretch;
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(8, 12, 20, 0.55);
+    border-radius: 10px;
+    transform: translateY(-50%);
   }
 
   .playCluster.playClusterSideCue .sideCueModeToggle {
     display: none;
+  }
+
+  .playCluster.playClusterSideCue .clusterShoot {
+    grid-area: shoot;
   }
 
   .fineAimButton {
@@ -2126,9 +2193,9 @@
   .clusterShoot .shootButton {
     width: 100%;
     min-width: 0;
-    min-height: 36px;
-    padding: 4px 8px;
-    font-size: 13px;
+    min-height: 32px;
+    padding: 2px 8px;
+    font-size: 12px;
     letter-spacing: 0;
   }
 
@@ -2139,7 +2206,7 @@
     justify-self: stretch;
     width: 100%;
     max-width: 100%;
-    min-height: 0;
+    min-height: 120px;
     height: 100%;
     padding: 0;
     gap: 0;
@@ -2282,11 +2349,16 @@
   }
 
   .trackerBall {
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
   }
 
   .ballTracker {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
     display: flex;
     flex: 0 0 auto;
     gap: 2px;
@@ -2294,8 +2366,12 @@
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     justify-content: center;
-    padding: 2px 4px 1px;
+    padding: 0 4px 2px;
     max-width: 100%;
+    max-height: 22px;
+    margin: 0;
+    background: linear-gradient(180deg, transparent, rgba(8, 12, 20, 0.85));
+    pointer-events: auto;
   }
 
   .controls {

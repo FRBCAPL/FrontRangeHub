@@ -3616,13 +3616,13 @@ const SimplePoolGame = ({
         typeof window !== 'undefined'
         && window.matchMedia('(max-width: 520px) and (orientation: portrait)').matches;
       const sideBySide = landscapeShort || portraitCompact;
-      // Compact Side Cue uses one slim right rail (~96px); meters use two 52px gutters.
+      // Compact Side Cue overlays the felt — do not reserve a side column.
       const sidePad = landscapeShort
-        ? (sideCueActive ? 112 : 140)
+        ? (sideCueActive ? 4 : 120)
         : portraitCompact
-          ? (sideCueActive ? 108 : 120)
+          ? (sideCueActive ? 4 : 112)
           : narrow ? 24 : 260;
-      const bottomPad = landscapeShort ? 40 : portraitCompact ? 44 : narrow ? 100 : 56;
+      const bottomPad = landscapeShort ? 36 : portraitCompact ? 40 : narrow ? 100 : 56;
       const containerPadY = (() => {
         const cs = window.getComputedStyle(container);
         return (
@@ -3635,6 +3635,10 @@ const SimplePoolGame = ({
 
       let availW = Math.max(0, rowW - sidePad);
       let railsW = 0;
+      // Landscape compact: size from the grid table cell (already minus Lock Aim).
+      const tableCellH = landscapeShort
+        ? Math.max(0, container.clientHeight || 0)
+        : 0;
       // Desktop: measure the real power/spin/aim rails so they sit beside the felt, never on it.
       if (!narrow && !landscapeShort && cluster) {
         const rails = [
@@ -3690,21 +3694,33 @@ const SimplePoolGame = ({
       if (rowH > 0) {
         availH = Math.min(availH, Math.max(0, rowH - containerPadY));
       }
+      if (tableCellH > 80) {
+        // Prefer the laid-out grid cell over row-minus-guess (avoids short-changing landscape).
+        availH = Math.max(0, tableCellH - containerPadY);
+      }
       // Tiny/collapsed row (phone resize) or first paint: size from the viewport, not 0.
       if (availH < 80) {
-        availH = Math.max(140, Math.floor((typeof window !== 'undefined' ? window.innerHeight : 600) * 0.42));
+        availH = Math.max(
+          140,
+          Math.floor((typeof window !== 'undefined' ? window.innerHeight : 600) * (sideBySide ? 0.7 : 0.42))
+        );
       }
 
+      // Compact phones: use nearly the full viewport — the old 0.72 cap left huge gutters.
+      const maxWInset = sideBySide ? 8 : 48;
+      const maxHFrac = sideBySide ? 0.92 : 0.72;
       availW = Math.min(
         availW,
         960,
-        Math.max(160, Math.floor((typeof window !== 'undefined' ? window.innerWidth : 960) - 48))
+        Math.max(160, Math.floor((typeof window !== 'undefined' ? window.innerWidth : 960) - maxWInset))
       );
       availH = Math.min(
         availH,
-        Math.floor((typeof window !== 'undefined' ? window.innerHeight : 800) * 0.72)
+        Math.floor((typeof window !== 'undefined' ? window.innerHeight : 800) * maxHFrac)
       );
-      if (rowH > 0) availH = Math.min(availH, Math.max(0, rowH - belowTable));
+      if (rowH > 0 && tableCellH <= 80) {
+        availH = Math.min(availH, Math.max(0, rowH - belowTable));
+      }
       if (railsW && cluster) {
         // Width the cluster needs for a height-limited felt — hosts can trim spare side space.
         const needW = Math.ceil(Math.min(960, availH * tableAr) + railsW);
@@ -3744,15 +3760,15 @@ const SimplePoolGame = ({
       window.removeEventListener('orientationchange', fit);
       fitTableStageRef.current = () => {};
     };
-  }, []);
+  }, [sideCueActive]);
 
-  // Re-fit when Side Cue steals/restores the spin column so the felt clears the controls.
+  // Re-fit when compact overlay mode toggles (orientation / width breakpoints).
   useEffect(() => {
     const id = window.requestAnimationFrame(() => {
       fitTableStageRef.current?.();
     });
     return () => window.cancelAnimationFrame(id);
-  }, [sideCueActive]);
+  }, [sideCueCompact]);
 
   // Online: share shooter aim chrome with the other seat (presentation only).
   useEffect(() => {
@@ -6611,9 +6627,9 @@ const SimplePoolGame = ({
               height={
                 sideCueCompact
                   ? Math.max(
-                    160,
+                    140,
                     Math.min(
-                      280,
+                      320,
                       Math.round(tableStageRef.current?.clientHeight || tableContainerRef.current?.clientHeight || 180)
                     )
                   )
