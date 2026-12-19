@@ -11,6 +11,9 @@ const ACTION_LABELS = {
   comp_off: 'Comp removed',
   extend_trial: 'Trial extended',
   view_league: 'Support view opened',
+  approve_operator: 'Approved operator',
+  reject_operator: 'Rejected operator',
+  resend_operator_invite: 'Resent Duezy invite',
 };
 
 function historyText(h) {

@@ -36,5 +36,7 @@ export const setComp = (ownerId, on, reason) => adminRequest(`/accounts/${ownerI
 export const extendTrial = (ownerId, days, reason) => adminRequest(`/accounts/${ownerId}/extend-trial`, { days, reason });
 export const getSupportLeague = (leagueId) => adminRequest(`/leagues/${leagueId}`);
 export const listPendingOperators = async () => (await adminRequest('/operators/pending')).operators;
+export const listOperatorFollowUp = async () => (await adminRequest('/operators/follow-up')).operators;
 export const approveOperator = (id) => adminRequest(`/operators/${id}/approve`, {});
 export const rejectOperator = (id, reason) => adminRequest(`/operators/${id}/reject`, { reason });
+export const resendOperatorInvite = (id) => adminRequest(`/operators/${id}/resend`, {});

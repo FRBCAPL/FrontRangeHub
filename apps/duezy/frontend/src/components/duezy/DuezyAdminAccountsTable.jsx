@@ -28,7 +28,8 @@ export default function DuezyAdminAccountsTable({ accounts }) {
             <th>Divisions</th>
             <th>Teams</th>
             <th>Signed up</th>
-            <th>Last activity</th>
+            <th>Last sign-in</th>
+            <th>Last payment</th>
           </tr>
         </thead>
         <tbody>
@@ -48,6 +49,7 @@ export default function DuezyAdminAccountsTable({ accounts }) {
                 <td>{a.access?.divisions_used ?? 0}</td>
                 <td>{a.teams}</td>
                 <td>{shortDateTime(a.signed_up_at)}</td>
+                <td>{shortDateTime(a.last_sign_in_at, true)}</td>
                 <td>{shortDateTime(a.last_activity_at)}</td>
               </tr>
             );

@@ -6,6 +6,7 @@ import { money } from '../../utils/duezyMath.js';
 import { DUEZY_PATH } from '../../data/duezyOptions.js';
 import DuezyAdminAccountsTable from './DuezyAdminAccountsTable.jsx';
 import DuezyAdminPendingOperators from './DuezyAdminPendingOperators.jsx';
+import DuezyAdminFollowUp from './DuezyAdminFollowUp.jsx';
 
 function Stat({ label, value, hint, tone = '' }) {
   return (
@@ -23,6 +24,7 @@ export default function DuezyAdminPage() {
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [phase, setPhase] = useState('');
+  const [followKey, setFollowKey] = useState(0);
 
   useEffect(() => {
     listAccounts().then(setAccounts).catch((e) => setError(e.message));
@@ -43,7 +45,8 @@ export default function DuezyAdminPage() {
         <Link to={DUEZY_PATH} className="dz-btn dz-btn--ghost dz-btn--sm">My leagues</Link>
       </div>
 
-      <DuezyAdminPendingOperators />
+      <DuezyAdminPendingOperators onChanged={() => setFollowKey((n) => n + 1)} />
+      <DuezyAdminFollowUp refreshKey={followKey} />
 
       {error ? (
         <div className="dz-card dz-stack">

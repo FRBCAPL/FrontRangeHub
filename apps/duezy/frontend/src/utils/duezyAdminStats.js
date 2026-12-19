@@ -52,8 +52,12 @@ export function filterAccounts(accounts = [], { query = '', phase = '' } = {}) {
   });
 }
 
-export function shortDateTime(iso) {
+export function shortDateTime(iso, withTime = false) {
   if (!iso) return '—';
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  if (Number.isNaN(d.getTime())) return '—';
+  if (withTime) {
+    return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  }
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }

@@ -4,7 +4,7 @@ import { approveOperator, listPendingOperators, rejectOperator } from '../../ser
 const shortDate = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—');
 
 /** League-operator signups waiting for approval — after approve they use new Duezy. */
-export default function DuezyAdminPendingOperators() {
+export default function DuezyAdminPendingOperators({ onChanged = null }) {
   const [operators, setOperators] = useState(undefined);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
@@ -34,6 +34,7 @@ export default function DuezyAdminPendingOperators() {
     try {
       await approveOperator(op.id);
       setOperators((prev) => (prev || []).filter((row) => row.id !== op.id));
+      if (onChanged) onChanged();
     } catch (e) {
       setError(e.message);
     } finally {
@@ -49,6 +50,7 @@ export default function DuezyAdminPendingOperators() {
     try {
       await rejectOperator(op.id, reason.trim());
       setOperators((prev) => (prev || []).filter((row) => row.id !== op.id));
+      if (onChanged) onChanged();
     } catch (e) {
       setError(e.message);
     } finally {
