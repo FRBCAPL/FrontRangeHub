@@ -4,7 +4,7 @@ import { approveOperator, listPendingOperators, rejectOperator } from '../../ser
 const shortDate = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—');
 
 /** League-operator signups waiting for approval — after approve they use new Duezy. */
-export default function DuezyAdminPendingOperators({ onChanged = null }) {
+export default function DuezyAdminPendingOperators({ onChanged = null, onCount = null }) {
   const [operators, setOperators] = useState(undefined);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
@@ -12,9 +12,14 @@ export default function DuezyAdminPendingOperators({ onChanged = null }) {
   const load = useCallback(() => {
     setError('');
     listPendingOperators()
-      .then((rows) => setOperators(Array.isArray(rows) ? rows : []))
+      .then((rows) => {
+        const list = Array.isArray(rows) ? rows : [];
+        setOperators(list);
+        if (onCount) onCount(list.length);
+      })
       .catch((e) => {
         setOperators([]);
+        if (onCount) onCount(0);
         const msg = e?.message || 'Could not load pending operators.';
         // Backend not deployed yet — don't look like the whole admin page crashed.
         if (/not found|404|Deploy the latest atlasbackend/i.test(msg)) {
@@ -23,7 +28,7 @@ export default function DuezyAdminPendingOperators({ onChanged = null }) {
           setError(msg);
         }
       });
-  }, []);
+  }, [onCount]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -33,7 +38,11 @@ export default function DuezyAdminPendingOperators({ onChanged = null }) {
     setError('');
     try {
       await approveOperator(op.id);
-      setOperators((prev) => (prev || []).filter((row) => row.id !== op.id));
+      setOperators((prev) => {
+        const next = (prev || []).filter((row) => row.id !== op.id);
+        if (onCount) onCount(next.length);
+        return next;
+      });
       if (onChanged) onChanged();
     } catch (e) {
       setError(e.message);
@@ -49,7 +58,11 @@ export default function DuezyAdminPendingOperators({ onChanged = null }) {
     setError('');
     try {
       await rejectOperator(op.id, reason.trim());
-      setOperators((prev) => (prev || []).filter((row) => row.id !== op.id));
+      setOperators((prev) => {
+        const next = (prev || []).filter((row) => row.id !== op.id);
+        if (onCount) onCount(next.length);
+        return next;
+      });
       if (onChanged) onChanged();
     } catch (e) {
       setError(e.message);

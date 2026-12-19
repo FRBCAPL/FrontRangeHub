@@ -18,7 +18,7 @@ function backendHint(msg) {
 }
 
 /** Recently approved operators: who never opened Duezy, who signed in, who created a league. */
-export default function DuezyAdminFollowUp({ refreshKey = 0 }) {
+export default function DuezyAdminFollowUp({ refreshKey = 0, onCount = null }) {
   const [operators, setOperators] = useState(undefined);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
@@ -27,12 +27,17 @@ export default function DuezyAdminFollowUp({ refreshKey = 0 }) {
   const load = useCallback(() => {
     setError('');
     listOperatorFollowUp()
-      .then((rows) => setOperators(Array.isArray(rows) ? rows : []))
+      .then((rows) => {
+        const list = Array.isArray(rows) ? rows : [];
+        setOperators(list);
+        if (onCount) onCount(list.filter((op) => op.status !== 'using_duezy').length);
+      })
       .catch((e) => {
         setOperators([]);
+        if (onCount) onCount(0);
         setError(backendHint(e?.message || 'Could not load follow-up.'));
       });
-  }, []);
+  }, [onCount]);
 
   useEffect(() => { load(); }, [load, refreshKey]);
 

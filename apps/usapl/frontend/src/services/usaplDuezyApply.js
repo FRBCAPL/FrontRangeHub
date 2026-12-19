@@ -13,3 +13,17 @@ export async function applyUsaplRosterToDuezy(rosterId) {
   }
   return data;
 }
+
+export async function applyUsaplSignupToDuezy(signupId) {
+  const { data, error } = await supabase.rpc('usapl_apply_signup_to_duezy', {
+    p_signup_id: signupId,
+  });
+  if (error) {
+    throw new Error(
+      error.message?.includes('usapl_apply_signup_to_duezy')
+        ? 'Could not update Duezy yet. Run usapl-signup-admin-2026-12.sql in the Supabase SQL editor.'
+        : (error.message || 'Could not update Duezy.')
+    );
+  }
+  return data;
+}

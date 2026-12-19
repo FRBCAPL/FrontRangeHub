@@ -65,6 +65,23 @@ export async function updateUsaplSignupStatus(id, status) {
   if (error) throw error;
 }
 
+export async function updateUsaplSignupCaptain(id, captain) {
+  const { error } = await supabase.from(SIGNUPS).update({ captain }).eq('id', id);
+  if (error) throw error;
+}
+
+export async function deleteUsaplSignup(id) {
+  const { error } = await supabase.from(SIGNUPS).delete().eq('id', id);
+  if (error) {
+    const blocked = /permission|policy|not allowed|42501/i.test(error.message || '');
+    throw new Error(
+      blocked
+        ? 'Could not remove that signup yet. Run usapl-signup-admin-2026-12.sql in the Supabase SQL editor.'
+        : (error.message || 'Could not remove that signup.')
+    );
+  }
+}
+
 export async function updateUsaplRosterStatus(id, status) {
   const { error } = await supabase.from(ROSTERS).update({ status }).eq('id', id);
   if (error) throw error;

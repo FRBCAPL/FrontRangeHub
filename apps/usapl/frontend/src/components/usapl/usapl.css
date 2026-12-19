@@ -1003,6 +1003,57 @@ nav.usapl-nav .usapl-nav-link.active {
   margin-top: 16px;
 }
 
+.usapl-inbox-contact {
+  margin-top: 12px;
+}
+
+.usapl-inbox-players {
+  margin: 8px 0 0;
+  padding-left: 1.15rem;
+}
+
+.usapl-inbox-show-done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-weight: 700;
+}
+
+.usapl-inbox-email {
+  margin-top: 8px;
+}
+
+.usapl-inbox-email-draft {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.usapl-inbox-email-draft label,
+.usapl-inbox-email-to label {
+  display: grid;
+  gap: 4px;
+  font-weight: 700;
+}
+
+.usapl-inbox-email-to label {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  font-weight: 600;
+}
+
+.usapl-inbox-email-draft input,
+.usapl-inbox-email-draft textarea {
+  font: inherit;
+  font-weight: 500;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+}
+
 .usapl-dues-page .usapl-lede {
   margin-left: auto;
   margin-right: auto;

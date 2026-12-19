@@ -32,7 +32,7 @@ export default function DuezyAdminAccount() {
   }, [ownerId]);
   useEffect(load, [load]);
 
-  const back = <Link to={`${DUEZY_PATH}/admin`} className="dz-link dz-small">Back to all accounts</Link>;
+  const back = <Link to={`${DUEZY_PATH}/admin?tab=accounts`} className="dz-link dz-small">Back to accounts</Link>;
   if (error) return <div className="dz-card dz-stack">{back}<p className="dz-error">{error}</p></div>;
   if (!data) return <p className="dz-muted dz-center">Loading…</p>;
 

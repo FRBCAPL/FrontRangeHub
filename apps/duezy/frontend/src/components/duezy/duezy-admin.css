@@ -43,6 +43,7 @@
   grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
   gap: 12px;
 }
+.dz-admin-page [hidden] { display: none !important; }
 .dz-admin-stat {
   display: flex;
   flex-direction: column;

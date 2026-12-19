@@ -1,14 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { listUsaplRosters, listUsaplSignups, updateUsaplSignupStatus } from '../../services/usaplSubmissions.js';
-import { usaplPersonName, usaplPreferredContactLabel } from '../../data/usaplContact.js';
-import { labelUsaplDivisions } from '../../data/usaplDivisionIds.js';
-import { USAPL_SIGNUP_STATUS, usaplRosterSavedInDuezy } from '../../data/usaplInboxStatus.js';
+import { listUsaplRosters, listUsaplSignups } from '../../services/usaplSubmissions.js';
+import { usaplRosterSavedInDuezy } from '../../data/usaplInboxStatus.js';
+import { usaplSignupIsDone } from '../../data/usaplSignupInbox.js';
 import { useUsaplDivisions } from '../../hooks/useUsaplDivisions.js';
 import UsaplAdminCaptains from './UsaplAdminCaptains.jsx';
 import UsaplAdminSubnav from './UsaplAdminSubnav.jsx';
 import UsaplInboxRosterCard from './UsaplInboxRosterCard.jsx';
 import UsaplInboxSavedRosters from './UsaplInboxSavedRosters.jsx';
-import UsaplInboxStatus from './UsaplInboxStatus.jsx';
+import UsaplInboxSignupList from './UsaplInboxSignupList.jsx';
 
 export default function UsaplAdminInbox() {
   const { divisions } = useUsaplDivisions();
@@ -19,6 +18,7 @@ export default function UsaplAdminInbox() {
   const [loading, setLoading] = useState(true);
   const pendingRosters = rosters.filter((row) => !usaplRosterSavedInDuezy(row.status));
   const savedRosters = rosters.filter((row) => usaplRosterSavedInDuezy(row.status));
+  const waitingSignups = signups.filter((row) => !usaplSignupIsDone(row.status));
 
   const load = async () => {
     setLoading(true);
@@ -45,7 +45,7 @@ export default function UsaplAdminInbox() {
       <p className="usapl-lede">New signups, roster sheets, and captain access requests. Contact details are operator-only.</p>
       <div className="usapl-choice-row" style={{ margin: '16px 0' }}>
         <button type="button" className={`usapl-choice ${tab === 'signups' ? 'selected' : ''}`} onClick={() => setTab('signups')}>
-          Signups ({signups.length})
+          Signups ({waitingSignups.length})
         </button>
         <button type="button" className={`usapl-choice ${tab === 'rosters' ? 'selected' : ''}`} onClick={() => setTab('rosters')}>
           Rosters ({pendingRosters.length})
@@ -60,29 +60,14 @@ export default function UsaplAdminInbox() {
       {loading && tab !== 'captains' ? <p>Loading…</p> : null}
       {error ? <div className="usapl-error">{error}</div> : null}
 
-      {tab === 'signups' ? signups.map((row) => (
-        <section className="usapl-card" key={row.id} style={{ marginBottom: 12 }}>
-          <h2>{row.team_name || usaplPersonName(row.captain) || 'Signup'}</h2>
-          <p>{row.kind} · {labelUsaplDivisions(row.division_id, divisions) || 'no division'} · {row.location}</p>
-          <p className="usapl-meta">
-            {usaplPersonName(row.captain)}
-            {row.kind === 'full_team' && row.captain?.isCaptain ? ' · Captain' : ''}
-            {' · '}
-            {row.captain?.email} · {row.captain?.phone}
-            {row.captain?.preferredContact
-              ? ` · Prefers ${usaplPreferredContactLabel(row.captain.preferredContact)}`
-              : ''}
-          </p>
-          <p className="usapl-meta">{row.created_at ? new Date(row.created_at).toLocaleString() : ''}</p>
-          <UsaplInboxStatus
-            label="Your tracking"
-            hint="For your inbox only. This does not change Duezy."
-            value={row.status || 'new'}
-            options={USAPL_SIGNUP_STATUS}
-            onChange={(status) => updateUsaplSignupStatus(row.id, status).then(load)}
-          />
-        </section>
-      )) : null}
+      {tab === 'signups' ? (
+        <UsaplInboxSignupList
+          signups={signups}
+          divisions={divisions}
+          loading={loading}
+          onReload={load}
+        />
+      ) : null}
 
       {tab === 'rosters' ? pendingRosters.map((row) => (
         <UsaplInboxRosterCard
@@ -99,7 +84,6 @@ export default function UsaplAdminInbox() {
 
       {tab === 'captains' ? <UsaplAdminCaptains /> : null}
 
-      {!loading && tab === 'signups' && !signups.length ? <p>No signups yet.</p> : null}
       {!loading && tab === 'rosters' && !pendingRosters.length ? <p>No roster edits waiting.</p> : null}
     </div>
   );
