@@ -3,7 +3,7 @@ import { makeOffer } from '../../services/consignmentOffersService.js';
 import { formatDollars } from '../../utils/consignmentMoney.js';
 import { taxPercent, withTax } from '../../utils/consignmentTax.js';
 import useTaxRate from '../../hooks/useTaxRate.js';
-import { offerError } from '../../utils/consignmentOfferMath.js';
+import { offerError, offerHalf } from '../../utils/consignmentOfferMath.js';
 import ConsignmentModal from './ConsignmentModal.jsx';
 
 export default function ConsignmentMakeOfferModal({ itemId, itemName, terms, onClose, onSent }) {
@@ -37,7 +37,10 @@ export default function ConsignmentMakeOfferModal({ itemId, itemName, terms, onC
         <h2 id="cs-offer-title">Make an offer</h2>
         <p className="cs-hint">
           {itemName}: {isAuction ? 'opening bid' : 'asking'} <strong>{formatDollars(terms.asking)}</strong>.
-          Offers start at <strong>{formatDollars(terms.minimum)}</strong> (half {isAuction ? 'the opening bid' : 'the price'}).
+          Offers start at <strong>{formatDollars(terms.minimum)}</strong>
+          {Number(terms.minimum) > offerHalf(terms.asking)
+            ? '.'
+            : ` (half ${isAuction ? 'the opening bid' : 'the price'}).`}
         </p>
         <div className="cs-field">
           <label htmlFor="cs-offer-amount">Your offer ($, before tax)</label>

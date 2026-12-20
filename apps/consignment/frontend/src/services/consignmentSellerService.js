@@ -64,6 +64,21 @@ export async function setMyItemTaxIncluded(itemId, included) {
   }
 }
 
+const MIN_OFFER_MISSING = 'Run supabase-migrations/consignment-min-offer-2026-12.sql in the Supabase SQL editor, then refresh.';
+
+/** Seller sets the lowest offer buyers can send. Null clears it and goes back to half the price. */
+export async function setMyMinOffer(itemId, amount) {
+  const { error } = await supabase.rpc('consignment_seller_set_min_offer', {
+    p_item_id: itemId,
+    p_amount: amount == null || amount === '' ? null : Number(amount),
+  });
+  if (error) {
+    const msg = error.message || '';
+    if (/consignment_seller_set_min_offer|schema cache|does not exist/i.test(msg)) throw new Error(MIN_OFFER_MISSING);
+    throw new Error(msg || 'Could not save the minimum offer.');
+  }
+}
+
 const AUCTION_LENGTH_MISSING = 'Run supabase-migrations/consignment-auction-length-2026-11.sql in the Supabase SQL editor, then refresh.';
 
 /** Saves the auction length (7 or 14 days) the seller picked for a just-submitted (pending) item. */

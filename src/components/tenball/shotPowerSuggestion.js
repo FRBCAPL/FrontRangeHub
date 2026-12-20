@@ -1,6 +1,14 @@
+import {
+  CUSHION_BOUNCE,
+  feltDrag,
+  MAX_SHOT_SPEED,
+  RAIL_FRICTION
+} from './constants.js';
+
 /**
  * Suggested cue power (0…1) for the shot the player is aiming.
- * Pace matches the computer's potPower so the hint and the AI agree.
+ * The hint is a pocket pace from the two legs of the shot.
+ * Computer pots still use potPower, so AI pace stays where it was tuned.
  */
 
 const FELT_LEFT = 30;
@@ -10,7 +18,13 @@ const FELT_BOTTOM = 270.18;
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-/** Firm enough to drop, soft enough to hold shape. `cut` is radians. */
+/** Same substeps as the live shot, so drag over each leg matches the table. */
+const PACE_SUBSTEPS = 16;
+/** Object-ball speed left at the pocket: enough to drop, short of a punch. */
+const POCKET_ARRIVE_SPEED = 2.1;
+const CUSHION_KEEP = RAIL_FRICTION * CUSHION_BOUNCE;
+
+/** Firm enough to drop, soft enough to hold shape. `cut` is radians. Computer pots use this. */
 export function potPower(cueDist, objectTravel, cut, kind) {
   const travel = cueDist + objectTravel;
   let power = 0.26 + travel / 2100 + cut * 0.07;
@@ -51,6 +65,8 @@ const firstBallOnRay = (origin, dirX, dirY, balls, radius) => {
   return best ? { ball: best, hitT: bestT } : null;
 };
 
+/** Cue path to the first object ball, including up to two cushions. Contact direction is the last leg. */
+
 const nearestWall = (x, y, dx, dy, radius) => {
   const minX = FELT_LEFT + radius;
   const maxX = FELT_RIGHT - radius;
@@ -75,7 +91,6 @@ const nearestWall = (x, y, dx, dy, radius) => {
   return side ? { t: bestT, side } : null;
 };
 
-/** Cue path to the first object ball, including up to two cushions. */
 const traceCueToBall = (cue, aimAngle, balls, radius) => {
   let x = cue.x;
   let y = cue.y;
@@ -91,7 +106,8 @@ const traceCueToBall = (cue, aimAngle, balls, radius) => {
         ball: hit.ball,
         cueDist: traveled + hit.hitT,
         ghost: { x: x + dx * hit.hitT, y: y + dy * hit.hitT },
-        rails
+        rails,
+        contactAngle: Math.atan2(dy, dx)
       };
     }
     if (!wall) return null;
@@ -147,6 +163,58 @@ const bestBank = (ball, sendAngle, pockets) => {
 
 const hitPower = (cueDist) => clamp(0.22 + cueDist / 1400, 0.2, 0.48);
 
+/** Speed left after rolling `distance` table pixels. */
+export function speedAfterTravel(startSpeed, distance) {
+  let speed = Math.max(0, Number(startSpeed) || 0);
+  let traveled = 0;
+  let frames = 0;
+  const goal = Math.max(0, Number(distance) || 0);
+  while (speed > 0.03 && traveled < goal && frames < 8000) {
+    for (let step = 0; step < PACE_SUBSTEPS; step += 1) {
+      traveled += speed / PACE_SUBSTEPS;
+      speed *= Math.pow(feltDrag(speed), 1 / PACE_SUBSTEPS);
+      if (traveled >= goal) return speed;
+    }
+    frames += 1;
+  }
+  return traveled >= goal ? speed : 0;
+}
+
+/** Launch speed that still has `arriveSpeed` left after `distance`. */
+export function launchSpeedForArrival(distance, arriveSpeed) {
+  const need = Math.max(0.05, Number(arriveSpeed) || 0);
+  if (!(distance > 1)) return need;
+  let lo = need;
+  let hi = MAX_SHOT_SPEED;
+  for (let i = 0; i < 16; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (speedAfterTravel(mid, distance) >= need) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+}
+
+/**
+ * Pocket pace from the cue-to-object leg and the object-to-target leg.
+ * `cut` is the cue cut: incoming line versus the contact line.
+ * That angle sets how much of the cue speed the object ball receives.
+ */
+export function pocketPacePower(cueDist, objectTravel, cut, kind = 'direct', rails = 0) {
+  const cutRad = clamp(Number(cut) || 0, 0, 1.35);
+  const objectNeed = launchSpeedForArrival(Math.max(0, Number(objectTravel) || 0), POCKET_ARRIVE_SPEED);
+  const transfer = Math.max(0.22, Math.cos(cutRad));
+  let cueAtContact = objectNeed / transfer;
+  if (kind === 'bank') cueAtContact /= CUSHION_KEEP;
+  if (kind === 'combo') cueAtContact *= 1.12;
+  const railKeep = Math.pow(CUSHION_KEEP, Math.max(0, Math.floor(Number(rails) || 0)));
+  const cueNeedAtContact = cueAtContact / Math.max(0.35, railKeep);
+  const cueLaunch = launchSpeedForArrival(Math.max(0, Number(cueDist) || 0), cueNeedAtContact);
+  // A little extra so a slightly soft stroke still reaches the pocket.
+  const power = (cueLaunch / MAX_SHOT_SPEED) * 1.1;
+  // Long cut shots need more than a straight-in cap, or the object ball dies short.
+  return clamp(power, 0.16, kind === 'direct' ? 0.78 : 0.84);
+}
+
 /**
  * @returns {{ power: number, kind: string } | null}
  */
@@ -179,10 +247,19 @@ export function suggestShotPower({
   const trace = traceCueToBall(cue, aimAngle, live, ballRadius);
   if (!trace) return { power: 0.3, kind: 'open' };
 
-  const { ball, ghost, cueDist, rails } = trace;
+  const { ball, ghost, cueDist, rails, contactAngle } = trace;
   const send = Math.atan2(ball.y - ghost.y, ball.x - ghost.x);
+  const shot = {
+    objectId: ball.id,
+    ghostX: ghost.x,
+    ghostY: ghost.y,
+    contactAngle: Number.isFinite(contactAngle) ? contactAngle : aimAngle,
+    send,
+    cueDist,
+    rails
+  };
   const pocketList = Array.isArray(pockets) ? pockets : [];
-  if (!pocketList.length) return { power: hitPower(cueDist), kind: rails ? 'kick' : 'hit' };
+  if (!pocketList.length) return { power: hitPower(cueDist), kind: rails ? 'kick' : 'hit', ...shot };
 
   const natural = bestAligned(ball, send, pocketList);
   let chosen = natural;
@@ -213,20 +290,24 @@ export function suggestShotPower({
   }
 
   if (!chosen || chosen.cutOff > 0.9) {
-    return { power: hitPower(cueDist), kind: rails > 0 ? 'kick' : 'hit' };
+    return { power: hitPower(cueDist), kind: rails > 0 ? 'kick' : 'hit', ...shot };
   }
 
-  const toCue = Math.atan2(ball.y - cue.y, ball.x - cue.x);
   const toTarget = Math.atan2(chosen.pocket.y - ball.y, chosen.pocket.x - ball.x);
+  // Path cut stays the object line versus the pocket, for the make check and coach labels.
   const cut = kind === 'bank'
     ? chosen.cutOff
-    : angleDiff(toCue, toTarget);
+    : angleDiff(send, toTarget);
+  // Cue cut is the incoming line versus the contact line. A cut shot keeps part of
+  // the cue speed, so pocket pace has to use this angle.
+  const incoming = Number.isFinite(contactAngle) ? contactAngle : aimAngle;
+  const cueCut = angleDiff(incoming, send);
 
-  let power = potPower(cueDist, objectTravel, cut, kind);
+  let power = pocketPacePower(cueDist, objectTravel, cueCut, kind, rails);
   if (isOnePocket && ownPocketId && chosen.pocket?.id === ownPocketId) {
     power = clamp(Math.min(power * 0.55, 0.36), 0.18, 0.36);
   }
-  return { power, kind };
+  return { power, kind, cut, pocketId: chosen.pocket?.id || null, ...shot };
 }
 
 /** Short label for the make-pace hint. Pocket shots say so. */
@@ -236,5 +317,20 @@ export function formatSuggestedPowerLabel(suggestion) {
   if (suggestion.kind === 'break') return `Try ${pct}% for the break`;
   if (suggestion.kind === 'leave') return `Try ${pct}% for the leave`;
   if (suggestion.kind === 'hit' || suggestion.kind === 'open') return `Try ${pct}% to reach the ball`;
+  if (suggestion.leaveRaised && suggestion.nextBallId != null) {
+    return `Try ${pct}% to the ${suggestion.nextBallId}`;
+  }
+  if (suggestion.nextBallId != null && suggestion.leaveNote === 'away') {
+    return `Try ${pct}% to pocket · cue leaves the ${suggestion.nextBallId}`;
+  }
+  if (suggestion.nextBallId != null && suggestion.leaveNote === 'short') {
+    return `Try ${pct}% to pocket · short of the ${suggestion.nextBallId}`;
+  }
+  if (suggestion.nextBallId != null && suggestion.leaveNote === 'blocked') {
+    return `Try ${pct}% to pocket · path to the ${suggestion.nextBallId} blocked`;
+  }
+  if (suggestion.nextBallId != null) {
+    return `Try ${pct}% to pocket · next ${suggestion.nextBallId}`;
+  }
   return `Try ${pct}% to pocket`;
 }

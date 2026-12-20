@@ -3,10 +3,36 @@
 import { formatDollars } from './consignmentMoney.js';
 
 /** Lowest allowed offer: half the asking price, rounded up to the dollar. */
-export function offerMinimum(asking) {
+export function offerHalf(asking) {
   const a = Number(asking);
   if (!Number.isFinite(a) || a <= 0) return 0;
   return Math.max(1, Math.ceil(Math.round(a * 100) / 200));
+}
+
+/**
+ * Floor buyers must meet. A saved minimum is used when it is above half and below asking.
+ * Blank, or a stale minimum after the price dropped, falls back to half.
+ */
+export function offerMinimum(asking, custom = null) {
+  const half = offerHalf(asking);
+  if (!half) return 0;
+  const saved = Number(custom);
+  if (!Number.isFinite(saved) || saved <= half || saved >= Number(asking)) return half;
+  return Math.round(saved * 100) / 100;
+}
+
+/** '' when a blank or typed minimum can be saved. asking may be missing before the shop price is set. */
+export function minOfferProblem(value, asking) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return '';
+  const amount = Math.round(Number(raw.replace(/[$,\s]/g, '')) * 100) / 100;
+  if (!Number.isFinite(amount) || amount <= 0) return 'Enter the minimum offer in dollars, or leave it blank.';
+  const price = Number(asking);
+  if (!Number.isFinite(price) || price <= 0) return '';
+  const half = offerHalf(price);
+  if (amount < half) return `The minimum offer has to be at least ${formatDollars(half)} (half the price).`;
+  if (amount >= price) return `The minimum offer has to be below the asking price (${formatDollars(price)}).`;
+  return '';
 }
 
 function toAmount(value) {

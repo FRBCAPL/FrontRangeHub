@@ -1,0 +1,46 @@
+.cluster {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "table cue"
+    "shoot shoot";
+  align-items: center;
+  gap: 8px 10px;
+  width: 100%;
+}
+
+.table {
+  grid-area: table;
+  min-width: 0;
+}
+
+.cue {
+  grid-area: cue;
+  display: flex;
+  justify-content: center;
+  width: 168px;
+}
+
+.shoot {
+  grid-area: shoot;
+  width: 100%;
+}
+
+@media (max-width: 719px), (orientation: landscape) and (max-height: 520px) {
+  .cluster {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "table"
+      "cue"
+      "shoot";
+    justify-items: center;
+  }
+
+  .table {
+    width: 100%;
+  }
+
+  .cue {
+    width: 100%;
+  }
+}

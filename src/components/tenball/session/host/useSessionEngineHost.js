@@ -90,8 +90,20 @@ export function useSessionEngineHost({
       const onRender = (proj) => {
         if (cancelled || !proj) return;
         // Prefer canvas-only flight paint (no React tree) during shot_in_flight.
+        // Resume / reattach also calls onRender with a settled table — that must
+        // not look like a stroke, or the turn splash sticks on the wrong seat.
+        let life = null;
+        try {
+          life = runtime.getLifecycle?.() ?? runtime.session?.getLifecycle?.() ?? null;
+        } catch {
+          life = null;
+        }
         const host = typeof hostRef.current === 'function' ? hostRef.current() : null;
-        if (host && typeof host.onFlightRender === 'function') {
+        if (
+          life === 'shot_in_flight'
+          && host
+          && typeof host.onFlightRender === 'function'
+        ) {
           try {
             if (host.onFlightRender(proj) === true) return;
           } catch {
@@ -286,6 +298,7 @@ export function useSessionEngineHost({
       throw err;
     }
 
+    runtimeRef.current = runtime;
     bindHandlers(runtime);
     let unsubscribeEvents = null;
     try {
@@ -296,7 +309,6 @@ export function useSessionEngineHost({
     } catch {
       unsubscribeEvents = null;
     }
-    runtimeRef.current = runtime;
     seedHostFromSnapshot(runtime);
     if (wantsResume && created && typeof onResumeHydratedRef.current === 'function') {
       try {

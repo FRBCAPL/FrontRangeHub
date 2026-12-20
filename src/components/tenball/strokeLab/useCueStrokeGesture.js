@@ -60,6 +60,10 @@ export default function useCueStrokeGesture({
   const lastSampleRef = useRef(null);
   const peakPullRef = useRef(0);
   const peakPullNormRef = useRef(0);
+  /** Side cue: last backswing depth. Warm-ups can change this until the shot stroke starts. */
+  const lockedPullNormRef = useRef(0);
+  const pullLockedRef = useRef(false);
+  const backswingPeakNormRef = useRef(0);
   const peakForwardRef = useRef(0);
   const deliverySpeedsRef = useRef([]);
   const contactLateralRef = useRef(0);
@@ -73,12 +77,14 @@ export default function useCueStrokeGesture({
   const followRef = useRef(null);
   const followApiRef = useRef({});
 
-  const emitPose = useCallback((pull, lateral, livePower) => {
+  const emitPose = useCallback((pull, lateral, livePower, loadedPull) => {
     onCuePose?.({
       pull,
       lateral,
       align: alignRef.current,
-      backAlign: backAlignRef.current
+      backAlign: backAlignRef.current,
+      loadedPull: loadedPull != null ? loadedPull : pull,
+      pullLocked: pullLockedRef.current
     });
     onLivePower?.(livePower);
   }, [onCuePose, onLivePower]);
@@ -101,6 +107,9 @@ export default function useCueStrokeGesture({
     lastSampleRef.current = null;
     peakPullRef.current = 0;
     peakPullNormRef.current = 0;
+    lockedPullNormRef.current = 0;
+    pullLockedRef.current = false;
+    backswingPeakNormRef.current = 0;
     peakForwardRef.current = 0;
     deliverySpeedsRef.current = [];
     contactLateralRef.current = 0;
@@ -263,7 +272,8 @@ export default function useCueStrokeGesture({
     }
 
     if (side && fromCross) {
-      const pullOk = peakPullNormRef.current >= SIDE_COMMIT_PULL && committedRef.current;
+      const lockedPull = lockedPullNormRef.current || backswingPeakNormRef.current;
+      const pullOk = lockedPull >= SIDE_COMMIT_PULL && committedRef.current;
       const gate = g?.followThrough
         ? Math.max(Number(forwardSpeed) || 0, Number(g.contactSpeed) || 0)
         : speed;
@@ -279,7 +289,7 @@ export default function useCueStrokeGesture({
       ? Math.max(0, Number(forwardSpeed) || 0)
       : sideStrokeSpeed(forwardSpeed);
     let power = side
-      ? powerFromSideCueStroke(sidePace, peakPullNormRef.current, config)
+      ? powerFromSideCueStroke(sidePace, lockedPullNormRef.current || backswingPeakNormRef.current, config)
       : powerFromNaturalStroke(
         Math.max(speed, Number(config.fireSpeedMin) || 0.04),
         peakPullRef.current,
@@ -342,6 +352,9 @@ export default function useCueStrokeGesture({
     sideCueRef.current = Boolean(g.sideCue);
     peakPullRef.current = g.pull;
     peakPullNormRef.current = g.pullNorm != null ? g.pullNorm : g.pull / maxPull();
+    lockedPullNormRef.current = 0;
+    pullLockedRef.current = false;
+    backswingPeakNormRef.current = peakPullNormRef.current;
     peakForwardRef.current = 0;
     deliverySpeedsRef.current = [];
     contactLateralRef.current = g.lateral || 0;
@@ -366,7 +379,7 @@ export default function useCueStrokeGesture({
       const preview = sideCueRef.current
         ? sideCueLoadedPower(peakPullNormRef.current, config)
         : powerFromPull(g.pull, config) * 0.4;
-      emitPose(g.pull, g.lateral, preview);
+      emitPose(g.pull, g.lateral, preview, g.pull);
       if (sideCueRef.current) emitDeliveredTip(g.lateral || 0);
       return true;
     }
@@ -398,9 +411,6 @@ export default function useCueStrokeGesture({
     const pullNorm = g.pullNorm != null ? g.pullNorm : g.pull / maxPull();
     peakPullRef.current = Math.max(peakPullRef.current, g.pull);
     peakPullNormRef.current = Math.max(peakPullNormRef.current, pullNorm);
-    if (side && peakPullNormRef.current >= SIDE_COMMIT_PULL) {
-      committedRef.current = true;
-    }
 
     if (!side && g.pull < 36) {
       contactLateralRef.current = g.lateral;
@@ -439,6 +449,34 @@ export default function useCueStrokeGesture({
     }
 
     if (side) {
+      const prevNorm = prev?.pullNorm != null ? prev.pullNorm : (prev ? prev.pull / maxPull() : pullNorm);
+      const goingBack = Boolean(prev) && pullNorm > prevNorm + 0.008;
+      const goingForward = Boolean(prev) && pullNorm < prevNorm - 0.008;
+      if (goingBack) {
+        // Warm-up backswing: Loaded % can fall, then this draw becomes the new candidate.
+        if (pullLockedRef.current) {
+          pullLockedRef.current = false;
+          lockedPullNormRef.current = 0;
+          backswingPeakNormRef.current = pullNorm;
+          forwardStrokeRef.current = false;
+          peakForwardRef.current = 0;
+          deliverySpeedsRef.current = [];
+        } else {
+          backswingPeakNormRef.current = Math.max(backswingPeakNormRef.current, pullNorm);
+        }
+      } else if (goingForward && backswingPeakNormRef.current >= SIDE_COMMIT_PULL) {
+        // Last back movement locks that draw as the power ceiling for this stroke.
+        pullLockedRef.current = true;
+        lockedPullNormRef.current = backswingPeakNormRef.current;
+      } else if (!pullLockedRef.current) {
+        backswingPeakNormRef.current = Math.max(backswingPeakNormRef.current, pullNorm);
+      }
+
+      const shotPullNorm = pullLockedRef.current
+        ? lockedPullNormRef.current
+        : Math.max(pullNorm, backswingPeakNormRef.current);
+      committedRef.current = shotPullNorm >= SIDE_COMMIT_PULL;
+
       const align = clamp(Number(g.align) || 0, -1, 1);
       alignRef.current = align;
       if (forwardSpeed <= 0.00015 && !forwardStrokeRef.current) {
@@ -461,8 +499,10 @@ export default function useCueStrokeGesture({
     if (mode === SHOOT_MODES.PULL_RELEASE) {
       livePower = powerFromPull(Math.max(g.pull, peakPullRef.current), config);
     } else if (side) {
-      const loaded = Math.max(pullNorm, peakPullNormRef.current);
-      const comingForward = forwardSpeed > 0 || peakForwardRef.current > 0;
+      const loaded = pullLockedRef.current
+        ? lockedPullNormRef.current
+        : Math.max(0, pullNorm);
+      const comingForward = pullLockedRef.current && (forwardSpeed > 0 || peakForwardRef.current > 0);
       livePower = comingForward
         ? powerFromSideCueStroke(sideStrokeSpeed(forwardSpeed), loaded, config)
         : sideCueLoadedPower(loaded, config);
@@ -475,7 +515,10 @@ export default function useCueStrokeGesture({
         )
         : powerFromPull(g.pull, config) * 0.4;
     }
-    emitPose(g.pull, g.lateral, livePower);
+    const loadedPull = side
+      ? (pullLockedRef.current ? lockedPullNormRef.current * maxPull() : g.pull)
+      : g.pull;
+    emitPose(g.pull, g.lateral, livePower, loadedPull);
     if (side) emitDeliveredTip(g.lateral);
 
     if (mode === SHOOT_MODES.PULL_RELEASE) return;
@@ -491,7 +534,8 @@ export default function useCueStrokeGesture({
         } else {
           const prevNorm = prev.pullNorm != null ? prev.pullNorm : prev.pull / maxPull();
           const crossed = prevNorm > SIDE_CONTACT && pullNorm <= SIDE_CONTACT && forwardSpeed >= SIDE_COMMIT_SPEED;
-          if (crossed && committedRef.current && peakPullNormRef.current >= SIDE_COMMIT_PULL) {
+          const lockedPull = lockedPullNormRef.current || backswingPeakNormRef.current;
+          if (crossed && committedRef.current && lockedPull >= SIDE_COMMIT_PULL) {
             const entry = { speed: sideStrokeSpeed(forwardSpeed), pullNorm, g, timer: 0 };
             entry.timer = setTimeout(() => {
               if (followRef.current !== entry) return;

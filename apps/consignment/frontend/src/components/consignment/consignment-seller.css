@@ -259,6 +259,16 @@
   justify-self: start;
 }
 
+.cs-min-offer {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.cs-min-offer .cs-btn-secondary {
+  justify-self: start;
+}
+
 @media (max-width: 420px) {
   .cs-feepay-pair {
     grid-template-columns: 1fr;

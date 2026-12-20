@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  canAnswerOffer, counterError, offerError, offerHistoryLines, offerMinimum, offerStatusLabel,
+  canAnswerOffer, counterError, minOfferProblem, offerError, offerHistoryLines, offerMinimum, offerStatusLabel,
 } from './consignmentOfferMath.js';
 
 test('minimum is half the asking price, rounded up to the dollar', () => {
@@ -10,6 +10,19 @@ test('minimum is half the asking price, rounded up to the dollar', () => {
   assert.equal(offerMinimum(101), 51);
   assert.equal(offerMinimum(1), 1);
   assert.equal(offerMinimum(0), 0);
+});
+
+test('a saved minimum replaces half only when it sits between half and asking', () => {
+  assert.equal(offerMinimum(800, 600), 600);
+  assert.equal(offerMinimum(800, 400), 400);
+  assert.equal(offerMinimum(800, 200), 400);
+  assert.equal(offerMinimum(800, 800), 400);
+  assert.equal(offerMinimum(800, null), 400);
+  assert.equal(minOfferProblem('', 800), '');
+  assert.match(minOfferProblem('399', 800), /at least/);
+  assert.equal(minOfferProblem('600', 800), '');
+  assert.match(minOfferProblem('800', 800), /below/);
+  assert.equal(minOfferProblem('600', null), '');
 });
 
 test('first offer must be between the minimum and the asking price', () => {

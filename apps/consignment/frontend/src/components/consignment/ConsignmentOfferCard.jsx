@@ -29,7 +29,7 @@ export default function ConsignmentOfferCard({ offer, view, onChanged }) {
   const counterRules = {
     by,
     current: offer.amount,
-    minimum: offerMinimum(offer.asking_price),
+    minimum: offer.minimum ?? offerMinimum(offer.asking_price),
     asking: offer.asking_price,
   };
 

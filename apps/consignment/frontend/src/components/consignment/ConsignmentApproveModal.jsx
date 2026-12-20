@@ -14,6 +14,8 @@ import useTaxRate from '../../hooks/useTaxRate.js';
 import { DEFAULT_FEE_POLICY, listingFee, saleSplit } from '../../utils/consignmentFeePolicy.js';
 import { formatDollars } from '../../utils/consignmentMoney.js';
 import { numOrNull } from '../../utils/consignmentFormValues.js';
+import { minOfferProblem } from '../../utils/consignmentOfferMath.js';
+import ConsignmentMinOfferField from './ConsignmentMinOfferField.jsx';
 import './consignment-approve.css';
 import ConsignmentModal from './ConsignmentModal.jsx';
 
@@ -65,6 +67,7 @@ export default function ConsignmentApproveModal({
   const [method, setMethod] = useState(PAYMENT_METHODS[0]);
   const hasInspection = 'allow_inspection' in item;
   const [inspection, setInspection] = useState(Boolean(item.allow_inspection));
+  const [minOffer, setMinOffer] = useState(item.min_offer_price == null ? '' : String(item.min_offer_price));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -84,10 +87,22 @@ export default function ConsignmentApproveModal({
     if (!(agreedNum > 0) || !(shopNum > 0)) { setError('Enter the agreed price and the shop price.'); return; }
     if (belowAgreed) { setError('The shop price can’t be below the agreed price.'); return; }
     if (feeNum > 0 && !feePaid) { setError('Collect the listing fee before the item goes in the case.'); return; }
+    if ('min_offer_price' in item) {
+      const minProblem = minOfferProblem(minOffer, shopNum);
+      if (minProblem) { setError(minProblem); return; }
+    }
     setBusy(true);
     setError('');
     try {
-      if (taxIncluded !== Boolean(item.price_tax_included)) await updateItem(item.id, { price_tax_included: taxIncluded });
+      const patch = {};
+      if (taxIncluded !== Boolean(item.price_tax_included)) patch.price_tax_included = taxIncluded;
+      if ('min_offer_price' in item) {
+        const raw = String(minOffer).trim();
+        const next = raw === '' ? null : Number(raw);
+        const prev = item.min_offer_price == null ? null : Number(item.min_offer_price);
+        if (next !== prev) patch.min_offer_price = next;
+      }
+      if (Object.keys(patch).length) await updateItem(item.id, patch);
       await approveItem(item.id, {
         sellerPayout: agreedNum,
         sellingPrice: shopNum,
@@ -129,6 +144,14 @@ export default function ConsignmentApproveModal({
           <input type="checkbox" checked={taxIncluded} onChange={(e) => setTaxIncluded(e.target.checked)} />
           Shop price includes sales tax (buyers see “tax included”)
         </label>
+        {'min_offer_price' in item ? (
+          <ConsignmentMinOfferField
+            id="cs-approve-min-offer"
+            value={minOffer}
+            onChange={(e) => setMinOffer(e.target.value)}
+            asking={shopNum}
+          />
+        ) : null}
         {taxIncluded && shopNum ? (
           <p className="cs-hint">
             Buyers see <strong>{formatDollars(withTax(shopNum, rate))} tax included</strong>. Saved as {formatDollars(shopNum)} before tax.

@@ -71,10 +71,13 @@ export default function SideCueShootPanel({
   onTipPreview,
   /** Increment after each shot so tip/spin returns to center. */
   tipResetKey = 0,
+  /** Coach or parent can place the tip: { key, tipX, tipY }. */
+  tipSeed = null,
   /** 0…1 pace for the current aim. Shown under the cue. */
   suggestedPower = null,
   /** Ready-made line, e.g. "Try 40% to pocket". */
   suggestedLabel = '',
+  suggestedTitle = '',
   /** Kept for callers; production uses a narrow vertical stack beside the table. */
   compact = false,
   height = 220
@@ -115,6 +118,11 @@ export default function SideCueShootPanel({
     publishTip(0, 0);
   }, [tipResetKey, publishTip]);
 
+  useEffect(() => {
+    if (!tipSeed?.key) return;
+    publishTip(Number(tipSeed.tipX) || 0, Number(tipSeed.tipY) || 0);
+  }, [tipSeed?.key, publishTip]);
+
   const [stroking, setStroking] = useState(false);
   const [deliveredTip, setDeliveredTip] = useState(null);
   const [impactNonce, setImpactNonce] = useState(0);
@@ -130,10 +138,14 @@ export default function SideCueShootPanel({
 
   const showLoaded = useCallback((pullPx) => {
     if (hitLockRef.current) return;
-    if (pullPx > peakPullRef.current) peakPullRef.current = pullPx;
-    if (peakPullRef.current <= 8) return;
+    const next = Math.max(0, Number(pullPx) || 0);
+    peakPullRef.current = next;
+    if (next <= 8) {
+      setPowerReadout(null);
+      return;
+    }
     const loaded = sideCueLoadedPower(
-      peakPullRef.current / Math.max(20, config.maxPullPx),
+      next / Math.max(20, config.maxPullPx),
       config
     );
     setPowerReadout({ phase: 'loaded', value: loaded });
@@ -160,7 +172,7 @@ export default function SideCueShootPanel({
 
   const handlePose = useCallback((pose) => {
     setCuePose(pose);
-    showLoaded(pose?.pull || 0);
+    showLoaded(pose?.loadedPull != null ? pose.loadedPull : (pose?.pull || 0));
   }, [showLoaded]);
 
   const handleStrokeStarted = useCallback(() => {
@@ -271,6 +283,25 @@ export default function SideCueShootPanel({
       className={`${styles.panel} ${styles.panelWide}${compact ? ` ${styles.panelCompact}` : ''}`}
       data-testid="admin-side-cue-panel"
     >
+      <div className={styles.stats} aria-live="polite">
+        <p
+          className={`${styles.powerReadout}${powerReadout ? '' : ` ${styles.powerReadoutIdle}`}`}
+          style={powerReadout ? { color: powerReadoutColor(powerReadout.value) } : undefined}
+          aria-hidden={powerReadout ? undefined : true}
+        >
+          {powerReadout
+            ? `${powerReadout.phase === 'hit' ? 'Hit' : 'Loaded'} ${Math.round(powerReadout.value * 100)}%`
+            : 'Loaded 0%'}
+        </p>
+        {(suggestedLabel || (Number.isFinite(suggestedPower) && suggestedPower > 0)) && (
+          <p
+            className={styles.suggest}
+            title={suggestedTitle || 'Pace to pocket the ball you are aimed at. Compare it with Hit. It does not plan the cue ball for the next shot.'}
+          >
+            {suggestedLabel || `Try ${Math.round(suggestedPower * 100)}% to pocket`}
+          </p>
+        )}
+      </div>
       <div className={styles.playerScene}>
         <div className={styles.ballSeat}>
           <TipBallControl
@@ -333,22 +364,6 @@ export default function SideCueShootPanel({
       </div>
       {!enabled && (
         <p className={styles.hint}>Lock aim first, then stroke</p>
-      )}
-      {powerReadout && (
-        <p
-          className={styles.powerReadout}
-          style={{ color: powerReadoutColor(powerReadout.value) }}
-        >
-          {powerReadout.phase === 'hit' ? 'Hit' : 'Loaded'} {Math.round(powerReadout.value * 100)}%
-        </p>
-      )}
-      {(suggestedLabel || (Number.isFinite(suggestedPower) && suggestedPower > 0)) && (
-        <p
-          className={styles.suggest}
-          title="Pace to pocket the ball you are aimed at. Compare it with Hit. It does not plan the cue ball for the next shot."
-        >
-          {suggestedLabel || `Try ${Math.round(suggestedPower * 100)}% to pocket`}
-        </p>
       )}
       {enabled && (
         <p className={styles.hint}>Drag the tip to the spot · pull back, then stroke through for power</p>

@@ -53,7 +53,12 @@ import SideCueShootPanel, {
 } from './controls/SideCueShootPanel.jsx';
 import { classifyAimShot } from './shotAimClassification.js';
 import { paintAimTrajectories } from './aimPathPaint.js';
+import { cueStickHit, drawCueStick } from './cueStickDraw.js';
 import { formatSuggestedPowerLabel, suggestShotPower } from './shotPowerSuggestion.js';
+import { applyPatternHelp, patternHelpHintTitle } from './patternHelp.js';
+import { readPatternHelpPref, writePatternHelpPref } from './patternHelpPref.js';
+import { planCoachAdvice, tipFromCoachEnglish } from './coach/shotCoach.js';
+import ShotCoachPanel from './coach/ShotCoachPanel.jsx';
 import { estimateShotDifficulty } from './shotGeometryDifficulty.js';
 import { readMutedTipSeats, writeMutedTipSeats } from './TipManager';
 import { DEFAULT_MATCH, leadingWinner, matchLabel, matchWinLine, matchWonLabel, nextBreaker } from './matchFormat';
@@ -121,14 +126,13 @@ const POCKET_LABELS = {
 };
 
 const BALLS_MOVING_HINT = 'Wait for the balls to stop before shooting.';
-const CUE_STICK_LENGTH = 170;
-const CUE_BUTT_GRAB = 26;
-const CUE_SHAFT_GRAB = 18;
 const TOUCH_AIM_SLOP = 12;
 /** Touch drag aim follow rate (0–1). Lower = slower / less twitchy. */
 const TOUCH_AIM_SMOOTH = 0.38;
 /** Mouse hover aim follow rate (0–1). Lower = slower / less twitchy. */
-const MOUSE_AIM_SMOOTH = 0.06;
+const MOUSE_AIM_SMOOTH = 0.025;
+/** Max mouse-aim turn per pointer move, in radians. */
+const MOUSE_AIM_MAX_STEP = 0.008;
 
 function wrapAimDelta(delta) {
   let angle = delta;
@@ -137,106 +141,6 @@ function wrapAimDelta(delta) {
   return angle;
 }
 
-function cueStickGeometry(cue, angle) {
-  const backX = -Math.cos(angle);
-  const backY = -Math.sin(angle);
-  const tipX = cue.x + backX * (BALL_RADIUS + 4);
-  const tipY = cue.y + backY * (BALL_RADIUS + 4);
-  const room = (dir, start, limit) => {
-    if (Math.abs(dir) < 0.001) return Infinity;
-    return dir > 0 ? (limit - 6 - start) / dir : (6 - start) / dir;
-  };
-  const length = Math.max(42, Math.min(
-    CUE_STICK_LENGTH,
-    room(backX, tipX, TABLE_WIDTH),
-    room(backY, tipY, TABLE_HEIGHT)
-  ));
-  return {
-    tipX,
-    tipY,
-    buttX: tipX + backX * length,
-    buttY: tipY + backY * length
-  };
-}
-
-function distanceToSegment(px, py, ax, ay, bx, by) {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const len2 = dx * dx + dy * dy || 1;
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
-  return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
-}
-
-function cueStickHit(x, y, cue, angle) {
-  const stick = cueStickGeometry(cue, angle);
-  if (Math.hypot(x - stick.buttX, y - stick.buttY) <= CUE_BUTT_GRAB) return 'butt';
-  if (distanceToSegment(x, y, stick.tipX, stick.tipY, stick.buttX, stick.buttY) <= CUE_SHAFT_GRAB) return 'shaft';
-  return null;
-}
-
-function drawCueButtAimArrows(ctx, buttX, buttY, px, py, locked) {
-  const reach = 12.5;
-  const depth = 4.2;
-  const half = 3.4;
-  const drawChevron = (dirX, dirY) => {
-    const tipX = buttX + dirX * reach;
-    const tipY = buttY + dirY * reach;
-    const baseX = tipX - dirX * depth;
-    const baseY = tipY - dirY * depth;
-    const wx = -dirY * half;
-    const wy = dirX * half;
-    ctx.beginPath();
-    ctx.moveTo(tipX, tipY);
-    ctx.lineTo(baseX + wx, baseY + wy);
-    ctx.lineTo(baseX - wx, baseY - wy);
-    ctx.closePath();
-    ctx.fill();
-  };
-  ctx.fillStyle = locked ? 'rgba(255, 244, 176, 0.9)' : 'rgba(255, 255, 255, 0.82)';
-  drawChevron(px, py);
-  drawChevron(-px, -py);
-}
-
-function drawCueStick(ctx, cue, angle, locked) {
-  const stick = cueStickGeometry(cue, angle);
-  const dx = stick.buttX - stick.tipX;
-  const dy = stick.buttY - stick.tipY;
-  const len = Math.hypot(dx, dy) || 1;
-  const px = -dy / len;
-  const py = dx / len;
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(stick.tipX + px * 1.7, stick.tipY + py * 1.7);
-  ctx.lineTo(stick.buttX + px * 3.4, stick.buttY + py * 3.4);
-  ctx.lineTo(stick.buttX - px * 3.4, stick.buttY - py * 3.4);
-  ctx.lineTo(stick.tipX - px * 1.7, stick.tipY - py * 1.7);
-  ctx.closePath();
-  const wood = ctx.createLinearGradient(stick.tipX, stick.tipY, stick.buttX, stick.buttY);
-  wood.addColorStop(0, '#f4efe6');
-  wood.addColorStop(0.05, '#f7f7f7');
-  wood.addColorStop(0.1, '#e7c98a');
-  wood.addColorStop(0.72, '#c4894a');
-  wood.addColorStop(1, '#5c3317');
-  ctx.fillStyle = wood;
-  ctx.fill();
-  ctx.lineWidth = 0.7;
-  ctx.strokeStyle = 'rgba(0,0,0,0.4)';
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(stick.tipX, stick.tipY, 2.4, 0, Math.PI * 2);
-  ctx.fillStyle = '#2f9ed8';
-  ctx.fill();
-  // Side arrows — cue butt is a drag handle for aim.
-  drawCueButtAimArrows(ctx, stick.buttX, stick.buttY, px, py, locked);
-  ctx.beginPath();
-  ctx.arc(stick.buttX, stick.buttY, 6, 0, Math.PI * 2);
-  ctx.fillStyle = locked ? '#ffd700' : '#3b2415';
-  ctx.fill();
-  ctx.lineWidth = 1.2;
-  ctx.strokeStyle = locked ? '#fff4b0' : 'rgba(255,255,255,0.45)';
-  ctx.stroke();
-  ctx.restore();
-}
 
 /** Interim table while PredatorTable.png loads — avoids a flat green rectangle flash. */
 function paintTableLoadingPlaceholder(ctx, width, height) {
@@ -487,6 +391,14 @@ const SimplePoolGame = ({
     english: 0,
     englishDirection: 90
   });
+  const [patternHelpOn, setPatternHelpOn] = useState(() => readPatternHelpPref());
+  const togglePatternHelp = useCallback(() => {
+    setPatternHelpOn((on) => {
+      const next = !on;
+      writePatternHelpPref(next);
+      return next;
+    });
+  }, []);
   const sideCueActive = Boolean(adminSideCue);
   const toggleSideCue = useCallback(() => {
     setAdminSideCue((prev) => {
@@ -632,12 +544,16 @@ const SimplePoolGame = ({
   const tableStageRef = useRef(null);
   const fitTableStageRef = useRef(() => {});
   const lastBreakerRef = useRef(initialBreaker === 2 ? 2 : 1);
+  const resumedShooter = Number(resumeCheckpoint?.authority?.rules?.shooter);
+  const startSeat = (resumedShooter === 1 || resumedShooter === 2)
+    ? resumedShooter
+    : (initialBreaker === 2 ? 2 : 1);
   const [gameState, setGameState] = useState({
     balls: [],
     cueBall: { x: 100, y: 150, originalX: 100, originalY: 150, vx: 0, vy: 0, visible: true, isMoving: false, rotation: 0, spinSpeed: 0, spinX: 0, spinY: 0 },
     isAnimating: false,
-    currentPlayer: initialBreaker === 2 ? 2 : 1,
-    gamePhase: PHASES.BREAK,
+    currentPlayer: startSeat,
+    gamePhase: resumeCheckpoint?.authority?.rules?.phase === 'play' ? PHASES.PLAY : PHASES.BREAK,
     ballInHand: false,
     scratchOccurred: false
   });
@@ -668,6 +584,8 @@ const SimplePoolGame = ({
   const [englishDirection, setEnglishDirection] = useState(0); // 0-360 degrees
   /** Bumps so Side Cue tip ball clears after each shot / stroke reset. */
   const [sideCueTipResetKey, setSideCueTipResetKey] = useState(0);
+  const [coachTipSeed, setCoachTipSeed] = useState(null);
+  const [coachPickId, setCoachPickId] = useState(null);
   const resetStrokeControls = useCallback(() => {
     setPower(DEFAULT_SHOT_POWER);
     setEnglish(0);
@@ -1360,6 +1278,17 @@ const SimplePoolGame = ({
      */
     onFlightRender: (proj) => {
       if (!sessionMode || !proj) return false;
+      // Reattach / resume pushes a settled table through onRender. That is not a stroke:
+      // treating it as flight sets call-clear and hides the real shooter's turn splash.
+      let life = null;
+      try {
+        life = sessionRuntimeRef.current?.getLifecycle?.()
+          ?? sessionRuntimeRef.current?.session?.getLifecycle?.()
+          ?? null;
+      } catch {
+        life = null;
+      }
+      if (life && life !== 'shot_in_flight') return false;
       strokeActiveRef.current = true;
       // Both seats: mark call chrome to drop when balls stop (missed call highlight).
       callClearPendingRef.current = true;
@@ -3398,7 +3327,7 @@ const SimplePoolGame = ({
       return;
     }
 
-    if (aimLocked) return;
+    if (aimLocked || lockedShotAimRef.current != null) return;
 
     const cue = gameState.cueBall;
     const toPointerX = x - cue.x;
@@ -3406,10 +3335,16 @@ const SimplePoolGame = ({
     const forward = toPointerX * Math.cos(aimAngleRef.current) + toPointerY * Math.sin(aimAngleRef.current);
     if (forward < BALL_RADIUS) return;
 
-    // Ease toward the pointer so the aim line doesn't snap / overshoot with every mouse pixel.
+    // Ease toward the pointer so the aim line doesn't snap with every mouse pixel.
+    // Close to the cue ball, the same mouse move swings the angle more, so follow slower.
     const target = Math.atan2(toPointerY, toPointerX);
     const delta = wrapAimDelta(target - aimAngleRef.current);
-    const angle = wrapAimDelta(aimAngleRef.current + delta * MOUSE_AIM_SMOOTH);
+    const dist = Math.hypot(toPointerX, toPointerY);
+    const near = Math.max(0.4, Math.min(1, dist / 110));
+    let step = delta * MOUSE_AIM_SMOOTH * near;
+    if (step > MOUSE_AIM_MAX_STEP) step = MOUSE_AIM_MAX_STEP;
+    else if (step < -MOUSE_AIM_MAX_STEP) step = -MOUSE_AIM_MAX_STEP;
+    const angle = wrapAimDelta(aimAngleRef.current + step);
     aimAngleRef.current = angle;
     setAimAngle(angle);
     setLastAimAngle(angle);
@@ -4326,6 +4261,28 @@ const SimplePoolGame = ({
         ctx.restore();
       }
     }
+
+    // Pattern help: cyan ring on the suggested next ball.
+    if (
+      patternHelpOn
+      && powerSuggestion?.nextBallId != null
+      && !gameState.isAnimating
+      && isPlay(gameState.gamePhase)
+    ) {
+      const nextBall = (gameState.balls || []).find(
+        (ball) => ball.id === powerSuggestion.nextBallId && ball.visible && !ball.pocketed
+      );
+      if (nextBall && Number.isFinite(nextBall.x) && Number.isFinite(nextBall.y)) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(80, 220, 255, 0.95)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(nextBall.x, nextBall.y, BALL_RADIUS + 3.2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
       
       // Draw cue stick on 2D overlay (Classic + Enhanced).
       if (paintAimChrome && gameState.cueBall.visible) {
@@ -4364,7 +4321,7 @@ const SimplePoolGame = ({
       
       // Ensure globalAlpha is reset to full opacity at the end of drawing
       ctx.globalAlpha = 1.0;
-     }, [gameState, showAimLine, aimAngle, ballImages, power, highlightedPocket, aimLocked, predictAllBallTrajectories, calledBall, calledPocket, callShot, pocketPositions, pushOutAvailable, isPushOut, getLowestNumberedBall, isRotation, isOnePocket, targetPockets, enhancedActive, english, englishDirection, vsComputer, computerAimReady, sideCueActive, sideCueAimEnglish, safetyIntent, isStraightPool]);
+     }, [gameState, showAimLine, aimAngle, ballImages, power, highlightedPocket, aimLocked, predictAllBallTrajectories, calledBall, calledPocket, callShot, pocketPositions, pushOutAvailable, isPushOut, getLowestNumberedBall, isRotation, isOnePocket, targetPockets, enhancedActive, english, englishDirection, vsComputer, computerAimReady, sideCueActive, sideCueAimEnglish, safetyIntent, isStraightPool, patternHelpOn]);
 
   drawRef.current = draw;
   
@@ -5115,20 +5072,35 @@ const SimplePoolGame = ({
               : (isEight || isStraightPool || !needsCall)
                 ? 'Shoot!'
                 : 'Call shot';
-  const powerSuggestion = useMemo(() => suggestShotPower({
-    cue: gameState.cueBall,
-    balls: gameState.balls,
-    aimAngle,
-    pockets: pocketPositions,
-    calledPocketId: calledPocket,
-    ownPocketId: isOnePocket ? (targetPockets?.[gameState.currentPlayer] || null) : null,
-    ballRadius: BALL_RADIUS,
-    isBreak: isBreak(gameState.gamePhase),
-    isOnePocket,
-    isPushOut,
-    safety: safetyIntent,
-    straightPool: isStraightPool
-  }), [
+  const powerSuggestion = useMemo(() => {
+    const base = suggestShotPower({
+      cue: gameState.cueBall,
+      balls: gameState.balls,
+      aimAngle,
+      pockets: pocketPositions,
+      calledPocketId: calledPocket,
+      ownPocketId: isOnePocket ? (targetPockets?.[gameState.currentPlayer] || null) : null,
+      ballRadius: BALL_RADIUS,
+      isBreak: isBreak(gameState.gamePhase),
+      isOnePocket,
+      isPushOut,
+      safety: safetyIntent,
+      straightPool: isStraightPool
+    });
+    if (!patternHelpOn) return base;
+    const aimEngAmount = sideCueActive ? sideCueAimEnglish.english : english;
+    const aimEngDir = sideCueActive ? sideCueAimEnglish.englishDirection : englishDirection;
+    return applyPatternHelp(base, {
+      balls: gameState.balls,
+      ballRadius: BALL_RADIUS,
+      rotation: isRotation,
+      eightBall: isEight,
+      groups: playerGroups,
+      currentPlayer: gameState.currentPlayer,
+      calledBall: calledBall ?? (isRotation ? getLowestNumberedBall()?.id : null),
+      follow: englishFromControl(aimEngAmount, aimEngDir).follow
+    });
+  }, [
     aimAngle,
     gameState.cueBall,
     gameState.balls,
@@ -5136,11 +5108,90 @@ const SimplePoolGame = ({
     gameState.currentPlayer,
     pocketPositions,
     calledPocket,
+    calledBall,
     targetPockets,
     isOnePocket,
     isPushOut,
     safetyIntent,
-    isStraightPool
+    isStraightPool,
+    patternHelpOn,
+    isRotation,
+    isEight,
+    playerGroups,
+    sideCueActive,
+    sideCueAimEnglish,
+    english,
+    englishDirection,
+    getLowestNumberedBall
+  ]);
+
+  const coachAdvice = useMemo(() => {
+    if (!patternHelpOn) return null;
+    if (!isPlay(gameState.gamePhase) && !isBreak(gameState.gamePhase)) return null;
+    return planCoachAdvice({
+      cue: gameState.cueBall,
+      balls: gameState.balls,
+      pockets: pocketPositions,
+      rotation: isRotation,
+      eightBall: isEight,
+      groups: playerGroups,
+      currentPlayer: gameState.currentPlayer,
+      calledBall,
+      ballRadius: BALL_RADIUS,
+      isBreak: isBreak(gameState.gamePhase)
+    });
+  }, [
+    patternHelpOn,
+    gameState.gamePhase,
+    gameState.cueBall,
+    gameState.balls,
+    gameState.currentPlayer,
+    pocketPositions,
+    isRotation,
+    isEight,
+    playerGroups,
+    calledBall
+  ]);
+
+  const applyCoachOption = useCallback((option) => {
+    if (!option || humanControlsBlocked || gameState.isAnimating) return;
+    if (!Number.isFinite(option.aimAngle)) return;
+    setCoachPickId(option.id);
+    setAimAngle(option.aimAngle);
+    aimAngleRef.current = option.aimAngle;
+    setLastAimAngle(option.aimAngle);
+    lockedShotAimRef.current = option.aimAngle;
+    holdEmptyCallRef.current = false;
+    setCallCleared(false);
+    setAimLocked(true);
+    if (Number.isFinite(option.power)) setPower(option.power);
+    setEnglish(Number(option.english) || 0);
+    setEnglishDirection(Number.isFinite(option.englishDirection) ? option.englishDirection : 90);
+    const tip = tipFromCoachEnglish(option.english, option.englishDirection);
+    setCoachTipSeed({ key: Date.now(), tipX: tip.tipX, tipY: tip.tipY });
+    setSideCueAimEnglish({
+      english: Number(option.english) || 0,
+      englishDirection: Number.isFinite(option.englishDirection) ? option.englishDirection : 90
+    });
+    if ((isEight || isStraightPool) && option.safety) {
+      setSafetyIntent(true);
+      setCalledBall(null);
+      setCalledPocket(null);
+    } else {
+      if (isEight || isStraightPool) setSafetyIntent(false);
+      if (option.ballId != null) {
+        ballLockRef.current = true;
+        resumeCalledShot();
+        setCalledBall(option.ballId);
+      }
+      if (option.pocketId) setCalledPocket(option.pocketId);
+    }
+  }, [
+    humanControlsBlocked,
+    gameState.isAnimating,
+    isEight,
+    isStraightPool,
+    resumeCalledShot
   ]);
 
   const scoreLockedShotDifficulty = useCallback((ballId = null, pocketId = null) => {
@@ -5572,7 +5623,7 @@ const SimplePoolGame = ({
       </div>
 
       <div className={styles.tableNotices}>
-        {!tableLocked && (isPlay(gameState.gamePhase) || calledBall || calledPocket || callCleared || canShowPushOut(gameState.gamePhase, pushOutAvailable)) && (
+        {!tableLocked && (isPlay(gameState.gamePhase) || isBreak(gameState.gamePhase) || calledBall || calledPocket || callCleared || canShowPushOut(gameState.gamePhase, pushOutAvailable)) && (
           <>
           {callActive()
             && (isPlay(gameState.gamePhase) || calledBall || calledPocket || callCleared)
@@ -5678,6 +5729,18 @@ const SimplePoolGame = ({
                   : 'Declare a safety on this shot (CSI 6-11)')}
             >
               {safetyIntent ? 'Safety on' : 'Safety?'}
+            </button>
+          )}
+          {(isRotation || isEight) && (isPlay(gameState.gamePhase) || isBreak(gameState.gamePhase)) && !tableLocked && !computerTurn && (
+            <button
+              type="button"
+              className={patternHelpOn ? styles.patternHelpChipOn : styles.patternHelpChip}
+              onClick={togglePatternHelp}
+              title={patternHelpOn
+                ? 'Coach is on — click to hide shot advice'
+                : 'Turn on the coach: next ball, shot options, tip, and pace'}
+            >
+              {patternHelpOn ? 'Coach on' : 'Coach'}
             </button>
           )}
           {isStraightPool && straightCurrentRun > 0 && (
@@ -5871,6 +5934,16 @@ const SimplePoolGame = ({
         </span>
       </div>
 
+      {coachAdvice && !gameState.isAnimating && !computerTurn && !tableLocked && (
+        <ShotCoachPanel
+          card={coachAdvice.card}
+          options={coachAdvice.options}
+          activeId={coachPickId}
+          suggestedId={coachAdvice.recommendedId}
+          onPick={applyCoachOption}
+        />
+      )}
+
       <div className={styles.tableRow} ref={tableRowRef}>
         <div className={`${styles.playCluster}${sideCueActive ? ` ${styles.playClusterSideCue}` : ''}`}>
         {sideCueActive ? (
@@ -5929,7 +6002,7 @@ const SimplePoolGame = ({
                   ? `${styles.powerSuggest} ${styles.powerSuggestOn}`
                   : styles.powerSuggest
               }
-              title="Pace to pocket the ball you are aimed at. Click to set the meter."
+              title={patternHelpHintTitle(powerSuggestion, patternHelpOn)}
               onClick={() => setPower(powerSuggestion.power)}
             >
               {formatSuggestedPowerLabel(powerSuggestion)}
@@ -6629,6 +6702,7 @@ const SimplePoolGame = ({
               onFire={onSideCueFire}
               onTipPreview={onSideCueTipPreview}
               tipResetKey={sideCueTipResetKey}
+              tipSeed={coachTipSeed}
               compact={sideCueCompact}
               suggestedPower={
                 powerSuggestion && !gameState.isAnimating && !computerTurn
@@ -6640,26 +6714,27 @@ const SimplePoolGame = ({
                   ? formatSuggestedPowerLabel(powerSuggestion)
                   : ''
               }
+              suggestedTitle={patternHelpHintTitle(powerSuggestion, patternHelpOn)}
               height={
                 sideCueCompact
                   ? (
                     // Portrait docks a short cue strip under the table; landscape overlays the felt height.
                     typeof window !== 'undefined'
                     && window.matchMedia('(max-width: 520px) and (orientation: portrait)').matches
-                      ? 172
+                      ? 148
                       : Math.max(
-                        140,
+                        120,
                         Math.min(
-                          320,
-                          Math.round(tableStageRef.current?.clientHeight || tableContainerRef.current?.clientHeight || 180)
+                          280,
+                          Math.round((tableStageRef.current?.clientHeight || tableContainerRef.current?.clientHeight || 180) - 40)
                         )
                       )
                   )
                   : Math.max(
-                    220,
+                    200,
                     Math.min(
-                      380,
-                      Math.round((tableStageRef.current?.clientHeight || tableContainerRef.current?.clientHeight || 280) * 1.05)
+                      248,
+                      Math.round((tableStageRef.current?.clientHeight || tableContainerRef.current?.clientHeight || 280) - 148)
                     )
                   )
               }

@@ -24,6 +24,8 @@ import {
 } from '../../utils/consignmentFeePolicy.js';
 import { formatShortDate } from '../../utils/consignmentDates.js';
 import { fromDateInput, numOrNull, toDateInput } from '../../utils/consignmentFormValues.js';
+import { minOfferProblem } from '../../utils/consignmentOfferMath.js';
+import ConsignmentMinOfferField, { minOfferAsking } from './ConsignmentMinOfferField.jsx';
 import { deleteConsignmentPhotos, uploadConsignmentPhotos } from '../../services/consignmentPhotos.js';
 import ConsignmentPhotoManager from './ConsignmentPhotoManager.jsx';
 import ConsignmentFeesPanel from './ConsignmentFeesPanel.jsx';
@@ -68,6 +70,7 @@ export default function ConsignmentAdminEditModal({
     requested_buy_now: startBuyNow,
     selling_price: item.selling_price == null ? '' : (item.price_tax_included ? shownIncluded : item.selling_price),
     price_tax_included: Boolean(item.price_tax_included),
+    min_offer_price: item.min_offer_price == null ? '' : String(item.min_offer_price),
     status: item.status,
     photo_urls: item.photo_urls || [],
     ...('allow_inspection' in item ? { allow_inspection: Boolean(item.allow_inspection) } : {}),
@@ -136,6 +139,16 @@ export default function ConsignmentAdminEditModal({
       setError(`Too late to switch to ${length.days} days; it would already be over.`);
       return;
     }
+    const minAsking = isAuction
+      ? (termsEditable ? Number(form.seller_payout) : minOfferAsking(item))
+      : retail;
+    if ('min_offer_price' in item) {
+      const minProblem = minOfferProblem(form.min_offer_price, minAsking);
+      if (minProblem) {
+        setError(minProblem);
+        return;
+      }
+    }
     setBusy(true);
     setError('');
     try {
@@ -150,6 +163,12 @@ export default function ConsignmentAdminEditModal({
       if (isAuction) {
         delete patch.status;
         delete patch.selling_price;
+      }
+      if ('min_offer_price' in item) {
+        const raw = String(form.min_offer_price ?? '').trim();
+        patch.min_offer_price = raw === '' ? null : Number(raw);
+      } else {
+        delete patch.min_offer_price;
       }
       if (termsChanged) await updateAuctionTerms(item.id, { reserve, buyNow });
       if (length?.changed) await setAuctionLength(activeAuction.id, length.days);
@@ -327,6 +346,15 @@ export default function ConsignmentAdminEditModal({
         ) : null}
         </>
         )}
+        {'min_offer_price' in item && ['pending', 'available'].includes(item.status) ? (
+          <ConsignmentMinOfferField
+            id="cs-admin-min-offer"
+            value={form.min_offer_price}
+            onChange={set('min_offer_price')}
+            asking={isAuction ? (termsEditable ? Number(form.seller_payout) : minOfferAsking(item)) : retail}
+            auction={isAuction}
+          />
+        ) : null}
         {isAuction ? null : (
           <div className="cs-row">
             <div className="cs-field">

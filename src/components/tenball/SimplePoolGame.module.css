@@ -123,6 +123,12 @@
     "power table spin"
     ". shoot .";
   column-gap: 18px;
+  /* Keep the felt pinned when Loaded % appears under the cue. */
+  align-items: start;
+}
+
+.playCluster.playClusterSideCue .tableContainer {
+  align-self: start;
 }
 
 .playCluster.playClusterSideCue .sideCuePowerSpacer {
@@ -141,7 +147,7 @@
   min-width: 0;
   height: auto;
   max-height: none;
-  align-self: center;
+  align-self: start;
   justify-self: center;
   padding: 0;
   overflow: visible;
@@ -619,6 +625,27 @@
 
 .pushOutChipOn {
   background: #4CAF50;
+  color: #fff;
+}
+
+.patternHelpChip,
+.patternHelpChipOn {
+  border: 1px solid rgba(80, 220, 255, 0.7);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+.patternHelpChip {
+  background: rgba(12, 28, 40, 0.88);
+  color: #d7f6ff;
+}
+
+.patternHelpChipOn {
+  background: rgba(20, 140, 170, 0.95);
   color: #fff;
 }
 
@@ -2093,8 +2120,8 @@
     flex: 0 0 auto;
     width: 100%;
     max-width: 100%;
-    height: 14px;
-    min-height: 0;
+    height: 22px;
+    min-height: 22px;
     z-index: 2;
     overflow: hidden;
     pointer-events: none;
@@ -2103,6 +2130,13 @@
   .tableNotices button,
   .callShotNotice {
     pointer-events: auto;
+  }
+
+  .patternHelpChip,
+  .patternHelpChipOn {
+    padding: 1px 8px;
+    font-size: 10px;
+    line-height: 1.1;
   }
 
   .callShotNotice {

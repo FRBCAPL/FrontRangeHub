@@ -7,6 +7,7 @@ import { sellerItemStatus } from '../../utils/consignmentSellerStatus.js';
 import ConsignmentFeePayCodes from './ConsignmentFeePayCodes.jsx';
 import ConsignmentNextStepPanel from './ConsignmentNextStepPanel.jsx';
 import ConsignmentMyListingDetails from './ConsignmentMyListingDetails.jsx';
+import ConsignmentSellerMinOffer from './ConsignmentSellerMinOffer.jsx';
 import ConsignmentMyItemWatchers from './ConsignmentMyItemWatchers.jsx';
 
 const PUBLIC = ['available', 'sold'];
@@ -54,6 +55,7 @@ export default function ConsignmentMyItemCard({ item, settings, onChanged }) {
         ) : null}
         <p className="cs-meta">Submitted {formatShortDate(item.created_at)}</p>
         <ConsignmentMyListingDetails item={item} onSaved={onChanged} />
+        <ConsignmentSellerMinOffer item={item} onSaved={onChanged} />
         {feeMayBeDue(item) ? <ConsignmentFeePayCodes item={item} /> : null}
         {needsNextStep(item) ? <ConsignmentNextStepPanel item={item} settings={settings} onDone={onChanged} /> : null}
       </div>

@@ -97,6 +97,13 @@ export function HowToStatusSample() {
       <p className={styles.caption}>
         Same scoreboard and ball tracker as the table. A foul opens this card — tap OK to clear it.
       </p>
+      <div className={game.sessionBoardCompact} aria-label="Scoreboard">
+        <span className={`${game.compactSeat} ${game.compactSeatOn}`}>Player 1</span>
+        <span className={game.compactScore}>0–0</span>
+        <span className={game.compactMid}>8-Ball · vs computer</span>
+        <span className={game.compactSeat}>Computer</span>
+        <span className={game.compactHint}>Player 1 to shoot</span>
+      </div>
       <div className={game.sessionBoard} aria-label="Scoreboard">
         <div className={game.sessionSeatOn}>
           <div className={game.sessionSeatTop}>

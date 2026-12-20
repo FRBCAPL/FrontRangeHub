@@ -1,12 +1,14 @@
 import React, { useEffect, useRef } from 'react';
 import predatorTable from '../../../PoolTableSVG/PredatorTable.png';
 import ball1 from '../../../../assets/ball1.svg';
+import { BALL_RADIUS, TABLE_HEIGHT, TABLE_WIDTH } from '../../constants.js';
+import { cueStickHit, drawCueStick } from '../../cueStickDraw.js';
 import { drawMeaslesCueBall } from '../../drawMeaslesCueBall.jsx';
 import styles from './HowToFelt.module.css';
 
-export const FELT_W = 600;
-export const FELT_H = 300;
-const R = 8;
+export const FELT_W = TABLE_WIDTH;
+export const FELT_H = TABLE_HEIGHT;
+const R = BALL_RADIUS;
 const CUE = { x: 168, y: 150 };
 const OBJ = { x: 372, y: 126 };
 
@@ -19,18 +21,41 @@ export const SAMPLE_POCKETS = [
   { id: 'bottom-right', label: 'bottom right', x: 582, y: 284 }
 ];
 
-function pointAngle(event, canvas) {
+function eventPoint(event, canvas) {
   const rect = canvas.getBoundingClientRect();
-  const x = ((event.clientX - rect.left) / Math.max(1, rect.width)) * FELT_W;
-  const y = ((event.clientY - rect.top) / Math.max(1, rect.height)) * FELT_H;
+  return {
+    x: ((event.clientX - rect.left) / Math.max(1, rect.width)) * FELT_W,
+    y: ((event.clientY - rect.top) / Math.max(1, rect.height)) * FELT_H
+  };
+}
+
+function pointAngle(event, canvas) {
+  const { x, y } = eventPoint(event, canvas);
   const dx = x - CUE.x;
   const dy = y - CUE.y;
   if (Math.hypot(dx, dy) < 10) return null;
   return Math.atan2(dy, dx);
 }
 
+function aimHit(angle) {
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+  const along = (OBJ.x - CUE.x) * dx + (OBJ.y - CUE.y) * dy;
+  const miss = Math.hypot(CUE.x + dx * along - OBJ.x, CUE.y + dy * along - OBJ.y);
+  const reach = R * 2;
+  if (along <= R || miss > reach) return null;
+  const hitT = along - Math.sqrt(Math.max(0, reach * reach - miss * miss));
+  if (hitT <= R) return null;
+  return {
+    dx,
+    dy,
+    ghostX: CUE.x + dx * hitT,
+    ghostY: CUE.y + dy * hitT
+  };
+}
+
 /**
- * The same table picture the game draws, with a cue ball, object ball, aim line, and ghost.
+ * Same table picture, cue stick, aim paths, and ghost as the live game.
  * Aim mode follows the pointer. Pocket mode is for calling a pocket.
  */
 export default function HowToFelt({
@@ -74,55 +99,77 @@ export default function HowToFelt({
     ctx.clearRect(0, 0, FELT_W, FELT_H);
     if (tableRef.current) ctx.drawImage(tableRef.current, 0, 0, FELT_W, FELT_H);
 
+    const hit = aimHit(angle);
     const dx = Math.cos(angle);
     const dy = Math.sin(angle);
-    const along = (OBJ.x - CUE.x) * dx + (OBJ.y - CUE.y) * dy;
-    const miss = Math.hypot(CUE.x + dx * along - OBJ.x, CUE.y + dy * along - OBJ.y);
-    const onBall = along > 30 && miss < 22;
+
+    if (ballRef.current) {
+      ctx.drawImage(ballRef.current, OBJ.x - R, OBJ.y - R, R * 2, R * 2);
+    }
+
+    if (hit) {
+      const objDx = OBJ.x - hit.ghostX;
+      const objDy = OBJ.y - hit.ghostY;
+      const objLen = Math.hypot(objDx, objDy) || 1;
+      ctx.save();
+      ctx.strokeStyle = '#f0c400';
+      ctx.lineWidth = 2.4;
+      ctx.globalAlpha = 0.92;
+      ctx.beginPath();
+      ctx.moveTo(OBJ.x, OBJ.y);
+      ctx.lineTo(OBJ.x + (objDx / objLen) * 160, OBJ.y + (objDy / objLen) * 160);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     ctx.save();
-    ctx.strokeStyle = locked ? 'rgba(255, 213, 74, 0.95)' : 'rgba(255,255,255,0.9)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([6, 5]);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+    ctx.lineWidth = locked ? 3 : 2;
+    ctx.globalAlpha = 0.9;
     ctx.beginPath();
-    ctx.moveTo(CUE.x + dx * (R + 3), CUE.y + dy * (R + 3));
-    ctx.lineTo(CUE.x + dx * 280, CUE.y + dy * 280);
+    ctx.moveTo(CUE.x, CUE.y);
+    if (hit) ctx.lineTo(hit.ghostX, hit.ghostY);
+    else ctx.lineTo(CUE.x + dx * 280, CUE.y + dy * 280);
     ctx.stroke();
     ctx.restore();
 
-    if (onBall) {
+    if (hit) {
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = 0.75;
       ctx.beginPath();
-      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+      ctx.arc(hit.ghostX, hit.ghostY, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    if (locked && hit) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(hit.ghostX, hit.ghostY, R, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(0, 255, 0, 0.9)';
       ctx.lineWidth = 1.5;
       ctx.setLineDash([3, 3]);
-      ctx.arc(OBJ.x - dx * (R * 2), OBJ.y - dy * (R * 2), R - 0.5, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.restore();
     }
 
     if (pocketId) {
       const pocket = SAMPLE_POCKETS.find((item) => item.id === pocketId);
       if (pocket) {
-        ctx.beginPath();
-        ctx.strokeStyle = '#ffd54a';
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 0, 0.8)';
         ctx.lineWidth = 3;
-        ctx.arc(pocket.x, pocket.y, 16, 0, Math.PI * 2);
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.arc(pocket.x, pocket.y, 25, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.restore();
       }
     }
 
-    if (ballRef.current) {
-      ctx.drawImage(ballRef.current, OBJ.x - R, OBJ.y - R, R * 2, R * 2);
-    }
+    drawCueStick(ctx, CUE, angle, locked);
     drawMeaslesCueBall(ctx, CUE, R);
-
-    ctx.strokeStyle = '#c4a574';
-    ctx.lineWidth = 5;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(CUE.x - dx * (R + 3), CUE.y - dy * (R + 3));
-    ctx.lineTo(CUE.x - dx * 78, CUE.y - dy * 78);
-    ctx.stroke();
   };
 
   useEffect(() => {
@@ -140,9 +187,17 @@ export default function HowToFelt({
     if (!aimable) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     event.preventDefault();
-    dragRef.current = { x: event.clientX, y: event.clientY, moved: false };
-    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* click still counts */ }
-    aimFromEvent(event);
+    const canvas = event.currentTarget;
+    const point = eventPoint(event, canvas);
+    const onStick = !lockedRef.current && cueStickHit(point.x, point.y, CUE, angle);
+    dragRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+      moved: false,
+      stick: Boolean(onStick)
+    };
+    try { canvas.setPointerCapture(event.pointerId); } catch { /* click still counts */ }
+    if (onStick || event.pointerType !== 'mouse') aimFromEvent(event);
   };
 
   const onMove = (event) => {
@@ -169,7 +224,7 @@ export default function HowToFelt({
     const onWheel = (event) => {
       event.preventDefault();
       const step = event.shiftKey ? 0.008 : 0.02;
-      onAngle?.((angle) => angle + (event.deltaY > 0 ? step : -step));
+      onAngle?.((current) => current + (event.deltaY > 0 ? step : -step));
     };
     canvas.addEventListener('wheel', onWheel, { passive: false });
     return () => canvas.removeEventListener('wheel', onWheel);

@@ -240,7 +240,7 @@ export default function SideCueRail({
 
     if (axis === 'player') {
       const pullNormP = Math.max(0, Math.min(1, pull / Math.max(20, maxPull)));
-      const travel = pullNormP * h * 0.42;
+      const travel = pullNormP * h * 0.62;
       const alignN = Math.max(-1, Math.min(1, Number(align) || 0));
       const backN = Math.max(-1, Math.min(1, Number(backAlign) || 0));
       const rawDrift = alignN - backN;
@@ -332,29 +332,30 @@ export default function SideCueRail({
     }
   }, [accuracyTolerancePx, align, axis, backAlign, ballSize, enabled, height, impactAlpha, lateral, livePower, maxPull, powerScale, pull, shaft, shaftReady, showHints, strike, suggestedPower, tipX, tipY, tuck]);
 
-  const GRIP_DEAD = 0.03;
+  /** Ignore a few pixels of click wobble before the stroke starts. */
+  const GRIP_DEAD_PX = 6;
+  /** Downward drag that loads a full backswing, from any grab point on the cue. */
+  const FULL_PULL_PX = 100;
 
   const readPlayerPointer = (event) => {
     const el = railRef.current;
     if (!el || !gesture?.gestureFromSideCue) return null;
     const rect = el.getBoundingClientRect();
     const nx = Math.max(0, Math.min(1, (event.clientX - rect.left) / Math.max(1, rect.width)));
-    const ny = (event.clientY - rect.top) / Math.max(1, rect.height);
-    const raw = (ny - 0.04) / 0.88;
     return {
       nx,
-      pullNorm: Math.max(-0.16, Math.min(1, raw))
+      y: event.clientY
     };
   };
 
-  const pullFromGrip = (pullNorm) => {
+  const pullFromGrip = (clientY) => {
     const origin = gripOriginRef.current;
-    if (origin == null) return pullNorm;
-    let delta = pullNorm - origin;
-    if (delta > GRIP_DEAD) delta -= GRIP_DEAD;
-    else if (delta < -GRIP_DEAD) delta += GRIP_DEAD;
+    if (origin == null) return 0;
+    let delta = clientY - origin;
+    if (delta > GRIP_DEAD_PX) delta -= GRIP_DEAD_PX;
+    else if (delta < -GRIP_DEAD_PX) delta += GRIP_DEAD_PX;
     else delta = 0;
-    return Math.max(-0.16, Math.min(1, delta));
+    return Math.max(-0.16, Math.min(1, delta / FULL_PULL_PX));
   };
 
   const mapEvent = (event) => {
@@ -366,7 +367,7 @@ export default function SideCueRail({
     if (axis === 'player') {
       const spot = readPlayerPointer(event);
       if (!spot) return null;
-      return gesture.gestureFromSideCue(spot.nx, pullFromGrip(spot.pullNorm));
+      return gesture.gestureFromSideCue(spot.nx, pullFromGrip(spot.y));
     }
     if (axis === 'horizontal') {
       const fromTip = (rect.right - event.clientX) / Math.max(1, rect.width);
@@ -388,11 +389,15 @@ export default function SideCueRail({
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     event.preventDefault();
     draggingRef.current = true;
-    railRef.current?.setPointerCapture?.(event.pointerId);
+    try {
+      railRef.current?.setPointerCapture?.(event.pointerId);
+    } catch {
+      /* Capture can fail if the pointer is already gone; the stroke still tracks. */
+    }
     if (axis === 'player') {
       const spot = readPlayerPointer(event);
       if (!spot) return;
-      gripOriginRef.current = spot.pullNorm;
+      gripOriginRef.current = spot.y;
       strokeArmedRef.current = false;
       return;
     }
@@ -406,7 +411,7 @@ export default function SideCueRail({
     if (axis === 'player' && !strokeArmedRef.current) {
       const spot = readPlayerPointer(event);
       if (!spot) return;
-      const pullNorm = pullFromGrip(spot.pullNorm);
+      const pullNorm = pullFromGrip(spot.y);
       if (pullNorm <= 0) return;
       strokeArmedRef.current = true;
       const address = gesture.gestureFromSideCue(spot.nx, 0);
