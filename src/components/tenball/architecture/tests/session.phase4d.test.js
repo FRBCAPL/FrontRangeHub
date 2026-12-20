@@ -3,7 +3,7 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { writeTestReport } from './fixtureOutput.js';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -726,7 +726,7 @@ describe('Phase 4D performance (actual)', () => {
     }
 
     report.steps.totalWallMs = Number((performance.now() - t0).toFixed(3));
-    writeFileSync(
+    writeTestReport(
       join(dirname(fileURLToPath(import.meta.url)), '../fixtures/phase4d-perf-lifecycle.json'),
       `${JSON.stringify(report, null, 2)}\n`
     );

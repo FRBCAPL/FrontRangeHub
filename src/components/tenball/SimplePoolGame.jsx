@@ -2883,7 +2883,7 @@ const SimplePoolGame = ({
           englishDirection: shotEnglishDirection,
           call: shotCall && (mustCall || isBreak(gameState.gamePhase))
             ? shotCall
-            : undefined,
+            : ((callCleared || holdEmptyCallRef.current) ? null : undefined),
           isPushOut: pushOutStroke,
           ...(safetyOn ? { safetyCalled: true } : {})
         });

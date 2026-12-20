@@ -110,7 +110,7 @@ export async function dispatchPlayerCommand(room, userId, command) {
  * @param {object} room
  * @param {{ shotId?: string|null }} [began]
  */
-export function runBeginShotPhysics(room, began = null) {
+export async function runBeginShotPhysics(room, began = null) {
   let physicsError = null;
   let physicsResult = null;
   try {
@@ -120,23 +120,133 @@ export function runBeginShotPhysics(room, began = null) {
   } catch (err) {
     physicsError = err?.message || String(err);
   }
+
+  let physicsOk = physicsResult ? Boolean(physicsResult.ok) : (physicsError ? false : null);
+  if (physicsResult && !physicsResult.ok && !physicsError) {
+    physicsError = physicsResult.reason || 'physics-failed';
+  }
+
+  let recovered = false;
+  let recoveryError = null;
+  let failureKind = null;
+  let terminated = false;
+  const readLifecycle = () => (
+    typeof room?.session?.getLifecycle === 'function'
+      ? room.session.getLifecycle()
+      : room?.session?.getSnapshot?.()?.lifecycle
+  );
+
+  let lifecycle = readLifecycle();
+  if (physicsError && lifecycle === 'shot_in_flight'
+    && typeof room.session.reportSimulationException === 'function') {
+    // An exception escaped before the session recorded a simulation fault.
+    failureKind = 'simulation-exception';
+    room.session.reportSimulationException('simulation-exception');
+    lifecycle = readLifecycle();
+  }
+
+  if (physicsOk === false && lifecycle === 'simulation_fault') {
+    failureKind = failureKind || 'simulation-fault';
+    const recovery = await recoverFault(room, 'ACK_SIMULATION_FAULT', 'simulation_fault');
+    recovered = recovery.ok;
+    recoveryError = recovery.ok ? null : recovery.reason;
+  } else if (lifecycle === 'settlement_fault') {
+    failureKind = 'settlement-fault';
+    // Settlement faults are raised before the proposal is committed, and the
+    // session keeps the pre-shot table and rules for this rollback.
+    const recovery = await recoverFault(room, 'ACK_SETTLEMENT_FAULT', 'settlement_fault');
+    recovered = recovery.ok;
+    recoveryError = recovery.ok ? null : recovery.reason;
+    physicsError = physicsError || 'settlement-fault';
+    physicsOk = false;
+  } else if (physicsOk === false && lifecycle === 'shot_in_flight') {
+    failureKind = failureKind || 'unresolved-flight';
+    recoveryError = 'unresolved-flight';
+  }
+
+  lifecycle = readLifecycle();
+  if (
+    !recovered
+    && (
+      (physicsOk === false && (lifecycle === 'shot_in_flight' || lifecycle === 'simulation_fault'))
+      || lifecycle === 'settlement_fault'
+      || lifecycle === 'simulation_fault'
+      || (physicsOk === false && lifecycle === 'awaiting_settlement')
+    )
+  ) {
+    // Rollback could not be established. End the match without naming a winner.
+    terminated = terminateUnresolvedMatch(room, failureKind || 'physics-failed');
+  }
+
   room.updatedAt = Date.now();
   const snapshot = leanSessionSnapshot(room.session);
   const table = leanTableBalls(room.session);
+  lifecycle = readLifecycle();
   return {
     shotId: began?.shotId || null,
     snapshot,
     table,
     physicsError,
-    physicsOk: physicsResult ? Boolean(physicsResult.ok) : null
+    physicsOk: lifecycle === 'settlement_fault' ? false : physicsOk,
+    recovered,
+    recoveryError,
+    failureKind,
+    terminated,
+    lifecycle: lifecycle || null,
+    stateVersion: snapshot?.stateVersion ?? null
   };
+}
+
+/**
+ * Restore the pre-shot table and rules after an authoritative fault.
+ * Runs as the server host. Player commands cannot request this recovery.
+ */
+async function recoverFault(room, commandType, expectedLifecycle) {
+  const api = await loadSessionApi();
+  const snap = room.session.getSnapshot();
+  if (snap.lifecycle !== expectedLifecycle) {
+    return { ok: false, reason: `not-in-${expectedLifecycle.replace('_', '-')}` };
+  }
+  const result = room.session.dispatch(
+    api.createCommandEnvelope({
+      commandId: `mp_fault_${room.roomId}_${commandType}_${snap.stateVersion}`,
+      type: api.COMMAND_TYPES[commandType],
+      expectedStateVersion: Number(snap.stateVersion) || 0,
+      payload: {}
+    }),
+    { actorId: 'host', allowSystem: true, adapter: 'play-pool-mp' }
+  );
+  return {
+    ok: Boolean(result.ok),
+    reason: result.ok ? null : (result.reason || 'recovery-rejected')
+  };
+}
+
+function terminateUnresolvedMatch(room, reason) {
+  try {
+    room.session?.dispose?.();
+  } catch {
+    /* isolate */
+  }
+  room.session = null;
+  room._mpEventsBound = false;
+  room.status = 'finished';
+  room.faultTermination = {
+    reason,
+    winnerSeat: null,
+    at: Date.now()
+  };
+  room.updatedAt = Date.now();
+  return true;
 }
 
 /**
  * Race / best-of: host START_NEXT_GAME after a non-clinching rack.
  * Either seat may request; late peer gets idempotent ok if already racked.
+ * The breaker is chosen only by GameSession from the configured break rule.
+ * A client-supplied breakerSeat is ignored.
  */
-export async function dispatchHostNextGame(room, { breakerSeat = null } = {}) {
+export async function dispatchHostNextGame(room) {
   if (!room?.session) {
     return { ok: false, reason: 'match-not-started' };
   }
@@ -170,10 +280,6 @@ export async function dispatchHostNextGame(room, { breakerSeat = null } = {}) {
   const api = await loadSessionApi();
   const { createCommandEnvelope, COMMAND_TYPES } = api;
   const snap = room.session.getSnapshot();
-  const payload = {};
-  if (breakerSeat != null) {
-    payload.breakerSeat = Number(breakerSeat) === 2 ? 2 : 1;
-  }
 
   let envelope;
   try {
@@ -181,7 +287,7 @@ export async function dispatchHostNextGame(room, { breakerSeat = null } = {}) {
       commandId: `mp_next_${room.roomId}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       type: COMMAND_TYPES.START_NEXT_GAME,
       expectedStateVersion: Number(snap.stateVersion) || 0,
-      payload
+      payload: {}
     });
   } catch (err) {
     return {

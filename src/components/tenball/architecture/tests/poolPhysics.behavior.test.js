@@ -18,7 +18,8 @@ import {
   isInPocket,
   getPocketId
 } from '../../engine/poolPhysics.js';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { writeTestReport } from './fixtureOutput.js';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -145,7 +146,6 @@ describe('poolPhysics engine — full-shot fixtures (PF)', () => {
   });
 
   it('writes fixture snapshot file for Phase 2B comparison', () => {
-    mkdirSync(fixtureDir, { recursive: true });
     const out = {
       physicsEngineVersion: PHYSICS_ENGINE_VERSION,
       liveSubSteps: LIVE_SUBSTEPS,
@@ -153,7 +153,13 @@ describe('poolPhysics engine — full-shot fixtures (PF)', () => {
       note: 'Captured from extracted engine (literal 2A). Not a separate pre-extract browser capture.',
       fixtures: recorded
     };
-    writeFileSync(join(fixtureDir, 'phase2a-physics-fixtures.json'), JSON.stringify(out, null, 2));
+    const fixturePath = join(fixtureDir, 'phase2a-physics-fixtures.json');
+    writeTestReport(fixturePath, JSON.stringify(out, null, 2));
+    const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
+    assert.deepEqual(
+      recorded.map((f) => ({ id: f.id, frames: f.frames, hash: f.hash, firstBallHit: f.firstBallHit })),
+      committed.fixtures.map((f) => ({ id: f.id, frames: f.frames, hash: f.hash, firstBallHit: f.firstBallHit }))
+    );
     assert.equal(recorded.length, 5);
   });
 });

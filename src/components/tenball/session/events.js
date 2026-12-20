@@ -66,6 +66,9 @@ export function createEventBus() {
     emit,
     drainOrdered,
     clearLog,
+    clearListeners: () => {
+      listeners.clear();
+    },
     SESSION_EVENT_TYPES
   };
 }

@@ -21,12 +21,13 @@ export function getPlayPoolMpHttpUrl() {
   return DEFAULT_MP_HTTP;
 }
 
-export function getPlayPoolMpWsUrl(token) {
+/** WebSocket URL carries only a short-lived, single-use connection ticket. */
+export function getPlayPoolMpWsUrl(ticket) {
   const http = getPlayPoolMpHttpUrl();
   if (!http) return null;
   const wsBase = http.replace(/^http/i, 'ws');
-  const q = encodeURIComponent(token || '');
-  return `${wsBase}/ws?token=${q}`;
+  const q = encodeURIComponent(ticket || '');
+  return `${wsBase}/ws?ticket=${q}`;
 }
 
 export function isPlayPoolMpLocalhostUrl(url = getPlayPoolMpHttpUrl()) {

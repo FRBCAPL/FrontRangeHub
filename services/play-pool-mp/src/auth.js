@@ -2,14 +2,23 @@
  * Auth for Play Pool MP.
  *
  * Token forms (WS `?token=` or HTTP `Authorization: Bearer`):
- * - `dev:<guestId>`            guest / local smoke identity (unverified)
+ * - `guest:v1.<id>.<exp>.<sig>` server-issued guest credential
+ * - `dev:<guestId>`            legacy guest identity; accepted only outside production
  * - `sb:<supabaseJwt>`         signed-in Play Pool account, verified with Supabase
- * - `sb:<jwt>;dev:<guestId>`   signed-in, with guest fallback when Supabase
+ * - `sb:<jwt>;<guest token>`   signed-in, with guest fallback when Supabase
  *                              verification is not configured on this server
+ *
+ * Guest credentials are signed with PLAY_POOL_MP_GUEST_SECRET. Production fails
+ * closed when that secret is missing.
  *
  * Supabase verification needs SUPABASE_URL + SUPABASE_ANON_KEY (public values).
  * Public challenge tables require mode 'supabase' in production.
  */
+
+import {
+  legacyDevAuthAllowed,
+  verifyGuestCredential
+} from './guestCredentials.js';
 
 const VERIFY_CACHE_MS = 5 * 60 * 1000;
 const VERIFY_TIMEOUT_MS = 6000;
@@ -28,6 +37,7 @@ export function isSupabaseAuthConfigured() {
 
 /** Public tables accept unverified guests only outside production (local testing). */
 export function publicTablesAllowDev() {
+  if (process.env.NODE_ENV === 'production') return false;
   if (process.env.PLAY_POOL_MP_PUBLIC_ALLOW_DEV === '1') return true;
   if (process.env.PLAY_POOL_MP_PUBLIC_ALLOW_DEV === '0') return false;
   return process.env.NODE_ENV !== 'production';
@@ -38,8 +48,7 @@ export function isVerifiedAuth(auth) {
 }
 
 function parseDevToken(token) {
-  const allowDev = process.env.PLAY_POOL_MP_ALLOW_DEV_AUTH !== '0';
-  if (!allowDev && process.env.NODE_ENV === 'production') {
+  if (!legacyDevAuthAllowed()) {
     return { ok: false, reason: 'dev-auth-disabled' };
   }
   const userId = token.slice(4).trim();
@@ -98,35 +107,40 @@ async function verifySupabaseJwt(jwt) {
 export function parseAuthToken(raw) {
   if (!raw || typeof raw !== 'string') return { ok: false, reason: 'missing-token' };
   const token = raw.trim();
+  if (token.startsWith('guest:')) return verifyGuestCredential(token);
   if (token.startsWith('dev:')) return parseDevToken(token);
   return { ok: false, reason: 'unsupported-token' };
+}
+
+function parseGuestPart(part) {
+  if (part.startsWith('guest:')) return verifyGuestCredential(part);
+  return parseDevToken(part);
 }
 
 export async function resolveAuthToken(raw) {
   if (!raw || typeof raw !== 'string') return { ok: false, reason: 'missing-token' };
   const parts = raw.trim().split(';').map((p) => p.trim()).filter(Boolean);
   const sbPart = parts.find((p) => p.startsWith('sb:'));
-  const devPart = parts.find((p) => p.startsWith('dev:'));
+  const devPart = parts.find((p) => p.startsWith('guest:') || p.startsWith('dev:'));
   if (sbPart) {
     const verified = await verifySupabaseJwt(sbPart.slice(3).trim());
     if (verified.ok) return verified;
     // Fallback keeps private matches working when this server cannot verify.
     if (devPart) {
-      const dev = parseDevToken(devPart);
+      const dev = parseGuestPart(devPart);
       // Lets a local server (no Supabase config) still label signed-in accounts in chat.
       return dev.ok && verified.reason === 'supabase-auth-not-configured' ? { ...dev, claimsAccount: true } : dev;
     }
     return verified;
   }
-  if (devPart) return parseDevToken(devPart);
+  if (devPart) return parseGuestPart(devPart);
   return { ok: false, reason: 'unsupported-token' };
 }
 
 function rawTokenFromRequest(req) {
   const header = req.headers.authorization || '';
   const bearer = header.startsWith('Bearer ') ? header.slice(7) : '';
-  const queryToken = typeof req.query?.token === 'string' ? req.query.token : '';
-  return bearer || queryToken;
+  return bearer;
 }
 
 export function authFromHttpRequest(req) {

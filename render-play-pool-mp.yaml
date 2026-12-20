@@ -12,13 +12,28 @@ services:
     plan: free
     # Repo root = FrontEnd package; session modules live at src/components/tenball/session
     rootDir: .
-    buildCommand: cd services/play-pool-mp && npm ci
+    # --include=dev keeps Vite and esbuild available to the regression tests and build
+    # when NODE_ENV=production would otherwise omit development dependencies.
+    buildCommand: npm ci --include=dev && cd services/play-pool-mp && npm ci --include=dev && npm test && cd ../.. && npm run test:play-pool
     startCommand: cd services/play-pool-mp && npm start
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
+      # Unsigned legacy dev:<id> tokens are rejected in production.
       - key: PLAY_POOL_MP_ALLOW_DEV_AUTH
+        value: "0"
+      # Signs server-issued guest credentials. Required in production; at least 32 characters.
+      # Keep this stable: changing it invalidates stored guest credentials and their seats.
+      - key: PLAY_POOL_MP_GUEST_SECRET
+        generateValue: true
+      # Production public tables require a verified signed-in account.
+      - key: PLAY_POOL_MP_PUBLIC_ALLOW_DEV
+        value: "0"
+      # Number of trusted reverse-proxy hops used for credential-issuance rate limits.
+      # Render terminates TLS in front of the service, so one hop identifies the client.
+      # Leave unset to key limits by the direct socket address.
+      - key: PLAY_POOL_MP_TRUST_PROXY
         value: "1"
       # Verifies signed-in players (required to host / join public challenge tables).
       - key: SUPABASE_URL

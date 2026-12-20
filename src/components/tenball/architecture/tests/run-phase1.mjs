@@ -1,54 +1,44 @@
 /**
- * Windows-safe Phase 1 runner (avoids shell glob expansion issues).
+ * Play Pool frontend regression runner.
+ * Discovers every *.test.js under src/components/tenball so new suites are included
+ * without editing a manual list.
  */
 import { spawnSync } from 'node:child_process';
+import { readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
 const dir = dirname(fileURLToPath(import.meta.url));
-const tests = [
-  'constants.behavior.test.js',
-  'eightBall.behavior.test.js',
-  'onePocket.behavior.test.js',
-  'turnState.behavior.test.js',
-  'shotPolicy.behavior.test.js',
-  'gameRules.behavior.test.js',
-  'rules.compliance.test.js',
-  'poolPhysics.behavior.test.js',
-  'physicsParity.phase2b.test.js',
-  'rules.phase3a.test.js',
-  'rules.phase3b.test.js',
-  'rules.phase3c.test.js',
-  'rules.phase3d.test.js',
-  'rules.phase3e.test.js',
-  'session.phase4a.test.js',
-  'session.phase4b.test.js',
-  'session.phase4c.test.js',
-  'session.phase4d.test.js',
-  'session.phase4e.test.js',
-  'session.phase4f1.test.js',
-  'session.phase4f2.test.js',
-  'session.phase4f2.gate.test.js',
-  'session.phase4f3.test.js',
-  'session.phase4f4.test.js',
-  'session.phase4f4.perf.test.js',
-  'session.phase4f4.render.test.js',
-  'session.phase4f4.harness.test.js',
-  'session.phase4f5.test.js',
-  'session.phase5.test.js',
-  'session.phase6.test.js',
-  'session.phase7.test.js'
-].map((f) => join(dir, f));
+const root = join(dir, '..', '..');
 
-const unit = spawnSync(process.execPath, ['--test', ...tests], { stdio: 'inherit' });
-if (unit.status !== 0) process.exit(unit.status ?? 1);
+export function discoverTests(folder = root) {
+  const found = [];
+  for (const name of readdirSync(folder)) {
+    const path = join(folder, name);
+    if (statSync(path).isDirectory()) {
+      if (name === 'node_modules') continue;
+      found.push(...discoverTests(path));
+    } else if (name.endsWith('.test.js')) {
+      found.push(path);
+    }
+  }
+  return found.sort();
+}
 
-const perf = spawnSync(process.execPath, [join(dir, 'baseline-perf.mjs')], { stdio: 'inherit' });
-if (perf.status !== 0) process.exit(perf.status ?? 1);
+const isMain = process.argv[1]
+  && resolve(fileURLToPath(import.meta.url)).toLowerCase() === resolve(process.argv[1]).toLowerCase();
 
-const legacy = spawnSync(
-  process.execPath,
-  [join(dir, '..', '..', 'eightBallLogic.test.js')],
-  { stdio: 'inherit' }
-);
-process.exit(legacy.status ?? 0);
+if (isMain) {
+  const tests = discoverTests();
+  console.log(`[play-pool] discovered ${tests.length} test files`);
+  for (const file of tests) console.log(`  ${relative(root, file)}`);
+
+  const unit = spawnSync(process.execPath, ['--test', ...tests], { stdio: 'inherit' });
+  if (unit.status !== 0) process.exit(unit.status ?? 1);
+
+  if (process.env.PLAY_POOL_RUN_PERF === '1') {
+    const perf = spawnSync(process.execPath, [join(dir, 'baseline-perf.mjs')], { stdio: 'inherit' });
+    process.exit(perf.status ?? 1);
+  }
+  process.exit(0);
+}

@@ -18,6 +18,7 @@ import {
   applyPowerAccuracy,
   scaleEnglishAmountForSpeed
 } from '../shotPowerDifficulty.js';
+import { validateCall } from './calledShot.js';
 import {
   createShippingLocalPolicy,
   SHIPPING_LOCAL_PROFILE,
@@ -63,6 +64,10 @@ export function validateShotIntent(intent) {
   if (intent.powerOffset != null && !Number.isFinite(Number(intent.powerOffset))) {
     errors.push('invalid-powerOffset');
   }
+  const callCheck = validateCall(intent.call, {
+    present: Object.prototype.hasOwnProperty.call(intent, 'call')
+  });
+  if (!callCheck.ok) errors.push(...callCheck.errors);
   if (errors.length) return { ok: false, errors };
 
   const english = intent.english != null ? Number(intent.english) : 0;
@@ -88,9 +93,8 @@ export function validateShotIntent(intent) {
         : { x: 0, y: 0 },
       timingOffset: intent.timingOffset == null ? 0 : Number(intent.timingOffset),
       powerOffset: intent.powerOffset == null ? 0 : Number(intent.powerOffset),
-      call: intent.call && typeof intent.call === 'object'
-        ? { ballId: intent.call.ballId ?? null, pocketId: intent.call.pocketId ?? null }
-        : { ballId: null, pocketId: null },
+      // Absent when the submission omitted call information, so the committed call stays.
+      ...(callCheck.present ? { call: callCheck.call, callProvided: true } : { callProvided: false }),
       /** Optional push-out stroke flag (rotation); authority still validates eligibility via rules */
       isPushOut: Boolean(intent.isPushOut),
       /** Straight Pool CSI 6-11 — preserved into settle eval context */

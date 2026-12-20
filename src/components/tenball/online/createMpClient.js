@@ -12,6 +12,7 @@ import {
   isPlayPoolMpLocalhostUrl,
   wakePlayPoolMpServer
 } from './mpConfig.js';
+import { requestPlayPoolMpWsTicket } from './mpIdentity.js';
 
 const MAX_RECONNECT_ATTEMPTS = 12;
 const HELLO_TIMEOUT_LOCAL_MS = 10000;
@@ -24,7 +25,7 @@ const HELLO_TIMEOUT_REMOTE_MS = 45000;
  */
 export function createMpClient({ token, getToken, displayName, onMessage, onStatus } = {}) {
   const httpBase = getPlayPoolMpHttpUrl();
-  if (!token) {
+  if (!token && typeof getToken !== 'function') {
     throw new Error('mp token required');
   }
 
@@ -142,7 +143,9 @@ export function createMpClient({ token, getToken, displayName, onMessage, onStat
       emitStatus('mp-waking');
       await wakePlayPoolMpServer();
       if (closed) throw new Error('client-closed');
-      const url = getPlayPoolMpWsUrl(await currentToken());
+      const credential = await currentToken();
+      const ticket = await requestPlayPoolMpWsTicket(credential);
+      const url = getPlayPoolMpWsUrl(ticket);
       if (closed) throw new Error('client-closed');
 
       return new Promise((resolve, reject) => {

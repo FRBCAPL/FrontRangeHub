@@ -67,8 +67,11 @@ export function playOnlineFlight({
       const stepped = stepFlightFrame(started.flight);
       if (!stepped.ok || started.flight.completed) {
         onFrame?.(started.flight);
+        const failed = !stepped.ok && stepped.reason !== 'already-completed';
+        const timedOut = Boolean(started.flight.timedOut);
         onDone?.({
-          ok: true,
+          ok: !failed && !timedOut,
+          reason: failed ? (stepped.reason || 'flight-step-failed') : (timedOut ? 'step-limit' : null),
           cueBall: started.flight.cueBall,
           balls: started.flight.balls
         });

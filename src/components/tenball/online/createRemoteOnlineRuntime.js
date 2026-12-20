@@ -148,6 +148,7 @@ export function createRemoteOnlineRuntime({
   let lastAimSentAt = 0;
   let pendingPresentationPlans = [];
   let activeShotId = null;
+  let lastPhysicsFailure = null;
   /** Server settles before shot.began arrives — defer popups until local flight ends. */
   let expectLocalFlight = false;
   const pendingCommands = new Map();
@@ -611,8 +612,23 @@ export function createRemoteOnlineRuntime({
     activeShotId = null;
   }
 
+  let lastAppliedSettleVersion = -1;
+  const appliedSettleShots = new Set();
+
   function applyAuthoritySettle(settle) {
     if (!settle) return;
+    const version = Number(settle.snapshot?.stateVersion);
+    if (Number.isFinite(version) && version < lastAppliedSettleVersion) return;
+    if (settle.shotId && activeShotId && settle.shotId !== activeShotId && !settle.terminated) return;
+    if (settle.shotId && appliedSettleShots.has(settle.shotId) && !settle.terminated
+      && Number.isFinite(version) && version <= lastAppliedSettleVersion) return;
+    if (Number.isFinite(version)) lastAppliedSettleVersion = version;
+    if (settle.shotId) {
+      appliedSettleShots.add(settle.shotId);
+      if (appliedSettleShots.size > 32) {
+        appliedSettleShots.delete(appliedSettleShots.values().next().value);
+      }
+    }
     if (settle.snapshot) leanSnap = settle.snapshot;
     if (settle.table) applyLean(null, settle.table, { forceTable: true });
     animating = false;
@@ -928,12 +944,89 @@ export function createRemoteOnlineRuntime({
       return;
     }
 
+    if (msg.type === 'match.terminated') {
+      if (cancelFlight) {
+        cancelFlight();
+        cancelFlight = null;
+      }
+      animating = false;
+      expectLocalFlight = false;
+      pendingSettle = null;
+      setGameState((prev) => ({ ...prev, isAnimating: false }));
+      try {
+        host()?.offerTableTip?.(
+          'physics-fault',
+          'The match ended because the shot could not be recovered. No winner was recorded.',
+          { repeat: true }
+        );
+      } catch {
+        /* presentation only */
+      }
+      return;
+    }
+
+    if (msg.type === 'room.closed') {
+      if (cancelFlight) {
+        cancelFlight();
+        cancelFlight = null;
+      }
+      animating = false;
+      expectLocalFlight = false;
+      pendingSettle = null;
+      setGameState((prev) => ({ ...prev, isAnimating: false }));
+      try {
+        host()?.offerTableTip?.(
+          'room-closed',
+          msg.reason === 'finished-expired'
+            ? 'This finished table expired. Return to the lobby to start another match.'
+            : 'This table is no longer available. Return to the lobby.',
+          { repeat: true }
+        );
+      } catch {
+        /* presentation only */
+      }
+      return;
+    }
+
     if (msg.type === 'shot.settled') {
       const settle = {
         shotId: msg.shotId || null,
         snapshot: msg.snapshot || null,
-        table: msg.table || null
+        table: msg.table || null,
+        physicsError: msg.physicsError || null,
+        physicsOk: msg.physicsOk ?? null,
+        recovered: Boolean(msg.recovered),
+        recoveryError: msg.recoveryError || null,
+        failureKind: msg.failureKind || null,
+        terminated: Boolean(msg.terminated),
+        lifecycle: msg.lifecycle || msg.snapshot?.lifecycle || null
       };
+      if (msg.physicsOk === false || msg.physicsError || msg.terminated) {
+        lastPhysicsFailure = {
+          shotId: msg.shotId || null,
+          physicsError: msg.physicsError || 'physics-failed',
+          recovered: Boolean(msg.recovered),
+          recoveryError: msg.recoveryError || null,
+          failureKind: msg.failureKind || null,
+          terminated: Boolean(msg.terminated),
+          lifecycle: msg.lifecycle || msg.snapshot?.lifecycle || null
+        };
+        let tip = 'The shot could not be completed.';
+        if (msg.terminated) {
+          tip = 'The match ended because the shot could not be recovered. No winner was recorded.';
+        } else if (msg.recovered && msg.failureKind === 'settlement-fault') {
+          tip = 'The shot result could not be applied. The table was restored to its position before that shot.';
+        } else if (msg.recovered) {
+          tip = 'The shot could not be simulated. The table was restored to its position before that shot.';
+        } else if (msg.recoveryError) {
+          tip = 'The shot could not be recovered. The match is paused.';
+        }
+        try {
+          host()?.offerTableTip?.('physics-fault', tip, { repeat: true });
+        } catch {
+          /* presentation only */
+        }
+      }
       // Buffer until local flight finishes. Also buffer when settled arrives
       // BEFORE began (common on the non-shooting seat) so we don't apply the
       // next shooter / turn splash while the break is still animating.
@@ -1174,7 +1267,7 @@ export function createRemoteOnlineRuntime({
    * Local SPG calls this after a non-clinching rack win (race / best-of).
    * Sync API: returns immediately; server START_NEXT_GAME lands via command.result / session.update.
    */
-  function requestPlayAgainNextGame(payload = {}) {
+  function requestPlayAgainNextGame(_payload = {}) {
     assertLive();
     if (spectator) return { ok: false, reason: 'spectator-read-only' };
     const life = leanSnap?.lifecycle;
@@ -1196,14 +1289,12 @@ export function createRemoteOnlineRuntime({
         if (typeof client.sendReliable === 'function') {
           await client.sendReliable({
             type: 'match.next_game',
-            commandId,
-            breakerSeat: payload?.breakerSeat
+            commandId
           });
         } else {
           client.send({
             type: 'match.next_game',
-            commandId,
-            breakerSeat: payload?.breakerSeat
+            commandId
           });
         }
         const msg = await resultP;
@@ -1294,6 +1385,7 @@ export function createRemoteOnlineRuntime({
     dispose,
     getSnapshot,
     getLifecycle,
+    getLastPhysicsFailure: () => (lastPhysicsFailure ? { ...lastPhysicsFailure } : null),
     getRenderProjection: () => null,
     getAnimationOwnerId: () => null
   };

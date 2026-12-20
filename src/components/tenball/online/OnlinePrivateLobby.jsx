@@ -9,7 +9,7 @@ import {
   getPlayPoolMpHttpUrl,
   isPlayPoolMpMisconfiguredForHost
 } from './mpConfig.js';
-import { getPlayPoolMpDevIdentity, getPlayPoolMpToken } from './mpIdentity.js';
+import { consumeGuestIdentityChangeNotice, getPlayPoolMpDevIdentity, getPlayPoolMpToken } from './mpIdentity.js';
 import { createMpClient } from './createMpClient.js';
 import useChallengeTable from './useChallengeTable.js';
 import useChat from './chat/useChat.js';
@@ -165,6 +165,17 @@ export default function OnlinePrivateLobby({
   }, [initialDiscipline, room, snapshot]);
 
   useEffect(() => {
+    const notice = consumeGuestIdentityChangeNotice();
+    if (notice) setError(notice);
+    const onIdentityChange = () => {
+      const message = consumeGuestIdentityChangeNotice();
+      if (message) setError(message);
+    };
+    window.addEventListener('play-pool-guest-identity-changed', onIdentityChange);
+    return () => window.removeEventListener('play-pool-guest-identity-changed', onIdentityChange);
+  }, []);
+
+  useEffect(() => {
     let client;
     let cancelled = false;
     try {
@@ -202,7 +213,19 @@ export default function OnlinePrivateLobby({
           }
           if (msg.type === 'room.closed') {
             leaveTableRef.current?.();
-            setError('The table closed — everyone left.');
+            setError(msg.reason === 'finished-rematch-window-ended'
+              ? 'This finished table expired after its rematch window. Create a new table to play again.'
+              : msg.reason === 'match-abandoned' || msg.reason === 'waiting-room-inactive'
+                ? 'This table expired because it was inactive.'
+                : 'The table closed — everyone left.');
+            return;
+          }
+          if (msg.type === 'match.terminated') {
+            setError('The match ended because a shot could not be recovered. No winner was recorded.');
+            return;
+          }
+          if (msg.type === 'error' && msg.reason === 'client-refresh-required') {
+            setError('Refresh Play Pool to reconnect with the updated match server.');
             return;
           }
           if (msg.type === 'error' && msg.reason === 'room-not-found' && roomIdRef.current) {

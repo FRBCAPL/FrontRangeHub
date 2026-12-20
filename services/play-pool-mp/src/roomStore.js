@@ -312,6 +312,8 @@ export function createRoomStore({ maxRooms = 200 } = {}) {
     spectatorRoom,
     setSpectatorCount,
     listPublic,
+    /** Internal room objects for server-side maintenance such as expiration. */
+    listRooms: () => [...byId.values()],
     removeRoom,
     size: () => byId.size
   };

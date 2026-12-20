@@ -5,7 +5,7 @@ import { performance } from 'node:perf_hooks';
 import { feltDrag, englishFromControl } from '../../constants.js';
 import { eightPocketOutcome, GROUP_SOLIDS } from '../../eightBallLogic.js';
 import { timingMeterParams, timingErrorFromOffset } from '../../shotTimingDifficulty.js';
-import { writeFileSync } from 'node:fs';
+import { writeTestReport } from './fixtureOutput.js';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -68,5 +68,5 @@ const lines = [
 const md = lines.join('\n');
 console.log(md);
 const dir = dirname(fileURLToPath(import.meta.url));
-writeFileSync(join(dir, '..', 'BASELINE_PERFORMANCE.md'), md, 'utf8');
-console.error('Wrote architecture/BASELINE_PERFORMANCE.md');
+const report = writeTestReport(join(dir, '..', 'BASELINE_PERFORMANCE.md'), md);
+if (report.written) console.error(`Wrote ${report.path}`);

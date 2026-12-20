@@ -17,17 +17,36 @@ import {
 import { startRoomMatch } from './matchRuntime.js';
 import { loadSessionApi, SESSION_MODULE_PATH } from './sessionImport.js';
 import { createRoomHub } from './roomHub.js';
+import { createPrivateRoomExpiry, readPrivateRoomExpiryConfig } from './privateRoomExpiry.js';
+import {
+  guestCredentialsAvailable,
+  issueOrRenewGuestCredential
+} from './guestCredentials.js';
 import { leanSessionSnapshot, leanTableBalls } from './snapshotView.js';
+import { createWsTicketStore } from './wsTickets.js';
+import { isProduction } from './guestCredentials.js';
 
 // Render / PaaS inject PORT; local default stays 3091.
 const PORT = Number(process.env.PORT || process.env.PLAY_POOL_MP_PORT || 3091);
 /** Sockets that miss one ping round are terminated, so a dead phone frees its seat. */
 const HEARTBEAT_MS = 20000;
 
-export function createPlayPoolMpService({ reconnectGraceMs, heartbeatMs = HEARTBEAT_MS } = {}) {
+export function createPlayPoolMpService({ reconnectGraceMs, heartbeatMs = HEARTBEAT_MS, roomExpiry = true } = {}) {
   const rooms = createRoomStore();
   const hub = createRoomHub(rooms, { reconnectGraceMs });
+  const expiry = createPrivateRoomExpiry({
+    rooms,
+    hub,
+    config: readPrivateRoomExpiryConfig(process.env, reconnectGraceMs)
+  });
+  if (roomExpiry) expiry.start();
   const app = express();
+  const trustProxy = String(process.env.PLAY_POOL_MP_TRUST_PROXY || '').trim();
+  if (trustProxy) {
+    const hops = Number(trustProxy);
+    app.set('trust proxy', Number.isInteger(hops) && hops >= 0 ? hops : trustProxy);
+  }
+  const tickets = createWsTicketStore();
   app.use((req, res, next) => {
     const origin = req.headers.origin || '*';
     res.setHeader('Access-Control-Allow-Origin', origin);
@@ -51,16 +70,67 @@ export function createPlayPoolMpService({ reconnectGraceMs, heartbeatMs = HEARTB
     } catch (err) {
       sessionError = err?.message || String(err);
     }
-    res.json({
-      ok: true,
+    const guestReady = guestCredentialsAvailable();
+    const authReady = guestReady || !isProduction();
+    const ready = authReady && (sessionOk || !isProduction());
+    res.status(ready ? 200 : 503).json({
+      ok: authReady && (sessionOk || !isProduction()),
+      ready: authReady && (sessionOk || !isProduction()),
       service: 'play-pool-mp',
       phase: '8-stage-e',
       rooms: rooms.size(),
       supabaseAuth: isSupabaseAuthConfigured(),
+      guestCredentials: guestReady,
       sessionModule: SESSION_MODULE_PATH,
       sessionImportOk: sessionOk,
       sessionError
     });
+  });
+
+  const guestIssueBuckets = new Map();
+  function allowGuestIssue(req) {
+    const key = String(req.ip || req.socket?.remoteAddress || 'unknown');
+    const now = Date.now();
+    const bucket = guestIssueBuckets.get(key);
+    if (!bucket || now - bucket.at > 60_000) {
+      if (guestIssueBuckets.size >= 5000) {
+        for (const [entryKey, entry] of guestIssueBuckets) {
+          if (now - entry.at > 60_000) guestIssueBuckets.delete(entryKey);
+        }
+        if (guestIssueBuckets.size >= 5000) {
+          const oldest = guestIssueBuckets.keys().next().value;
+          guestIssueBuckets.delete(oldest);
+        }
+      }
+      guestIssueBuckets.delete(key);
+      guestIssueBuckets.set(key, { at: now, count: 1 });
+      return true;
+    }
+    bucket.count += 1;
+    return bucket.count <= 30;
+  }
+
+  app.post('/auth/guest', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!allowGuestIssue(req)) {
+      return res.status(429).json({ ok: false, reason: 'guest-issue-rate-limited' });
+    }
+    const header = req.headers.authorization || '';
+    const presented = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+    const issued = issueOrRenewGuestCredential(presented);
+    if (!issued.ok) return res.status(503).json(issued);
+    const previous = presented.startsWith('guest:v1.') ? presented.split('.')[1] : null;
+    res.json({
+      ...issued,
+      identityReplaced: Boolean(previous && previous !== issued.userId)
+    });
+  });
+
+  app.post('/auth/ws-ticket', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const auth = await authFromHttpRequest(req);
+    if (!auth.ok) return res.status(401).json({ ok: false, reason: auth.reason || 'unauthorized' });
+    res.json(tickets.issue(auth));
   });
 
   app.post('/rooms', async (req, res) => {
@@ -164,13 +234,18 @@ export function createPlayPoolMpService({ reconnectGraceMs, heartbeatMs = HEARTB
     }
   }, heartbeatMs);
   heartbeat.unref?.();
-  wss.on('close', () => clearInterval(heartbeat));
+  wss.on('close', () => {
+    clearInterval(heartbeat);
+    expiry.stop();
+  });
+  server.on('close', () => expiry.stop());
 
   wss.on('connection', (socket, req) => {
     socket.isAlive = true;
     socket.on('pong', () => { socket.isAlive = true; });
     const url = new URL(req.url || '/ws', 'http://localhost');
-    const token = url.searchParams.get('token') || '';
+    const ticket = url.searchParams.get('ticket') || '';
+    const legacyToken = url.searchParams.get('token') || '';
     let authed = false;
     let closed = false;
     /** Messages sent before async auth finishes (clients wait for hello, but be safe). */
@@ -206,7 +281,17 @@ export function createPlayPoolMpService({ reconnectGraceMs, heartbeatMs = HEARTB
       if (authed) hub.onClose(socket);
     });
 
-    void resolveAuthToken(token).then((auth) => {
+    if (!ticket && legacyToken) {
+      socket.send(JSON.stringify({
+        type: 'error',
+        reason: 'client-refresh-required',
+        message: 'Refresh Play Pool to reconnect with the updated match server.'
+      }));
+      socket.close(1008, 'client-refresh-required');
+      return;
+    }
+
+    void Promise.resolve(ticket ? tickets.consume(ticket) : { ok: false, reason: 'missing-connection-ticket' }).then((auth) => {
       if (closed) return;
       if (!auth.ok) {
         socket.send(JSON.stringify({ type: 'error', reason: auth.reason }));
@@ -228,7 +313,7 @@ export function createPlayPoolMpService({ reconnectGraceMs, heartbeatMs = HEARTB
     });
   });
 
-  return { app, server, rooms, hub, wss };
+  return { app, server, rooms, hub, wss, expiry };
 }
 
 const isMain = (() => {
@@ -242,6 +327,10 @@ const isMain = (() => {
 })();
 
 if (isMain) {
+  if (isProduction() && !guestCredentialsAvailable()) {
+    console.error('[play-pool-mp] production requires PLAY_POOL_MP_GUEST_SECRET with at least 32 characters');
+    process.exit(1);
+  }
   const graceEnv = Number(process.env.PLAY_POOL_MP_RECONNECT_GRACE_MS);
   const { server } = createPlayPoolMpService({
     reconnectGraceMs: Number.isFinite(graceEnv) && graceEnv > 0 ? graceEnv : undefined

@@ -3,7 +3,7 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { writeTestReport } from './fixtureOutput.js';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -1078,7 +1078,7 @@ describe('Phase 4C performance (actual measurements)', () => {
       dirname(fileURLToPath(import.meta.url)),
       '../fixtures/phase4c-perf-break.json'
     );
-    writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
+    writeTestReport(out, `${JSON.stringify(report, null, 2)}\n`);
     assert.ok(wallMs > 0);
     assert.ok((timings.rulesEvalMs || 0) >= 0);
   });
@@ -1129,7 +1129,7 @@ describe('Phase 4C performance (actual measurements)', () => {
       timings: r.timings,
       outcomeTypes: (r.outcomes || []).map((o) => o.type)
     };
-    writeFileSync(
+    writeTestReport(
       join(dirname(fileURLToPath(import.meta.url)), '../fixtures/phase4c-perf-onepocket.json'),
       `${JSON.stringify(report, null, 2)}\n`
     );

@@ -151,6 +151,7 @@ export function createRoomHub(rooms, { reconnectGraceMs } = {}) {
     if (!room?.session || room._mpEventsBound) return;
     room._mpEventsBound = true;
     // High-frequency / redundant — clients already drive flight from shot.began.
+    const boundSession = room.session;
     const skipTypes = new Set([
       'physics-stepped',
       'shot-began',
@@ -161,7 +162,8 @@ export function createRoomHub(rooms, { reconnectGraceMs } = {}) {
       'lifecycle-changed'
     ]);
     try {
-      room.session.subscribe((ev) => {
+      room._mpUnsubscribe = boundSession.subscribe((ev) => {
+        if (rooms.get(room.roomId) !== room || room.session !== boundSession) return;
         const type = ev?.type || null;
         challenge.onSessionProgress(room);
         if (type && skipTypes.has(type)) return;
@@ -593,9 +595,8 @@ export function createRoomHub(rooms, { reconnectGraceMs } = {}) {
         });
         return;
       }
-      const result = await dispatchHostNextGame(room, {
-        breakerSeat: msg.breakerSeat
-      });
+      // Breaker selection belongs to the session and its configured break rule.
+      const result = await dispatchHostNextGame(room);
       send(socket, {
         type: 'command.result',
         commandId: msg.commandId || null,
@@ -745,7 +746,8 @@ export function createRoomHub(rooms, { reconnectGraceMs } = {}) {
         shotSettled: null
       });
       if (result.ok && result.shotBegan) {
-        const settled = runBeginShotPhysics(room, result.shotBegan);
+        const settled = await runBeginShotPhysics(room, result.shotBegan);
+        if (rooms.get(info.roomId) !== room) return;
         broadcast(info.roomId, {
           type: 'shot.settled',
           byUserId: info.userId,
@@ -753,8 +755,24 @@ export function createRoomHub(rooms, { reconnectGraceMs } = {}) {
           snapshot: settled.snapshot,
           table: settled.table,
           physicsError: settled.physicsError || null,
-          physicsOk: settled.physicsOk
+          physicsOk: settled.physicsOk,
+          recovered: Boolean(settled.recovered),
+          recoveryError: settled.recoveryError || null,
+          failureKind: settled.failureKind || null,
+          terminated: Boolean(settled.terminated),
+          lifecycle: settled.lifecycle || settled.snapshot?.lifecycle || null,
+          stateVersion: settled.stateVersion ?? settled.snapshot?.stateVersion ?? null,
+          room: settled.terminated ? rooms.publicRoom(room) : undefined
         });
+        if (settled.terminated) {
+          broadcast(info.roomId, {
+            type: 'match.terminated',
+            roomId: info.roomId,
+            reason: settled.failureKind || 'physics-failed',
+            winnerSeat: null,
+            room: rooms.publicRoom(room)
+          });
+        }
       } else if (result.ok) {
         // Include the actor — decision clears / shooter changes must land on both seats.
         broadcast(info.roomId, {
@@ -773,6 +791,42 @@ export function createRoomHub(rooms, { reconnectGraceMs } = {}) {
       reason: 'unsupported-message',
       received: msg?.type || null
     });
+  }
+
+  /** Remove an expired private room and release its session, channel and timers. */
+  function releaseRoom(roomId, reason = 'expired') {
+    const room = rooms.get(roomId);
+    if (!room) return { ok: false, reason: 'room-not-found' };
+    broadcast(roomId, { type: 'room.closed', roomId, reason });
+    presence.clearRoomTimers(roomId);
+    try {
+      if (typeof room._mpUnsubscribe === 'function') room._mpUnsubscribe();
+    } catch {
+      /* isolate */
+    }
+    room._mpUnsubscribe = null;
+    try {
+      room.session?.dispose?.();
+    } catch {
+      /* isolate */
+    }
+    room.session = null;
+    room._mpEventsBound = false;
+    room.chatLog = [];
+    const set = channels.get(roomId);
+    if (set) {
+      for (const entry of set) {
+        const info = meta.get(entry.socket);
+        if (info?.roomId === roomId) {
+          info.roomId = null;
+          info.spectator = false;
+        }
+      }
+      set.clear();
+      channels.delete(roomId);
+    }
+    rooms.removeRoom(roomId);
+    return { ok: true, reason };
   }
 
   function onClose(socket) {
@@ -794,6 +848,9 @@ export function createRoomHub(rooms, { reconnectGraceMs } = {}) {
     handleMessage,
     onClose,
     onMatchStarted,
-    broadcast
+    broadcast,
+    releaseRoom,
+    userHasSocket,
+    channelCount: () => channels.size
   };
 }

@@ -75,11 +75,19 @@ export function evaluateRotationShot(state, physical, ctx) {
         consumePushOut: true
       });
     }
-    return [
+    const pushOutOutcomes = [];
+    // A legal push-out never wins the rack. A money ball pocketed on it is spotted,
+    // including while the incoming player is deciding whether to accept or return.
+    if (moneyDown) {
+      pushOutOutcomes.push(spotBalls([ctx.moneyBall], 'illegal-or-early-money'));
+      pushOutOutcomes.push(rulesEvent({ type: 'money-ball-spot', moneyBall: ctx.moneyBall }));
+    }
+    pushOutOutcomes.push(
       clearPushOutOffer(),
       requestPushOutDecision(incoming, state),
       rulesEvent({ type: 'push-out-complete', shooter })
-    ];
+    );
+    return pushOutOutcomes;
   }
 
   // —— Classify foul ——

@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRoomStore } from '../src/roomStore.js';
 import { startRoomMatch } from '../src/matchRuntime.js';
-import { dispatchPlayerCommand } from '../src/commandProxy.js';
+import { dispatchPlayerCommand, runBeginShotPhysics } from '../src/commandProxy.js';
 
 describe('commandProxy Stage D', () => {
   it('shooter can submit + begin; outsider and non-shooter rejected', async () => {
@@ -76,7 +76,12 @@ describe('commandProxy Stage D', () => {
     assert.equal(typeof begin.shotBegan.strike.vx, 'number');
     assert.equal(typeof begin.shotBegan.strike.vy, 'number');
     assert.ok(begin.shotBegan.tableBefore?.cueBall, 'tableBefore required');
-    assert.ok(begin.shotSettled?.snapshot);
+    // BEGIN_SHOT returns before authoritative physics; settlement follows separately.
+    assert.equal(begin.needsPhysics, true);
+    assert.equal(begin.shotSettled, null);
+    const settled = await runBeginShotPhysics(room, begin.shotBegan);
+    assert.equal(settled.physicsOk, true, JSON.stringify(settled));
+    assert.ok(settled.snapshot);
   });
 
   it('rejects host-only command types', async () => {

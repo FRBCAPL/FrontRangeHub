@@ -49,6 +49,7 @@ import {
   normalizeCue
 } from './physicalTable.js';
 import { validateCuePlacement } from './cuePlacementRules.js';
+import { validateCall, validateCallForTable } from './calledShot.js';
 import {
   createInFlightShot,
   stepFlightFrame,
@@ -712,11 +713,52 @@ export function createGameSession(config = {}) {
       };
     }
     checked.intent.strikeKind = trustedStrikeKindForShooter();
+    if (checked.intent.callProvided) {
+      const context = validateCallForTable(checked.intent.call, {
+        discipline: auth.discipline,
+        table: auth.table,
+        allowPartial: false
+      });
+      if (!context.ok) {
+        return {
+          ok: false,
+          reason: REJECT_REASONS.INVALID_SCHEMA,
+          errors: context.errors
+        };
+      }
+    } else if (auth.rules?.call?.ballId != null) {
+      const context = validateCallForTable(auth.rules.call, {
+        discipline: auth.discipline,
+        table: auth.table,
+        allowPartial: false
+      });
+      if (!context.ok) {
+        return {
+          ok: false,
+          reason: REJECT_REASONS.INVALID_SCHEMA,
+          errors: context.errors
+        };
+      }
+    }
     auth.pendingShotIntent = checked.intent;
-    if (checked.intent.call) {
+    if (checked.intent.callProvided) {
+      const committed = checked.intent.call;
+      auth.pendingShotIntent = {
+        ...checked.intent,
+        call: committed?.ballId == null && committed?.pocketId == null
+          ? { ...(auth.rules?.call || { ballId: null, pocketId: null }), ballId: null, pocketId: null }
+          : { ...committed }
+      };
       auth.rules = {
         ...auth.rules,
-        call: { ...checked.intent.call }
+        call: { ...auth.pendingShotIntent.call }
+      };
+    } else {
+      // Omitted call information keeps the call committed with SET_CALL.
+      const committed = auth.rules?.call || { ballId: null, pocketId: null };
+      auth.pendingShotIntent = {
+        ...checked.intent,
+        call: { ballId: committed.ballId ?? null, pocketId: committed.pocketId ?? null }
       };
     }
     bumpVersion();
@@ -921,12 +963,35 @@ export function createGameSession(config = {}) {
   }
 
   function setCall(payload) {
+    const checked = validateCall({
+      ballId: payload?.ballId ?? null,
+      pocketId: payload?.pocketId ?? null
+    });
+    if (!checked.ok) {
+      return {
+        ok: false,
+        reason: REJECT_REASONS.INVALID_SCHEMA,
+        errors: checked.errors
+      };
+    }
+    if (checked.present) {
+      const context = validateCallForTable(checked.call, {
+        discipline: auth.discipline,
+        table: auth.table,
+        allowPartial: true
+      });
+      if (!context.ok) {
+        return {
+          ok: false,
+          reason: REJECT_REASONS.INVALID_SCHEMA,
+          errors: context.errors
+        };
+      }
+    }
+    if (!checked.present) return { ok: true, events: ['set-call-unchanged'] };
     auth.rules = {
       ...auth.rules,
-      call: {
-        ballId: payload?.ballId ?? null,
-        pocketId: payload?.pocketId ?? null
-      }
+      call: { ...checked.call }
     };
     bumpVersion();
     bus.emit(SESSION_EVENT_TYPES.STATE_COMMITTED, { kind: 'set-call' });
@@ -1033,6 +1098,12 @@ export function createGameSession(config = {}) {
    * Distinct from settlement fault recovery (rules/placement failure after physics).
    */
   function ackSimulationFault() {
+    if (auth.lifecycle !== SESSION_LIFECYCLE.SIMULATION_FAULT) {
+      return { ok: false, reason: 'not-in-simulation-fault' };
+    }
+    if (!auth.tableBeforeShot || !auth.rulesBeforeShot) {
+      return { ok: false, reason: 'pre-shot-state-unavailable' };
+    }
     if (auth.tableBeforeShot) {
       auth.table = clonePhysicalTable(auth.tableBeforeShot);
     }
@@ -1062,6 +1133,12 @@ export function createGameSession(config = {}) {
    * table + rules. Post-physics table is discarded (shot treated as not applied).
    */
   function ackSettlementFault() {
+    if (auth.lifecycle !== SESSION_LIFECYCLE.SETTLEMENT_FAULT) {
+      return { ok: false, reason: 'not-in-settlement-fault' };
+    }
+    if (!auth.tableBeforeShot || !auth.rulesBeforeShot) {
+      return { ok: false, reason: 'pre-shot-state-unavailable' };
+    }
     if (auth.tableBeforeShot) {
       auth.table = clonePhysicalTable(auth.tableBeforeShot);
     }
@@ -1397,6 +1474,11 @@ export function createGameSession(config = {}) {
 
     // Atomic commit: rules + table + lifecycle + metadata together.
     auth.rules = structuredCloneSafe(proposal.nextRulesState);
+    // The call belonged to the settled shot. The next shot starts without it
+    // unless a player commits a new call.
+    if (auth.rules && auth.rules.call) {
+      auth.rules.call = { ballId: null, pocketId: null };
+    }
     auth.table = clonePhysicalTable(proposal.nextTable);
     auth.pendingShotIntent = null;
     auth.settlementHandoff = null;
@@ -1554,6 +1636,22 @@ export function createGameSession(config = {}) {
     /** Physics scheduling (server/local) — not player command envelopes */
     stepPhysicsFrame,
     runPhysicsUntilRest,
+    /**
+     * Authority-only: an unexpected exception interrupted an active flight.
+     * Moves the session into simulation_fault so host recovery can restore the
+     * pre-shot state. Not a player command.
+     */
+    reportSimulationException: (reason = 'simulation-exception') => {
+      if (auth.lifecycle !== SESSION_LIFECYCLE.SHOT_IN_FLIGHT || !auth.activeFlight) {
+        return { ok: false, reason: 'no-active-flight', lifecycle: auth.lifecycle };
+      }
+      return enterSimulationFault(auth.activeFlight, reason, { exception: true });
+    },
+    /** Release event subscribers when the owning room is removed. */
+    dispose: () => {
+      bus.clearListeners?.();
+      bus.clearLog?.();
+    },
     claimAnimationOwner,
     releaseAnimationOwner,
     getAnimationOwnerId: () => animationOwnerId,

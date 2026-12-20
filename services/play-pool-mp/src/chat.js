@@ -59,6 +59,15 @@ export function createChat({ rooms, broadcast, send }) {
     b.tokens = Math.min(BURST, b.tokens + (now - b.at) / REFILL_MS);
     b.at = now;
     buckets.set(userId, b);
+    if (buckets.size > 1000) {
+      const idleMs = BURST * REFILL_MS;
+      for (const [key, entry] of buckets) {
+        if (now - entry.at > idleMs) buckets.delete(key);
+      }
+      while (buckets.size > 5000) {
+        buckets.delete(buckets.keys().next().value);
+      }
+    }
     if (b.tokens < 1) return false;
     b.tokens -= 1;
     return true;
