@@ -27,7 +27,8 @@ services:
       # Keep this stable: changing it invalidates stored guest credentials and their seats.
       - key: PLAY_POOL_MP_GUEST_SECRET
         generateValue: true
-      # Production public tables require a verified signed-in account.
+      # Creating a public table in production requires a verified signed-in account.
+      # Authenticated guests may join the line and play at existing public tables.
       - key: PLAY_POOL_MP_PUBLIC_ALLOW_DEV
         value: "0"
       # Number of trusted reverse-proxy hops used for credential-issuance rate limits.

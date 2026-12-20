@@ -117,7 +117,7 @@ describe('H1 WebSocket connection tickets', () => {
     }
   });
 
-  it('keeps public tables limited to verified accounts in production', () => {
+  it('keeps public-table creation limited to verified accounts in production', () => {
     process.env.PLAY_POOL_MP_PUBLIC_ALLOW_DEV = '1';
     assert.equal(publicTablesAllowDev(), false);
   });

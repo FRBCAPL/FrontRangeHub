@@ -103,14 +103,14 @@ export function friendlyPlayPoolMpError(err) {
 }
 
 const CHALLENGE_MESSAGES = {
-  'sign-in-required': 'Sign in to host or join the line at a public table.',
+  'sign-in-required': 'Sign in to host a public table.',
   'public-table-use-line': 'That code belongs to a public table — find it under “Challenge table” on the launcher and join the line.',
   'line-full': 'The line is full right now. Try again in a bit.',
   'rejoin-expired': 'Too late to get back in line automatically — tap Join the line.',
   'not-called': 'It’s not your turn yet.',
   'already-seated': 'You’re already at the table.',
   'auth-verify-unavailable': 'Could not confirm your sign-in with the server. Try again in a moment.',
-  'invalid-session': 'Your sign-in expired. Sign in again to play public tables.',
+  'invalid-session': 'Your sign-in expired. Sign in again to continue with your account.',
   'public-table-rotates': 'Public tables rotate — the next challenger is up.',
   'room-not-joinable': 'That match has already started — only its two players can rejoin.',
   'match-ended': 'That match has ended.',

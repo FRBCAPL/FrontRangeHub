@@ -12,7 +12,9 @@
  * closed when that secret is missing.
  *
  * Supabase verification needs SUPABASE_URL + SUPABASE_ANON_KEY (public values).
- * Public challenge tables require mode 'supabase' in production.
+ * Creating a public challenge table requires mode 'supabase' in production.
+ * Authenticated guests with signed credentials may join the line and play at
+ * existing public challenge tables.
  */
 
 import {
@@ -35,7 +37,7 @@ export function isSupabaseAuthConfigured() {
   return Boolean(supabaseConfig());
 }
 
-/** Public tables accept unverified guests only outside production (local testing). */
+/** Public-table creation accepts unverified development identities only outside production. */
 export function publicTablesAllowDev() {
   if (process.env.NODE_ENV === 'production') return false;
   if (process.env.PLAY_POOL_MP_PUBLIC_ALLOW_DEV === '1') return true;

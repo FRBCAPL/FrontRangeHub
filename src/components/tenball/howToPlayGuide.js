@@ -66,7 +66,7 @@ export const HOW_TO_PLAY_STEPS = [
     title: 'Challenge tables (winner stays)',
     content:
       'A public challenge table works like the bar: the winner keeps the table and the next player in line plays them.\n\nHost one: Play Online → Public challenge table. It defaults to one game, winner breaks. Your table shows on the Play Pool page with a gold crown.\n\nChallenge: open the table from the Play Pool page and tap Join the line.',
-    proTip: 'Sign in to host or join the line.'
+    proTip: 'Sign in to host a public challenge table. Guests can join the line and play.'
   },
   {
     demo: 'turn',

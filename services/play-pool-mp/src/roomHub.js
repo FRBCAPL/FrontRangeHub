@@ -11,7 +11,6 @@ import { startRoomMatch } from './matchRuntime.js';
 import { sanitizeForSpectator } from './roomStore.js';
 import { createChallengeTables } from './challengeTable.js';
 import { createPrivateMatchPresence } from './privateMatchPresence.js';
-import { isVerifiedAuth } from './auth.js';
 import { createChat } from './chat.js';
 
 function send(socket, msg) {
@@ -282,10 +281,9 @@ export function createRoomHub(rooms, { reconnectGraceMs } = {}) {
     }
     const displayName = String(msg.displayName || info.auth?.displayName || 'Player').slice(0, 40);
     if (msg.type === 'challenge.join_line' || msg.type === 'challenge.rejoin') {
-      if (!isVerifiedAuth(info.auth)) {
-        reply({ ok: false, reason: 'sign-in-required' });
-        return;
-      }
+      // The connection is already authenticated by its single-use ticket.
+      // Signed guests may join and rejoin the line. Creating a public table
+      // still requires a verified account (see POST /rooms).
       reply(msg.type === 'challenge.join_line'
         ? challenge.joinLine(room, { userId: info.userId, displayName })
         : challenge.rejoinLine(room, { userId: info.userId, displayName }));

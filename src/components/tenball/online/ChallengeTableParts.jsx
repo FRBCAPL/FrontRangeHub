@@ -83,7 +83,7 @@ function lastResultText(room) {
 }
 
 /** Line list + join/leave. Used by watchers and in-line players. */
-function LineList({ room, ct, spectator, verified }) {
+function LineList({ room, ct, spectator }) {
   const queue = room?.challenge?.queue || [];
   const callUp = room?.challenge?.callUp;
   const myIndex = ct.ticket ? queue.findIndex((q) => q.ticket === ct.ticket) : -1;
@@ -120,10 +120,10 @@ function LineList({ room, ct, spectator, verified }) {
             <button
               type="button"
               className={lobbyStyles.primaryBtn}
-              disabled={Boolean(ct.pending) || !verified}
+              disabled={Boolean(ct.pending)}
               onClick={ct.joinLine}
             >
-              {verified ? 'Join the line' : 'Sign in to join the line'}
+              Join the line
             </button>
           )}
           {myIndex >= 0 && <span className={styles.position}>You’re #{myIndex + 1}</span>}
@@ -175,7 +175,7 @@ export function ChallengeTablePanel({ room, seat, spectator, ct, verified, disci
           {holderBreaks(room) ? ' and the table holder breaks.' : ' and the challenger breaks.'}
         </p>
       )}
-      <LineList room={room} ct={ct} spectator={spectator} verified={verified} />
+      <LineList room={room} ct={ct} spectator={spectator} />
       {ct.notice && <p className={styles.notice}>{ct.notice}</p>}
       {ct.error && <p className={lobbyStyles.error}>{ct.error}</p>}
       <div className={lobbyStyles.waitingActions}>
@@ -188,7 +188,7 @@ export function ChallengeTablePanel({ room, seat, spectator, ct, verified, disci
 }
 
 /** Compact strip above the live table. */
-export function ChallengeStrip({ room, ct, spectator, verified }) {
+export function ChallengeStrip({ room, ct, spectator }) {
   const queue = room?.challenge?.queue || [];
   const streak = streakText(room);
   const myIndex = ct.ticket ? queue.findIndex((q) => q.ticket === ct.ticket) : -1;
@@ -213,11 +213,10 @@ export function ChallengeStrip({ room, ct, spectator, verified }) {
           <button
             type="button"
             className={styles.stripBtnOn}
-            disabled={Boolean(ct.pending) || !verified}
+            disabled={Boolean(ct.pending)}
             onClick={ct.joinLine}
-            title={verified ? undefined : 'Sign in on the Play Pool page to play'}
           >
-            {verified ? 'Join the line' : 'Sign in to play'}
+            Join the line
           </button>
         )
       )}

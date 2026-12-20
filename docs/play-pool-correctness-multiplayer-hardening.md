@@ -88,7 +88,11 @@ Signed-in players send `sb:<jwt>` without requesting a guest credential.
 
 Production startup exits if `PLAY_POOL_MP_GUEST_SECRET` is missing or shorter than 32 characters. `/health` returns HTTP 503 when production authentication or the session module is unavailable.
 
-Production public tables require a verified signed-in account. `PLAY_POOL_MP_PUBLIC_ALLOW_DEV=1` has no effect when `NODE_ENV=production`.
+Creating a public challenge table in production requires a verified signed-in account. `PLAY_POOL_MP_PUBLIC_ALLOW_DEV=1` has no effect when `NODE_ENV=production`.
+
+Authentication establishes who a player is; authorization determines what that player can do. Guests authenticated with valid server-issued signed credentials may view public tables, spectate, join the waiting list, accept call-ups, play matches, and rejoin the line after losing. A guest who wins remains at the table as the defending player under the winner-stays rules. The original table creator and the current defending player are distinct roles.
+
+Queue participation requires an authenticated WebSocket connection. Connections without a valid single-use ticket are rejected. Public-table chat keeps its existing permission: sending a message at a public table requires a verified signed-in account. Account statistics and progression eligibility are unchanged; guest matches are not recorded in account statistics.
 
 Guest issuance is limited to 30 requests per minute per client address. Expired rate-limit entries are removed instead of clearing every entry. Set `PLAY_POOL_MP_TRUST_PROXY` to the number of trusted proxy hops when the service is behind a reverse proxy. The Render blueprint sets it to `1`. If it is unset, Express uses the direct socket address, and clients behind one proxy can share a limit.
 
