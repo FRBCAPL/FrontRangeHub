@@ -3574,8 +3574,13 @@ const SimplePoolGame = ({
       const tableCellH = landscapeShort
         ? Math.max(0, container.clientHeight || 0)
         : 0;
+      // Side Cue keeps its 200px + 230px side columns beside the felt at narrow
+      // widths too, except in portrait-phone and short-landscape layouts, where
+      // the cue moves below or over the table. The stage must leave room for
+      // those columns or the container clips both ends of the table.
+      const sideCueColumnsBeside = sideCueActive && !landscapeShort && !portraitCompact;
       // Desktop: measure the real power/spin/aim rails so they sit beside the felt, never on it.
-      if (!narrow && !landscapeShort && cluster) {
+      if ((!narrow || sideCueColumnsBeside) && !landscapeShort && cluster) {
         const rails = [
           styles.powerControl,
           styles.sideCuePowerSpacer,
