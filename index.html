@@ -147,6 +147,13 @@
             return;
           }
         }
+        // Ladder TV / embed use path URLs so signage players that drop "#/..." still open the ladder.
+        // HashRouter only sees the hash, so move the path (and its query) into the hash.
+        var ladderDisplayPath = path.replace(/\/$/, '');
+        if ((ladderDisplayPath === '/ladder-tv' || ladderDisplayPath === '/ladder-embed') && !/^#\//.test(window.location.hash || '')) {
+          window.location.replace('/#' + ladderDisplayPath + (window.location.search || ''));
+          return;
+        }
         // Static TV uses relative assets (tv.js, audio/), so it must load from /arcade-tv/
         if (/^\/arcade-tv\/?$/.test(path) || /^\/arcade\/(tv|leaderboard-tv)\/?$/.test(path)) {
           window.location.replace('/arcade-tv/' + window.location.search + window.location.hash);

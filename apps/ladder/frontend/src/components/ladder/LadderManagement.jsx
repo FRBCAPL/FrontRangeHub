@@ -1135,8 +1135,8 @@ const LadderManagement = ({ userEmail, userPin }) => {
               const is916 = layout === '9x16';
               const tickerQs = `tickerSec=${encodeURIComponent(String(tvTickerDraftSec))}`;
               const baseUrl = is916
-                ? `${PUBLIC_APP_URL}#/ladder-tv?layout=9x16&${tickerQs}`
-                : `${PUBLIC_APP_URL}#/ladder-tv?${tickerQs}`;
+                ? `${PUBLIC_APP_URL}/ladder-tv?layout=9x16&${tickerQs}`
+                : `${PUBLIC_APP_URL}/ladder-tv?${tickerQs}`;
               return (
                 <div key={layout} style={{ marginBottom: '16px' }}>
                   <div style={{ color: '#aaa', fontSize: '0.8rem', marginBottom: '6px', fontWeight: 'bold' }}>
@@ -1149,8 +1149,8 @@ const LadderManagement = ({ userEmail, userPin }) => {
                     </div>
                     {ladders.map((ladder) => {
                       const tvUrl = is916
-                        ? `${PUBLIC_APP_URL}#/ladder-tv?ladder=${encodeURIComponent(ladder.name)}&layout=9x16&${tickerQs}`
-                        : `${PUBLIC_APP_URL}#/ladder-tv?ladder=${encodeURIComponent(ladder.name)}&${tickerQs}`;
+                        ? `${PUBLIC_APP_URL}/ladder-tv?ladder=${encodeURIComponent(ladder.name)}&layout=9x16&${tickerQs}`
+                        : `${PUBLIC_APP_URL}/ladder-tv?ladder=${encodeURIComponent(ladder.name)}&${tickerQs}`;
                       const key = `${ladder.name}-${layout}`;
                       return (
                         <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
