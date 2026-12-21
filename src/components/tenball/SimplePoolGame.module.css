@@ -2973,9 +2973,13 @@
 @media (min-width: 521px) and (max-width: 1100px) and (min-height: 521px) {
   .playCluster.playClusterSideCue {
     grid-template-columns: minmax(0, 1fr) 170px;
+    /* The cue spans both rows so Lock Aim sits directly under the felt.
+       Otherwise the tall cue pushes Lock Aim down onto the ball tracker. */
     grid-template-areas:
       "table spin"
-      "shoot .";
+      "shoot spin";
+    column-gap: 8px;
+    row-gap: 4px;
   }
 
   .playCluster.playClusterSideCue .sideCuePowerSpacer {
@@ -2984,8 +2988,34 @@
 
   /* The cue drawing is 150px wide, so a 170px column still holds it and its labels. */
   .playCluster.playClusterSideCue .sideCueSlot {
+    /* Out of the grid flow: a tall cue must not stretch the table row and push
+       Lock Aim down onto the ball tracker. The right column still reserves its width. */
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
     width: 170px;
     max-width: 170px;
+    height: 100%;
+    min-height: 0;
+    max-height: 100%;
+    overflow: hidden;
+  }
+
+  /* Fit the full cue, including its caption, inside the space above the ball tracker. */
+  .playCluster.playClusterSideCue .sideCueSlot > * {
+    transform: scale(0.86);
+    transform-origin: top center;
+    flex-shrink: 0;
+  }
+
+  /* The arrows already show the nudge direction; their captions ran into the ball tracker. */
+  .playCluster.playClusterSideCue .nudgeLabel {
+    display: none;
+  }
+
+  .playCluster.playClusterSideCue .clusterShoot {
+    margin-bottom: 0;
   }
 }
 
