@@ -3595,8 +3595,14 @@ const SimplePoolGame = ({
           railsW = rails.reduce((sum, el) => sum + Math.max(el.offsetWidth, el.getBoundingClientRect().width || 0), 0)
             + gap * Math.max(0, rails.length - 1) + 16;
           // Side Cue is overlaid on the felt. Keep the empty spin column so the table stays centered.
-          if (cluster.querySelector(`:scope > .${styles.sideCueSlot}`)) {
-            railsW = Math.max(railsW, 200 + 230 + gap * 2 + 28);
+          const sideCueSlot = cluster.querySelector(`:scope > .${styles.sideCueSlot}`);
+          if (sideCueSlot) {
+            const spacer = cluster.querySelector(`:scope > .${styles.sideCuePowerSpacer}`);
+            const leftColumnRemoved = spacer && window.getComputedStyle(spacer).display === 'none';
+            // Narrow windows remove the empty left column, leaving only the cue column beside the felt.
+            railsW = leftColumnRemoved
+              ? Math.max(railsW, sideCueSlot.offsetWidth + gap + 28)
+              : Math.max(railsW, 200 + 230 + gap * 2 + 28);
           }
           availW = Math.min(availW, Math.max(0, cluster.clientWidth - railsW));
         }

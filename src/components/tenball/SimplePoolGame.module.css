@@ -2964,6 +2964,31 @@
   color: #fff;
 }
 
+/*
+ * Narrow windows, including two windows side by side:
+ * drop the empty 200px column on the left of a Side Cue table so the felt can
+ * use that space. The cue stays in the column on the right.
+ * Wider windows keep the empty column so the felt stays centered.
+ */
+@media (min-width: 521px) and (max-width: 1100px) and (min-height: 521px) {
+  .playCluster.playClusterSideCue {
+    grid-template-columns: minmax(0, 1fr) 170px;
+    grid-template-areas:
+      "table spin"
+      "shoot .";
+  }
+
+  .playCluster.playClusterSideCue .sideCuePowerSpacer {
+    display: none;
+  }
+
+  /* The cue drawing is 150px wide, so a 170px column still holds it and its labels. */
+  .playCluster.playClusterSideCue .sideCueSlot {
+    width: 170px;
+    max-width: 170px;
+  }
+}
+
 @media (hover: hover) and (pointer: fine) {
   .pushOutChoiceButton:hover {
     background: linear-gradient(45deg, #ffe082, #ffd54a);
