@@ -93,6 +93,7 @@ export function createRoomStore({ maxRooms = 200 } = {}) {
         reconnectMsLeft: s.reconnectDeadline ? Math.max(0, s.reconnectDeadline - Date.now()) : null
       })),
       forfeit: room.forfeit || null,
+      paused: Boolean(room.paused),
       createdAt: room.createdAt,
       updatedAt: room.updatedAt
     };
@@ -300,10 +301,65 @@ export function createRoomStore({ maxRooms = 200 } = {}) {
     return { ok: true };
   }
 
+  /** Recreate a paused private room from a saved copy, keeping its original room id. */
+  function restorePrivateRoom(saved) {
+    if (!saved?.roomId || byId.has(saved.roomId)) {
+      return { ok: false, reason: byId.has(saved?.roomId) ? 'room-exists' : 'invalid-saved-match' };
+    }
+    if (byId.size >= maxRooms) return { ok: false, reason: 'room-capacity' };
+    if (!DISCIPLINES.has(saved.discipline)) return { ok: false, reason: 'invalid-discipline' };
+    let code = String(saved.code || '').toUpperCase();
+    if (!code || codeToId.has(code)) {
+      do {
+        code = makeRoomCode();
+      } while (codeToId.has(code));
+    }
+    let inviteToken = String(saved.inviteToken || '');
+    if (!inviteToken || tokenToId.has(inviteToken)) inviteToken = makeInviteToken();
+    const now = Date.now();
+    const room = {
+      roomId: saved.roomId,
+      code,
+      inviteToken,
+      mode: 'private',
+      allowSpectators: Boolean(saved.allowSpectators),
+      spectatorCount: 0,
+      queue: [],
+      streak: null,
+      callUp: null,
+      lastResult: null,
+      discipline: saved.discipline,
+      matchFormat: saved.matchFormat && typeof saved.matchFormat === 'object'
+        ? { ...saved.matchFormat }
+        : { type: 'single' },
+      status: 'playing',
+      seats: [1, 2].map((seat) => {
+        const source = (saved.seats || []).find((s) => Number(s.seat) === seat) || {};
+        return {
+          seat,
+          userId: source.userId ? String(source.userId) : null,
+          displayName: source.displayName || `Player ${seat}`,
+          ready: true,
+          connected: false
+        };
+      }),
+      session: null,
+      matchSeed: saved.checkpoint?.authority?.matchSeed || null,
+      paused: true,
+      createdAt: now,
+      updatedAt: now
+    };
+    byId.set(room.roomId, room);
+    codeToId.set(code, room.roomId);
+    tokenToId.set(inviteToken, room.roomId);
+    return { ok: true, room };
+  }
+
   return {
     createRoom,
     joinRoom,
     setReady,
+    restorePrivateRoom,
     get,
     findByCode,
     findByToken,

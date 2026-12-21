@@ -5518,6 +5518,12 @@ const SimplePoolGame = ({
     }
     setComputerArmed(false);
     computerBusy.current = false;
+    if (onlineRemoteActive) {
+      // Online matches follow the server rules: public tables forfeit on leaving,
+      // private matches need both players to agree before saving.
+      onlineRemote?.onSavePause?.();
+      return;
+    }
     setPauseConfirmOpen(true);
   };
 
@@ -5555,15 +5561,17 @@ const SimplePoolGame = ({
       </button>
       {matchMenuOpen && (
         <div className={styles.matchMenu} role="menu">
-          <button
-            type="button"
-            role="menuitem"
-            className={styles.matchMenuPrimary}
-            disabled={!canPauseSave}
-            onClick={openPauseConfirm}
-          >
-            Save & pause
-          </button>
+          {!onlineSpectator && (
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.matchMenuPrimary}
+              disabled={!canPauseSave || (onlineRemoteActive && typeof onlineRemote?.onSavePause !== 'function')}
+              onClick={openPauseConfirm}
+            >
+              {onlineNoRematch && onlineRemoteActive ? 'Leave match' : 'Save & pause'}
+            </button>
+          )}
           {!onlineRemoteActive && (
             <>
               <button type="button" role="menuitem" onClick={() => startFreshRack({ clearScores: false, requestFlip: false })}>

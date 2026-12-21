@@ -34,6 +34,8 @@ import { clearActiveOnlineRoom, readActiveOnlineRoom, saveActiveOnlineRoom } fro
 import LeaveGameConfirmModal from '../LeaveGameConfirmModal.jsx';
 import { recordFinishedPlayPoolMatch } from '../stats/recordFinishedMatch.js';
 import OnlineWaitingRoom from './OnlineWaitingRoom.jsx';
+import usePrivateMatchPause from './usePrivateMatchPause.js';
+import { PrivateMatchPauseDialog, SavedPrivateMatchList } from './PrivateMatchPauseUi.jsx';
 import {
   AllowSpectatorsToggle,
   SpectatorWaiting,
@@ -114,6 +116,8 @@ export default function OnlinePrivateLobby({
   const [verified, setVerified] = useState(false);
   /** Read on unmount to give up a public seat / line spot right away. */
   const publicExitRef = useRef(null);
+  /** Routes save-and-pause messages from the server to the pause hook below. */
+  const pauseMessageRef = useRef(null);
   /** Read-only viewer opened from the launcher's "Watch live game" (no seat). */
   const [spectator, setSpectator] = useState(false);
   const spectatorRef = useRef(false);
@@ -197,6 +201,7 @@ export default function OnlinePrivateLobby({
               return { ...prev, cueBall: next.cueBall };
             });
           };
+          pauseMessageRef.current?.(msg);
           if (msg.type === 'hello') {
             setMyUserId(msg.userId || null);
             setVerified(Boolean(msg.verified));
@@ -352,14 +357,16 @@ export default function OnlinePrivateLobby({
       cancelled = true;
       const exit = publicExitRef.current;
       const privateExit = privateExitRef.current;
+      // A match both players agreed to save is left without a forfeit.
+      const savedExit = pausedExitRef.current;
       try {
         if (exit === 'seat') client.send({ type: 'challenge.leave_seat' });
         else if (exit === 'line') client.send({ type: 'challenge.leave_line' });
-        else if (privateExit) client.send({ type: 'match.leave' });
+        else if (privateExit && !savedExit) client.send({ type: 'match.leave' });
       } catch {
         /* socket close starts the server grace timer instead */
       }
-      if (privateExit) privateExit.recordLoss?.();
+      if (privateExit && !savedExit) privateExit.recordLoss?.();
       // Leaving the online screen in-app (not a refresh) ends the seat for this tab.
       clearActiveOnlineRoom();
       client.close();
@@ -565,7 +572,41 @@ export default function OnlinePrivateLobby({
     && !snapshot.match?.complete
     && snapshot.lifecycle !== 'match_complete'
     && !((room?.matchFormat?.type || 'single') === 'single' && snapshot.lifecycle === 'game_complete');
-  const leaveForfeits = Boolean(!isPublic && !spectator && seat != null && playing && seriesOpen);
+  const leaveForfeits = Boolean(!isPublic && !spectator && seat != null && playing && seriesOpen && !room?.paused);
+  const pauseUi = usePrivateMatchPause({
+    clientRef,
+    myUserId: myUserId || identity.userId,
+    isPublic,
+    spectator,
+    onExit: onBack
+  });
+  pauseMessageRef.current = pauseUi.handleMessage;
+  const pausedExitRef = pauseUi.pausedExitRef;
+  if (room?.paused) pausedExitRef.current = true;
+  const pauseDialog = (
+    <PrivateMatchPauseDialog
+      dialog={pauseUi.dialog}
+      onClose={pauseUi.closeDialog}
+      onPublicLeave={() => {
+        pauseUi.closeDialog();
+        onBack?.();
+      }}
+      onRequestSave={pauseUi.requestSave}
+      onAnswer={pauseUi.answer}
+      onLeavePaused={() => {
+        pausedExitRef.current = true;
+        onBack?.();
+      }}
+      onCancelResume={pauseUi.cancelResume}
+    />
+  );
+  const pauseNotice = pauseUi.notice ? (
+    <p className={styles.note} role="status">
+      {pauseUi.notice}
+      {' '}
+      <button type="button" className={styles.linkish} onClick={() => pauseUi.setNotice('')}>Dismiss</button>
+    </p>
+  ) : null;
   const forfeitEventId = room?.roomId ? `online:${room.roomId}:forfeit` : null;
   const forfeitStatsArgs = {
     account: statsAccount,
@@ -792,6 +833,7 @@ export default function OnlinePrivateLobby({
         <div className={styles.liveTop}>
           <button type="button" className={styles.backInline} onClick={requestLiveLeave}>← Leave</button>
           {leaveConfirm}
+          {pauseDialog}
           <div className={styles.liveBannerInline}>
             {bannerPrefix}
             {' · '}{matchLabel(liveFormat)}{watchers}
@@ -810,6 +852,7 @@ export default function OnlinePrivateLobby({
         </div>
         {strip}
         {awayBanner}
+        {pauseNotice}
         {prompts}
         {/* Always the same wrapper so docking/undocking chat never remounts the table. */}
         <div className={styles.liveLayout} ref={liveLayoutRef}>
@@ -830,7 +873,8 @@ export default function OnlinePrivateLobby({
               spectator,
               initialSnapshot: snapshot,
               initialTable: table,
-              room
+              room,
+              onSavePause: spectator ? null : pauseUi.openFromMenu
             }}
             statsAccount={spectator ? null : statsAccount}
           />
@@ -909,6 +953,17 @@ export default function OnlinePrivateLobby({
 
       {!room && spectator && (
         <p className={styles.note} role="status">Joining the live game…</p>
+      )}
+
+      {!room && !spectator && pauseDialog}
+      {!room && !spectator && pauseNotice}
+      {!room && !spectator && (
+        <SavedPrivateMatchList
+          matches={pauseUi.savedList}
+          onResume={pauseUi.resumeSaved}
+          onDiscard={pauseUi.discardSaved}
+          disabled={connecting || busy}
+        />
       )}
 
       {!room && !spectator && (

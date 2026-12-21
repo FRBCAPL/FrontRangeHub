@@ -91,11 +91,14 @@ export function createPrivateMatchPresence({ rooms, hub, graceMs = RECONNECT_GRA
   /** Explicit "Leave online" while the match is live. */
   function leave(room, userId) {
     if (!isPrivateMatchLive(room)) return { ok: false, reason: 'not-in-match' };
+    // Both players agreed to save and pause: leaving is not a forfeit.
+    if (room.paused) return { ok: true, paused: true };
     return forfeit(room, userId, 'left');
   }
 
   function onSeatSocketClosed(room, userId) {
     if (!isPrivateMatchLive(room) || hub.userHasSocket(room.roomId, userId)) return;
+    if (room.paused) return;
     const seat = room.seats.find((s) => s.userId === String(userId));
     if (!seat) return;
     clearTimer(room.roomId, userId);
@@ -104,6 +107,7 @@ export function createPrivateMatchPresence({ rooms, hub, graceMs = RECONNECT_GRA
       clearTimer(room.roomId, userId);
       const live = rooms.get(room.roomId);
       if (!live || !isPrivateMatchLive(live) || hub.userHasSocket(live.roomId, userId)) return;
+      if (live.paused) return;
       const other = live.seats.find((s) => s.userId && s.userId !== String(userId));
       // Both players gone: nobody to award the win to — just drop the countdown.
       if (!other || !hub.userHasSocket(live.roomId, other.userId)) {

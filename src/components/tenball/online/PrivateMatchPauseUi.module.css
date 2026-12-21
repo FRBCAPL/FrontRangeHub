@@ -1,0 +1,129 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100500;
+  display: flex;
+  align-items: safe center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(4, 8, 14, 0.72);
+  box-sizing: border-box;
+}
+
+.card {
+  width: min(440px, 100%);
+  padding: 20px 20px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 214, 120, 0.35);
+  background: linear-gradient(180deg, #182230 0%, #0d141d 100%);
+  color: #f3efe6;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+  box-sizing: border-box;
+}
+
+.title {
+  margin: 0 0 10px;
+  font-size: 1.2rem;
+  font-weight: 750;
+}
+
+.body p {
+  margin: 0 0 10px;
+  line-height: 1.45;
+  color: #d5dae1;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.primary,
+.secondary,
+.danger {
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.primary {
+  background: linear-gradient(180deg, #ffe082 0%, #ffd54a 55%, #f0b429 100%);
+  color: #111;
+}
+
+.secondary {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #f3efe6;
+}
+
+.danger {
+  background: #b3261e;
+  color: #fff;
+}
+
+.primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.savedPanel {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(26, 170, 140, 0.45);
+  background: rgba(12, 18, 28, 0.78);
+  color: #f3efe6;
+}
+
+.savedTitle {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+}
+
+.savedHint {
+  margin: 0 0 10px;
+  color: #a8b0bc;
+  font-size: 0.86rem;
+}
+
+.savedList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.savedItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.savedInfo {
+  flex: 1 1 220px;
+  font-size: 0.92rem;
+}
+
+.savedTime {
+  color: #a8b0bc;
+  font-size: 0.8rem;
+  margin-top: 2px;
+}
+
+.savedButtons {
+  display: flex;
+  gap: 8px;
+}

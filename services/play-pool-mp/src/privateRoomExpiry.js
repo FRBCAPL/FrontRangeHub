@@ -58,6 +58,9 @@ export function privateRoomExpiryReason(room, {
   config = readPrivateRoomExpiryConfig()
 } = {}) {
   if (!room || room.mode === 'public') return null;
+  // Saved and paused by agreement: the players' signed copies allow a later resume,
+  // and the room in memory stays until they return.
+  if (room.paused && isPrivateMatchLive(room)) return null;
   const idleMs = now - Number(room.updatedAt || room.createdAt || now);
 
   if (isFinished(room)) {

@@ -12,6 +12,7 @@ import { sanitizeForSpectator } from './roomStore.js';
 import { createChallengeTables } from './challengeTable.js';
 import { createPrivateMatchPresence } from './privateMatchPresence.js';
 import { createChat } from './chat.js';
+import { createPrivateMatchPause } from './privateMatchPause.js';
 
 function send(socket, msg) {
   if (!socket || socket.readyState !== 1) return;
@@ -141,6 +142,45 @@ export function createRoomHub(rooms, { reconnectGraceMs } = {}) {
 
   const chat = createChat({ rooms, broadcast, send });
 
+  /** Put a player who resumed a saved private match back into their seat. */
+  function joinSavedRoom(socket, room, userId) {
+    const info = meta.get(socket);
+    const seat = room.seats.find((s) => s.userId === userId);
+    if (!info || !seat) return;
+    leaveChannel(socket);
+    seat.connected = true;
+    presence.onSeatReturned(room, userId);
+    info.roomId = room.roomId;
+    info.spectator = false;
+    ensureChannel(room.roomId).add({ socket, userId });
+    bindSessionEvents(room);
+    send(socket, {
+      type: 'room.joined',
+      resumedSave: true,
+      room: rooms.publicRoom(room),
+      seat: seat.seat,
+      snapshot: leanSessionSnapshot(room.session),
+      table: leanTableBalls(room.session)
+    });
+    chat.sendTableHistory(socket, room);
+    broadcast(room.roomId, { type: 'room.state', room: rooms.publicRoom(room) }, socket);
+    pause.maybeResume(room);
+  }
+
+  const pause = createPrivateMatchPause({
+    rooms,
+    hub: {
+      broadcast,
+      send,
+      sendToUser,
+      userHasSocket,
+      bindSessionEvents,
+      joinSavedRoom,
+      snapshot: (room) => leanSessionSnapshot(room.session),
+      table: (room) => leanTableBalls(room.session)
+    }
+  });
+
   function sendPersonalChallengeState(socket, room, userId) {
     const personal = challenge.personalState(room, userId);
     if (personal) send(socket, { type: 'challenge.personal', ...personal });
@@ -165,6 +205,7 @@ export function createRoomHub(rooms, { reconnectGraceMs } = {}) {
         if (rooms.get(room.roomId) !== room || room.session !== boundSession) return;
         const type = ev?.type || null;
         challenge.onSessionProgress(room);
+        pause.publishProgress(room);
         if (type && skipTypes.has(type)) return;
         broadcast(room.roomId, {
           type: 'session.event',
@@ -384,6 +425,40 @@ export function createRoomHub(rooms, { reconnectGraceMs } = {}) {
         type: 'room.state',
         room: rooms.publicRoom(room)
       }, socket);
+      if (room.paused) {
+        room.pauseResumeUsers = room.pauseResumeUsers || new Set();
+        room.pauseResumeUsers.add(info.userId);
+        if (!pause.maybeResume(room)) {
+          send(socket, { type: 'pause.waiting', roomId, room: rooms.publicRoom(room) });
+        }
+      } else if (room.pauseRequest) {
+        send(socket, {
+          type: 'pause.requested',
+          roomId,
+          byUserId: room.pauseRequest.userId,
+          bySeat: room.pauseRequest.seat,
+          byName: room.pauseRequest.name
+        });
+      }
+      return;
+    }
+
+    if (typeof msg?.type === 'string' && msg.type.startsWith('pause.')) {
+      const room = info.roomId ? rooms.get(info.roomId) : null;
+      if (msg.type === 'pause.resume') {
+        await pause.resume(socket, info.userId, msg.token);
+      } else if (msg.type === 'pause.request') {
+        pause.request(socket, room, info.userId);
+      } else if (msg.type === 'pause.respond') {
+        pause.respond(socket, room, info.userId, msg.accept === true);
+      } else if (msg.type === 'pause.resume_cancel') {
+        pause.cancelResume(info.userId);
+        if (room?.paused) leaveChannel(socket);
+      } else if (msg.type === 'pause.stored') {
+        pause.stored(socket, room, info.userId, msg);
+      } else {
+        send(socket, { type: 'pause.error', ok: false, reason: 'unsupported-pause-action' });
+      }
       return;
     }
 
@@ -391,6 +466,7 @@ export function createRoomHub(rooms, { reconnectGraceMs } = {}) {
     if (msg?.type === 'match.leave') {
       const room = info.roomId ? rooms.get(info.roomId) : null;
       const result = room ? presence.leave(room, info.userId) : { ok: false, reason: 'not-in-room' };
+      if (room?.forfeit) pause.publishProgress(room);
       send(socket, { type: 'match.leave.result', ok: result.ok, reason: result.reason || null });
       return;
     }
@@ -574,7 +650,7 @@ export function createRoomHub(rooms, { reconnectGraceMs } = {}) {
         return;
       }
       const room = rooms.get(info.roomId);
-      if (!room || room.status !== 'playing' || !room.session) {
+      if (!room || room.status !== 'playing' || !room.session || pause.blocksPlay(room)) {
         send(socket, {
           type: 'command.result',
           commandId: msg.commandId || null,
@@ -682,6 +758,13 @@ export function createRoomHub(rooms, { reconnectGraceMs } = {}) {
         room._mpEventsBound = false;
         room.coinFlip = null;
         room.rematchVotes = null;
+        if (room.savedPrivateMatch) {
+          room.savedPrivateMatch = false;
+          room.savedCleared = true;
+          for (const s of room.seats) {
+            if (s.userId) sendToUser(info.roomId, s.userId, { type: 'pause.cleared', roomId: info.roomId });
+          }
+        }
         room.matchSeed = `mp_${room.roomId}_${Date.now()}`;
         // Keep seats ready so coin_flip.choose → startRoomMatch still works.
         room.seats.forEach((s) => {
@@ -710,6 +793,15 @@ export function createRoomHub(rooms, { reconnectGraceMs } = {}) {
         return;
       }
       const room = rooms.get(info.roomId);
+      if (pause.blocksPlay(room)) {
+        send(socket, {
+          type: 'command.result',
+          commandId: msg.command?.commandId || null,
+          ok: false,
+          reason: room.paused ? 'match-paused' : 'pause-request-pending'
+        });
+        return;
+      }
       const result = await dispatchPlayerCommand(room, info.userId, msg.command || {});
       // BEGIN_SHOT: broadcast shot.began first so the other seat can start flight
       // in the same tick as the shooter (command.result used to lead by one RTT).
@@ -771,6 +863,7 @@ export function createRoomHub(rooms, { reconnectGraceMs } = {}) {
             room: rooms.publicRoom(room)
           });
         }
+        pause.publishProgress(room);
       } else if (result.ok) {
         // Include the actor — decision clears / shooter changes must land on both seats.
         broadcast(info.roomId, {
@@ -834,10 +927,26 @@ export function createRoomHub(rooms, { reconnectGraceMs } = {}) {
     const wasSpectator = Boolean(info?.spectator);
     chat.leaveLobby(socket);
     leaveChannel(socket);
+    pause.onSocketClosed(socket, userId);
     const room = roomId ? rooms.get(roomId) : null;
     if (room && userId) {
       challenge.onSocketClosed(room, userId);
       if (!wasSpectator) presence.onSeatSocketClosed(room, userId);
+      if (!wasSpectator && (room.pauseRequest || room.pausePendingSave)
+        && room.seats.some((s) => s.userId === userId)
+        && !userHasSocket(room.roomId, userId)) {
+        if (room.pausePendingSave) {
+          for (const id of room.seats.map((s) => s.userId).filter(Boolean)) {
+            sendToUser(room.roomId, id, {
+              type: 'pause.discard',
+              roomId: room.roomId,
+              saveId: room.pausePendingSave.saveId
+            });
+          }
+        }
+        pause.clearRequest(room, 'player-disconnected');
+      }
+      pause.publishProgress(room);
     }
   }
 

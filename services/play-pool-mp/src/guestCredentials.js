@@ -35,6 +35,18 @@ function guestSecret(env = process.env) {
   return ephemeralSecret;
 }
 
+/**
+ * Key for signing saved private-match copies. Production uses the stable guest
+ * secret. Development without a configured secret uses a fixed key so saved
+ * copies remain readable after a local server restart.
+ */
+export function savedMatchSigningSecret(env = process.env) {
+  const configured = String(env.PLAY_POOL_MP_GUEST_SECRET || '').trim();
+  if (configured && configured.length >= MIN_SECRET_LENGTH) return configured;
+  if (isProduction(env)) return null;
+  return 'play-pool-development-saved-match-signing-key';
+}
+
 export function guestCredentialsAvailable(env = process.env) {
   return Boolean(guestSecret(env));
 }
