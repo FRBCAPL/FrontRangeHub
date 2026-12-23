@@ -1,9 +1,9 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Play Pool 3D • Local 8-ball</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>if(location.port!=='8362'&&sessionStorage.getItem('playPool3dAdmin')!=='1')location.replace('/#/play-pool')</script><link rel="icon" href="data:,"><title>Play Pool 3D • Local 8-ball</title>
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="session/eightball.css"><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
 <canvas id="room"></canvas>
 <header><div class="brand"><b>8</b><div>Play Pool 3D<small>Local 8-ball · GameSession</small></div></div>
 <nav><button data-view="top">Overhead</button><button data-view="high" class="on">Table</button><button data-view="low">Cue</button><button data-view="orbit">Orbit</button></nav>
-<div class="tools"><select id="quality" aria-label="Graphics quality"><option>Eco</option><option selected>Balanced</option><option>High</option><option>Ultra</option></select><button id="audio">Sound on</button><button id="help">?</button><a class="practice-link" href="/">Practice room</a></div></header>
+<div class="tools"><select id="quality" aria-label="Graphics quality"><option>Eco</option><option selected>Balanced</option><option>High</option><option>Ultra</option></select><button id="audio">Sound on</button><button id="help">?</button><a class="practice-link" href="index.html">Practice room</a></div></header>
 <aside><button id="orient" hidden title="Return to horizontal overhead">Reset view ↺</button><button id="place">Place cue ball</button><button id="reset" hidden>Reset</button><button id="rack" hidden>Re-rack</button><button id="drill" hidden>Single ball</button></aside>
 <section id="match" aria-label="Match status">
  <div class="match-title">Local two-player 8-ball</div>
@@ -48,4 +48,4 @@
 <p>When ball in hand is active, choose Place cue ball and click a legal spot. During the break, placement is limited to the kitchen.</p>
 <p>Guides predict the shot with the same strike inputs submitted to GameSession. Predictions use slider power.</p>
 </dialog>
-<script type="module" src="session/eightball.js"></script></html>
+<script>if(window.parent!==window&&location.port!=='8362'){const a=document.querySelector('a.practice-link');if(a){a.href='/#/play-pool/3d';a.target='_parent'}}</script><script type="module" src="session/eightball.js"></script></html>

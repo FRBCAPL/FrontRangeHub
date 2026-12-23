@@ -89,6 +89,7 @@ import DecisionHarnessPage from './components/tenball/session/benchmark/Decision
 import MatchLifecycleHarnessPage from './components/tenball/session/benchmark/MatchLifecycleHarnessPage';
 import PlayPoolHarnessGate from './components/tenball/session/benchmark/PlayPoolHarnessGate';
 import StrokeLabPage from './components/tenball/strokeLab/StrokeLabPage';
+import PlayPool3dAdminPage from './components/tenball/PlayPool3dAdminPage';
 import MobileTestPage from './components/MobileTestPage';
 import AppHub from '@apps/hub/frontend/src/components/hub/AppHub';
 import LoggedOutHub from '@apps/hub/frontend/src/components/hub/LoggedOutHub';
@@ -225,6 +226,8 @@ const PATHNAME_TO_HASH_ROUTE = {
   '/play-pool': '#/play-pool',
   '/play-pool/admin': '#/play-pool/admin',
   '/play-pool/stroke-lab': '#/play-pool/stroke-lab',
+  '/play-pool/3d': '#/play-pool/3d',
+  '/play-pool/3d/game': '#/play-pool/3d/game',
   '/tenball-tutorial': '#/play-pool',
   '/simple-pool': '#/simple-pool',
   '/usapl': '#/usapl',
@@ -875,7 +878,9 @@ function AppContent() {
   const isPoolGame = location.pathname === '/play-pool'
     || location.pathname === '/tenball-tutorial'
     || location.pathname === '/simple-pool'
-    || location.pathname === '/play-pool/stroke-lab';
+    || location.pathname === '/play-pool/stroke-lab'
+    || location.pathname === '/play-pool/3d'
+    || location.pathname === '/play-pool/3d/game';
 
   return (
     <div style={{ position: "relative", minHeight: "100vh", width: "100%", background: "#000" }}>
@@ -1204,6 +1209,26 @@ function AppContent() {
                 <PlayPoolHarnessGate canAdmin={isAuthenticated && isAdmin()} adminLoading={adminLoading} title="Stroke Lab">
                   <StrokeLabPage />
                 </PlayPoolHarnessGate>
+              )}
+            />
+            <Route
+              path="/play-pool/3d"
+              element={(
+                <PlayPool3dAdminPage
+                  canAdmin={isAuthenticated && isAdmin()}
+                  adminLoading={adminLoading}
+                  page="testing"
+                />
+              )}
+            />
+            <Route
+              path="/play-pool/3d/game"
+              element={(
+                <PlayPool3dAdminPage
+                  canAdmin={isAuthenticated && isAdmin()}
+                  adminLoading={adminLoading}
+                  page="game"
+                />
               )}
             />
             <Route

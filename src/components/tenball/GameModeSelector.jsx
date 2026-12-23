@@ -278,6 +278,16 @@ const GameModeSelector = ({
             <Link to="/play-pool/admin" className={styles.adminLink}>
               Admin
             </Link>
+          )}
+          {canAdmin && (
+            <Link to="/play-pool/3d" className={styles.adminLink}>
+              3D testing
+            </Link>
+          )}
+          {canAdmin && (
+            <Link to="/play-pool/3d/game" className={styles.adminLink}>
+              3D game
+            </Link>
           )}<br /><br /><br />
         </div>
       </div>

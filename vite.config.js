@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { existsSync, mkdirSync, copyFileSync } from 'fs'
+import { playPool3dStaticPlugin } from './scripts/playPool3dStaticPlugin.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(__dirname, '..')
@@ -128,7 +129,8 @@ export default defineConfig({
     blockTenballFullReloadsPlugin(),
     copyPdfWorkerPlugin(),
     staticSubappIndexPlugin(),
-    arcadeTvAliasBuildPlugin()
+    arcadeTvAliasBuildPlugin(),
+    playPool3dStaticPlugin()
   ],
   resolve: {
     alias: {
