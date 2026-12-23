@@ -1,0 +1,38 @@
+﻿from pathlib import Path
+exec(Path('test.py').read_text(encoding='utf-8-sig').split(' for i,n in enumerate')[0]+"""
+ p.on('worker',lambda w:print(w.url))
+ p.click('#drill')
+ p.select_option('#guide','5')
+ p.wait_for_timeout(1000)
+ print(ev('practice.guides.stats'))
+ p.wait_for_function('practice.guides.current?.complete',timeout=5000)
+ shot('guide-pot')
+ p.mouse.click(740,284)
+ p.wait_for_timeout(250)
+ print(ev('[practice.g.angle,practice.guides.current?.firstIndex,practice.guides.stats]'))
+ shot('guide-top')
+ p.keyboard.press('3')
+ shot('guide-cue')
+ p.keyboard.press('2')
+ shot('guide-table')
+ p.click('#rack')
+ p.select_option('#guide','3')
+ shot('guide-rack')
+ print(ev('practice.guides.stats'))
+ p.click('#drill')
+ p.select_option('#guide','5')
+ p.wait_for_function('practice.guides.current?.complete')
+ pred=ev('[practice.guides.current.cue.x,practice.guides.current.cue.y,practice.guides.current.target.pocket.id]')
+ p.click('#shoot')
+ p.wait_for_function('practice.g.moving')
+ p.wait_for_function('!practice.g.moving&&!practice.g.drops.length')
+ actual=ev('[practice.balls[0].x,practice.balls[0].y,practice.balls[3].pocketedPocket]')
+ assert pred==actual
+ print('UI shot matched',actual)
+ for expected in ['0','1','3','4','5']:
+  p.keyboard.press('g')
+  assert p.locator('#guide').input_value()==expected
+ print('Guide levels passed')
+ b.close()
+""")
+

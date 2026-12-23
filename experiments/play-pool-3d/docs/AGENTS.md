@@ -10,10 +10,12 @@ Read [README.md](README.md), then [STATUS.md](STATUS.md), [ARCHITECTURE.md](ARCH
 - Preserve the practice room and its accepted aiming, stroke, ball movement, behind-the-cue shooting, camera transitions, equipment appearance and clarity behavior.
 - Preserve earlier experiments under `FrontEnd/experiments/hero-table/`.
 - Do not rewrite the existing 3D experiment.
-- Do not modify production gameplay in `FrontEnd/src/` or `FrontEnd/services/`.
+- Do not change production physics, rules, session authority, multiplayer, XP or save/replay.
 - Do not change the existing physics engine in `FrontEnd/src/components/tenball/engine/poolPhysics.js`.
 - Keep Three.js.
-- Do not implement full game integration until the next phase is approved.
+- Phase 3 renderer extraction is approved and implemented on the admin lab route. Keep one `SimplePoolGame`. Do not duplicate it.
+- Keep the existing Play Pool interface. Do not continue the experimental scoreboard, ball tracker or control redesign.
+- 3D remains admin-only until a later public release is approved. See `docs/PHASE3_INTERFACE.md`.
 - Do not commit, push or deploy unless explicitly requested.
 - Do not discard unrelated working-tree changes. `experiments/` is untracked.
 - Edit only inside `FrontEnd/`.

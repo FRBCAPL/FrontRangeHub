@@ -2,6 +2,8 @@
 
 Phase 2, GameSession integration, is implemented on http://127.0.0.1:8362/eightball.html. See [PHASE2_INTEGRATION.md](PHASE2_INTEGRATION.md).
 
+Phase 3 is implemented as an admin-only renderer lab. Classic, Enhanced and 3D share the existing Play Pool interface. See [PHASE3_INTERFACE.md](PHASE3_INTERFACE.md). Remaining work is play verification of shooting, calls, fouls, ball in hand and completion, plus any approved public release. Do not continue developing the experimental match panel as the game interface.
+
 The following section records the phase as it was proposed.
 
 ## Milestone

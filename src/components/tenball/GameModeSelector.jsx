@@ -39,6 +39,7 @@ const GameModeSelector = ({
   onModeSelect,
   fromLogin = false,
   canAdmin = false,
+  rendererLab = false,
   resumeByDiscipline = null,
   renderDisciplineResume = null,
   accountBarProps = null,
@@ -227,6 +228,11 @@ const GameModeSelector = ({
           );
         })()}
         <br /><h2>Play Pool - The Game!</h2>
+        {rendererLab && (
+          <p className={styles.welcomeNote}>
+            Admin 3D lab. Start any game below. The table opens in 3D, and you can switch Classic, Enhanced, or 3D during the match.
+          </p>
+        )}
         <p className={styles.welcomeNote}>
           Welcome.<br />
           {' '}
@@ -280,13 +286,18 @@ const GameModeSelector = ({
             </Link>
           )}
           {canAdmin && (
+            <Link to="/play-pool/renderers" className={styles.adminLink}>
+              Play 3D
+            </Link>
+          )}
+          {canAdmin && (
             <Link to="/play-pool/3d" className={styles.adminLink}>
               3D testing
             </Link>
           )}
           {canAdmin && (
             <Link to="/play-pool/3d/game" className={styles.adminLink}>
-              3D game
+              3D experiment
             </Link>
           )}<br /><br /><br />
         </div>

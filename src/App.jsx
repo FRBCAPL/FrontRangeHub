@@ -228,6 +228,7 @@ const PATHNAME_TO_HASH_ROUTE = {
   '/play-pool/stroke-lab': '#/play-pool/stroke-lab',
   '/play-pool/3d': '#/play-pool/3d',
   '/play-pool/3d/game': '#/play-pool/3d/game',
+  '/play-pool/renderers': '#/play-pool/renderers',
   '/tenball-tutorial': '#/play-pool',
   '/simple-pool': '#/simple-pool',
   '/usapl': '#/usapl',
@@ -880,7 +881,8 @@ function AppContent() {
     || location.pathname === '/simple-pool'
     || location.pathname === '/play-pool/stroke-lab'
     || location.pathname === '/play-pool/3d'
-    || location.pathname === '/play-pool/3d/game';
+    || location.pathname === '/play-pool/3d/game'
+    || location.pathname === '/play-pool/renderers';
 
   return (
     <div style={{ position: "relative", minHeight: "100vh", width: "100%", background: "#000" }}>
@@ -1209,6 +1211,18 @@ function AppContent() {
                 <PlayPoolHarnessGate canAdmin={isAuthenticated && isAdmin()} adminLoading={adminLoading} title="Stroke Lab">
                   <StrokeLabPage />
                 </PlayPoolHarnessGate>
+              )}
+            />
+            <Route
+              path="/play-pool/renderers"
+              element={(
+                adminLoading ? (
+                  <div style={{ padding: 24, fontFamily: 'system-ui, sans-serif' }}>Checking access…</div>
+                ) : (isAuthenticated && isAdmin() ? (
+                  <TenBallTutorial canAdmin rendererLab />
+                ) : (
+                  <Navigate to="/play-pool" replace />
+                ))
               )}
             />
             <Route

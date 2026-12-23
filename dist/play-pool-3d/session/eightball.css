@@ -1,0 +1,17 @@
+.practice-link{color:#f6c878;font:600 13px system-ui;text-decoration:none;padding:8px 10px}
+#match{position:absolute;left:2vw;top:76px;width:238px;max-height:calc(100vh - 190px);overflow:auto;padding:10px 12px;background:#111919ed;border:1px solid #ffffff26;border-radius:14px;box-shadow:0 8px 26px #0004;font-size:12px;line-height:1.35;z-index:2}
+#match .match-title{font-weight:700;color:#f6c878;margin-bottom:6px}
+#match dl{display:grid;grid-template-columns:88px 1fr;gap:3px 8px;margin:0}
+#match dt{color:#bbc5c4}
+#match dd{margin:0}
+#match .call{display:grid;gap:5px;margin-top:8px}
+#match .call label{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#match select{padding:4px 6px;font-size:12px;max-width:125px}
+#match .actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+#match .actions button{padding:6px 9px;font-size:12px;background:#39413d}
+#match .notice{min-height:1em;color:#ffd799;margin:7px 0 0}
+#match .limits{color:#aeb9b8;margin:6px 0}
+#match details{margin-top:4px}
+#match pre{font:10px/1.3 ui-monospace,monospace;white-space:pre-wrap;margin:4px 0 0}
+@media(max-width:980px),(max-height:600px){#match{top:54px;width:205px;max-height:calc(100vh - 150px);font-size:11px}#match dl{grid-template-columns:76px 1fr}}
+@media(max-width:620px){#match{top:auto;bottom:150px;left:6px;width:190px;max-height:38vh}aside{display:none}}

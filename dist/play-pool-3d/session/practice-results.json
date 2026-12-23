@@ -1,0 +1,152 @@
+{
+  "errors": [],
+  "adapter": false,
+  "cueStart": [
+    150,
+    150
+  ],
+  "buttons": [
+    "Move cue ball",
+    "Reset",
+    "Re-rack",
+    "Single ball"
+  ],
+  "views": [
+    "top",
+    "low",
+    "orbit",
+    "high"
+  ],
+  "break": {
+    "shots": 1,
+    "visible": 16,
+    "events": {
+      "collision": 52,
+      "first-contact": 1,
+      "object-cushion": 22,
+      "cushion": 22
+    },
+    "balls": [
+      [
+        "cue",
+        172.9584,
+        159.3357,
+        true
+      ],
+      [
+        1,
+        248.8612,
+        113.8762,
+        true
+      ],
+      [
+        2,
+        394.1244,
+        238.5805,
+        true
+      ],
+      [
+        3,
+        331.9385,
+        135.0536,
+        true
+      ],
+      [
+        4,
+        503.3794,
+        179.8175,
+        true
+      ],
+      [
+        5,
+        371.99,
+        235.0996,
+        true
+      ],
+      [
+        6,
+        252.591,
+        188.1517,
+        true
+      ],
+      [
+        7,
+        512.9483,
+        231.8738,
+        true
+      ],
+      [
+        8,
+        244.5142,
+        170.5407,
+        true
+      ],
+      [
+        9,
+        495.4817,
+        231.7553,
+        true
+      ],
+      [
+        10,
+        206.8954,
+        42.4165,
+        true
+      ],
+      [
+        11,
+        349.8702,
+        235.9652,
+        true
+      ],
+      [
+        12,
+        489.148,
+        188.471,
+        true
+      ],
+      [
+        13,
+        345.5009,
+        115.9369,
+        true
+      ],
+      [
+        14,
+        341.7416,
+        81.1889,
+        true
+      ],
+      [
+        15,
+        552.7049,
+        165.4427,
+        true
+      ]
+    ]
+  },
+  "rerack": {
+    "shots": 0,
+    "visible": 16,
+    "cue": [
+      150,
+      150
+    ]
+  },
+  "drillPotted": true,
+  "placed": {
+    "x": 162.85939042292745,
+    "y": 147.3399999999999,
+    "placing": false
+  },
+  "spin": {
+    "english": 0.6272833622045315,
+    "englishDirection": 311.5782237941162,
+    "tipX": 0.4162915547688803,
+    "tipY": 0.46923955281575513,
+    "radius": 0.6272833622045315
+  },
+  "cancelledStrokeShots": 0,
+  "manualStrokeStarted": true,
+  "manualStrokeShots": 1
+}

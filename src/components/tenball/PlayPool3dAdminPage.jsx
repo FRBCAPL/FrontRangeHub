@@ -78,8 +78,22 @@ export default function PlayPool3dAdminPage({
             fontSize: 13
           }}
         >
-          {view.title} — admin only
+          {view.title} — experiment
         </span>
+        <Link
+          to="/play-pool/renderers"
+          style={{
+            padding: '6px 10px',
+            borderRadius: 8,
+            background: 'rgba(16, 20, 28, 0.82)',
+            color: '#fff',
+            textDecoration: 'none',
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: 13
+          }}
+        >
+          Play 3D
+        </Link>
       </div>
       <iframe
         title={view.title}

@@ -40,6 +40,27 @@ Earlier records: [../README.md](../README.md), [../GUIDES.md](../GUIDES.md), [..
 - Full report: [PHASE2_INTEGRATION.md](PHASE2_INTEGRATION.md).
 - No commit, push or deployment.
 
+## 22 December 2026 · Cursor · Phase 3 interface inspection
+
+- Inspected the production Play Pool interface and the 3D experiment.
+- Confirmed the product direction: keep the existing Play Pool interface and use the 3D room as the playing environment.
+- Found that production aiming, calls, placement and aim overlays are tied to a fixed overhead canvas in `SimplePoolGame.jsx`.
+- Stopped before changing production code or duplicating the game component, as required by the Phase 3 boundary.
+- Recorded the proposed renderer extraction in [PHASE3_INTERFACE.md](PHASE3_INTERFACE.md).
+- Practice room, experimental 8-ball page and production Classic/Enhanced game were left in place.
+- No commit, push or deployment.
+
+## 22 December 2026 · Cursor · Phase 3 renderer lab
+
+- Implemented the approved renderer extraction. Classic, Enhanced and 3D are interchangeable views of one `SimplePoolGame` / `GameSession`.
+- Added an admin-only lab at http://localhost:5173/#/play-pool/renderers. Public `#/play-pool` does not show the 3D selector.
+- Reused the existing Play Pool interface and the 3D room. The experimental match panel was not imported.
+- Checked renderer switching, 3D cameras, public-route exclusion, and that the earlier 3D pages still load.
+- Play Pool frontend suite: 568 passed, 0 failed. Multiplayer suite: 73 passed, 0 failed.
+- Did not verify a completed 3D shot, called shot, foul, ball in hand or game completion. Production 8-ball still has no collision audio.
+- Details: [PHASE3_INTERFACE.md](PHASE3_INTERFACE.md).
+- No commit, push or deployment.
+
 ## Next agent
 
-Read [README.md](README.md), [PHASE2_INTEGRATION.md](PHASE2_INTEGRATION.md) and [ROADMAP.md](ROADMAP.md). The future 3D strike policy awaits operator approval. Add the next handoff entry here.
+Read [README.md](README.md), [PHASE3_INTERFACE.md](PHASE3_INTERFACE.md) and [ROADMAP.md](ROADMAP.md). Phase 3 admin-lab integration is in place. Remaining play checks are listed in the Phase 3 document. Add the next handoff entry here.

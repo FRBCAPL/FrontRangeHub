@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>if(location.port!=='8362'&&sessionStorage.getItem('playPool3dAdmin')!=='1')location.replace('/#/play-pool')</script><link rel="icon" href="data:,"><title>Play Pool 3D • Local 8-ball</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="session/eightball.css"><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<canvas id="room"></canvas>
+<header><div class="brand"><b>8</b><div>Play Pool 3D<small>Local 8-ball · GameSession</small></div></div>
+<nav><button data-view="top">Overhead</button><button data-view="high" class="on">Table</button><button data-view="low">Cue</button><button data-view="orbit">Orbit</button></nav>
+<div class="tools"><select id="quality" aria-label="Graphics quality"><option>Eco</option><option selected>Balanced</option><option>High</option><option>Ultra</option></select><button id="audio">Sound on</button><button id="help">?</button><a class="practice-link" href="index.html">Practice room</a></div></header>
+<aside><button id="orient" hidden title="Return to horizontal overhead">Reset view ↺</button><button id="place">Place cue ball</button><button id="reset" hidden>Reset</button><button id="rack" hidden>Re-rack</button><button id="drill" hidden>Single ball</button></aside>
+<section id="match" aria-label="Match status">
+ <div class="match-title">Local two-player 8-ball</div>
+ <dl>
+  <dt>Turn</dt><dd id="m-turn">—</dd>
+  <dt>Player 1</dt><dd id="m-g1">Open table</dd>
+  <dt>Player 2</dt><dd id="m-g2">Open table</dd>
+  <dt>Phase</dt><dd id="m-phase">—</dd>
+  <dt>Shots settled</dt><dd id="m-shots">0</dd>
+  <dt>Ball in hand</dt><dd id="m-bih">No</dd>
+  <dt>Last result</dt><dd id="m-result">—</dd>
+  <dt>Decision</dt><dd id="m-decision">None</dd>
+  <dt>Outcome</dt><dd id="m-outcome">Game in progress</dd>
+  <dt>Match wins</dt><dd id="m-wins">0 – 0</dd>
+  <dt>Strike policy</dt><dd>shipping-local</dd>
+ </dl>
+ <div class="call">
+  <label>Called ball <select id="m-call-ball"><option value="">None</option></select></label>
+  <label>Pocket <select id="m-call-pocket"><option value="">None</option>
+   <option value="top-left">Top left</option><option value="top-center">Top side</option><option value="top-right">Top right</option>
+   <option value="bottom-left">Bottom left</option><option value="bottom-center">Bottom side</option><option value="bottom-right">Bottom right</option>
+  </select></label>
+ </div>
+ <div id="m-decision-actions" class="actions"></div>
+ <div class="actions"><button id="m-next" hidden>Next game</button></div>
+ <p id="m-notice" class="notice"></p>
+ <p class="limits">Experimental connection. Called shots use the selectors above. CPU play, multiplayer, saving and replay are not connected.</p>
+ <details><summary>Settled table</summary><pre id="m-table"></pre></details>
+</section>
+<div id="stroke" role="button" aria-label="Drag down then up to strike"><strong>↑</strong><i></i><strong>↓</strong><span>Stroke</span></div>
+<div id="bottom"><div id="hint">Click to aim · Drag to refine · Right-drag to orbit</div>
+<footer><div class="count"><small>Shots</small><strong id="shots">00</strong></div><div class="count"><small>Left</small><strong id="left">15</strong></div>
+<label id="assist"><small>Guides</small><select id="guide" aria-label="Aiming assistance">
+<option value="0">Off</option><option value="1">Basic</option><option value="3" selected>Standard</option><option value="4">Advanced</option><option value="5">Training</option></select></label><div id="spin" title="Click for spin · double-click to center"><i></i></div>
+<label><small>Power <output>90%</output></small><input aria-label="Power" type="range" min="5" max="100" value="90" id="power"></label><button id="shoot">Shoot <kbd>Space</kbd></button></footer></div>
+<pre id="stats" hidden></pre><div id="loading">Preparing the 8-ball table…</div>
+<dialog><button id="close">Close</button><h2>Local 8-ball</h2>
+<p>Two players share this screen. GameSession decides turns, groups, fouls, ball in hand, decisions and the result.</p>
+<p>Click a target to aim. Drag left or right to fine-tune, or use ← → with Shift for smaller steps. In Cue view drag to turn. Use 1–4 to change cameras.</p>
+<p>Choose a tip position on the white ball. Set power and use Space or Shoot, or use the stroke pad: pull down and push up past your start point.</p>
+<p>Choose a called ball and pocket in the match panel when you want to call a shot. The 8-ball rules decide whether the call matters.</p>
+<p>When ball in hand is active, choose Place cue ball and click a legal spot. During the break, placement is limited to the kitchen.</p>
+<p>Guides predict the shot with the same strike inputs submitted to GameSession. Predictions use slider power.</p>
+</dialog>
+<script>if(window.parent!==window&&location.port!=='8362'){const a=document.querySelector('a.practice-link');if(a){a.href='/#/play-pool/3d';a.target='_parent'}}</script><script type="module" src="session/eightball.js"></script></html>

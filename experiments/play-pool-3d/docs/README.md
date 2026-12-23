@@ -23,6 +23,9 @@ Source: `FrontEnd/experiments/play-pool-3d/`
 | [ROADMAP.md](ROADMAP.md) | Roadmap and recommended next phase |
 | [HANDOFF_LOG.md](HANDOFF_LOG.md) | Agent handoff log |
 | [PHASE2_INTEGRATION.md](PHASE2_INTEGRATION.md) | Phase 2 GameSession integration, tests and limitations |
+| [PHASE3_INTERFACE.md](PHASE3_INTERFACE.md) | Phase 3 renderer extraction, admin lab and remaining checks |
+
+Admin renderer lab: http://localhost:5173/#/play-pool/renderers
 
 ## Earlier records
 

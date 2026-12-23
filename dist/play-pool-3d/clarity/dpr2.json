@@ -1,0 +1,78 @@
+{
+  "Eco": {
+    "css": [
+      960,
+      540
+    ],
+    "dpr": 2,
+    "buffer": [
+      960,
+      540
+    ],
+    "samples": 4,
+    "aniso": 2,
+    "print": [
+      1024,
+      512
+    ],
+    "mip": true,
+    "consistent": true
+  },
+  "Balanced": {
+    "css": [
+      960,
+      540
+    ],
+    "dpr": 2,
+    "buffer": [
+      2880,
+      1620
+    ],
+    "samples": 4,
+    "aniso": 4,
+    "print": [
+      1024,
+      512
+    ],
+    "mip": true,
+    "consistent": true
+  },
+  "High": {
+    "css": [
+      960,
+      540
+    ],
+    "dpr": 2,
+    "buffer": [
+      2880,
+      1620
+    ],
+    "samples": 4,
+    "aniso": 8,
+    "print": [
+      1024,
+      512
+    ],
+    "mip": true,
+    "consistent": true
+  },
+  "Ultra": {
+    "css": [
+      960,
+      540
+    ],
+    "dpr": 2,
+    "buffer": [
+      3840,
+      2160
+    ],
+    "samples": 4,
+    "aniso": 16,
+    "print": [
+      1024,
+      512
+    ],
+    "mip": true,
+    "consistent": true
+  }
+}

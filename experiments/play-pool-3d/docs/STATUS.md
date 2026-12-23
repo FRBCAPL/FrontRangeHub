@@ -57,8 +57,12 @@ The production session and 8-ball rules already contain the game logic. The 3D p
 
 ## Approval status
 
-Phase 2, the first experimental GameSession integration, has been implemented. The recommended next phase is in [ROADMAP.md](ROADMAP.md) and awaits approval.
+Phase 2, the first experimental GameSession integration, has been implemented.
+
+Phase 3 extraction was approved and implemented as an admin-only renderer lab at http://localhost:5173/#/play-pool/renderers. Classic, Enhanced and 3D share one `SimplePoolGame`. Public play does not expose 3D. See [PHASE3_INTERFACE.md](PHASE3_INTERFACE.md).
+
+A completed 3D shot, called shot, foul, ball in hand and game completion have not been verified. Production 8-ball still has no collision audio.
 
 ## Working tree
 
-`experiments/` is untracked in the FrontEnd repository. This review changed documentation only.
+Phase 3 changed production renderer files under `FrontEnd/src/` and the 3D documentation. Nothing was committed, pushed or deployed.

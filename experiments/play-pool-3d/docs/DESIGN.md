@@ -1,5 +1,11 @@
 # Approved design direction
 
+## Interface principle
+
+Upgrade the playing environment without replacing the established Play Pool interface.
+
+The production scoreboard, ball tracker, menus, shooting controls, notifications and coaching stay. The 3D work supplies the table, room, cameras and guides. The experimental match panel and redesigned controls are not the product interface.
+
 ## Accepted experience
 
 User feedback says the operator is generally pleased with:

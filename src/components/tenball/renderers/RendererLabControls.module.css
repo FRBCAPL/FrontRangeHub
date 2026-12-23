@@ -1,0 +1,44 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0 8px;
+}
+
+.group {
+  display: flex;
+  gap: 4px;
+}
+
+.button,
+.on,
+.quality select {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(12, 16, 24, 0.82);
+  color: #e8eef6;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.on {
+  border-color: rgba(246, 215, 167, 0.8);
+  color: #f6d7a7;
+}
+
+.quality {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: #e8eef6;
+  font-size: 12px;
+}
+
+.status {
+  color: #f6d7a7;
+  font-size: 12px;
+}

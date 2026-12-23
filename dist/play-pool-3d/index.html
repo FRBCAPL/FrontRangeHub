@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>if(location.port!=='8362'&&sessionStorage.getItem('playPool3dAdmin')!=='1')location.replace('/#/play-pool')</script><link rel="icon" href="data:,"><title>Play Pool • Practice room</title>
+<link rel="stylesheet" href="style.css"><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<canvas id="room"></canvas>
+<header><div class="brand"><b>8</b><div>Play Pool<small>Practice room</small></div></div>
+<nav><button data-view="top">Overhead</button><button data-view="high" class="on">Table</button><button data-view="low">Cue</button><button data-view="orbit">Orbit</button></nav>
+<div class="tools"><select id="quality" aria-label="Graphics quality"><option>Eco</option><option selected>Balanced</option><option>High</option><option>Ultra</option></select><button id="audio">Sound on</button><button id="help">?</button></div></header>
+<aside><button id="orient" hidden title="Return to horizontal overhead">Reset view ↺</button><button id="place">Move cue ball</button><button id="reset">Reset</button><button id="rack">Re-rack</button><button id="drill">Single ball</button></aside>
+<div id="stroke" role="button" aria-label="Drag down then up to strike"><strong>↑</strong><i></i><strong>↓</strong><span>Stroke</span></div>
+<div id="bottom"><div id="hint">Click to aim · Drag to refine · Right-drag to orbit</div>
+<footer><div class="count"><small>Shots</small><strong id="shots">00</strong></div><div class="count"><small>Left</small><strong id="left">15</strong></div>
+<label id="assist"><small>Guides</small><select id="guide" aria-label="Aiming assistance">
+<option value="0">Off</option><option value="1">Basic</option><option value="3" selected>Standard</option><option value="4">Advanced</option><option value="5">Training</option></select></label><div id="spin" title="Click for spin · double-click to center"><i></i></div>
+<label><small>Power <output>90%</output></small><input aria-label="Power" type="range" min="5" max="100" value="90" id="power"></label><button id="shoot">Shoot <kbd>Space</kbd></button></footer></div>
+<pre id="stats" hidden></pre><div id="loading">Preparing the practice room…</div>
+<dialog><button id="close">Close</button><h2>Practice room</h2>
+<p>Click a target to aim. Drag left or right to fine-tune, or use ← → with Shift for smaller steps. In Cue view drag to turn. Use 1–4 to change cameras, right-drag overhead to rotate or right-drag other views to orbit and scroll to zoom.</p>
+<p>Choose a tip position on the white ball. Up adds follow, down adds draw. Double-click to center. Set power and use Space or Shoot.</p>
+<p>For a manual stroke, start near the top of the stroke pad. Pull down and push up past your start point. Depth limits power and forward speed controls delivery. Release early or press Esc to cancel. Hold Shift to rehearse without firing.</p>
+<p>G cycles guides. Basic shows alignment. Standard shows the ghost and gold object path to its first rail, collision, pocket or stop. Advanced adds the dashed cue exit, longer tracks, rail contacts and reachable pockets. Training follows the cue and first object to rest. White is the approach, gold the object, dashed mint the cue after impact. A red pocket means scratch. Predictions use slider power. A manual stroke can deliver different power.</p>
+<p>Move cue ball switches to overhead. Click an open spot. Reset repeats the layout. Re-rack restores all fifteen balls. D toggles performance data.</p></dialog>
+<script type="module" src="main.js"></script></html>

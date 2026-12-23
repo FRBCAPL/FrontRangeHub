@@ -30,6 +30,13 @@ The shared architecture matches the production Classic implementation, where Gam
 - The future 3D strike policy must not be permanently selected or redesigned without operator approval.
 - GameSession remains the sole gameplay authority.
 
+## Phase 3 decisions
+
+- The product owner rejected the experimental interface redesign.
+- The existing Play Pool interface is the design reference. The 3D experiment is the rendering reference.
+- Classic and 3D should become graphics modes of the same game, sharing GameSession, rules and interface.
+- The product owner later approved the renderer extraction. Classic, Enhanced and 3D are admin-lab graphics modes of one `SimplePoolGame`. See [PHASE3_INTERFACE.md](PHASE3_INTERFACE.md).
+
 ## Decisions still needed
 
 - Which strike policy the final 3D game should use.

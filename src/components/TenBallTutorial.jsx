@@ -78,7 +78,7 @@ function clearPlayPoolFoulBanner() {
   }
 }
 
-const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false }) => {
+const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false, rendererLab = false }) => {
   const adminSettings = usePlayPoolAdminSettings();
   const playPoolAccount = usePlayPoolAccount();
   // menu, tutorial, game, online — a refresh while seated online goes back to that table.
@@ -537,6 +537,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
       onWatchLive={watchLiveGame}
       fromLogin={fromLogin}
       canAdmin={canAdmin}
+      rendererLab={rendererLab}
       renderDisciplineResume={renderDisciplineResume}
       accountBarProps={{
         account: playPoolAccount.account,
@@ -635,6 +636,8 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
                 menuSlot={gameMenuSlot}
                 statsAccount={playPoolAccount.account}
                 canAdmin={canAdmin}
+                allowRoomRenderer={rendererLab || canAdmin}
+                startInRoom={rendererLab}
               />
             </PlayPoolTableErrorBoundary>
           </div>
@@ -645,6 +648,7 @@ const TenBallTutorial = ({ fromLogin = false, onBackToLogin, canAdmin = false })
           <GameModeSelector
             onModeSelect={handleGameModeSelect}
             canAdmin={canAdmin}
+            rendererLab={rendererLab}
             renderDisciplineResume={renderDisciplineResume}
             accountBarProps={{
               account: playPoolAccount.account,

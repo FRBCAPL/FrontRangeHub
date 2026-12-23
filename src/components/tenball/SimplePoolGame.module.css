@@ -257,6 +257,27 @@
   border-radius: 5px;
 }
 
+.tableStageRoom {
+  aspect-ratio: 1.45 / 1;
+  background: #141820;
+}
+
+.roomStatus {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  pointer-events: none;
+  color: #f6d7a7;
+  font-size: 14px;
+  font-weight: 650;
+  text-align: center;
+  background: rgba(20, 24, 32, 0.42);
+}
+
 .turnSplash {
   position: absolute;
   inset: 0;
