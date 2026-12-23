@@ -1,0 +1,182 @@
+{
+  "errors": [
+    "failed http://127.0.0.1:8362/physics/shotPowerSuggestion.js",
+    "failed http://127.0.0.1:8362/physics/gameRules.js",
+    "failed http://127.0.0.1:8362/physics/rules/outcome.js",
+    "failed http://127.0.0.1:8362/physics/rules/ordering.js",
+    "failed http://127.0.0.1:8362/physics/rules/applyOutcomes.js",
+    "failed http://127.0.0.1:8362/physics/rules/serialize.js",
+    "failed http://127.0.0.1:8362/physics/rules/common/fouls.js",
+    "load attempt 1 timed out"
+  ],
+  "performance": {
+    "gpu": "ANGLE (Intel, Intel(R) HD Graphics 4600 (0x00000412) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "quality": "Balanced",
+    "buffer": [
+      2880,
+      1620
+    ],
+    "movementBuffers": [
+      "1920x1080"
+    ],
+    "aimStats": {
+      "frames": 235,
+      "fps": 59.18,
+      "medianMs": 16.7,
+      "p95Ms": 16.8
+    },
+    "movementStats": {
+      "frames": 337,
+      "fps": 58.89,
+      "medianMs": 16.7,
+      "p95Ms": 16.8
+    }
+  },
+  "scratch": {
+    "afterScratch": {
+      "lifecycle": "rack_active",
+      "shooter": 2,
+      "phase": "play",
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "call": {
+        "ballId": null,
+        "pocketId": null
+      },
+      "bih": true,
+      "committed": true,
+      "cue": [
+        202.5,
+        150
+      ],
+      "winner": null,
+      "wins": {
+        "1": 0,
+        "2": 0
+      },
+      "pocketed": [],
+      "panel": {
+        "turn": "Player 2",
+        "g1": "Open table",
+        "g2": "Open table",
+        "result": "Break foul",
+        "bih": "Yes \u00b7 anywhere \u00b7 placed",
+        "outcome": "Game in progress",
+        "notice": "",
+        "next": false
+      },
+      "placing": false
+    },
+    "placementMode": true,
+    "placed": true,
+    "afterPlacement": {
+      "lifecycle": "rack_active",
+      "shooter": 2,
+      "phase": "play",
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "call": {
+        "ballId": null,
+        "pocketId": null
+      },
+      "bih": true,
+      "committed": true,
+      "cue": [
+        180,
+        120
+      ],
+      "winner": null,
+      "wins": {
+        "1": 0,
+        "2": 0
+      },
+      "pocketed": [],
+      "panel": {
+        "turn": "Player 2",
+        "g1": "Open table",
+        "g2": "Open table",
+        "result": "Break foul",
+        "bih": "Yes \u00b7 anywhere \u00b7 placed",
+        "outcome": "Game in progress",
+        "notice": "",
+        "next": false
+      },
+      "placing": false
+    }
+  },
+  "call": {
+    "selected": {
+      "ballId": 12,
+      "pocketId": "top-left"
+    },
+    "target": {
+      "id": 12,
+      "angle": -0.2288819616820113
+    },
+    "intent": {
+      "angle": -0.2288819616820113,
+      "power": 0.55,
+      "english": 0,
+      "englishDirection": 90,
+      "spin": {
+        "x": 0,
+        "y": 0
+      },
+      "timingOffset": 0,
+      "powerOffset": 0,
+      "call": {
+        "ballId": 12,
+        "pocketId": "top-left"
+      },
+      "callProvided": true,
+      "isPushOut": false,
+      "safetyCalled": false,
+      "strikeKind": "human"
+    },
+    "after": {
+      "lifecycle": "rack_active",
+      "shooter": 1,
+      "phase": "play",
+      "groups": {
+        "1": "solids",
+        "2": "stripes"
+      },
+      "call": {
+        "ballId": null,
+        "pocketId": null
+      },
+      "bih": false,
+      "committed": false,
+      "cue": [
+        388.2906395451385,
+        186.9689346071767
+      ],
+      "winner": null,
+      "wins": {
+        "1": 0,
+        "2": 0
+      },
+      "pocketed": [],
+      "panel": {
+        "turn": "Player 1",
+        "g1": "Solids",
+        "g2": "Stripes",
+        "result": "Player 1's turn",
+        "bih": "No",
+        "outcome": "Game in progress",
+        "notice": "",
+        "next": false
+      },
+      "placing": false
+    }
+  },
+  "groupSearch": []
+}

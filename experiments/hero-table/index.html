@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Hero Table No. 1 — Championship Edition</title>
+  <link rel="stylesheet" href="./src/ui/hero-table.css" />
+</head>
+<body>
+  <div id="viewport" aria-label="Hero Table 3D view"></div>
+
+  <header class="title">
+    <strong>Hero Table No. 1</strong>
+    <span>Championship Edition · visual experiment</span>
+    <a href="./baseline/index.html" style="color:#c8b48a;font-size:12px">Procedural baseline</a>
+    <a href="./index.html" style="color:#c8b48a;font-size:12px">Blender assets</a>
+  </header>
+
+  <nav class="view-controls" aria-label="View controls">
+    <label>
+      Arrangement
+      <select id="arrangement"></select>
+    </label>
+    <label>
+      Camera
+      <select id="camera"></select>
+    </label>
+    <button id="reset-camera" type="button">Reset view</button>
+    <label class="check">
+      <input id="fixture-visible" type="checkbox" checked />
+      Show fixture
+    </label>
+  </nav>
+
+  <aside id="developer-panel" class="developer-panel" hidden>
+    <h2>Inspection</h2>
+    <label>Cloth
+      <select id="cloth-variant">
+        <option value="worsted">Tournament blue worsted</option>
+        <option value="deeper">Deeper tournament blue</option>
+      </select>
+    </label>
+    <label>Rail wood
+      <select id="wood-variant">
+        <option value="walnut">Dark walnut</option>
+        <option value="espresso">Espresso</option>
+      </select>
+    </label>
+    <label>Ball finish
+      <select id="ball-finish">
+        <option value="standard">Standard dielectric</option>
+        <option value="clearcoat">Restrained clearcoat</option>
+      </select>
+    </label>
+    <label>Fixture reflection
+      <input id="fixture-reflection" type="range" min="0" max="2" step="0.05" value="0.85" />
+    </label>
+    <label>Exposure
+      <input id="exposure" type="range" min="0.4" max="1.8" step="0.02" value="1" />
+    </label>
+    <label>Render scale
+      <select id="render-scale">
+        <option value="0.75">0.75×</option>
+        <option value="1">1×</option>
+        <option value="1.5">1.5×</option>
+        <option value="2">2×</option>
+      </select>
+    </label>
+    <label>Shadow map
+      <select id="shadow-size">
+        <option value="1024">1024</option>
+        <option value="2048">2048</option>
+        <option value="4096">4096</option>
+      </select>
+    </label>
+    <label class="check"><input id="shadows" type="checkbox" checked /> Shadows</label>
+    <label class="check"><input id="antialias" type="checkbox" checked /> Antialiasing (reload)</label>
+    <label class="check"><input id="dimensions" type="checkbox" /> Dimension overlay</label>
+    <label class="check"><input id="continuous" type="checkbox" /> Continuous rendering for measurement</label>
+
+    <h3>Shooting camera</h3>
+    <label>Eye height (in) <input id="eye-height" type="range" min="3" max="20" step="0.25" value="9" /></label>
+    <label>Distance behind cue ball (in) <input id="behind" type="range" min="4" max="40" step="0.5" value="16" /></label>
+    <label>Lateral offset (in) <input id="lateral" type="range" min="-6" max="6" step="0.1" value="0.4" /></label>
+    <label>Field of view <input id="fov" type="range" min="20" max="75" step="1" value="48" /></label>
+    <label>Pitch <input id="pitch" type="range" min="-30" max="10" step="0.5" value="-8" /></label>
+
+    <h3>Performance</h3>
+    <pre id="performance">Measuring…</pre>
+    <button id="measure" type="button">Measure 5 seconds</button>
+
+    <h3>Dimensions</h3>
+    <pre id="dimension-table"></pre>
+  </aside>
+
+  <button id="toggle-developer" class="developer-toggle" type="button" title="Inspection controls (D)">Inspect</button>
+  <div id="status" class="status" role="status">Loading Hero Table…</div>
+  <div id="error" class="error" hidden></div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

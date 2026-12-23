@@ -1,0 +1,27 @@
+﻿<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Table study · Split review</title>
+<style>
+body{margin:0;background:#0e151b;color:#fbf6ea;font:15px system-ui}main{width:min(95vw,1500px);margin:2vh auto}b{font-size:12px;color:#d9bb85;letter-spacing:.12em}h1{font-size:clamp(18px,3vw,32px);margin:.35em 0}nav,footer{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:14px 0}select,a{font:inherit;padding:7px;color:#f0e7d5;background:#1c2832;border-radius:5px;border:1px solid #40505b}a{text-decoration:none}figure{--x:50%;position:relative;margin:0;aspect-ratio:16/9;background:#172129}img{width:100%;position:absolute;inset:0}#left{clip-path:inset(0 calc(100% - var(--x)) 0 0)}figure:after{content:'';position:absolute;left:var(--x);height:100%;width:2px;background:#ffdda2;pointer-events:none}input{width:100%;accent-color:#e8bc75;margin:12px 0;cursor:ew-resize}footer{color:#b8c8d2;font-size:13px}span{flex:1}figure{touch-action:none;cursor:ew-resize}
+</style><main><b>PLAY POOL &nbsp; / &nbsp; ART REVIEW &nbsp; 01</b><h1>Professional Training Studio</h1>
+<nav><label>Left <select id="a"></select></label><label>Right <select id="b"></select></label><select aria-label="View" id="v"></select><select aria-label="Appearance" id="f"><option value="">Studio / supplied</option><option value="clay">Inspection clay</option><option value="orig">GLB originals</option><option value="lite">Reduced on right</option></select><a id="live">Live 3D ↗</a></nav>
+<figure><img id="right" alt="Right comparison"><img id="left" alt="Left comparison"></figure><input id="split" type="range" aria-label="Reveal left model" value="50">
+<footer><a id="l">Full PNG · left</a><a id="r">Full PNG · right</a><span>Drag across the image to compare. B and C are length-fitted studies only. C has no supplied material.</span><a href="comparison.jpg">All views</a></footer></main>
+<script>
+const $=s=>document.querySelector(s),a=$('#a'),b=$('#b'),v=$('#v'),f=$('#f'),fig=$('figure'),slider=$('#split');
+for(const el of [a,b])for(const [k,n] of Object.entries({A:'Refined',B:'3D Valley',C:'Hy3D',D:'Hybrid'}))el.add(new Option(k+' · '+n,k));
+b.value='D';
+for(const k of ['corner','side','shooting','standing','overhead','equipment','wide','orbit','profile'])v.add(new Option(k==='profile'?'Cabinet · no floor':k[0].toUpperCase()+k.slice(1),k));
+function update(){
+ if(v.value==='profile')f.value='clay';
+ if(v.selectedIndex>=5&&v.value!=='profile')f.value='';
+ const suffix=k=>f.value==='orig'&&'BC'.includes(k)?'':f.value==='lite'?'':f.value;
+ const path=(k,s)=>'shots/'+k+s+'-'+v.value+'.png';
+ const lite=f.value==='lite'&&b.value!=='A';
+ $('#l').href=$('#left').src=path(a.value,suffix(a.value));
+ $('#r').href=$('#right').src=path(b.value,lite?'lite':suffix(b.value));
+ $('#live').href='index.html?model='+b.value+'&camera='+v.value+'&finish='+({orig:'original',clay:'clay'}[f.value]||'studio')+'&lite='+Number(lite);
+}
+function move(){fig.style.setProperty('--x',slider.value+'%')}
+fig.onpointerdown=e=>{fig.setPointerCapture(e.pointerId);drag(e)};function drag(e){slider.value=100*(e.clientX-fig.getBoundingClientRect().left)/fig.clientWidth;move()}
+fig.onpointermove=e=>{if(fig.hasPointerCapture(e.pointerId))drag(e)};fig.ondragstart=()=>false;
+slider.oninput=move;for(const el of [a,b,v,f])el.onchange=update;update();
+</script></html>

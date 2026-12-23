@@ -1,0 +1,158 @@
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0d0e10;
+  color: #e8e6e1;
+}
+
+#viewport {
+  position: fixed;
+  inset: 0;
+}
+
+#viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.title {
+  position: fixed;
+  top: 14px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: none;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.title strong {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.title span {
+  font-size: 12px;
+  color: #b9b6ae;
+}
+
+.view-controls {
+  position: fixed;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  background: rgba(14, 15, 17, 0.72);
+  backdrop-filter: blur(8px);
+  font-size: 12px;
+}
+
+label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+select, button, input[type="range"] {
+  font: inherit;
+}
+
+select, button {
+  color: #eee;
+  background: #22252a;
+  border: 1px solid #3a3e45;
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+
+button { cursor: pointer; }
+button:hover { border-color: #c8a15a; }
+
+.check { white-space: nowrap; }
+
+.developer-toggle {
+  position: fixed;
+  top: 12px;
+  right: 14px;
+  opacity: 0.72;
+}
+
+.developer-panel {
+  position: fixed;
+  top: 50px;
+  right: 14px;
+  width: 280px;
+  max-height: calc(100vh - 70px);
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(16, 17, 20, 0.9);
+  font-size: 12px;
+}
+
+.developer-panel[hidden] { display: none; }
+
+.developer-panel h2, .developer-panel h3 {
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+.developer-panel label {
+  justify-content: space-between;
+  margin: 6px 0;
+}
+
+.developer-panel pre {
+  margin: 4px 0;
+  white-space: pre-wrap;
+  font: 11px/1.4 Consolas, monospace;
+  color: #cfd3d8;
+}
+
+.status {
+  position: fixed;
+  left: 16px;
+  bottom: 18px;
+  font-size: 12px;
+  color: #b9b6ae;
+  pointer-events: none;
+}
+
+.error {
+  position: fixed;
+  inset: 20% 15%;
+  padding: 20px;
+  border-radius: 10px;
+  background: #2a1515;
+  color: #ffd6d6;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 700px) {
+  .view-controls {
+    width: calc(100% - 16px);
+    bottom: 8px;
+  }
+  .developer-panel {
+    width: calc(100% - 28px);
+  }
+}

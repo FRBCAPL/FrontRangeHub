@@ -1,0 +1,427 @@
+{
+  "scenarios": [
+    {
+      "name": "break",
+      "initialSame": true,
+      "matched": true,
+      "differences": [],
+      "displayMatches": true,
+      "steps": 341,
+      "owners": [
+        "bridge_sess_1797949041152_ohyd5fo_cz81woh"
+      ],
+      "cameraViews": [],
+      "final": {
+        "lifecycle": "rack_active",
+        "shooter": 2,
+        "phase": "play",
+        "groups": {
+          "1": null,
+          "2": null
+        },
+        "settled": 1,
+        "ballInHand": false,
+        "pendingDecision": null,
+        "panel": {
+          "turn": "Player 2",
+          "result": "Player 2's turn",
+          "bih": "No",
+          "decision": "None",
+          "outcome": "Game in progress",
+          "g1": "Open table",
+          "g2": "Open table"
+        }
+      },
+      "log": [
+        {
+          "ok": true,
+          "power": 0.9,
+          "profile": "shipping-local",
+          "angle": 0,
+          "powerResolved": 0.9,
+          "spinFollow": -0.0,
+          "spinSide": 0
+        }
+      ]
+    },
+    {
+      "name": "soft break",
+      "initialSame": true,
+      "matched": true,
+      "differences": [],
+      "displayMatches": true,
+      "steps": 269,
+      "owners": [
+        "bridge_sess_1797949049063_snkx770_9qvfwnv"
+      ],
+      "cameraViews": [],
+      "final": {
+        "lifecycle": "awaiting_decision",
+        "shooter": 2,
+        "phase": "break",
+        "groups": {
+          "1": null,
+          "2": null
+        },
+        "settled": 1,
+        "ballInHand": false,
+        "pendingDecision": {
+          "kind": "illegal-break-rerack",
+          "toPlayer": 2,
+          "options": [
+            "incoming-breaks",
+            "original-breaks"
+          ]
+        },
+        "panel": {
+          "turn": "Player 2",
+          "result": "Illegal break",
+          "bih": "No",
+          "decision": "illegal-break-rerack \u00b7 Player 2",
+          "outcome": "Game in progress",
+          "g1": "Open table",
+          "g2": "Open table"
+        }
+      },
+      "log": [
+        {
+          "ok": true,
+          "power": 0.12,
+          "profile": "shipping-local",
+          "angle": 0,
+          "powerResolved": 0.12,
+          "spinFollow": -0.0,
+          "spinSide": 0
+        }
+      ]
+    },
+    {
+      "name": "break then straight follow-up",
+      "initialSame": true,
+      "matched": true,
+      "differences": [],
+      "displayMatches": true,
+      "steps": 653,
+      "owners": [
+        "bridge_sess_1797949055493_4ijy296_vdkqz3n"
+      ],
+      "cameraViews": [
+        "top",
+        "low",
+        "orbit",
+        "high"
+      ],
+      "final": {
+        "lifecycle": "rack_active",
+        "shooter": 1,
+        "phase": "play",
+        "groups": {
+          "1": null,
+          "2": null
+        },
+        "settled": 2,
+        "ballInHand": false,
+        "pendingDecision": null,
+        "panel": {
+          "turn": "Player 1",
+          "result": "Player 1's turn",
+          "bih": "No",
+          "decision": "None",
+          "outcome": "Game in progress",
+          "g1": "Open table",
+          "g2": "Open table"
+        }
+      },
+      "log": [
+        {
+          "ok": true,
+          "power": 0.9,
+          "profile": "shipping-local",
+          "angle": 0,
+          "powerResolved": 0.9,
+          "spinFollow": -0.0,
+          "spinSide": 0
+        },
+        {
+          "ok": true,
+          "power": 0.35,
+          "profile": "shipping-local",
+          "angle": 0.4,
+          "powerResolved": 0.35,
+          "spinFollow": -0.0,
+          "spinSide": 0
+        }
+      ]
+    },
+    {
+      "name": "cut with follow",
+      "initialSame": true,
+      "matched": true,
+      "differences": [],
+      "displayMatches": true,
+      "steps": 628,
+      "owners": [
+        "bridge_sess_1797949069289_77fcfwr_yyec6x7"
+      ],
+      "cameraViews": [],
+      "final": {
+        "lifecycle": "rack_active",
+        "shooter": 1,
+        "phase": "play",
+        "groups": {
+          "1": null,
+          "2": null
+        },
+        "settled": 2,
+        "ballInHand": false,
+        "pendingDecision": null,
+        "panel": {
+          "turn": "Player 1",
+          "result": "Player 1's turn",
+          "bih": "No",
+          "decision": "None",
+          "outcome": "Game in progress",
+          "g1": "Open table",
+          "g2": "Open table"
+        }
+      },
+      "log": [
+        {
+          "ok": true,
+          "power": 0.9,
+          "profile": "shipping-local",
+          "angle": 0,
+          "powerResolved": 0.9,
+          "spinFollow": -0.0,
+          "spinSide": 0
+        },
+        {
+          "ok": true,
+          "power": 0.45,
+          "profile": "shipping-local",
+          "angle": -0.25,
+          "powerResolved": 0.45,
+          "spinFollow": 0.6168,
+          "spinSide": -1.1330432185711312e-16
+        }
+      ]
+    },
+    {
+      "name": "draw and side spin",
+      "initialSame": true,
+      "matched": true,
+      "differences": [],
+      "displayMatches": true,
+      "steps": 649,
+      "owners": [
+        "bridge_sess_1797949082604_rphxdzi_pgu6hol"
+      ],
+      "cameraViews": [],
+      "final": {
+        "lifecycle": "rack_active",
+        "shooter": 2,
+        "phase": "play",
+        "groups": {
+          "1": null,
+          "2": null
+        },
+        "settled": 2,
+        "ballInHand": false,
+        "pendingDecision": null,
+        "panel": {
+          "turn": "Player 2",
+          "result": "Player 2's turn",
+          "bih": "No",
+          "decision": "None",
+          "outcome": "Game in progress",
+          "g1": "Open table",
+          "g2": "Open table"
+        }
+      },
+      "log": [
+        {
+          "ok": true,
+          "power": 0.75,
+          "profile": "shipping-local",
+          "angle": 0,
+          "powerResolved": 0.75,
+          "spinFollow": -0.516,
+          "spinSide": 3.159588741800171e-17
+        },
+        {
+          "ok": true,
+          "power": 0.4,
+          "profile": "shipping-local",
+          "angle": 0.15,
+          "powerResolved": 0.4,
+          "spinFollow": 0.1056000000000002,
+          "spinSide": 0.6335999999999999
+        }
+      ]
+    },
+    {
+      "name": "scratch attempt toward corner",
+      "initialSame": true,
+      "matched": true,
+      "differences": [],
+      "displayMatches": true,
+      "steps": 661,
+      "owners": [
+        "bridge_sess_1797949096170_6d5y9ra_0t87bl9"
+      ],
+      "cameraViews": [],
+      "final": {
+        "lifecycle": "rack_active",
+        "shooter": 1,
+        "phase": "play",
+        "groups": {
+          "1": null,
+          "2": null
+        },
+        "settled": 2,
+        "ballInHand": false,
+        "pendingDecision": null,
+        "panel": {
+          "turn": "Player 1",
+          "result": "Player 1's turn",
+          "bih": "No",
+          "decision": "None",
+          "outcome": "Game in progress",
+          "g1": "Open table",
+          "g2": "Open table"
+        }
+      },
+      "log": [
+        {
+          "ok": true,
+          "power": 0.8,
+          "profile": "shipping-local",
+          "angle": -2.158798930342464,
+          "powerResolved": 0.8,
+          "spinFollow": -0.0,
+          "spinSide": 0
+        },
+        {
+          "ok": true,
+          "power": 0.7,
+          "profile": "shipping-local",
+          "angle": 3.141592653589793,
+          "powerResolved": 0.7,
+          "spinFollow": -0.0,
+          "spinSide": 0
+        }
+      ]
+    },
+    {
+      "name": "consecutive shots",
+      "initialSame": true,
+      "matched": true,
+      "differences": [],
+      "displayMatches": true,
+      "steps": 1230,
+      "owners": [
+        "bridge_sess_1797949110018_b3312he_c4rtdsg"
+      ],
+      "cameraViews": [],
+      "final": {
+        "lifecycle": "rack_active",
+        "shooter": 1,
+        "phase": "play",
+        "groups": {
+          "1": null,
+          "2": null
+        },
+        "settled": 4,
+        "ballInHand": true,
+        "pendingDecision": null,
+        "panel": {
+          "turn": "Player 1",
+          "result": "Foul",
+          "bih": "Yes \u00b7 anywhere \u00b7 placed",
+          "decision": "None",
+          "outcome": "Game in progress",
+          "g1": "Open table",
+          "g2": "Open table"
+        }
+      },
+      "log": [
+        {
+          "ok": true,
+          "power": 0.9,
+          "profile": "shipping-local",
+          "angle": 0,
+          "powerResolved": 0.9,
+          "spinFollow": -0.0,
+          "spinSide": 0
+        },
+        {
+          "ok": true,
+          "power": 0.25,
+          "profile": "shipping-local",
+          "angle": 1.1,
+          "powerResolved": 0.25,
+          "spinFollow": -0.0,
+          "spinSide": 0
+        },
+        {
+          "ok": true,
+          "power": 0.3,
+          "profile": "shipping-local",
+          "angle": -1.4,
+          "powerResolved": 0.3,
+          "spinFollow": -0.0,
+          "spinSide": 0
+        },
+        {
+          "ok": true,
+          "power": 0.2,
+          "profile": "shipping-local",
+          "angle": 2.2,
+          "powerResolved": 0.2,
+          "spinFollow": -0.0,
+          "spinSide": 0
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "decision": {
+    "buttons": [
+      "Incoming player breaks",
+      "Original breaker breaks again"
+    ],
+    "before": {
+      "kind": "illegal-break-rerack",
+      "toPlayer": 2,
+      "options": [
+        "incoming-breaks",
+        "original-breaks"
+      ]
+    },
+    "afterLifecycle": "rack_active",
+    "afterDecision": null,
+    "afterShooter": 2,
+    "phase": "break"
+  },
+  "practice": {
+    "before": {
+      "control": false,
+      "eightball": false,
+      "cue": [
+        150,
+        150
+      ],
+      "shots": 0
+    },
+    "after": {
+      "shots": 1,
+      "moving": false,
+      "visible": 16,
+      "cue": [
+        172.9583892950764,
+        159.33573682536192
+      ]
+    }
+  },
+  "gpu": "ANGLE (Intel, Intel(R) HD Graphics 4600 (0x00000412) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+}

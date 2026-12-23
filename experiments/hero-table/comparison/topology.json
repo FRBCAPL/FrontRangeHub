@@ -1,0 +1,110 @@
+{
+  "3dvalley-table.glb": {
+    "bytes": 7512772,
+    "glbTriangles": 197305,
+    "meshes": 1,
+    "materials": 1,
+    "images": 2,
+    "attributes": [
+      "POSITION",
+      "TEXCOORD_0",
+      "NORMAL"
+    ],
+    "exactPositionComponents": 11,
+    "largestComponentVertices": [
+      96289,
+      504,
+      491,
+      479,
+      448,
+      34,
+      8,
+      6,
+      6,
+      5
+    ],
+    "boundaryEdgesAfterExactWeld": 61,
+    "nonManifoldOverTwo": 150
+  },
+  "hunyuan-table.glb": {
+    "bytes": 360912,
+    "glbTriangles": 20000,
+    "meshes": 1,
+    "materials": 0,
+    "images": 0,
+    "attributes": [
+      "POSITION"
+    ],
+    "exactPositionComponents": 1,
+    "largestComponentVertices": [
+      10002
+    ],
+    "boundaryEdgesAfterExactWeld": 0,
+    "nonManifoldOverTwo": 0
+  },
+  "B-lite.glb": {
+    "bytes": 5299336,
+    "glbTriangles": 92731,
+    "meshes": 1,
+    "materials": 1,
+    "images": 2,
+    "attributes": [
+      "POSITION",
+      "NORMAL",
+      "TEXCOORD_0"
+    ],
+    "exactPositionComponents": 828,
+    "largestComponentVertices": [
+      39760,
+      3995,
+      504,
+      491,
+      479,
+      448,
+      192,
+      175,
+      169,
+      154
+    ],
+    "boundaryEdgesAfterExactWeld": 20083,
+    "nonManifoldOverTwo": 42
+  },
+  "C-lite.glb": {
+    "bytes": 260176,
+    "glbTriangles": 14400,
+    "meshes": 1,
+    "materials": 0,
+    "images": 0,
+    "attributes": [
+      "POSITION",
+      "NORMAL"
+    ],
+    "exactPositionComponents": 1,
+    "largestComponentVertices": [
+      7202
+    ],
+    "boundaryEdgesAfterExactWeld": 0,
+    "nonManifoldOverTwo": 0
+  },
+  "D-lite.glb": {
+    "bytes": 4776956,
+    "glbTriangles": 34472,
+    "meshes": 38,
+    "materials": 14,
+    "images": 9
+  },
+  "D.glb": {
+    "bytes": 5254176,
+    "glbTriangles": 45856,
+    "meshes": 38,
+    "materials": 14,
+    "images": 9
+  },
+  "hero-table-refined.glb": {
+    "bytes": 5075964,
+    "glbTriangles": 43580,
+    "meshes": 64,
+    "materials": 15,
+    "images": 9
+  }
+}

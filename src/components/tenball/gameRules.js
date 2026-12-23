@@ -1,7 +1,7 @@
 import { BALL_SIZE, TABLE_WIDTH, TABLE_HEIGHT } from './constants.js';
 
 /** Bump when rack layout, shuffle, or spot-jitter behavior changes. */
-export const RACK_GENERATION_VERSION = '5.0';
+export const RACK_GENERATION_VERSION = '5.1';
 
 export const GAME_TEN = 'tenball';
 export const GAME_NINE = 'nineball';
@@ -120,10 +120,17 @@ function ballAt(id, x, y, random) {
   };
 }
 
-/** Preserve shipping shuffle distribution (sort comparator). */
+/** Fisher-Yates shuffle. Draw order does not depend on Array.sort. */
 function shuffle(list, random) {
   const r = resolveRandom(random);
-  return [...list].sort(() => r() - 0.5);
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(r() * (i + 1));
+    const swap = out[i];
+    out[i] = out[j];
+    out[j] = swap;
+  }
+  return out;
 }
 
 /** CSI 10-ball triangle: 1 apex, 10 center, 2 & 3 back corners, rest random. */

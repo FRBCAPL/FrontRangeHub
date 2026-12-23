@@ -13,7 +13,8 @@ import {
   SIDE_POCKET_APPROACH_DOT,
   CORNER_POCKET_APPROACH_DOT,
   MIN_RADIAL_SPEED_TO_DROP,
-  feltDrag,
+  feltDragPerSubstep,
+  spinDecayPerSubstep,
   RAIL_FRICTION,
   CUSHION_BOUNCE,
   applyRailEnglish,
@@ -22,7 +23,12 @@ import {
   MAX_SPIN
 } from '../constants.js';
 
-export const PHYSICS_ENGINE_VERSION = '2a.0.2';
+export const PHYSICS_ENGINE_VERSION = '2a.0.3';
+
+/** Same length on every engine. Math.hypot is not bit-identical across them. */
+function vecLength(x, y) {
+  return Math.sqrt(x * x + y * y);
+}
 
 /** Live animation frame substeps (preserve — do not “fix” to match prediction). */
 export const LIVE_SUBSTEPS = 16;
@@ -53,7 +59,7 @@ export function getPocketId(x, y) {
   let closest = null;
   let minDistance = Infinity;
   getPocketCenters().forEach((pocket) => {
-    const distance = Math.hypot(x - pocket.x, y - pocket.y);
+    const distance = vecLength(x - pocket.x, y - pocket.y);
     if (distance < minDistance) {
       minDistance = distance;
       closest = pocket;
@@ -68,12 +74,12 @@ export function isInPocket(ball) {
   const cy = ball.y;
   const vx = ball.vx ?? 0;
   const vy = ball.vy ?? 0;
-  const speed = Math.hypot(vx, vy);
+  const speed = vecLength(vx, vy);
 
   return pockets.some((pocket) => {
     const dx = pocket.x - cx;
     const dy = pocket.y - cy;
-    const dist = Math.hypot(dx, dy);
+    const dist = vecLength(dx, dy);
     if (dist >= pocket.margin + POCKET_DROP_FUDGE) return false;
 
     if (speed > 0) {
@@ -235,14 +241,15 @@ function integrateObjectCushion(ball, axis, nextPos, lo, hi, events, contactMade
 }
 
 function applyDragSpinRotation(ball, subSteps) {
-  const drag = Math.pow(feltDrag(Math.hypot(ball.vx, ball.vy)), 1 / subSteps);
+  const drag = feltDragPerSubstep(vecLength(ball.vx, ball.vy), subSteps);
   ball.vx *= drag;
   ball.vy *= drag;
   // spinX/Y are unused by the tip dial today (kept 0). Reserved for future stroke-accuracy swerve.
   ball.vx += ball.spinX * MAX_SPIN;
   ball.vy += ball.spinY * MAX_SPIN;
-  ball.spinX *= Math.pow(SPIN_DECAY, 1 / subSteps);
-  ball.spinY *= Math.pow(SPIN_DECAY, 1 / subSteps);
+  const spinDecay = spinDecayPerSubstep(subSteps);
+  ball.spinX *= spinDecay;
+  ball.spinY *= spinDecay;
 
   const speed = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
   if (speed > 0.01) {
@@ -337,13 +344,13 @@ export function simulateFrame(cueBall, balls, opts = {}) {
       let bestFirstId = null;
       let bestFirstDist = Infinity;
       if (!firstContactDetected) {
-        const speed = Math.hypot(cueBall.vx, cueBall.vy);
+        const speed = vecLength(cueBall.vx, cueBall.vy);
         for (let i = 0; i < balls.length; i += 1) {
           const ball = balls[i];
           if (!ball?.visible) continue;
           const dx = ball.x - cueBall.x;
           const dy = ball.y - cueBall.y;
-          const dist = Math.hypot(dx, dy);
+          const dist = vecLength(dx, dy);
           if (dist === 0 || dist >= BALL_SIZE) continue;
           const nx = dx / dist;
           const ny = dy / dist;

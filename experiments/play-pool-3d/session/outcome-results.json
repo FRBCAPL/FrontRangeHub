@@ -1,0 +1,696 @@
+{
+  "shots": [
+    {
+      "settled": 1,
+      "life": "rack_active",
+      "shooter": 2,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        5,
+        8,
+        1,
+        15,
+        9,
+        3,
+        13,
+        12,
+        11,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 2's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 2,
+      "life": "rack_active",
+      "shooter": 1,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        5,
+        8,
+        1,
+        15,
+        9,
+        3,
+        13,
+        12,
+        11,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 1's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 3,
+      "life": "rack_active",
+      "shooter": 2,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        5,
+        8,
+        1,
+        15,
+        9,
+        3,
+        13,
+        12,
+        11,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 2's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 4,
+      "life": "rack_active",
+      "shooter": 1,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        1,
+        15,
+        9,
+        3,
+        12,
+        11,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 1's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 5,
+      "life": "rack_active",
+      "shooter": 2,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        1,
+        15,
+        9,
+        3,
+        12,
+        11,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 2's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 6,
+      "life": "rack_active",
+      "shooter": 1,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        1,
+        15,
+        9,
+        3,
+        12,
+        11,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 1's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 7,
+      "life": "rack_active",
+      "shooter": 2,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        15,
+        9,
+        3,
+        12,
+        11,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 2's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 8,
+      "life": "rack_active",
+      "shooter": 1,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        15,
+        9,
+        3,
+        12,
+        11,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 1's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 9,
+      "life": "rack_active",
+      "shooter": 2,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        15,
+        9,
+        3,
+        12,
+        11,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 2's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 10,
+      "life": "rack_active",
+      "shooter": 1,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        15,
+        9,
+        3,
+        11,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Foul",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 11,
+      "life": "rack_active",
+      "shooter": 2,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        15,
+        9,
+        3,
+        11,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Foul",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 12,
+      "life": "rack_active",
+      "shooter": 1,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        15,
+        9,
+        3,
+        11,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 1's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 13,
+      "life": "rack_active",
+      "shooter": 2,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        15,
+        9,
+        3,
+        11,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 2's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 14,
+      "life": "rack_active",
+      "shooter": 1,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        15,
+        9,
+        3,
+        11,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 1's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 15,
+      "life": "rack_active",
+      "shooter": 2,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        15,
+        9,
+        3,
+        11,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 2's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 16,
+      "life": "rack_active",
+      "shooter": 1,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        15,
+        9,
+        3,
+        11,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 1's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 17,
+      "life": "rack_active",
+      "shooter": 2,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        15,
+        9,
+        3,
+        11,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Foul",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 18,
+      "life": "rack_active",
+      "shooter": 1,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        15,
+        9,
+        3,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 1's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 19,
+      "life": "rack_active",
+      "shooter": 2,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        15,
+        9,
+        3,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 2's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 20,
+      "life": "rack_active",
+      "shooter": 1,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        15,
+        9,
+        3,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 1's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 21,
+      "life": "rack_active",
+      "shooter": 2,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        15,
+        9,
+        3,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Foul",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 22,
+      "life": "rack_active",
+      "shooter": 1,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        15,
+        9,
+        3,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 1's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 23,
+      "life": "rack_active",
+      "shooter": 2,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        15,
+        9,
+        3,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 2's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 24,
+      "life": "rack_active",
+      "shooter": 1,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        15,
+        9,
+        3,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 1's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 25,
+      "life": "rack_active",
+      "shooter": 2,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        15,
+        9,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 2's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 26,
+      "life": "rack_active",
+      "shooter": 1,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        8,
+        15,
+        9,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 1's turn",
+      "outcome": "Game in progress"
+    },
+    {
+      "settled": 27,
+      "life": "match_complete",
+      "shooter": 1,
+      "groups": {
+        "1": null,
+        "2": null
+      },
+      "left": [
+        15,
+        9,
+        10,
+        4,
+        2,
+        7,
+        14,
+        6
+      ],
+      "result": "Player 2 wins",
+      "outcome": "Player 2 wins"
+    }
+  ],
+  "errors": [],
+  "finished": {
+    "life": "match_complete",
+    "settled": 27,
+    "decision": null,
+    "winner": 2,
+    "groups": {
+      "1": null,
+      "2": null
+    },
+    "shooter": 1,
+    "bih": false,
+    "committed": false,
+    "outcome": "Player 2 wins",
+    "next": true
+  },
+  "final": {
+    "life": "match_complete",
+    "winner": 2,
+    "wins": {
+      "1": 0,
+      "2": 1
+    },
+    "outcome": "Player 2 wins",
+    "next": true
+  },
+  "afterNext": {
+    "life": "rack_active",
+    "phase": "break",
+    "settled": 27,
+    "visible": 15,
+    "outcome": "Game in progress",
+    "wins": {
+      "1": 0,
+      "2": 0
+    }
+  }
+}

@@ -1,0 +1,2338 @@
+[
+  {
+    "name": "break",
+    "steps": [
+      {
+        "shot": {
+          "angle": 0,
+          "power": 0.9
+        },
+        "accepted": true,
+        "reason": null,
+        "state": {
+          "lifecycle": "rack_active",
+          "shooter": 2,
+          "phase": "play",
+          "groups": {
+            "1": null,
+            "2": null
+          },
+          "settled": 1,
+          "ballInHand": false,
+          "placementCommitted": false,
+          "pendingDecision": null,
+          "winner": null,
+          "wins": {
+            "1": 0,
+            "2": 0
+          },
+          "call": {
+            "ballId": null,
+            "pocketId": null
+          },
+          "table": {
+            "cue": {
+              "id": "cue",
+              "x": 441.42692322861836,
+              "y": 237.33594880145404,
+              "visible": true,
+              "pocketedPocket": null
+            },
+            "balls": [
+              {
+                "id": 1,
+                "x": 221.56248269810203,
+                "y": 44.671689505517065,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 2,
+                "x": 161.21233934496482,
+                "y": 163.45123621306053,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 3,
+                "x": 332.58082645916494,
+                "y": 257.2576695829033,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 4,
+                "x": 438.93602418471687,
+                "y": 34.23626278177378,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 5,
+                "x": 460.20860252689084,
+                "y": 208.92895435936134,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 6,
+                "x": 412.6225355487314,
+                "y": 154.4010566522416,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 7,
+                "x": 552.8269149675863,
+                "y": 91.13016479201465,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 8,
+                "x": 497.87214379443884,
+                "y": 86.25884844927357,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 9,
+                "x": 414.7753114536097,
+                "y": 47.98191999656163,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 10,
+                "x": 437.0436284305047,
+                "y": 89.21141836841393,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 11,
+                "x": 147.0599316214692,
+                "y": 41.509908340520546,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 12,
+                "x": 387.96153103200606,
+                "y": 41.46777703589095,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 13,
+                "x": 487.1827715918068,
+                "y": 257.79919143100506,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 14,
+                "x": 350.6386385226781,
+                "y": 225.19055793411144,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 15,
+                "x": 248.82737247660876,
+                "y": 190.07827599326828,
+                "visible": true,
+                "pocketedPocket": null
+              }
+            ]
+          },
+          "strike": {
+            "vx": 41.4,
+            "vy": 0,
+            "spinX": 0,
+            "spinY": 0,
+            "spinFollow": 0,
+            "spinSide": 0,
+            "policyVersion": "4f.1-aim-tip",
+            "policyProfile": "shipping-local",
+            "temporary": false,
+            "notForCompetitiveAuthority": false,
+            "resolvedAngle": 0,
+            "resolvedPower": 0.9,
+            "strikeKind": "human",
+            "randomSamplesUsed": 0,
+            "seedRef": "play-pool-3d-eightball:strike"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "soft break",
+    "steps": [
+      {
+        "shot": {
+          "angle": 0,
+          "power": 0.12
+        },
+        "accepted": true,
+        "reason": null,
+        "state": {
+          "lifecycle": "awaiting_decision",
+          "shooter": 2,
+          "phase": "break",
+          "groups": {
+            "1": null,
+            "2": null
+          },
+          "settled": 1,
+          "ballInHand": false,
+          "placementCommitted": false,
+          "pendingDecision": {
+            "kind": "illegal-break-rerack",
+            "toPlayer": 2,
+            "options": [
+              "incoming-breaks",
+              "original-breaks"
+            ]
+          },
+          "winner": null,
+          "wins": {
+            "1": 0,
+            "2": 0
+          },
+          "call": {
+            "ballId": null,
+            "pocketId": null
+          },
+          "table": {
+            "cue": {
+              "id": "cue",
+              "x": 435.38239821904057,
+              "y": 149.99938712075232,
+              "visible": true,
+              "pocketedPocket": null
+            },
+            "balls": [
+              {
+                "id": 1,
+                "x": 506.2445500594205,
+                "y": 119.46703832133356,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 2,
+                "x": 451.7100148682822,
+                "y": 150.72370367589517,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 3,
+                "x": 507.08151675368947,
+                "y": 134.4464083884723,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 4,
+                "x": 492.2660809682265,
+                "y": 127.40047515261493,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 5,
+                "x": 492.1933153641448,
+                "y": 157.3962392358589,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 6,
+                "x": 492.3519660504947,
+                "y": 172.39780676169815,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 7,
+                "x": 506.1377912907673,
+                "y": 149.42671153128728,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 8,
+                "x": 478.53156592675884,
+                "y": 149.9303046593215,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 9,
+                "x": 465.4101493910127,
+                "y": 158.01720984822495,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 10,
+                "x": 464.90024046946473,
+                "y": 142.76462438542566,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 11,
+                "x": 479.10195551396686,
+                "y": 164.9294631596776,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 12,
+                "x": 477.8834620200796,
+                "y": 134.8904538869625,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 13,
+                "x": 507.525086071105,
+                "y": 164.36520400617945,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 14,
+                "x": 492.7281787025636,
+                "y": 142.3957718694994,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 15,
+                "x": 507.3919590662423,
+                "y": 179.3655251866744,
+                "visible": true,
+                "pocketedPocket": null
+              }
+            ]
+          },
+          "strike": {
+            "vx": 5.52,
+            "vy": 0,
+            "spinX": 0,
+            "spinY": 0,
+            "spinFollow": 0,
+            "spinSide": 0,
+            "policyVersion": "4f.1-aim-tip",
+            "policyProfile": "shipping-local",
+            "temporary": false,
+            "notForCompetitiveAuthority": false,
+            "resolvedAngle": 0,
+            "resolvedPower": 0.12,
+            "strikeKind": "human",
+            "randomSamplesUsed": 0,
+            "seedRef": "play-pool-3d-eightball:strike"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "break then straight follow-up",
+    "steps": [
+      {
+        "shot": {
+          "angle": 0,
+          "power": 0.9
+        },
+        "accepted": true,
+        "reason": null,
+        "state": {
+          "lifecycle": "rack_active",
+          "shooter": 2,
+          "phase": "play",
+          "groups": {
+            "1": null,
+            "2": null
+          },
+          "settled": 1,
+          "ballInHand": false,
+          "placementCommitted": false,
+          "pendingDecision": null,
+          "winner": null,
+          "wins": {
+            "1": 0,
+            "2": 0
+          },
+          "call": {
+            "ballId": null,
+            "pocketId": null
+          },
+          "table": {
+            "cue": {
+              "id": "cue",
+              "x": 441.42692322861836,
+              "y": 237.33594880145404,
+              "visible": true,
+              "pocketedPocket": null
+            },
+            "balls": [
+              {
+                "id": 1,
+                "x": 221.56248269810203,
+                "y": 44.671689505517065,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 2,
+                "x": 161.21233934496482,
+                "y": 163.45123621306053,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 3,
+                "x": 332.58082645916494,
+                "y": 257.2576695829033,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 4,
+                "x": 438.93602418471687,
+                "y": 34.23626278177378,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 5,
+                "x": 460.20860252689084,
+                "y": 208.92895435936134,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 6,
+                "x": 412.6225355487314,
+                "y": 154.4010566522416,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 7,
+                "x": 552.8269149675863,
+                "y": 91.13016479201465,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 8,
+                "x": 497.87214379443884,
+                "y": 86.25884844927357,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 9,
+                "x": 414.7753114536097,
+                "y": 47.98191999656163,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 10,
+                "x": 437.0436284305047,
+                "y": 89.21141836841393,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 11,
+                "x": 147.0599316214692,
+                "y": 41.509908340520546,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 12,
+                "x": 387.96153103200606,
+                "y": 41.46777703589095,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 13,
+                "x": 487.1827715918068,
+                "y": 257.79919143100506,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 14,
+                "x": 350.6386385226781,
+                "y": 225.19055793411144,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 15,
+                "x": 248.82737247660876,
+                "y": 190.07827599326828,
+                "visible": true,
+                "pocketedPocket": null
+              }
+            ]
+          },
+          "strike": {
+            "vx": 41.4,
+            "vy": 0,
+            "spinX": 0,
+            "spinY": 0,
+            "spinFollow": 0,
+            "spinSide": 0,
+            "policyVersion": "4f.1-aim-tip",
+            "policyProfile": "shipping-local",
+            "temporary": false,
+            "notForCompetitiveAuthority": false,
+            "resolvedAngle": 0,
+            "resolvedPower": 0.9,
+            "strikeKind": "human",
+            "randomSamplesUsed": 0,
+            "seedRef": "play-pool-3d-eightball:strike"
+          }
+        }
+      },
+      {
+        "shot": {
+          "angle": 0.4,
+          "power": 0.35
+        },
+        "accepted": true,
+        "reason": null,
+        "state": {
+          "lifecycle": "rack_active",
+          "shooter": 1,
+          "phase": "play",
+          "groups": {
+            "1": null,
+            "2": null
+          },
+          "settled": 2,
+          "ballInHand": false,
+          "placementCommitted": false,
+          "pendingDecision": null,
+          "winner": null,
+          "wins": {
+            "1": 0,
+            "2": 0
+          },
+          "call": {
+            "ballId": null,
+            "pocketId": null
+          },
+          "table": {
+            "cue": {
+              "id": "cue",
+              "x": 502.6469119505328,
+              "y": 194.82654008532063,
+              "visible": true,
+              "pocketedPocket": null
+            },
+            "balls": [
+              {
+                "id": 1,
+                "x": 120.46457389438437,
+                "y": 235.65435866222987,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 2,
+                "x": 161.21233934496482,
+                "y": 163.45123621306053,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 3,
+                "x": 332.58082645916494,
+                "y": 257.2576695829033,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 4,
+                "x": 438.93602418471687,
+                "y": 34.23626278177378,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 5,
+                "x": 460.20860252689084,
+                "y": 208.92895435936134,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 6,
+                "x": 132.82482479301822,
+                "y": 146.57758743757924,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 7,
+                "x": 552.8269149675863,
+                "y": 91.13016479201465,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 8,
+                "x": 497.87214379443884,
+                "y": 86.25884844927357,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 9,
+                "x": 414.7753114536097,
+                "y": 47.98191999656163,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 10,
+                "x": 437.0436284305047,
+                "y": 89.21141836841393,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 11,
+                "x": 147.0599316214692,
+                "y": 41.509908340520546,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 12,
+                "x": 387.96153103200606,
+                "y": 41.46777703589095,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 13,
+                "x": 419.1173263285164,
+                "y": 173.58775278161588,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 14,
+                "x": 350.6386385226781,
+                "y": 225.19055793411144,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 15,
+                "x": 248.82737247660876,
+                "y": 190.07827599326828,
+                "visible": true,
+                "pocketedPocket": null
+              }
+            ]
+          },
+          "strike": {
+            "vx": 14.829082003446448,
+            "vy": 6.269635311169273,
+            "spinX": 0,
+            "spinY": 0,
+            "spinFollow": 0,
+            "spinSide": 0,
+            "policyVersion": "4f.1-aim-tip",
+            "policyProfile": "shipping-local",
+            "temporary": false,
+            "notForCompetitiveAuthority": false,
+            "resolvedAngle": 0.4,
+            "resolvedPower": 0.35,
+            "strikeKind": "human",
+            "randomSamplesUsed": 0,
+            "seedRef": "play-pool-3d-eightball:strike"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "cut with follow",
+    "steps": [
+      {
+        "shot": {
+          "angle": 0,
+          "power": 0.9
+        },
+        "accepted": true,
+        "reason": null,
+        "state": {
+          "lifecycle": "rack_active",
+          "shooter": 2,
+          "phase": "play",
+          "groups": {
+            "1": null,
+            "2": null
+          },
+          "settled": 1,
+          "ballInHand": false,
+          "placementCommitted": false,
+          "pendingDecision": null,
+          "winner": null,
+          "wins": {
+            "1": 0,
+            "2": 0
+          },
+          "call": {
+            "ballId": null,
+            "pocketId": null
+          },
+          "table": {
+            "cue": {
+              "id": "cue",
+              "x": 441.42692322861836,
+              "y": 237.33594880145404,
+              "visible": true,
+              "pocketedPocket": null
+            },
+            "balls": [
+              {
+                "id": 1,
+                "x": 221.56248269810203,
+                "y": 44.671689505517065,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 2,
+                "x": 161.21233934496482,
+                "y": 163.45123621306053,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 3,
+                "x": 332.58082645916494,
+                "y": 257.2576695829033,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 4,
+                "x": 438.93602418471687,
+                "y": 34.23626278177378,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 5,
+                "x": 460.20860252689084,
+                "y": 208.92895435936134,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 6,
+                "x": 412.6225355487314,
+                "y": 154.4010566522416,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 7,
+                "x": 552.8269149675863,
+                "y": 91.13016479201465,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 8,
+                "x": 497.87214379443884,
+                "y": 86.25884844927357,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 9,
+                "x": 414.7753114536097,
+                "y": 47.98191999656163,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 10,
+                "x": 437.0436284305047,
+                "y": 89.21141836841393,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 11,
+                "x": 147.0599316214692,
+                "y": 41.509908340520546,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 12,
+                "x": 387.96153103200606,
+                "y": 41.46777703589095,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 13,
+                "x": 487.1827715918068,
+                "y": 257.79919143100506,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 14,
+                "x": 350.6386385226781,
+                "y": 225.19055793411144,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 15,
+                "x": 248.82737247660876,
+                "y": 190.07827599326828,
+                "visible": true,
+                "pocketedPocket": null
+              }
+            ]
+          },
+          "strike": {
+            "vx": 41.4,
+            "vy": 0,
+            "spinX": 0,
+            "spinY": 0,
+            "spinFollow": 0,
+            "spinSide": 0,
+            "policyVersion": "4f.1-aim-tip",
+            "policyProfile": "shipping-local",
+            "temporary": false,
+            "notForCompetitiveAuthority": false,
+            "resolvedAngle": 0,
+            "resolvedPower": 0.9,
+            "strikeKind": "human",
+            "randomSamplesUsed": 0,
+            "seedRef": "play-pool-3d-eightball:strike"
+          }
+        }
+      },
+      {
+        "shot": {
+          "angle": -0.25,
+          "power": 0.45,
+          "tip": [
+            0,
+            0.6
+          ]
+        },
+        "accepted": true,
+        "reason": null,
+        "state": {
+          "lifecycle": "rack_active",
+          "shooter": 1,
+          "phase": "play",
+          "groups": {
+            "1": null,
+            "2": null
+          },
+          "settled": 2,
+          "ballInHand": false,
+          "placementCommitted": false,
+          "pendingDecision": null,
+          "winner": null,
+          "wins": {
+            "1": 0,
+            "2": 0
+          },
+          "call": {
+            "ballId": null,
+            "pocketId": null
+          },
+          "table": {
+            "cue": {
+              "id": "cue",
+              "x": 276.3071307813721,
+              "y": 248.34430221250955,
+              "visible": true,
+              "pocketedPocket": null
+            },
+            "balls": [
+              {
+                "id": 1,
+                "x": 170.6439160497205,
+                "y": 239.5332845911029,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 2,
+                "x": 78.70126899033313,
+                "y": 158.50323252893548,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 3,
+                "x": 332.58082645916494,
+                "y": 257.2576695829033,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 4,
+                "x": 438.93602418471687,
+                "y": 34.23626278177378,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 5,
+                "x": 460.20860252689084,
+                "y": 208.92895435936134,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 6,
+                "x": 155.02955873596272,
+                "y": 145.0321151285254,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 7,
+                "x": 552.8269149675863,
+                "y": 91.13016479201465,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 8,
+                "x": 497.87214379443884,
+                "y": 86.25884844927357,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 9,
+                "x": 414.7753114536097,
+                "y": 47.98191999656163,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 10,
+                "x": 437.0436284305047,
+                "y": 89.21141836841393,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 11,
+                "x": 147.0599316214692,
+                "y": 41.509908340520546,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 12,
+                "x": 387.96153103200606,
+                "y": 41.46777703589095,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 13,
+                "x": 487.1827715918068,
+                "y": 257.79919143100506,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 14,
+                "x": 350.6386385226781,
+                "y": 225.19055793411144,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 15,
+                "x": 248.82737247660876,
+                "y": 190.07827599326828,
+                "visible": true,
+                "pocketedPocket": null
+              }
+            ]
+          },
+          "strike": {
+            "vx": 20.056487129410346,
+            "vy": -5.121261956568625,
+            "spinX": 0,
+            "spinY": 0,
+            "spinFollow": 0.6168,
+            "spinSide": -1.1330432185711312e-16,
+            "policyVersion": "4f.1-aim-tip",
+            "policyProfile": "shipping-local",
+            "temporary": false,
+            "notForCompetitiveAuthority": false,
+            "resolvedAngle": -0.25,
+            "resolvedPower": 0.45,
+            "strikeKind": "human",
+            "randomSamplesUsed": 0,
+            "seedRef": "play-pool-3d-eightball:strike"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "draw and side spin",
+    "steps": [
+      {
+        "shot": {
+          "angle": 0,
+          "power": 0.75,
+          "tip": [
+            0,
+            -0.6
+          ]
+        },
+        "accepted": true,
+        "reason": null,
+        "state": {
+          "lifecycle": "rack_active",
+          "shooter": 1,
+          "phase": "play",
+          "groups": {
+            "1": null,
+            "2": null
+          },
+          "settled": 1,
+          "ballInHand": false,
+          "placementCommitted": false,
+          "pendingDecision": null,
+          "winner": null,
+          "wins": {
+            "1": 0,
+            "2": 0
+          },
+          "call": {
+            "ballId": null,
+            "pocketId": null
+          },
+          "table": {
+            "cue": {
+              "id": "cue",
+              "x": 110.56482433771511,
+              "y": 61.11874283798237,
+              "visible": true,
+              "pocketedPocket": null
+            },
+            "balls": [
+              {
+                "id": 1,
+                "x": 435.0004715396483,
+                "y": 221.78625494243585,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 2,
+                "x": 204.1566989228234,
+                "y": 60.95580281016777,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 3,
+                "x": 552.3906344359847,
+                "y": 32.88154223544563,
+                "visible": false,
+                "pocketedPocket": "top-right"
+              },
+              {
+                "id": 4,
+                "x": 273.5196954547185,
+                "y": 188.39108727584502,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 5,
+                "x": 467.09481244914394,
+                "y": 197.9680752768765,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 6,
+                "x": 474.19664203274385,
+                "y": 258.0508566039687,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 7,
+                "x": 528.4203643232541,
+                "y": 166.3837536154117,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 8,
+                "x": 433.7382861488461,
+                "y": 128.93682515605408,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 9,
+                "x": 330.3991468157605,
+                "y": 79.296482503705,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 10,
+                "x": 430.21091530789334,
+                "y": 84.93768703293763,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 11,
+                "x": 234.86465074221118,
+                "y": 82.63580095016965,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 12,
+                "x": 435.1838229963124,
+                "y": 48.56138672329183,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 13,
+                "x": 493.835548849932,
+                "y": 254.22021735912347,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 14,
+                "x": 404.5850720540322,
+                "y": 106.275626678552,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 15,
+                "x": 298.63412076596734,
+                "y": 207.15518228259012,
+                "visible": true,
+                "pocketedPocket": null
+              }
+            ]
+          },
+          "strike": {
+            "vx": 34.5,
+            "vy": 0,
+            "spinX": 0,
+            "spinY": 0,
+            "spinFollow": -0.516,
+            "spinSide": 3.159588741800171e-17,
+            "policyVersion": "4f.1-aim-tip",
+            "policyProfile": "shipping-local",
+            "temporary": false,
+            "notForCompetitiveAuthority": false,
+            "resolvedAngle": 0,
+            "resolvedPower": 0.75,
+            "strikeKind": "human",
+            "randomSamplesUsed": 0,
+            "seedRef": "play-pool-3d-eightball:strike"
+          }
+        }
+      },
+      {
+        "shot": {
+          "angle": 0.15,
+          "power": 0.4,
+          "tip": [
+            0.6,
+            0.1
+          ]
+        },
+        "accepted": true,
+        "reason": null,
+        "state": {
+          "lifecycle": "rack_active",
+          "shooter": 2,
+          "phase": "play",
+          "groups": {
+            "1": null,
+            "2": null
+          },
+          "settled": 2,
+          "ballInHand": false,
+          "placementCommitted": false,
+          "pendingDecision": null,
+          "winner": null,
+          "wins": {
+            "1": 0,
+            "2": 0
+          },
+          "call": {
+            "ballId": null,
+            "pocketId": null
+          },
+          "table": {
+            "cue": {
+              "id": "cue",
+              "x": 214.122658077747,
+              "y": 79.07375959937531,
+              "visible": true,
+              "pocketedPocket": null
+            },
+            "balls": [
+              {
+                "id": 1,
+                "x": 435.0004715396483,
+                "y": 221.78625494243585,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 2,
+                "x": 324.21011959627697,
+                "y": 209.3642709611588,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 3,
+                "x": 552.3906344359847,
+                "y": 32.88154223544563,
+                "visible": false,
+                "pocketedPocket": "top-right"
+              },
+              {
+                "id": 4,
+                "x": 273.5196954547185,
+                "y": 188.39108727584502,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 5,
+                "x": 501.716703450406,
+                "y": 229.6879460722453,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 6,
+                "x": 457.1735006195201,
+                "y": 237.49625121517934,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 7,
+                "x": 528.4203643232541,
+                "y": 166.3837536154117,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 8,
+                "x": 491.1950499364439,
+                "y": 177.59424626970466,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 9,
+                "x": 411.2503269145425,
+                "y": 124.29426862182412,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 10,
+                "x": 554.2976905206316,
+                "y": 35.531125716330074,
+                "visible": false,
+                "pocketedPocket": "top-right"
+              },
+              {
+                "id": 11,
+                "x": 345.7430775587215,
+                "y": 154.42469074117727,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 12,
+                "x": 435.1838229963124,
+                "y": 48.56138672329183,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 13,
+                "x": 494.5789837105208,
+                "y": 255.2220413071015,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 14,
+                "x": 416.71992243620247,
+                "y": 257.7519688020189,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 15,
+                "x": 295.6239119418205,
+                "y": 210.65507765571735,
+                "visible": true,
+                "pocketedPocket": null
+              }
+            ]
+          },
+          "strike": {
+            "vx": 18.19338783402318,
+            "vy": 2.749661637514226,
+            "spinX": 0,
+            "spinY": 0,
+            "spinFollow": 0.1056000000000002,
+            "spinSide": 0.6335999999999999,
+            "policyVersion": "4f.1-aim-tip",
+            "policyProfile": "shipping-local",
+            "temporary": false,
+            "notForCompetitiveAuthority": false,
+            "resolvedAngle": 0.15,
+            "resolvedPower": 0.4,
+            "strikeKind": "human",
+            "randomSamplesUsed": 0,
+            "seedRef": "play-pool-3d-eightball:strike"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "scratch attempt toward corner",
+    "steps": [
+      {
+        "shot": {
+          "angle": -2.1587989303424644,
+          "power": 0.8
+        },
+        "accepted": true,
+        "reason": null,
+        "state": {
+          "lifecycle": "rack_active",
+          "shooter": 2,
+          "phase": "play",
+          "groups": {
+            "1": null,
+            "2": null
+          },
+          "settled": 1,
+          "ballInHand": true,
+          "placementCommitted": true,
+          "pendingDecision": null,
+          "winner": null,
+          "wins": {
+            "1": 0,
+            "2": 0
+          },
+          "call": {
+            "ballId": null,
+            "pocketId": null
+          },
+          "table": {
+            "cue": {
+              "id": "cue",
+              "x": 202.5,
+              "y": 150,
+              "visible": true,
+              "pocketedPocket": null
+            },
+            "balls": [
+              {
+                "id": 1,
+                "x": 554.7805892810364,
+                "y": 36.924974054901014,
+                "visible": false,
+                "pocketedPocket": "top-right"
+              },
+              {
+                "id": 2,
+                "x": 373.87145151789116,
+                "y": 103.37799342177857,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 3,
+                "x": 546.6537587662882,
+                "y": 76.9003225067692,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 4,
+                "x": 418.4278996129575,
+                "y": 105.46312143958548,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 5,
+                "x": 466.82745327932497,
+                "y": 152.5564812151339,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 6,
+                "x": 430.3965591571252,
+                "y": 247.13072955402495,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 7,
+                "x": 476.3409095826479,
+                "y": 224.63225197602966,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 8,
+                "x": 515.340722805883,
+                "y": 116.70555312036755,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 9,
+                "x": 132.62094501653314,
+                "y": 260.0411945261551,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 10,
+                "x": 409.70377935250957,
+                "y": 121.29934732303413,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 11,
+                "x": 413.90575002946235,
+                "y": 138.6248601445698,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 12,
+                "x": 466.08138323659665,
+                "y": 55.21317628552976,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 13,
+                "x": 453.15562455323476,
+                "y": 257.3599128753115,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 14,
+                "x": 329.9550948091531,
+                "y": 53.7990137308061,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 15,
+                "x": 508.133120929181,
+                "y": 225.4190977318454,
+                "visible": true,
+                "pocketedPocket": null
+              }
+            ]
+          },
+          "strike": {
+            "vx": -20.41296722108844,
+            "vy": -30.619450831632648,
+            "spinX": 0,
+            "spinY": 0,
+            "spinFollow": 0,
+            "spinSide": 0,
+            "policyVersion": "4f.1-aim-tip",
+            "policyProfile": "shipping-local",
+            "temporary": false,
+            "notForCompetitiveAuthority": false,
+            "resolvedAngle": -2.1587989303424644,
+            "resolvedPower": 0.8,
+            "strikeKind": "human",
+            "randomSamplesUsed": 0,
+            "seedRef": "play-pool-3d-eightball:strike"
+          }
+        }
+      },
+      {
+        "shot": {
+          "angle": 3.141592653589793,
+          "power": 0.7
+        },
+        "accepted": true,
+        "reason": null,
+        "state": {
+          "lifecycle": "rack_active",
+          "shooter": 1,
+          "phase": "play",
+          "groups": {
+            "1": null,
+            "2": null
+          },
+          "settled": 2,
+          "ballInHand": false,
+          "placementCommitted": false,
+          "pendingDecision": null,
+          "winner": null,
+          "wins": {
+            "1": 0,
+            "2": 0
+          },
+          "call": {
+            "ballId": null,
+            "pocketId": null
+          },
+          "table": {
+            "cue": {
+              "id": "cue",
+              "x": 477.1166907015926,
+              "y": 45.052988270986035,
+              "visible": true,
+              "pocketedPocket": null
+            },
+            "balls": [
+              {
+                "id": 1,
+                "x": 554.7805892810364,
+                "y": 36.924974054901014,
+                "visible": false,
+                "pocketedPocket": "top-right"
+              },
+              {
+                "id": 2,
+                "x": 205.36028716750138,
+                "y": 79.51774295982555,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 3,
+                "x": 546.6537587662882,
+                "y": 76.9003225067692,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 4,
+                "x": 249.1409878975573,
+                "y": 229.96562744294934,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 5,
+                "x": 466.82745327932497,
+                "y": 152.5564812151339,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 6,
+                "x": 377.8265071269181,
+                "y": 139.1200134704581,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 7,
+                "x": 542.474371277208,
+                "y": 128.20467296232232,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 8,
+                "x": 515.340722805883,
+                "y": 116.70555312036755,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 9,
+                "x": 132.62094501653314,
+                "y": 260.0411945261551,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 10,
+                "x": 370.8188127745528,
+                "y": 108.02617898768654,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 11,
+                "x": 458.1397261817193,
+                "y": 224.8852984896405,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 12,
+                "x": 454.4031920910673,
+                "y": 66.15938876178558,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 13,
+                "x": 344.851551619305,
+                "y": 223.82664131930736,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 14,
+                "x": 228.15677493944852,
+                "y": 99.71093448882469,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 15,
+                "x": 552.5221838443927,
+                "y": 261.5186020235646,
+                "visible": false,
+                "pocketedPocket": "bottom-right"
+              }
+            ]
+          },
+          "strike": {
+            "vx": -32.199999999999996,
+            "vy": 3.943362693254477e-15,
+            "spinX": 0,
+            "spinY": 0,
+            "spinFollow": 0,
+            "spinSide": 0,
+            "policyVersion": "4f.1-aim-tip",
+            "policyProfile": "shipping-local",
+            "temporary": false,
+            "notForCompetitiveAuthority": false,
+            "resolvedAngle": 3.141592653589793,
+            "resolvedPower": 0.7,
+            "strikeKind": "human",
+            "randomSamplesUsed": 0,
+            "seedRef": "play-pool-3d-eightball:strike"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "consecutive shots",
+    "steps": [
+      {
+        "shot": {
+          "angle": 0,
+          "power": 0.9
+        },
+        "accepted": true,
+        "reason": null,
+        "state": {
+          "lifecycle": "rack_active",
+          "shooter": 2,
+          "phase": "play",
+          "groups": {
+            "1": null,
+            "2": null
+          },
+          "settled": 1,
+          "ballInHand": false,
+          "placementCommitted": false,
+          "pendingDecision": null,
+          "winner": null,
+          "wins": {
+            "1": 0,
+            "2": 0
+          },
+          "call": {
+            "ballId": null,
+            "pocketId": null
+          },
+          "table": {
+            "cue": {
+              "id": "cue",
+              "x": 441.42692322861836,
+              "y": 237.33594880145404,
+              "visible": true,
+              "pocketedPocket": null
+            },
+            "balls": [
+              {
+                "id": 1,
+                "x": 221.56248269810203,
+                "y": 44.671689505517065,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 2,
+                "x": 161.21233934496482,
+                "y": 163.45123621306053,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 3,
+                "x": 332.58082645916494,
+                "y": 257.2576695829033,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 4,
+                "x": 438.93602418471687,
+                "y": 34.23626278177378,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 5,
+                "x": 460.20860252689084,
+                "y": 208.92895435936134,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 6,
+                "x": 412.6225355487314,
+                "y": 154.4010566522416,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 7,
+                "x": 552.8269149675863,
+                "y": 91.13016479201465,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 8,
+                "x": 497.87214379443884,
+                "y": 86.25884844927357,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 9,
+                "x": 414.7753114536097,
+                "y": 47.98191999656163,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 10,
+                "x": 437.0436284305047,
+                "y": 89.21141836841393,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 11,
+                "x": 147.0599316214692,
+                "y": 41.509908340520546,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 12,
+                "x": 387.96153103200606,
+                "y": 41.46777703589095,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 13,
+                "x": 487.1827715918068,
+                "y": 257.79919143100506,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 14,
+                "x": 350.6386385226781,
+                "y": 225.19055793411144,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 15,
+                "x": 248.82737247660876,
+                "y": 190.07827599326828,
+                "visible": true,
+                "pocketedPocket": null
+              }
+            ]
+          },
+          "strike": {
+            "vx": 41.4,
+            "vy": 0,
+            "spinX": 0,
+            "spinY": 0,
+            "spinFollow": 0,
+            "spinSide": 0,
+            "policyVersion": "4f.1-aim-tip",
+            "policyProfile": "shipping-local",
+            "temporary": false,
+            "notForCompetitiveAuthority": false,
+            "resolvedAngle": 0,
+            "resolvedPower": 0.9,
+            "strikeKind": "human",
+            "randomSamplesUsed": 0,
+            "seedRef": "play-pool-3d-eightball:strike"
+          }
+        }
+      },
+      {
+        "shot": {
+          "angle": 1.1,
+          "power": 0.25
+        },
+        "accepted": true,
+        "reason": null,
+        "state": {
+          "lifecycle": "rack_active",
+          "shooter": 1,
+          "phase": "play",
+          "groups": {
+            "1": null,
+            "2": null
+          },
+          "settled": 2,
+          "ballInHand": false,
+          "placementCommitted": false,
+          "pendingDecision": null,
+          "winner": null,
+          "wins": {
+            "1": 0,
+            "2": 0
+          },
+          "call": {
+            "ballId": null,
+            "pocketId": null
+          },
+          "table": {
+            "cue": {
+              "id": "cue",
+              "x": 497.16342992536175,
+              "y": 67.34605700727258,
+              "visible": true,
+              "pocketedPocket": null
+            },
+            "balls": [
+              {
+                "id": 1,
+                "x": 221.56248269810203,
+                "y": 44.671689505517065,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 2,
+                "x": 161.21233934496482,
+                "y": 163.45123621306053,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 3,
+                "x": 332.58082645916494,
+                "y": 257.2576695829033,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 4,
+                "x": 438.93602418471687,
+                "y": 34.23626278177378,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 5,
+                "x": 373.43958005490174,
+                "y": 230.15138853758003,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 6,
+                "x": 412.6225355487314,
+                "y": 154.4010566522416,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 7,
+                "x": 427.5018469493596,
+                "y": 56.31344630959057,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 8,
+                "x": 521.6585111911623,
+                "y": 247.67325306235043,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 9,
+                "x": 403.2424394485667,
+                "y": 38.87454759674151,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 10,
+                "x": 437.0436284305047,
+                "y": 89.21141836841393,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 11,
+                "x": 147.0599316214692,
+                "y": 41.509908340520546,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 12,
+                "x": 366.7740158631944,
+                "y": 39.604637397623584,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 13,
+                "x": 487.1827715918068,
+                "y": 257.79919143100506,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 14,
+                "x": 350.6386385226781,
+                "y": 225.19055793411144,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 15,
+                "x": 248.82737247660876,
+                "y": 190.07827599326828,
+                "visible": true,
+                "pocketedPocket": null
+              }
+            ]
+          },
+          "strike": {
+            "vx": 5.216355396394139,
+            "vy": 10.248884640706507,
+            "spinX": 0,
+            "spinY": 0,
+            "spinFollow": 0,
+            "spinSide": 0,
+            "policyVersion": "4f.1-aim-tip",
+            "policyProfile": "shipping-local",
+            "temporary": false,
+            "notForCompetitiveAuthority": false,
+            "resolvedAngle": 1.1,
+            "resolvedPower": 0.25,
+            "strikeKind": "human",
+            "randomSamplesUsed": 0,
+            "seedRef": "play-pool-3d-eightball:strike"
+          }
+        }
+      },
+      {
+        "shot": {
+          "angle": -1.4,
+          "power": 0.3
+        },
+        "accepted": true,
+        "reason": null,
+        "state": {
+          "lifecycle": "rack_active",
+          "shooter": 2,
+          "phase": "play",
+          "groups": {
+            "1": null,
+            "2": null
+          },
+          "settled": 3,
+          "ballInHand": true,
+          "placementCommitted": true,
+          "pendingDecision": null,
+          "winner": null,
+          "wins": {
+            "1": 0,
+            "2": 0
+          },
+          "call": {
+            "ballId": null,
+            "pocketId": null
+          },
+          "table": {
+            "cue": {
+              "id": "cue",
+              "x": 202.5,
+              "y": 150,
+              "visible": true,
+              "pocketedPocket": null
+            },
+            "balls": [
+              {
+                "id": 1,
+                "x": 221.56248269810203,
+                "y": 44.671689505517065,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 2,
+                "x": 161.21233934496482,
+                "y": 163.45123621306053,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 3,
+                "x": 332.58082645916494,
+                "y": 257.2576695829033,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 4,
+                "x": 438.93602418471687,
+                "y": 34.23626278177378,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 5,
+                "x": 373.43958005490174,
+                "y": 230.15138853758003,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 6,
+                "x": 412.6225355487314,
+                "y": 154.4010566522416,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 7,
+                "x": 427.5018469493596,
+                "y": 56.31344630959057,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 8,
+                "x": 521.6585111911623,
+                "y": 247.67325306235043,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 9,
+                "x": 403.2424394485667,
+                "y": 38.87454759674151,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 10,
+                "x": 437.0436284305047,
+                "y": 89.21141836841393,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 11,
+                "x": 147.0599316214692,
+                "y": 41.509908340520546,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 12,
+                "x": 366.7740158631944,
+                "y": 39.604637397623584,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 13,
+                "x": 487.1827715918068,
+                "y": 257.79919143100506,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 14,
+                "x": 350.6386385226781,
+                "y": 225.19055793411144,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 15,
+                "x": 248.82737247660876,
+                "y": 190.07827599326828,
+                "visible": true,
+                "pocketedPocket": null
+              }
+            ]
+          },
+          "strike": {
+            "vx": 2.345546572023326,
+            "vy": -13.59920627384075,
+            "spinX": 0,
+            "spinY": 0,
+            "spinFollow": 0,
+            "spinSide": 0,
+            "policyVersion": "4f.1-aim-tip",
+            "policyProfile": "shipping-local",
+            "temporary": false,
+            "notForCompetitiveAuthority": false,
+            "resolvedAngle": -1.4,
+            "resolvedPower": 0.3,
+            "strikeKind": "human",
+            "randomSamplesUsed": 0,
+            "seedRef": "play-pool-3d-eightball:strike"
+          }
+        }
+      },
+      {
+        "shot": {
+          "angle": 2.2,
+          "power": 0.2
+        },
+        "accepted": true,
+        "reason": null,
+        "state": {
+          "lifecycle": "rack_active",
+          "shooter": 1,
+          "phase": "play",
+          "groups": {
+            "1": null,
+            "2": null
+          },
+          "settled": 4,
+          "ballInHand": true,
+          "placementCommitted": true,
+          "pendingDecision": null,
+          "winner": null,
+          "wins": {
+            "1": 0,
+            "2": 0
+          },
+          "call": {
+            "ballId": null,
+            "pocketId": null
+          },
+          "table": {
+            "cue": {
+              "id": "cue",
+              "x": 202.5,
+              "y": 150,
+              "visible": true,
+              "pocketedPocket": null
+            },
+            "balls": [
+              {
+                "id": 1,
+                "x": 221.56248269810203,
+                "y": 44.671689505517065,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 2,
+                "x": 161.21233934496482,
+                "y": 163.45123621306053,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 3,
+                "x": 332.58082645916494,
+                "y": 257.2576695829033,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 4,
+                "x": 438.93602418471687,
+                "y": 34.23626278177378,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 5,
+                "x": 373.43958005490174,
+                "y": 230.15138853758003,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 6,
+                "x": 412.6225355487314,
+                "y": 154.4010566522416,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 7,
+                "x": 427.5018469493596,
+                "y": 56.31344630959057,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 8,
+                "x": 521.6585111911623,
+                "y": 247.67325306235043,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 9,
+                "x": 403.2424394485667,
+                "y": 38.87454759674151,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 10,
+                "x": 437.0436284305047,
+                "y": 89.21141836841393,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 11,
+                "x": 219.68778985962643,
+                "y": 70.15217805710702,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 12,
+                "x": 366.7740158631944,
+                "y": 39.604637397623584,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 13,
+                "x": 487.1827715918068,
+                "y": 257.79919143100506,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 14,
+                "x": 350.6386385226781,
+                "y": 225.19055793411144,
+                "visible": true,
+                "pocketedPocket": null
+              },
+              {
+                "id": 15,
+                "x": 248.82737247660876,
+                "y": 190.07827599326828,
+                "visible": true,
+                "pocketedPocket": null
+              }
+            ]
+          },
+          "strike": {
+            "vx": -5.414210278749183,
+            "vy": 7.43816691514023,
+            "spinX": 0,
+            "spinY": 0,
+            "spinFollow": 0,
+            "spinSide": 0,
+            "policyVersion": "4f.1-aim-tip",
+            "policyProfile": "shipping-local",
+            "temporary": false,
+            "notForCompetitiveAuthority": false,
+            "resolvedAngle": 2.2,
+            "resolvedPower": 0.2,
+            "strikeKind": "human",
+            "randomSamplesUsed": 0,
+            "seedRef": "play-pool-3d-eightball:strike"
+          }
+        }
+      }
+    ]
+  }
+]

@@ -229,11 +229,12 @@ export function createRemoteOnlineRuntime({
     clearSettleWaitTimer();
     settleWaitTimer = setTimeout(() => {
       settleWaitTimer = null;
-      if (animating) return;
       if (pendingSettle) {
         applyAuthoritySettle(pendingSettle);
         return;
       }
+      // Local flight is not the result. Keep waiting for the server table.
+      if (animating && !flightDone) return;
       if (expectLocalFlight) {
         expectLocalFlight = false;
         flushPresentationPlans();
@@ -722,15 +723,8 @@ export function createRemoteOnlineRuntime({
           applyAuthoritySettle(pendingSettle);
           return;
         }
-        // session.update may have carried settle with no shot.settled frame left.
-        if (expectLocalFlight && leanSnap) {
-          applyAuthoritySettle({
-            shotId: activeShotId,
-            snapshot: leanSnap,
-            table: leanTable
-          });
-          return;
-        }
+        // Flight finished before the server table arrived. Do not adopt the local end state.
+        if (expectLocalFlight) armFlightExpectTimeout();
         // Flight finished before settle (or failed) — keep animating until settle arrives.
         if (!result?.ok) {
           animating = false;

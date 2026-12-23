@@ -1,0 +1,21 @@
+﻿<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Play Pool · Clarity comparison</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;background:#101718;color:#eee;font:15px system-ui;padding:16px;max-width:1960px}header,footer{display:flex;flex-wrap:wrap;align-items:center;gap:16px}header{margin:0 0 14px}a{color:#f6c878;margin-left:auto}select,button{background:#263436;border:1px solid #586362;border-radius:8px;color:white;padding:7px;font:inherit}section{overflow:auto}figure{margin:0;position:relative;aspect-ratio:16/9;touch-action:none;cursor:ew-resize}figure.native{width:1920px}img{position:absolute;width:100%;height:100%;pointer-events:none}#old{clip-path:inset(0 calc(100% - var(--x,50%)) 0 0)}figure:after{content:"";position:absolute;left:var(--x,50%);height:100%;border-left:2px solid #ffd799}footer{padding:12px 0}input{flex:1;accent-color:#f6c878}</style>
+<header><strong>Play Pool · Clarity</strong><select aria-label="View" id="view"><option value="table">Table</option><option value="overhead">Overhead</option><option value="cue">Cue</option></select><select aria-label="After preset" id="preset"><option>Eco</option><option>Balanced</option><option selected>High</option><option>Ultra</option></select><button id="zoom">Actual pixels</button><a href="/">Play Pool ↗</a></header>
+<section><figure><img id="updated" alt="Updated rendering" draggable="false"><img id="old" alt="Original Balanced" draggable="false"></figure></section>
+<footer>Before · Balanced<input aria-label="Before after divider" type="range" value="50">After · <span id="name"></span></footer>
+<script>
+const $=s=>document.querySelector(s),fig=$('figure'),range=$('input')
+function show(){
+ const view=$('#view').value,q=$('#preset').value
+ $('#old').src='before-Balanced-'+view+'.png'
+ $('#updated').src='after-'+q+'-'+view+'.png'
+ $('#name').textContent=q
+}
+$('#view').onchange=$('#preset').onchange=show
+range.oninput=()=>fig.style.setProperty('--x',range.value+'%')
+fig.onpointerdown=e=>{fig.setPointerCapture(e.pointerId);fig.onpointermove(e)}
+fig.onpointermove=e=>{if(fig.hasPointerCapture(e.pointerId)){range.value=(e.clientX-fig.getBoundingClientRect().left)/fig.clientWidth*100;range.oninput()}}
+$('#zoom').onclick=e=>e.target.textContent=fig.classList.toggle('native')?'Fit window':'Actual pixels'
+show()
+</script></html>

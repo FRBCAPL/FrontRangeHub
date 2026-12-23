@@ -1,0 +1,313 @@
+{
+  "cases": 3024,
+  "maxDifferenceAtZeroOffsets": 0,
+  "groups": {
+    "timing 0, power offset 0": {
+      "cases": 144,
+      "different": 0,
+      "maxPower": 0,
+      "maxAngle": 0,
+      "maxSpin": 0
+    },
+    "timing 0, power offset 0.3": {
+      "cases": 144,
+      "different": 0,
+      "maxPower": 0,
+      "maxAngle": 0,
+      "maxSpin": 0
+    },
+    "timing 0, power offset -0.3": {
+      "cases": 144,
+      "different": 0,
+      "maxPower": 0,
+      "maxAngle": 0,
+      "maxSpin": 0
+    },
+    "timing 0.05, power offset 0": {
+      "cases": 144,
+      "different": 144,
+      "maxPower": 0,
+      "maxAngle": 0.00003750000000013465,
+      "maxSpin": 0
+    },
+    "timing 0.05, power offset 0.3": {
+      "cases": 144,
+      "different": 144,
+      "maxPower": 0,
+      "maxAngle": 0.00003750000000013465,
+      "maxSpin": 0
+    },
+    "timing 0.05, power offset -0.3": {
+      "cases": 144,
+      "different": 144,
+      "maxPower": 0,
+      "maxAngle": 0.00003750000000013465,
+      "maxSpin": 0
+    },
+    "timing 0.1, power offset 0": {
+      "cases": 144,
+      "different": 144,
+      "maxPower": 0,
+      "maxAngle": 0.0000750000000002693,
+      "maxSpin": 0
+    },
+    "timing 0.1, power offset 0.3": {
+      "cases": 144,
+      "different": 144,
+      "maxPower": 0,
+      "maxAngle": 0.0000750000000002693,
+      "maxSpin": 0
+    },
+    "timing 0.1, power offset -0.3": {
+      "cases": 144,
+      "different": 144,
+      "maxPower": 0,
+      "maxAngle": 0.0000750000000002693,
+      "maxSpin": 0
+    },
+    "timing 0.25, power offset 0": {
+      "cases": 144,
+      "different": 144,
+      "maxPower": 0,
+      "maxAngle": 0.0012500000000001954,
+      "maxSpin": 0.026325828447973154
+    },
+    "timing 0.25, power offset 0.3": {
+      "cases": 144,
+      "different": 144,
+      "maxPower": 0,
+      "maxAngle": 0.0012500000000001954,
+      "maxSpin": 0.02621020127988788
+    },
+    "timing 0.25, power offset -0.3": {
+      "cases": 144,
+      "different": 144,
+      "maxPower": 0,
+      "maxAngle": 0.0012500000000001954,
+      "maxSpin": 0.02644145561605843
+    },
+    "timing -0.4, power offset 0": {
+      "cases": 144,
+      "different": 144,
+      "maxPower": 0,
+      "maxAngle": 0.006750000000000034,
+      "maxSpin": 0.052311232247707506
+    },
+    "timing -0.4, power offset 0.3": {
+      "cases": 144,
+      "different": 144,
+      "maxPower": 0,
+      "maxAngle": 0.006750000000000034,
+      "maxSpin": 0.052081473109992116
+    },
+    "timing -0.4, power offset -0.3": {
+      "cases": 144,
+      "different": 144,
+      "maxPower": 0,
+      "maxAngle": 0.006750000000000034,
+      "maxSpin": 0.05254099138542295
+    },
+    "timing 0.8, power offset 0": {
+      "cases": 144,
+      "different": 144,
+      "maxPower": 0,
+      "maxAngle": 0.006750000000000256,
+      "maxSpin": 0.119626722068709
+    },
+    "timing 0.8, power offset 0.3": {
+      "cases": 144,
+      "different": 144,
+      "maxPower": 0,
+      "maxAngle": 0.006750000000000256,
+      "maxSpin": 0.11910130274040726
+    },
+    "timing 0.8, power offset -0.3": {
+      "cases": 144,
+      "different": 144,
+      "maxPower": 0,
+      "maxAngle": 0.006750000000000256,
+      "maxSpin": 0.12015214139701086
+    },
+    "timing -1, power offset 0": {
+      "cases": 144,
+      "different": 144,
+      "maxPower": 0,
+      "maxAngle": 0.012750000000000039,
+      "maxSpin": 0.15202783112430918
+    },
+    "timing -1, power offset 0.3": {
+      "cases": 144,
+      "different": 144,
+      "maxPower": 0,
+      "maxAngle": 0.012750000000000039,
+      "maxSpin": 0.1513601010425083
+    },
+    "timing -1, power offset -0.3": {
+      "cases": 144,
+      "different": 144,
+      "maxPower": 0,
+      "maxAngle": 0.012750000000000039,
+      "maxSpin": 0.1526955612061101
+    }
+  },
+  "movement": [
+    {
+      "angle": 0,
+      "power": 0.5,
+      "timingOffset": 0,
+      "powerOffset": 0,
+      "tip": [
+        0,
+        0
+      ],
+      "maxRestingSeparation": 0,
+      "identical": true
+    },
+    {
+      "angle": 0.2,
+      "power": 0.7,
+      "timingOffset": 0,
+      "powerOffset": 0,
+      "tip": [
+        0,
+        0.5
+      ],
+      "maxRestingSeparation": 0,
+      "identical": true
+    },
+    {
+      "angle": 0.2,
+      "power": 0.7,
+      "timingOffset": 0.25,
+      "powerOffset": 0,
+      "tip": [
+        0.5,
+        0
+      ],
+      "maxRestingSeparation": 5.542870611875491,
+      "identical": false
+    },
+    {
+      "angle": -0.1,
+      "power": 0.4,
+      "timingOffset": 0.05,
+      "powerOffset": 0.3,
+      "tip": [
+        0,
+        -0.5
+      ],
+      "maxRestingSeparation": 0.04352328210279825,
+      "identical": false
+    }
+  ],
+  "examples": [
+    {
+      "power": 0.7,
+      "angle": 0.35,
+      "timingOffset": 0,
+      "powerOffset": 0,
+      "tip": [
+        0.5,
+        0
+      ],
+      "shipping": {
+        "power": 0.7,
+        "angle": 0.35,
+        "vx": 30.247801353685595,
+        "vy": 11.041309400065531,
+        "spinFollow": 0,
+        "spinSide": 0.444,
+        "randomSamplesUsed": 0
+      },
+      "lab": {
+        "power": 0.7,
+        "angle": 0.35,
+        "vx": 30.247801353685595,
+        "vy": 11.041309400065531,
+        "spinFollow": 0,
+        "spinSide": 0.444
+      },
+      "diff": {
+        "power": 0,
+        "angle": 0,
+        "vx": 0,
+        "vy": 0,
+        "spinFollow": 0,
+        "spinSide": 0
+      },
+      "magnitude": 0
+    },
+    {
+      "power": 0.7,
+      "angle": 0.35,
+      "timingOffset": 0.05,
+      "powerOffset": 0,
+      "tip": [
+        0.5,
+        0
+      ],
+      "shipping": {
+        "power": 0.7,
+        "angle": 0.35045,
+        "vx": 30.242829702033422,
+        "vy": 11.054919792282742,
+        "spinFollow": 0,
+        "spinSide": 0.444,
+        "randomSamplesUsed": 0
+      },
+      "lab": {
+        "power": 0.7,
+        "angle": 0.35041249999999996,
+        "vx": 30.243244240261046,
+        "vy": 11.053785678396192,
+        "spinFollow": 0,
+        "spinSide": 0.444
+      },
+      "diff": {
+        "power": 0,
+        "angle": 0.000037500000000023626,
+        "vx": -0.00041453822762349546,
+        "vy": 0.0011341138865503808,
+        "spinFollow": 0,
+        "spinSide": 0
+      },
+      "magnitude": 0.0011341138865503808
+    },
+    {
+      "power": 0.7,
+      "angle": 0.35,
+      "timingOffset": 0.25,
+      "powerOffset": 0,
+      "tip": [
+        0.5,
+        0
+      ],
+      "shipping": {
+        "power": 0.7,
+        "angle": 0.36579999999999996,
+        "vx": 30.069580471446823,
+        "vy": 11.51782662967209,
+        "spinFollow": -0.012590774743893071,
+        "spinSide": 0.43271686169058465,
+        "randomSamplesUsed": 1
+      },
+      "lab": {
+        "power": 0.7,
+        "angle": 0.36455,
+        "vx": 30.083954259127935,
+        "vy": 11.480230665570174,
+        "spinFollow": 0,
+        "spinSide": 0.444
+      },
+      "diff": {
+        "power": 0,
+        "angle": 0.0012499999999999734,
+        "vx": -0.014373787681112304,
+        "vy": 0.037595964101916124,
+        "spinFollow": -0.012590774743893071,
+        "spinSide": -0.011283138309415353
+      },
+      "magnitude": 0.037595964101916124
+    }
+  ]
+}

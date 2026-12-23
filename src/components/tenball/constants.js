@@ -55,6 +55,34 @@ export function feltDrag(speed) {
   return SETTLE_FRICTION + t * (FRICTION - SETTLE_FRICTION);
 }
 
+// Precomputed once from Node so every engine multiplies by the same bits.
+// Live shots use 16 substeps; the aim-preview path uses 20.
+const FRICTION_PER_SUBSTEP_16 = 0.9989924215777479;
+const SETTLE_PER_SUBSTEP_16 = 0.9974518773325359;
+const FRICTION_PER_SUBSTEP_20 = 0.999193856012305;
+const SETTLE_PER_SUBSTEP_20 = 0.9979609819015224;
+const SPIN_DECAY_PER_SUBSTEP_16 = 0.9967993022898115;
+const SPIN_DECAY_PER_SUBSTEP_20 = 0.9974386212234697;
+
+/** Per-substep felt drag. Constant speeds use a written factor; the settle blend still uses Math.pow. */
+export function feltDragPerSubstep(speed, subSteps) {
+  const drag = feltDrag(speed);
+  if (subSteps === 16) {
+    if (drag === FRICTION) return FRICTION_PER_SUBSTEP_16;
+    if (drag === SETTLE_FRICTION) return SETTLE_PER_SUBSTEP_16;
+  } else if (subSteps === 20) {
+    if (drag === FRICTION) return FRICTION_PER_SUBSTEP_20;
+    if (drag === SETTLE_FRICTION) return SETTLE_PER_SUBSTEP_20;
+  }
+  return Math.pow(drag, 1 / subSteps);
+}
+
+export function spinDecayPerSubstep(subSteps) {
+  if (subSteps === 16) return SPIN_DECAY_PER_SUBSTEP_16;
+  if (subSteps === 20) return SPIN_DECAY_PER_SUBSTEP_20;
+  return Math.pow(SPIN_DECAY, 1 / subSteps);
+}
+
 // The spin control is a cue-ball face. Up is follow, down is draw, right is right english.
 export function englishFromControl(amount, directionDegrees) {
   const rad = (directionDegrees * Math.PI) / 180;
@@ -108,7 +136,7 @@ export function applyHitEnglish(cue, objectBall, preVx, preVy) {
   const follow = cue.spinFollow || 0;
   const side = cue.spinSide || 0;
   if (!follow && !side) return;
-  const speed = Math.hypot(preVx, preVy);
+  const speed = Math.sqrt(preVx * preVx + preVy * preVy);
   if (speed < 0.4) return;
   const dirX = preVx / speed;
   const dirY = preVy / speed;

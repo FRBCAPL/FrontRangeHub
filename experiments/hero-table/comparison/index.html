@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <link rel="icon" href="data:,"><title>Table review</title>
+  <link rel="stylesheet" href="../studio-study/src/study.css" />
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<style>.study-header{background:#131b22e8;padding:12px;border-radius:9px;font-size:12px;max-width:310px}.study-header small{color:#dfbd86}.view-controls{max-width:calc(100% - 355px)}@media(max-width:850px){.view-controls{top:196px;max-width:95%}}</style></head>
+<body>
+  <div id="viewport" aria-label="Table review"></div>
+
+  <header class="study-header">
+    <strong>STUDIO &nbsp; / &nbsp; Equipment review</strong>
+<select id="model"><option value="A">A · Refined studio</option><option value="B">B · 3D Valley</option><option value="C">C · Hy3D / Hunyuan</option><option value="D">D · Rebuilt pockets & cabinet</option></select>
+<select id="finish"><option value="studio">Studio / supplied appearance</option><option value="original">Original GLB materials</option><option value="clay">Uniform inspection clay</option></select>
+<label><input type="checkbox" id="lite"> Reduced mesh</label><small id="caption"></small>
+<a style="color:#efca8e" href="review.html">Open split review ↗</a></header>
+
+  <nav class="view-controls" aria-label="View controls">
+    <label>Camera
+      <select id="camera">
+        <option value="shooting">Behind the cue</option>
+        <option value="standing">Standing three-quarter</option>
+        <option value="corner">Corner-pocket close-up</option>
+        <option value="side">Side-pocket close-up</option>
+        <option value="overhead">Overhead perspective</option>
+        <option value="profile">Cabinet · floor hidden</option><option value="equipment">Equipment close-up</option><option value="wide">Wide studio presentation</option>
+        <option value="orbit">Orbit inspection</option>
+      </select>
+    </label>
+    <label>Quality
+      <select id="quality">
+        <option value="high">High</option>
+        <option value="balanced">Balanced</option>
+        <option value="low">Low</option>
+      </select>
+    </label>
+    <button id="measure" type="button">Measure 5 seconds</button>
+    <button id="hide-ui" type="button">Hide controls</button>
+  </nav>
+
+  <pre id="performance" class="performance" hidden></pre>
+  <div id="status" class="status">Loading studio study…</div>
+  <div id="error" class="error" hidden></div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

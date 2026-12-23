@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Professional Studio Artwork Study</title>
+  <link rel="stylesheet" href="./src/study.css" />
+</head>
+<body>
+  <div id="viewport" aria-label="Professional Studio Artwork Study"></div>
+
+  <header class="study-header">
+    <strong>Professional Studio Artwork Study</strong>
+    <nav class="stage-links" aria-label="Comparison stages">
+      <a href="?stage=baseline" data-stage="baseline">Existing baseline</a>
+      <a href="?stage=calibration" data-stage="calibration">A · Rendering calibration</a>
+      <a href="?stage=materials" data-stage="materials">B · Professional materials</a>
+      <a href="?stage=studio" data-stage="studio">C · Training studio</a>
+    </nav>
+    <nav class="previous-links" aria-label="Previous prototypes">
+      <a href="../baseline/index.html">Procedural prototype</a>
+      <a href="../index.html">Blender prototype</a>
+    </nav>
+  </header>
+
+  <nav class="view-controls" aria-label="View controls">
+    <label>Camera
+      <select id="camera">
+        <option value="shooting">Behind the cue</option>
+        <option value="standing">Standing three-quarter</option>
+        <option value="corner">Corner-pocket close-up</option>
+        <option value="side">Side-pocket close-up</option>
+        <option value="overhead">Overhead perspective</option>
+        <option value="wide">Wide studio presentation</option>
+        <option value="orbit">Orbit inspection</option>
+      </select>
+    </label>
+    <label>Quality
+      <select id="quality">
+        <option value="high">High</option>
+        <option value="balanced">Balanced</option>
+        <option value="low">Low</option>
+      </select>
+    </label>
+    <button id="measure" type="button">Measure 5 seconds</button>
+    <button id="hide-ui" type="button">Hide controls</button>
+  </nav>
+
+  <pre id="performance" class="performance" hidden></pre>
+  <div id="status" class="status">Loading studio study…</div>
+  <div id="error" class="error" hidden></div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

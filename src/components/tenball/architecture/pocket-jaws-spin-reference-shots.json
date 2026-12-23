@@ -1,0 +1,78 @@
+{
+  "physicsEngineVersion": "2a.0.3",
+  "note": "Baseline layouts for pocket-jaw and spin work. Record current outcomes before changing physics.",
+  "shots": [
+    {
+      "id": "stop-straight",
+      "kind": "stop",
+      "purpose": "Stun shot: cue ball should stop near the contact point once full spin exists.",
+      "cue": { "x": 220, "y": 150 },
+      "balls": [{ "id": 1, "x": 340, "y": 150 }],
+      "strike": { "vx": 16, "vy": 0, "spinFollow": 0, "spinSide": 0 }
+    },
+    {
+      "id": "draw-straight",
+      "kind": "draw",
+      "purpose": "Draw: cue ball should return toward the shooter after contact.",
+      "cue": { "x": 220, "y": 150 },
+      "balls": [{ "id": 1, "x": 340, "y": 150 }],
+      "strike": { "vx": 16, "vy": 0, "spinFollow": -0.8, "spinSide": 0 }
+    },
+    {
+      "id": "follow-straight",
+      "kind": "follow",
+      "purpose": "Follow: cue ball should continue forward after contact.",
+      "cue": { "x": 220, "y": 150 },
+      "balls": [{ "id": 1, "x": 340, "y": 150 }],
+      "strike": { "vx": 16, "vy": 0, "spinFollow": 0.8, "spinSide": 0 }
+    },
+    {
+      "id": "bank-corner",
+      "kind": "bank",
+      "purpose": "One-rail bank of the object ball toward a corner pocket.",
+      "cue": { "x": 180, "y": 150 },
+      "balls": [{ "id": 2, "x": 360, "y": 90 }],
+      "strike": { "vx": 14, "vy": -4, "spinFollow": 0, "spinSide": 0 }
+    },
+    {
+      "id": "jaw-corner-near",
+      "kind": "jaw",
+      "purpose": "Object ball sent at the near jaw of the top-right corner.",
+      "cue": { "x": 430, "y": 90 },
+      "balls": [{ "id": 3, "x": 520, "y": 48 }],
+      "strike": { "vx": 10, "vy": -5, "spinFollow": 0, "spinSide": 0 }
+    },
+    {
+      "id": "jaw-corner-far",
+      "kind": "jaw",
+      "purpose": "Object ball sent at the far jaw of the top-right corner.",
+      "cue": { "x": 470, "y": 110 },
+      "balls": [{ "id": 3, "x": 545, "y": 55 }],
+      "strike": { "vx": 9, "vy": -6, "spinFollow": 0, "spinSide": 0 }
+    },
+    {
+      "id": "jaw-side-left",
+      "kind": "jaw",
+      "purpose": "Object ball sent at the left jaw of the top side pocket.",
+      "cue": { "x": 250, "y": 120 },
+      "balls": [{ "id": 4, "x": 292, "y": 48 }],
+      "strike": { "vx": 6, "vy": -10, "spinFollow": 0, "spinSide": 0 }
+    },
+    {
+      "id": "jaw-side-right",
+      "kind": "jaw",
+      "purpose": "Object ball sent at the right jaw of the top side pocket.",
+      "cue": { "x": 350, "y": 120 },
+      "balls": [{ "id": 4, "x": 310, "y": 48 }],
+      "strike": { "vx": -6, "vy": -10, "spinFollow": 0, "spinSide": 0 }
+    },
+    {
+      "id": "jaw-cue-scratch-line",
+      "kind": "jaw",
+      "purpose": "Cue ball itself glances the corner jaw after contact.",
+      "cue": { "x": 500, "y": 80 },
+      "balls": [{ "id": 5, "x": 540, "y": 50 }],
+      "strike": { "vx": 8, "vy": -6, "spinFollow": 0.2, "spinSide": 0.3 }
+    }
+  ]
+}

@@ -1,0 +1,253 @@
+[
+  {
+    "name": "straight",
+    "power": 0.23,
+    "ms": 3.799999952316284,
+    "frames": 17,
+    "err": 0,
+    "traceError": 0,
+    "polylineError": 7.105427357601002e-15,
+    "first": 3,
+    "preRails": 0,
+    "objectRails": 0,
+    "cueRails": 0,
+    "cueEnd": [
+      300.385,
+      106.16514567178403
+    ],
+    "pockets": [
+      null,
+      "top-center"
+    ]
+  },
+  {
+    "name": "cut",
+    "power": 0.23,
+    "ms": 15.100000023841858,
+    "frames": 291,
+    "err": 0,
+    "traceError": 0,
+    "polylineError": 1.1887106027039733e-12,
+    "first": 3,
+    "preRails": 0,
+    "objectRails": 2,
+    "cueRails": 2,
+    "cueEnd": [
+      553.0427319423729,
+      111.51239585316085
+    ],
+    "pockets": [
+      null,
+      null
+    ]
+  },
+  {
+    "name": "bank",
+    "power": 0.38,
+    "ms": 9.899999976158142,
+    "frames": 316,
+    "err": 0,
+    "traceError": 0,
+    "polylineError": 8.043896115216799e-13,
+    "first": 3,
+    "preRails": 0,
+    "objectRails": 4,
+    "cueRails": 2,
+    "cueEnd": [
+      356.3082613532366,
+      238.12710858850767
+    ],
+    "pockets": [
+      null,
+      null
+    ]
+  },
+  {
+    "name": "draw",
+    "power": 0.24,
+    "ms": 2,
+    "frames": 93,
+    "err": 0,
+    "traceError": 0,
+    "polylineError": 2.842170943040401e-14,
+    "first": 3,
+    "preRails": 0,
+    "objectRails": 0,
+    "cueRails": 0,
+    "cueEnd": [
+      300.385,
+      255.93064119958842
+    ],
+    "pockets": [
+      "bottom-center",
+      "top-center"
+    ]
+  },
+  {
+    "name": "follow",
+    "power": 0.24,
+    "ms": 1.7999999523162842,
+    "frames": 36,
+    "err": 0,
+    "traceError": 0,
+    "polylineError": 7.105427357601002e-15,
+    "first": 3,
+    "preRails": 0,
+    "objectRails": 0,
+    "cueRails": 0,
+    "cueEnd": [
+      300.385,
+      38.731050067290475
+    ],
+    "pockets": [
+      "top-center",
+      "top-center"
+    ]
+  },
+  {
+    "name": "side",
+    "power": 0.31,
+    "ms": 9.5,
+    "frames": 310,
+    "err": 0,
+    "traceError": 0,
+    "polylineError": 4.338385657113619e-13,
+    "first": 3,
+    "preRails": 0,
+    "objectRails": 3,
+    "cueRails": 2,
+    "cueEnd": [
+      427.2384367059643,
+      177.96291190301994
+    ],
+    "pockets": [
+      null,
+      null
+    ]
+  },
+  {
+    "name": "soft",
+    "power": 0.05,
+    "ms": 6.399999976158142,
+    "frames": 222,
+    "err": 0,
+    "traceError": 0,
+    "polylineError": 1.4210854715202004e-14,
+    "first": 3,
+    "preRails": 0,
+    "objectRails": 0,
+    "cueRails": 0,
+    "cueEnd": [
+      300.385,
+      106.33887736264356
+    ],
+    "pockets": [
+      null,
+      null
+    ]
+  },
+  {
+    "name": "medium",
+    "power": 0.45,
+    "ms": 0.3999999761581421,
+    "frames": 9,
+    "err": 0,
+    "traceError": 0,
+    "polylineError": 3.552713678800501e-15,
+    "first": 3,
+    "preRails": 0,
+    "objectRails": 0,
+    "cueRails": 0,
+    "cueEnd": [
+      300.385,
+      106.31323016866479
+    ],
+    "pockets": [
+      null,
+      "top-center"
+    ]
+  },
+  {
+    "name": "hard",
+    "power": 0.95,
+    "ms": 0.20000004768371582,
+    "frames": 4,
+    "err": 0,
+    "traceError": 0,
+    "polylineError": 0,
+    "first": 3,
+    "preRails": 0,
+    "objectRails": 0,
+    "cueRails": 0,
+    "cueEnd": [
+      300.385,
+      105.59266570713973
+    ],
+    "pockets": [
+      null,
+      "top-center"
+    ]
+  },
+  {
+    "name": "kick",
+    "power": 0.46,
+    "ms": 12.100000023841858,
+    "frames": 329,
+    "err": 0,
+    "traceError": 0,
+    "polylineError": 1.217503107643251e-12,
+    "first": 3,
+    "preRails": 1,
+    "objectRails": 3,
+    "cueRails": 3,
+    "cueEnd": [
+      319.7121446240437,
+      60.03333508163629
+    ],
+    "pockets": [
+      null,
+      null
+    ]
+  },
+  {
+    "name": "scratch",
+    "power": 0.23,
+    "ms": 0.40000009536743164,
+    "frames": 5,
+    "err": 0,
+    "traceError": 0,
+    "polylineError": 3.552713678800501e-15,
+    "first": null,
+    "preRails": 0,
+    "objectRails": 0,
+    "cueRails": 0,
+    "cueEnd": [
+      300.385,
+      256.51567801265185
+    ],
+    "pockets": [
+      "bottom-center"
+    ]
+  },
+  {
+    "name": "break",
+    "power": 0.9,
+    "ms": 107.39999997615814,
+    "frames": 354,
+    "err": 0,
+    "traceError": 0,
+    "polylineError": 3.3700724361129025e-13,
+    "first": 1,
+    "preRails": 0,
+    "objectRails": 1,
+    "cueRails": 0,
+    "cueEnd": [
+      172.9583892950764,
+      159.33573682536192
+    ],
+    "pockets": [
+      null,
+      null
+    ]
+  }
+]

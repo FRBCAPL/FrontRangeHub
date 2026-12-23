@@ -230,7 +230,7 @@ import {
       CORNER_POCKET_APPROACH_DOT,
       MIN_RADIAL_SPEED_TO_DROP,
       FRICTION,
-      feltDrag,
+      feltDragPerSubstep,
       RAIL_FRICTION,
       CUSHION_BOUNCE,
       MAX_SHOT_SPEED,
@@ -2617,7 +2617,7 @@ const SimplePoolGame = ({
                ball.y = nextY;
              }
 
-             const predictedDrag = Math.pow(feltDrag(Math.hypot(ball.vx, ball.vy)), 1 / subSteps);
+             const predictedDrag = feltDragPerSubstep(Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy), subSteps);
              ball.vx *= predictedDrag;
              ball.vy *= predictedDrag;
 

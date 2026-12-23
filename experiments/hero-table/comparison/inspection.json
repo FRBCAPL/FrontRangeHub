@@ -1,0 +1,820 @@
+{
+  "3dvalley": {
+    "sha": "0a4aa0a95dcf4fcb1e9f07ac13d56103b4293b432fed6b7d8a25b4206df1a151",
+    "bytes": 7512772,
+    "objects": [
+      {
+        "name": "geometry_0",
+        "vertices": 133249,
+        "tri": 197304,
+        "uv": 1,
+        "materials": [
+          "Material_0"
+        ],
+        "boundary": 64386,
+        "multi": 0,
+        "degenerate": 10
+      }
+    ],
+    "images": [
+      [
+        "Image_0",
+        [
+          2048,
+          2048
+        ]
+      ],
+      [
+        "Image_1",
+        [
+          2048,
+          2048
+        ]
+      ]
+    ],
+    "bounds": [
+      [
+        -0.5007147789001465,
+        -0.29022863507270813,
+        -0.16499657928943634
+      ],
+      [
+        0.5009094476699829,
+        0.2901764512062073,
+        0.16551001369953156
+      ]
+    ]
+  },
+  "hunyuan": {
+    "sha": "365a5445b61431a7236a024830be377d0f334dca5358089d9e97d45e954c328f",
+    "bytes": 360912,
+    "objects": [
+      {
+        "name": "tmpgd4g6usq.ply",
+        "vertices": 10002,
+        "tri": 20000,
+        "uv": 0,
+        "materials": [],
+        "boundary": 0,
+        "multi": 0,
+        "degenerate": 0
+      }
+    ],
+    "images": [],
+    "bounds": [
+      [
+        -0.9987871646881104,
+        -0.5258957147598267,
+        -0.36259377002716064
+      ],
+      [
+        0.9612411856651306,
+        0.5664690136909485,
+        0.3272319734096527
+      ]
+    ]
+  },
+  "hero": {
+    "sha": "03df59ed3985cc86187ae0c0c4cb66ec00ef03b29d18802c478bc986affd8eb0",
+    "bytes": 5075964,
+    "objects": [
+      {
+        "name": "apron",
+        "vertices": 802,
+        "tri": 572,
+        "uv": 0,
+        "materials": [
+          "cabinet-charcoal"
+        ],
+        "boundary": 832,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "apron-accent",
+        "vertices": 592,
+        "tri": 428,
+        "uv": 1,
+        "materials": [
+          "rail-wood"
+        ],
+        "boundary": 640,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "apron-panel",
+        "vertices": 166,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "cabinet-panel"
+        ],
+        "boundary": 192,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "apron-panel.001",
+        "vertices": 142,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "cabinet-panel"
+        ],
+        "boundary": 166,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "apron-panel.002",
+        "vertices": 167,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "cabinet-panel"
+        ],
+        "boundary": 192,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "apron-panel.003",
+        "vertices": 167,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "cabinet-panel"
+        ],
+        "boundary": 192,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "apron-panel.004",
+        "vertices": 142,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "cabinet-panel"
+        ],
+        "boundary": 166,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "apron-panel.005",
+        "vertices": 166,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "cabinet-panel"
+        ],
+        "boundary": 192,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "cushions",
+        "vertices": 6762,
+        "tri": 12912,
+        "uv": 1,
+        "materials": [
+          "tournament-cloth"
+        ],
+        "boundary": 600,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leg-1",
+        "vertices": 757,
+        "tri": 1036,
+        "uv": 1,
+        "materials": [
+          "rail-wood"
+        ],
+        "boundary": 484,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leg-2",
+        "vertices": 756,
+        "tri": 1036,
+        "uv": 1,
+        "materials": [
+          "rail-wood"
+        ],
+        "boundary": 480,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leg-3",
+        "vertices": 756,
+        "tri": 1036,
+        "uv": 1,
+        "materials": [
+          "rail-wood"
+        ],
+        "boundary": 480,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leg-4",
+        "vertices": 757,
+        "tri": 1036,
+        "uv": 1,
+        "materials": [
+          "rail-wood"
+        ],
+        "boundary": 484,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leg-5",
+        "vertices": 757,
+        "tri": 1036,
+        "uv": 1,
+        "materials": [
+          "rail-wood"
+        ],
+        "boundary": 472,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leg-6",
+        "vertices": 757,
+        "tri": 1036,
+        "uv": 1,
+        "materials": [
+          "rail-wood"
+        ],
+        "boundary": 472,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leg-collar-1",
+        "vertices": 270,
+        "tri": 284,
+        "uv": 0,
+        "materials": [
+          "cabinet-charcoal"
+        ],
+        "boundary": 280,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leg-collar-2",
+        "vertices": 270,
+        "tri": 284,
+        "uv": 0,
+        "materials": [
+          "cabinet-charcoal"
+        ],
+        "boundary": 280,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leg-collar-3",
+        "vertices": 270,
+        "tri": 284,
+        "uv": 0,
+        "materials": [
+          "cabinet-charcoal"
+        ],
+        "boundary": 280,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leg-collar-4",
+        "vertices": 270,
+        "tri": 284,
+        "uv": 0,
+        "materials": [
+          "cabinet-charcoal"
+        ],
+        "boundary": 280,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leg-collar-5",
+        "vertices": 270,
+        "tri": 284,
+        "uv": 0,
+        "materials": [
+          "cabinet-charcoal"
+        ],
+        "boundary": 280,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leg-collar-6",
+        "vertices": 270,
+        "tri": 284,
+        "uv": 0,
+        "materials": [
+          "cabinet-charcoal"
+        ],
+        "boundary": 280,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leveling-foot-1",
+        "vertices": 448,
+        "tri": 380,
+        "uv": 1,
+        "materials": [
+          "brushed-metal"
+        ],
+        "boundary": 448,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leveling-foot-2",
+        "vertices": 448,
+        "tri": 380,
+        "uv": 1,
+        "materials": [
+          "brushed-metal"
+        ],
+        "boundary": 448,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leveling-foot-3",
+        "vertices": 448,
+        "tri": 380,
+        "uv": 1,
+        "materials": [
+          "brushed-metal"
+        ],
+        "boundary": 448,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leveling-foot-4",
+        "vertices": 448,
+        "tri": 380,
+        "uv": 1,
+        "materials": [
+          "brushed-metal"
+        ],
+        "boundary": 448,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leveling-foot-5",
+        "vertices": 448,
+        "tri": 380,
+        "uv": 1,
+        "materials": [
+          "brushed-metal"
+        ],
+        "boundary": 448,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leveling-foot-6",
+        "vertices": 448,
+        "tri": 380,
+        "uv": 1,
+        "materials": [
+          "brushed-metal"
+        ],
+        "boundary": 448,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leveling-stem-1",
+        "vertices": 96,
+        "tri": 60,
+        "uv": 1,
+        "materials": [
+          "brushed-metal"
+        ],
+        "boundary": 96,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leveling-stem-2",
+        "vertices": 96,
+        "tri": 60,
+        "uv": 1,
+        "materials": [
+          "brushed-metal"
+        ],
+        "boundary": 96,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leveling-stem-3",
+        "vertices": 96,
+        "tri": 60,
+        "uv": 1,
+        "materials": [
+          "brushed-metal"
+        ],
+        "boundary": 96,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leveling-stem-4",
+        "vertices": 96,
+        "tri": 60,
+        "uv": 1,
+        "materials": [
+          "brushed-metal"
+        ],
+        "boundary": 96,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leveling-stem-5",
+        "vertices": 96,
+        "tri": 60,
+        "uv": 1,
+        "materials": [
+          "brushed-metal"
+        ],
+        "boundary": 96,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "leveling-stem-6",
+        "vertices": 96,
+        "tri": 60,
+        "uv": 1,
+        "materials": [
+          "brushed-metal"
+        ],
+        "boundary": 96,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "playing-bed",
+        "vertices": 1020,
+        "tri": 692,
+        "uv": 1,
+        "materials": [
+          "tournament-cloth"
+        ],
+        "boundary": 1020,
+        "multi": 0,
+        "degenerate": 48
+      },
+      {
+        "name": "pocket-backs",
+        "vertices": 1188,
+        "tri": 1920,
+        "uv": 0,
+        "materials": [
+          "pocket-leather"
+        ],
+        "boundary": 444,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "pocket-liners",
+        "vertices": 426,
+        "tri": 624,
+        "uv": 0,
+        "materials": [
+          "pocket-leather"
+        ],
+        "boundary": 228,
+        "multi": 0,
+        "degenerate": 36
+      },
+      {
+        "name": "rail-frame",
+        "vertices": 8234,
+        "tri": 4832,
+        "uv": 1,
+        "materials": [
+          "rail-wood"
+        ],
+        "boundary": 8580,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "sight-1",
+        "vertices": 166,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "ivory-sight"
+        ],
+        "boundary": 192,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "sight-2",
+        "vertices": 172,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "ivory-sight"
+        ],
+        "boundary": 180,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "sight-3",
+        "vertices": 165,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "ivory-sight"
+        ],
+        "boundary": 194,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "sight-4",
+        "vertices": 164,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "ivory-sight"
+        ],
+        "boundary": 194,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "sight-5",
+        "vertices": 173,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "ivory-sight"
+        ],
+        "boundary": 182,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "sight-6",
+        "vertices": 165,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "ivory-sight"
+        ],
+        "boundary": 192,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "sight-7",
+        "vertices": 166,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "ivory-sight"
+        ],
+        "boundary": 194,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "sight-8",
+        "vertices": 173,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "ivory-sight"
+        ],
+        "boundary": 182,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "sight-9",
+        "vertices": 164,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "ivory-sight"
+        ],
+        "boundary": 194,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "sight-10",
+        "vertices": 165,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "ivory-sight"
+        ],
+        "boundary": 194,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "sight-11",
+        "vertices": 172,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "ivory-sight"
+        ],
+        "boundary": 180,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "sight-12",
+        "vertices": 171,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "ivory-sight"
+        ],
+        "boundary": 192,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "sight-13",
+        "vertices": 190,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "ivory-sight"
+        ],
+        "boundary": 206,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "sight-14",
+        "vertices": 167,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "ivory-sight"
+        ],
+        "boundary": 188,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "sight-15",
+        "vertices": 193,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "ivory-sight"
+        ],
+        "boundary": 206,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "sight-16",
+        "vertices": 192,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "ivory-sight"
+        ],
+        "boundary": 208,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "sight-17",
+        "vertices": 169,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "ivory-sight"
+        ],
+        "boundary": 188,
+        "multi": 0,
+        "degenerate": 0
+      },
+      {
+        "name": "sight-18",
+        "vertices": 189,
+        "tri": 108,
+        "uv": 0,
+        "materials": [
+          "ivory-sight"
+        ],
+        "boundary": 208,
+        "multi": 0,
+        "degenerate": 0
+      }
+    ],
+    "images": [
+      [
+        "butt-wood-color",
+        [
+          512,
+          512
+        ]
+      ],
+      [
+        "butt-wood-roughness",
+        [
+          512,
+          512
+        ]
+      ],
+      [
+        "cloth-color",
+        [
+          1024,
+          1024
+        ]
+      ],
+      [
+        "cloth-normal",
+        [
+          1024,
+          1024
+        ]
+      ],
+      [
+        "cloth-roughness",
+        [
+          1024,
+          1024
+        ]
+      ],
+      [
+        "maple-color",
+        [
+          512,
+          512
+        ]
+      ],
+      [
+        "maple-roughness",
+        [
+          512,
+          512
+        ]
+      ],
+      [
+        "walnut-color",
+        [
+          1024,
+          1024
+        ]
+      ],
+      [
+        "walnut-roughness",
+        [
+          1024,
+          1024
+        ]
+      ]
+    ],
+    "bounds": [
+      [
+        -1.4223999977111816,
+        -0.7874000072479248,
+        -0.7620000243186951
+      ],
+      [
+        1.4223999977111816,
+        0.7874000072479248,
+        0.04475479945540428
+      ]
+    ]
+  }
+}
