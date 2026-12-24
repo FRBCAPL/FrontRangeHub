@@ -230,7 +230,7 @@ const GameModeSelector = ({
         <br /><h2>Play Pool - The Game!</h2>
         {rendererLab && (
           <p className={styles.welcomeNote}>
-            Admin 3D lab. Start any game below. The table opens in 3D, and you can switch Classic, Enhanced, or 3D during the match.
+            Admin 3D lab. Start any game below. The table opens in 3D, and you can switch Enhanced or 3D during the match.
           </p>
         )}
         <p className={styles.welcomeNote}>

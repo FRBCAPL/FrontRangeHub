@@ -91,6 +91,5 @@ export function projectRoomPointer({ camera, canvas, models, clientX, clientY })
   if (pocket) {
     return { x: pocket.callX, y: pocket.callY, pocketId: pocket.id, kind: 'pocket' };
   }
-  if (!onFeltOrRail(table)) return null;
-  return { x: table.x, y: table.y, kind: 'felt' };
+  return { x: table.x, y: table.y, kind: 'felt', onTable: onFeltOrRail(table) };
 }

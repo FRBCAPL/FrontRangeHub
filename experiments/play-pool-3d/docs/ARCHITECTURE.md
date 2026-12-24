@@ -1,6 +1,6 @@
 # Current architecture
 
-Verified from source on 22 December 2026.
+Verified from source on 22 December 2026. Integrated production renderer notes were added on 23 December 2026.
 
 ## 3D practice room
 
@@ -20,7 +20,7 @@ Verified from source on 22 December 2026.
 
 `scene.js` creates `THREE.WebGLRenderer` with `antialias: true`. Three.js is 0.170.0 from `FrontEnd/node_modules/three`.
 
-`/table.glb` is served from `FrontEnd/experiments/hero-table/comparison/D.glb`. Studio maps, ball textures and the cue-ball resin print come from the hero-table experiments.
+`/table.glb` is served from `FrontEnd/experiments/hero-table/comparison/D.glb`. Studio maps, ball textures and the cue-ball resin print come from the hero-table experiments. Production builds copy only that runtime allowlist. Experiment pages, docs and `node_modules/three` stay in the development workspace.
 
 The canvas fills the viewport. `quality.js` sets the drawing-buffer size independently of the CSS size. Balanced renders settled views at 150% of physical pixels, and renders active aiming and ball movement at 100%. Multisampling reported 4 samples in Edge.
 
@@ -73,6 +73,19 @@ At diagonal headings this footprint grows, so the fitted table can appear smalle
 
 Simulation x and y map to world X and Z with scale `2.54 / (R - L)`. The table furniture width is fitted to the physics extents.
 
+## Integrated production renderers
+
+Production Play Pool keeps one `SimplePoolGame` and one GameSession. Classic, Enhanced and 3D are presentation modes.
+
+- Enhanced is the player default.
+- Admin play can switch Enhanced and 3D. `#/play-pool/renderers` starts in 3D.
+- Classic remains a hidden fallback if Enhanced WebGL fails, and on compact Side Cue phones.
+- Public play does not expose the 3D selector or lab links.
+- 3D pointer hits are projected into the existing table-coordinate handlers.
+- After the first 3D visit, both WebGL views can stay mounted until the match unmounts.
+
+Details, validation and remaining gaps: [FOUNDATION_ACCEPTANCE.md](FOUNDATION_ACCEPTANCE.md).
+
 ## Production GameSession
 
 Production files are under `FrontEnd/src/components/tenball/`.
@@ -95,6 +108,8 @@ Production files are under `FrontEnd/src/components/tenball/`.
 Local match runtime creates its session with `policyProfile: 'shipping-local'`. That policy resolves the submitted intent into the physical strike and can apply timing-based deviation.
 
 ## Reuse
+
+The table below is the practice-room relationship. Integrated production 3D reads GameSession through `SimplePoolGame`; see [FOUNDATION_ACCEPTANCE.md](FOUNDATION_ACCEPTANCE.md).
 
 | Component | Used by 3D practice room | Production role |
 |---|---|---|

@@ -60,7 +60,7 @@ export function createRoomCamera(env, host) {
     } else {
       const p = overhead ? Math.PI / 2 : pitch;
       const y = overhead ? heading : yaw;
-      const side = width > 980 ? 0.755 : 0.72;
+      const side = width > 980 ? 0.86 : 0.84;
       const w = 1.45 * Math.abs(Math.cos(y)) + 0.77 * Math.abs(Math.sin(y));
       const h = 0.77 * Math.abs(Math.cos(y)) + 1.45 * Math.abs(Math.sin(y));
       const vertical = overhead ? clamp(1 - (2 * 125) / height, 0.44, 0.73) : 0.73;

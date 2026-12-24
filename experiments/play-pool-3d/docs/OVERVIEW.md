@@ -39,4 +39,6 @@ This is the intended direction. The inspection in [ARCHITECTURE.md](ARCHITECTURE
 - The 3D practice room calls `simulateFrame` and `applyStrike` from `poolPhysics.js` directly. It does not create or read a GameSession.
 - The 3D practice room resolves strikes with the Stroke Lab function `resolveLabStrokeStrike`.
 
-The shared-session architecture is therefore present for Classic, and it is not yet connected to the 3D practice room.
+The shared-session architecture is present for production Play Pool. Classic, Enhanced and the admin 3D renderer all read that session through `SimplePoolGame`. The 3D practice room remains a separate experiment and still does not use GameSession.
+
+The product owner approved the current integrated 3D direction as a foundation on 23 December 2026. See [FOUNDATION_ACCEPTANCE.md](FOUNDATION_ACCEPTANCE.md). The 24 December 2026 correction pass is recorded in [CORRECTION_REPORT.md](CORRECTION_REPORT.md).

@@ -1,10 +1,10 @@
 # Development status
 
-Updated 22 December 2026.
+Updated 24 December 2026.
 
 ## Playable state
 
-The practice room at http://127.0.0.1:8362/ is the latest playable 3D prototype. The server returned HTTP 200 during this review.
+Production Play Pool 3D is an admin-only renderer on the existing game at http://localhost:5173/#/play-pool/renderers. The practice room at http://127.0.0.1:8362/ remains the earlier playable prototype. The practice-room server returned HTTP 200 during the earlier review.
 
 The operator is generally pleased with equipment appearance, aiming controls, stroke mechanics, ball movement, behind-the-cue shooting, camera transitions and the recent visual clarity improvements.
 
@@ -29,16 +29,18 @@ http://127.0.0.1:8362/eightball.html connects the existing 3D presentation to th
 
 Details, test results and limitations: [PHASE2_INTEGRATION.md](PHASE2_INTEGRATION.md).
 
-## Not implemented in 3D
+## Not implemented in the experimental 3D pages
 
-- Final choice of the 3D strike policy, pending operator approval.
-- Direct selection of a called ball or pocket by clicking the table. Calls currently use panel selectors.
+These gaps refer to the practice room and experimental session pages. Production integrated 3D status is in [FOUNDATION_ACCEPTANCE.md](FOUNDATION_ACCEPTANCE.md).
+
+- Final choice of the experimental 3D strike policy, pending operator approval.
+- Direct selection of a called ball or pocket by clicking the experimental page. Calls currently use panel selectors.
 - Collision sounds on the session page.
 - Spotting presentation has not been separately checked.
-- CPU opponent.
-- Multiplayer.
-- Save, resume and replay.
-- Tutorials and progression.
+- CPU opponent on the experimental pages.
+- Multiplayer on the experimental pages.
+- Save, resume and replay on the experimental pages.
+- Tutorials and progression on the experimental pages.
 
 ## Requirements for a complete local two-player 8-ball game
 
@@ -59,10 +61,14 @@ The production session and 8-ball rules already contain the game logic. The 3D p
 
 Phase 2, the first experimental GameSession integration, has been implemented.
 
-Phase 3 extraction was approved and implemented as an admin-only renderer lab at http://localhost:5173/#/play-pool/renderers. Classic, Enhanced and 3D share one `SimplePoolGame`. Public play does not expose 3D. See [PHASE3_INTERFACE.md](PHASE3_INTERFACE.md).
+Phase 3 extraction was approved and implemented as an admin-only renderer lab at http://localhost:5173/#/play-pool/renderers. Enhanced is the player default. Classic remains a hidden fallback. Public play does not expose 3D. See [PHASE3_INTERFACE.md](PHASE3_INTERFACE.md).
 
-A completed 3D shot, called shot, foul, ball in hand and game completion have not been verified. Production 8-ball still has no collision audio.
+On 23 December 2026 the product owner approved the current integrated 3D visual and gameplay direction as a foundation for continued development. Independent review should start from [FOUNDATION_ACCEPTANCE.md](FOUNDATION_ACCEPTANCE.md).
+
+On 24 December 2026 the independent Codex review returned CONDITIONAL PASS. The architecture stayed in place. Correction results are in [CORRECTION_REPORT.md](CORRECTION_REPORT.md).
+
+Integrated 3D has loaded 8-ball and 9-ball, switched renderers during an active 8-ball match, locked aim and placed the cue in the kitchen. Called shots, other disciplines, online play, save/resume and replay have not been play-tested with the integrated 3D renderer. Production 8-ball still has no collision audio.
 
 ## Working tree
 
-Phase 3 changed production renderer files under `FrontEnd/src/` and the 3D documentation. Nothing was committed, pushed or deployed.
+Phase 3 renderer files are already on `main` at `bdaf6ba99`, which matches `origin/main`. The uncommitted follow-up includes keep-alive switching, this foundation baseline and the 24 December correction. Nothing from this work was committed, pushed or deployed.

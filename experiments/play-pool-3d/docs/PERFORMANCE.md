@@ -1,5 +1,18 @@
 # Performance findings
 
+## Integrated Play Pool 3D
+
+Measured on 23 December 2026 in the Cursor browser against local Vite, admin 8-ball, Balanced, Table camera, idle aiming.
+
+| Viewport | CSS canvas | Drawing buffer | Frames | Average | FPS |
+|---|---|---|---:|---:|---:|
+| Desktop 1192 × 783, DPR 1 | 420 × 290 | 420 × 290 | 90 | 33.37 ms | 30.0 |
+| Phone 390 × 844, DPR 2 | 382 × 191 | 764 × 526 | 60 | 33.37 ms | 30.0 |
+
+Every sampled frame was over 20 ms and none was over 40 ms. The Cursor browser held a 30 Hz cadence, so this is not a dedicated GPU benchmark. JS heap was about 198–205 MB. Earlier practice-room Edge measurements below are a different page and renderer.
+
+On 24 December 2026, after the stationary-refine correction, settled Balanced buffers were 630 × 435 on a 420 × 290 desktop canvas and 1146 × 789 on a 382 × 263 phone canvas at DPR 2. That is the intended 150% still resolution, and 300% on the phone because of device pixel ratio.
+
 ## Conditions
 
 Recorded measurements used headless Microsoft Edge 159 on Intel HD Graphics 4600 through ANGLE D3D11, at 1920 × 1080 and device pixel ratio 1. Intervals include browser scheduling and are not direct GPU timings. Results vary between runs.

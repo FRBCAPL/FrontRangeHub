@@ -15,15 +15,25 @@
 - The reflection is fixed and omits moving balls.
 - Very close zoom and narrow windows can crop equipment.
 - Audio is synthesized.
-- Mobile performance is unmeasured.
+- Practice-room mobile performance was unmeasured in the earlier Edge review. Integrated Play Pool 3D phone timing is recorded in [PERFORMANCE.md](PERFORMANCE.md) and is the Cursor browser cadence, not a dedicated GPU benchmark.
 - Eco on a device pixel ratio of 2 does not use the additional device pixels.
 
 ## Admin 3D renderer lab
 
-- Admin Play Pool and `#/play-pool/renderers` can switch Classic, Enhanced and 3D. `#/play-pool/3d/game` is the older experiment, not the production Play Pool table.
-- A completed integrated 3D break can settle, including an illegal-break decision. Called-shot, ball-in-hand placement and full game completion still need a dedicated pass.
+- Admin Play Pool and `#/play-pool/renderers` can switch Enhanced and 3D. Classic stays a hidden fallback if Enhanced WebGL fails, and on compact Side Cue phones. Classic can also be shown on the lab selector when admin setting `allowClassicGraphics` is enabled. `#/play-pool/3d/game` is the older experiment, not the production Play Pool table.
+- Severity high: integrated 3D still needs a dedicated play pass for called shots, scratch ball-in-hand, game completion, 10-ball, One Pocket, Straight Pool, online play, save/resume and replay. 9-ball was load-checked only.
+- Severity medium: after the first 3D visit, Enhanced and 3D can hold two WebGL contexts until the match ends.
+- Severity medium: production `roomScene.js` imports experiment `print.js` and `studio.js`.
+- Severity medium: the current working `FrontEnd/dist/` still contains the earlier experimental copies. The corrected production allowlist was verified with an isolated build, not by replacing `dist/`.
+- Integrated 3D online play is not wired. `OnlinePrivateLobby` mounts `SimplePoolGame` without the room renderer.
+- A completed integrated 3D break can settle, including an illegal-break decision. Kitchen placement was checked. Scratch ball-in-hand was not re-run in the foundation pass.
 - Production 8-ball still has no collision, cushion or pocket audio.
-- 3D performance on this lab route has not been measured.
+- Integrated 3D Balanced Table measured 30.0 fps in the Cursor browser on 23 December 2026. That browser held a 30 Hz cadence. This is not a dedicated GPU benchmark.
+- On 24 December 2026, settled Balanced buffers were 630 × 435 on a 420 × 290 desktop canvas and 1146 × 789 on a 382 × 263 phone canvas.
+- Cursor browser screenshots timed out during foundation checks.
+- Existing shot and rack parity tests still need `http://127.0.0.1:8362/` plus Playwright Edge, Firefox and WebKit. The new renderer browser test starts its own Vite server and defaults to Edge.
+
+Correction details: [CORRECTION_REPORT.md](CORRECTION_REPORT.md).
 
 ## Game integration gaps
 

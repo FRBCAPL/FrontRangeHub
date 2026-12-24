@@ -24,6 +24,8 @@ Source: `FrontEnd/experiments/play-pool-3d/`
 | [HANDOFF_LOG.md](HANDOFF_LOG.md) | Agent handoff log |
 | [PHASE2_INTEGRATION.md](PHASE2_INTEGRATION.md) | Phase 2 GameSession integration, tests and limitations |
 | [PHASE3_INTERFACE.md](PHASE3_INTERFACE.md) | Phase 3 renderer extraction, admin lab and remaining checks |
+| [FOUNDATION_ACCEPTANCE.md](FOUNDATION_ACCEPTANCE.md) | Foundation architecture, validation, baseline inventory and review instructions |
+| [CORRECTION_REPORT.md](CORRECTION_REPORT.md) | Codex CONDITIONAL PASS corrections, verification evidence and remaining limitations |
 
 Admin renderer lab: http://localhost:5173/#/play-pool/renderers
 

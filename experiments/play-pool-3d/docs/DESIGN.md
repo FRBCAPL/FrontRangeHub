@@ -20,6 +20,8 @@ User feedback says the operator is generally pleased with:
 
 The current artistic direction is satisfactory. Additional photorealism experiments are outside the current stage.
 
+On 23 December 2026 the product owner approved the current integrated 3D visual and gameplay direction as a foundation for continued development. The existing Play Pool interface remains the product interface.
+
 ## Equipment and presentation
 
 - Candidate D, `hero-table/comparison/D.glb`, is the practice-room table.

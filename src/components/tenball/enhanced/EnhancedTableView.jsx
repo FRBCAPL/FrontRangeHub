@@ -49,7 +49,7 @@ function yieldFrame() {
   });
 }
 
-const EnhancedTableView = forwardRef(function EnhancedTableView({ onReady, onError }, ref) {
+const EnhancedTableView = forwardRef(function EnhancedTableView({ onReady, onError, hidden = false }, ref) {
   const hostRef = useRef(null);
   const apiRef = useRef(null);
   const onReadyRef = useRef(onReady);
@@ -352,7 +352,19 @@ const EnhancedTableView = forwardRef(function EnhancedTableView({ onReady, onErr
     return cleanup;
   }, []);
 
-  return <div ref={hostRef} className={styles.host} aria-hidden="true" />;
+  useEffect(() => {
+    if (hidden) return undefined;
+    apiRef.current?.resize?.();
+    return undefined;
+  }, [hidden]);
+
+  return (
+    <div
+      ref={hostRef}
+      className={`${styles.host}${hidden ? ` ${styles.hostHidden}` : ''}`}
+      aria-hidden="true"
+    />
+  );
 });
 
 export default EnhancedTableView;

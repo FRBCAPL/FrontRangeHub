@@ -57,6 +57,8 @@ import { paintAimTrajectories } from './aimPathPaint.js';
 import { cueStickHit, drawCueStick } from './cueStickDraw.js';
 import { canvasTablePoint } from './renderers/canvasTablePoint.js';
 import RendererLabControls from './renderers/RendererLabControls.jsx';
+import { roomTipFromEnglish } from './renderers/roomTip.js';
+import { predictedContactFromTrajectories } from './renderers/roomGhost.js';
 import { formatSuggestedPowerLabel, suggestShotPower } from './shotPowerSuggestion.js';
 import { applyPatternHelp, patternHelpHintTitle } from './patternHelp.js';
 import { readPatternHelpPref, writePatternHelpPref } from './patternHelpPref.js';
@@ -440,16 +442,22 @@ const SimplePoolGame = ({
   const [roomReady, setRoomReady] = useState(false);
   const [roomError, setRoomError] = useState('');
   const [roomMountKey, setRoomMountKey] = useState(0);
+  const [roomMounted, setRoomMounted] = useState(Boolean(allowRoomRenderer && startInRoom));
+  const roomRetryRef = useRef(false);
   const [rendererChoice, setRendererChoice] = useState(allowRoomRenderer && startInRoom ? 'room' : 'enhanced');
   const [roomView, setRoomView] = useState('high');
   const [roomQuality, setRoomQuality] = useState('Balanced');
   const roomChosen = Boolean(allowRoomRenderer && rendererChoice === 'room');
-  const enhancedActive = !roomChosen && enhancedGraphics && enhancedReady && !sideCueCompact;
+  const classicChosen = Boolean(allowRoomRenderer && allowClassicGraphics && rendererChoice === 'classic');
+  const enhancedActive = !roomChosen && !classicChosen && enhancedGraphics && enhancedReady && !sideCueCompact;
   const roomActive = Boolean(allowRoomRenderer && rendererChoice === 'room' && roomReady);
   useEffect(() => subscribePlayPoolAdminSettings((next) => {
     const allow = next?.allowClassicGraphics === true;
     setAllowClassicGraphics(allow);
     if (!allow && !allowRoomRenderer) setEnhancedGraphics(true);
+    if (!allow) {
+      setRendererChoice((current) => (current === 'classic' ? 'enhanced' : current));
+    }
   }), [allowRoomRenderer]);
   useEffect(() => {
     if (!allowRoomRenderer && !allowClassicGraphics) {
@@ -3148,6 +3156,7 @@ const SimplePoolGame = ({
     if (!point) return;
     const x = point.x;
     const y = point.y;
+    if (roomActive && point.kind === 'felt' && point.onTable === false) return;
     if (!roomActive && (x < 0 || x > TABLE_WIDTH || y < 0 || y > TABLE_HEIGHT)) return;
 
     const cueGrab = roomActive
@@ -3338,6 +3347,7 @@ const SimplePoolGame = ({
       updateCueBallPosition(x, y);
       return;
     }
+    if (roomActive && point.kind === 'felt' && point.onTable === false) return;
 
     if (e.pointerType === 'touch' || e.pointerType === 'pen') {
       const touch = touchAimRef.current;
@@ -3576,7 +3586,7 @@ const SimplePoolGame = ({
     const stage = tableStageRef.current;
     const row = tableRowRef.current;
     if (!container || !stage) return undefined;
-    const tableAr = roomChosen ? 1.45 : TABLE_WIDTH / TABLE_HEIGHT;
+    const tableAr = roomActive ? 1.45 : TABLE_WIDTH / TABLE_HEIGHT;
     let lastKey = '';
     const fit = () => {
       const rowEl = tableRowRef.current;
@@ -3771,7 +3781,7 @@ const SimplePoolGame = ({
       window.removeEventListener('orientationchange', fit);
       fitTableStageRef.current = () => {};
     };
-  }, [sideCueActive, roomChosen]);
+  }, [sideCueActive, roomActive]);
 
   // Re-fit when compact overlay mode toggles (orientation / width breakpoints).
   useEffect(() => {
@@ -3953,11 +3963,10 @@ const SimplePoolGame = ({
         showGuides: false,
         trajectories: null,
         markers: roomMarkers,
-        tip: {
-          tipX: Math.sin(((sideCueActive ? sideCueAimEnglish.englishDirection : englishDirection) * Math.PI) / 180) * (sideCueActive ? sideCueAimEnglish.english : english),
-          tipY: Math.cos(((sideCueActive ? sideCueAimEnglish.englishDirection : englishDirection) * Math.PI) / 180) * (sideCueActive ? sideCueAimEnglish.english : english),
-          radius: Math.abs(sideCueActive ? sideCueAimEnglish.english : english)
-        }
+        tip: roomTipFromEnglish(
+          sideCueActive ? sideCueAimEnglish.english : english,
+          sideCueActive ? sideCueAimEnglish.englishDirection : englishDirection
+        )
       });
     } else if (roomChosen) {
       // Keep the overlay clear while the 3D room loads or shows a load error.
@@ -4201,6 +4210,16 @@ const SimplePoolGame = ({
       kickRailsBeforeObjectRef.current = Number(allTrajectories.cueRailsBeforeObject) || 0;
       aimTrajectoriesRef.current = allTrajectories;
       if (roomActive) {
+        const predicted = aimLocked ? predictedContactFromTrajectories(allTrajectories) : null;
+        const aimMarkers = predicted
+          ? {
+            ...(roomMarkers || { kitchen: null, rings: [] }),
+            rings: [
+              ...((roomMarkers && roomMarkers.rings) || []),
+              { x: predicted.x, y: predicted.y, r: BALL_RADIUS, color: 0x33ff66, dashed: true }
+            ]
+          }
+          : roomMarkers;
         roomViewRef.current?.sync({
           cueBall: gameState.cueBall,
           balls: gameState.balls,
@@ -4209,12 +4228,8 @@ const SimplePoolGame = ({
           placing: Boolean(gameState.ballInHand),
           showGuides: true,
           trajectories: allTrajectories,
-          markers: roomMarkers,
-          tip: {
-            tipX: Math.sin((aimEngDir * Math.PI) / 180) * aimEngAmount,
-            tipY: Math.cos((aimEngDir * Math.PI) / 180) * aimEngAmount,
-            radius: Math.abs(aimEngAmount)
-          }
+          markers: aimMarkers,
+          tip: roomTipFromEnglish(aimEngAmount, aimEngDir)
         });
       }
       obviousAimRef.current = allTrajectories.obvious || null;
@@ -4298,7 +4313,6 @@ const SimplePoolGame = ({
         ctx.restore();
       }
     }
-         
     // Draw highlighted pocket (aim / call)
     if (!roomChosen && highlightedPocket && !gameState.isAnimating) {
           ctx.save();
@@ -4493,7 +4507,7 @@ const SimplePoolGame = ({
       
       // Ensure globalAlpha is reset to full opacity at the end of drawing
       ctx.globalAlpha = 1.0;
-     }, [gameState, showAimLine, aimAngle, ballImages, power, highlightedPocket, aimLocked, predictAllBallTrajectories, calledBall, calledPocket, callShot, pocketPositions, pushOutAvailable, isPushOut, getLowestNumberedBall, isRotation, isOnePocket, targetPockets, enhancedActive, roomActive, roomChosen, english, englishDirection, vsComputer, computerAimReady, sideCueActive, sideCueAimEnglish, safetyIntent, isStraightPool, patternHelpOn]);
+     }, [gameState, showAimLine, aimAngle, ballImages, power, highlightedPocket, aimLocked, predictAllBallTrajectories, calledBall, calledPocket, callShot, pocketPositions, pushOutAvailable, isPushOut, getLowestNumberedBall, isRotation, isOnePocket, targetPockets, enhancedActive, roomActive, roomChosen, classicChosen, english, englishDirection, vsComputer, computerAimReady, sideCueActive, sideCueAimEnglish, safetyIntent, isStraightPool, patternHelpOn]);
 
   drawRef.current = draw;
   
@@ -6129,16 +6143,21 @@ const SimplePoolGame = ({
           mode={rendererChoice}
           view={roomView}
           quality={roomQuality}
+          allowClassic={allowClassicGraphics}
           status={roomChosen ? (roomError || (!roomReady ? 'Loading 3D table…' : '')) : ''}
           onMode={(next) => {
             setRendererChoice(next);
-            if (next === 'classic') setEnhancedGraphics(false);
             if (next === 'enhanced') setEnhancedGraphics(true);
-            if (next !== 'room') {
-              setRoomReady(false);
+            if (next === 'classic') setEnhancedGraphics(false);
+            if (next === 'room') {
+              setRoomMounted(true);
               setRoomError('');
-            } else {
-              setRoomError('');
+              if (!roomReady) {
+                roomRetryRef.current = false;
+                setRoomMountKey((key) => key + 1);
+              } else {
+                roomRetryRef.current = false;
+              }
             }
           }}
           onView={(next) => {
@@ -6152,6 +6171,7 @@ const SimplePoolGame = ({
           onRetry={roomError ? () => {
             setRoomError('');
             setRoomReady(false);
+            roomRetryRef.current = false;
             setRoomMountKey((key) => key + 1);
           } : undefined}
         />
@@ -6225,15 +6245,17 @@ const SimplePoolGame = ({
         )}
 
         <div className={styles.tableContainer} ref={tableContainerRef}>
-          <div className={`${styles.tableStage}${roomChosen ? ` ${styles.tableStageRoom}` : ''}`} ref={tableStageRef}>
-          {roomChosen && (
+          <div className={`${styles.tableStage}${roomActive ? ` ${styles.tableStageRoom}` : ''}`} ref={tableStageRef}>
+          {roomMounted && (
             <Suspense fallback={null}>
               <RoomTableView
                 key={roomMountKey}
                 ref={roomViewRef}
+                active={roomChosen}
                 onReady={() => {
                   setRoomError('');
                   setRoomReady(true);
+                  roomRetryRef.current = false;
                   roomViewRef.current?.setView(roomView);
                   roomViewRef.current?.setQuality(roomQuality);
                   fitTableStageRef.current?.();
@@ -6241,15 +6263,21 @@ const SimplePoolGame = ({
                 }}
                 onError={() => {
                   setRoomReady(false);
+                  if (!roomRetryRef.current) {
+                    roomRetryRef.current = true;
+                    setRoomMountKey((key) => key + 1);
+                    return;
+                  }
                   setRoomError('3D table failed to load.');
                 }}
               />
             </Suspense>
           )}
-          {!roomChosen && enhancedGraphics && !sideCueCompact && (
+          {enhancedGraphics && !sideCueCompact && !classicChosen && (
             <Suspense fallback={null}>
               <EnhancedTableView
                 ref={enhancedViewRef}
+                hidden={roomActive}
                 onReady={handleEnhancedReady}
                 onError={handleEnhancedError}
               />
@@ -6265,7 +6293,7 @@ const SimplePoolGame = ({
             onPointerMove={handlePointerMove}
             onPointerLeave={handlePointerLeave}
             onContextMenu={(e) => e.preventDefault()}
-            className={`${styles.tableCanvas}${(enhancedActive || roomChosen) ? ` ${styles.tableCanvasEnhanced}` : ''}`}
+            className={`${styles.tableCanvas}${(enhancedActive || roomChosen) && !classicChosen ? ` ${styles.tableCanvasEnhanced}` : ''}`}
           />
           {!tableReveal && (
             <div

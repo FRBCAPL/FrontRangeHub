@@ -36,6 +36,15 @@ The shared architecture matches the production Classic implementation, where Gam
 - The existing Play Pool interface is the design reference. The 3D experiment is the rendering reference.
 - Classic and 3D should become graphics modes of the same game, sharing GameSession, rules and interface.
 - The product owner later approved the renderer extraction. Classic, Enhanced and 3D are admin-lab graphics modes of one `SimplePoolGame`. See [PHASE3_INTERFACE.md](PHASE3_INTERFACE.md).
+- Enhanced is the player default. Classic is no longer offered on the admin 3D switcher. Classic remains a hidden fallback if Enhanced WebGL fails, and on compact Side Cue phones.
+- After the first 3D visit, Enhanced and 3D stay mounted and hidden across switches so the match can return to 3D without rebuilding WebGL.
+
+## Foundation approval
+
+- On 23 December 2026 the product owner approved the current integrated 3D visual and gameplay direction as a foundation for continued development.
+- That approval does not authorize a public 3D release, a visual redesign, or gameplay-authority changes.
+- The acceptance baseline is [FOUNDATION_ACCEPTANCE.md](FOUNDATION_ACCEPTANCE.md).
+- On 24 December 2026 the Codex review returned CONDITIONAL PASS. The product owner approved keeping the architecture and correcting the identified defects. Classic stays off the default Enhanced / 3D selector. Integrated 3D multiplayer stays deferred. See [CORRECTION_REPORT.md](CORRECTION_REPORT.md).
 
 ## Decisions still needed
 

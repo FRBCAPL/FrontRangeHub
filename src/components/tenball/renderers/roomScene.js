@@ -2,6 +2,20 @@ import {ballPrint,setRackPose} from '../../../../experiments/play-pool-3d/print.
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {createStudio,createStudioFixture} from '../../../../experiments/play-pool-3d/studio.js'
+import {roomCueTipOffset} from './roomTip.js'
+
+function disposeObject(root){
+ if(!root)return
+ root.traverse(object=>{
+  object.geometry?.dispose?.()
+  const materials=Array.isArray(object.material)?object.material:[object.material]
+  for(const material of materials){
+   if(!material)continue
+   material.map?.dispose?.()
+   material.dispose?.()
+  }
+ })
+}
 
 const V=T.Vector3,up=new V(0,1,0),X=new V(1,0,0)
 function uv(mesh,fn){
@@ -20,6 +34,7 @@ export async function setup(canvas, model){
  const pos=(b,h)=>new V((b.x-model.cx)*model.k,h??radius,(b.y-model.cy)*model.k)
  const half=(D-U)*model.k/2
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+ try {
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.012,20)
  scene.background=new T.Color(0x141820)
  const loader=new T.TextureLoader()
@@ -148,9 +163,10 @@ export async function setup(canvas, model){
   const ready=cue.visible&&!game.placing&&!game.moving
   stick.visible=ready||!!game.follow;cueShade.visible=stick.visible
   if(stick.visible){
-   const origin=game.follow?.origin||c,t=game.tip
-   const gap=radius*Math.sqrt(1-.65*t.radius*t.radius)+.005+pull*.25
-   const base=origin.clone().addScaledVector(dir,-gap).add(new V(-z*t.tipX,t.tipY,x*t.tipX).multiplyScalar(radius*.8))
+   const origin=game.follow?.origin||c,t=game.tip||{tipX:0,tipY:0,radius:0}
+   const gap=radius*Math.sqrt(1-.65*(t.radius||0)*(t.radius||0))+.005+pull*.25
+   const tipOffset=roomCueTipOffset(a,t,radius)
+   const base=origin.clone().addScaledVector(dir,-gap).add(new V(tipOffset.x,tipOffset.y,tipOffset.z))
    let lift=.035
    const rail=Math.min((1.27+Math.sign(x)*origin.x)/(Math.abs(x)||1e-6),(half+Math.sign(z)*origin.z)/(Math.abs(z)||1e-6))
    lift=Math.max(lift,(.066-base.y)/Math.max(.045,rail-gap))
@@ -165,5 +181,19 @@ export async function setup(canvas, model){
   }
 
  }
- return {scene,camera,renderer,roll,sync,fixture,models,stick}
+ function dispose(){
+  stick.visible=true
+  disposeObject(scene)
+  probe.dispose()
+  shadowMap.dispose()
+  sphere.dispose()
+  renderer.forceContextLoss?.()
+  renderer.dispose()
+ }
+ return {scene,camera,renderer,roll,sync,fixture,models,stick,dispose,probe}
+ } catch (error) {
+  try { renderer.forceContextLoss?.(); } catch { /* ignore */ }
+  renderer.dispose()
+  throw error
+ }
 }

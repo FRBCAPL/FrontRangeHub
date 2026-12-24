@@ -2,7 +2,6 @@ import React from 'react';
 import styles from './RendererLabControls.module.css';
 
 const MODES = [
-  { id: 'classic', label: 'Classic' },
   { id: 'enhanced', label: 'Enhanced' },
   { id: 'room', label: '3D' }
 ];
@@ -19,15 +18,19 @@ export default function RendererLabControls({
   view,
   quality,
   status = '',
+  allowClassic = false,
   onMode,
   onView,
   onQuality,
   onRetry
 }) {
+  const modes = allowClassic
+    ? [{ id: 'classic', label: 'Classic' }, ...MODES]
+    : MODES;
   return (
     <div className={styles.bar} aria-label="Renderer testing">
       <div className={styles.group}>
-        {MODES.map((item) => (
+        {modes.map((item) => (
           <button
             key={item.id}
             type="button"

@@ -61,6 +61,35 @@ Earlier records: [../README.md](../README.md), [../GUIDES.md](../GUIDES.md), [..
 - Details: [PHASE3_INTERFACE.md](PHASE3_INTERFACE.md).
 - No commit, push or deployment.
 
+## 23 December 2026 · Cursor · Enhanced / 3D switching
+
+- Kept Enhanced as the player default.
+- Removed Classic from the admin switcher. Classic remains a hidden fallback if Enhanced WebGL fails, and on compact Side Cue phones.
+- Kept Enhanced and 3D mounted after the first 3D visit so switching back to 3D does not rebuild WebGL.
+- Tightened 3D table fill, locked-aim ghost mark and kitchen drag if the pointer leaves the felt.
+- Confirmed an admin 8-ball match could switch Enhanced → 3D → Enhanced → 3D with the score unchanged.
+- No commit, push or deployment.
+
+## 23 December 2026 · Cursor · foundation acceptance preparation
+
+- The product owner approved the current integrated 3D direction as a foundation for continued development.
+- Recorded the renderer architecture, shared GameSession path, switching, projection and resource management.
+- Play Pool suite: 568 passed, 0 failed. Multiplayer suite: 73 passed, 0 failed. Production build succeeded.
+- Checked Enhanced default, Classic compact fallback, renderer switching, 3D cleanup, desktop and phone viewports, and 8-ball / 9-ball 3D load.
+- Did not play-test called shots, other disciplines beyond 9-ball load, online 3D, save/resume or replay.
+- Public play still hides the experimental 3D renderer.
+- Full report: [FOUNDATION_ACCEPTANCE.md](FOUNDATION_ACCEPTANCE.md).
+- No commit, push or deployment.
+
+## 24 December 2026 · Cursor · foundation correction
+
+- Independent Codex review returned CONDITIONAL PASS. Architecture, physics and the familiar Play Pool interface stayed in place.
+- Isolated production assets to the runtime allowlist. Corrected 3D English visualization, ghost-ball markers, stationary resolution, Eco sampling, guide reuse and renderer cleanup.
+- Added renderer architecture and browser tests. Play Pool suite: 595 passed, 0 failed. Multiplayer suite: 73 passed, 0 failed.
+- Documented Classic selector behavior, multiplayer deferral, Firefox / WebKit / 8362 prerequisites, and the HEAD versus uncommitted inventory.
+- Did not implement integrated 3D multiplayer, commit, push or deploy.
+- Full report: [CORRECTION_REPORT.md](CORRECTION_REPORT.md).
+
 ## Next agent
 
-Read [README.md](README.md), [PHASE3_INTERFACE.md](PHASE3_INTERFACE.md) and [ROADMAP.md](ROADMAP.md). Phase 3 admin-lab integration is in place. Remaining play checks are listed in the Phase 3 document. Add the next handoff entry here.
+Read [README.md](README.md), [FOUNDATION_ACCEPTANCE.md](FOUNDATION_ACCEPTANCE.md), [CORRECTION_REPORT.md](CORRECTION_REPORT.md), [PHASE3_INTERFACE.md](PHASE3_INTERFACE.md) and [ROADMAP.md](ROADMAP.md). The current 3D direction is an approved foundation, not a public release. Reproduce the correction checks before changing renderer code. Add the next handoff entry here. Do not push `main` without product-owner approval; Render deploys that branch.

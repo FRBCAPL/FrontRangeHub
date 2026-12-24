@@ -7,6 +7,10 @@
   overflow: hidden;
 }
 
+.hostHidden {
+  visibility: hidden;
+}
+
 .host canvas {
   width: 100% !important;
   height: 100% !important;

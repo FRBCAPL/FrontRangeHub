@@ -20,7 +20,7 @@
 
 ## Admin 3D renderer lab
 
-- Admin Play Pool and `#/play-pool/renderers` can switch Classic, Enhanced and 3D. `#/play-pool/3d/game` is the older experiment, not the production Play Pool table.
+- Admin Play Pool and `#/play-pool/renderers` can switch Enhanced and 3D. Classic stays a hidden fallback if Enhanced WebGL fails. `#/play-pool/3d/game` is the older experiment, not the production Play Pool table.
 - A completed integrated 3D break can settle, including an illegal-break decision. Called-shot, ball-in-hand placement and full game completion still need a dedicated pass.
 - Production 8-ball still has no collision, cushion or pocket audio.
 - 3D performance on this lab route has not been measured.

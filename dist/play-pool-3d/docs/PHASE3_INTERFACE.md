@@ -28,15 +28,15 @@ Renderer modules live in `FrontEnd/src/components/tenball/renderers/`:
 - `RoomTableView.jsx` — lazy WebGL host, sync, cameras, quality, cleanup
 - `roomScene.js` — approved 3D table, room, balls and cue
 - `roomCamera.js`, `roomQuality.js`, `roomGuides.js`, `roomProjection.js`, `roomModel.js`
-- `RendererLabControls.jsx` — Classic / Enhanced / 3D, cameras and quality
+- `RendererLabControls.jsx` — Enhanced / 3D, cameras and quality
 
 The existing scoreboard, tracker, Side Cue, Lock Aim, coach, game menu and completion chrome stay in `SimplePoolGame`. The experimental match panel was not imported.
 
 Pointer events still land on the production canvas. In 3D they are converted by camera raycast: ball meshes first, then the felt plane, with pocket hits mapped back to the production call points.
 
-Switching Classic, Enhanced and 3D does not remount `GameSession`. Leaving 3D unmounts `RoomTableView`, which disposes the renderer and loses the WebGL context.
+Switching Enhanced and 3D does not remount `GameSession`. After the first 3D visit, the room stays mounted and hidden so Enhanced can return to 3D without rebuilding WebGL. Enhanced stays the default table. Classic remains only as a hidden fallback if Enhanced WebGL fails.
 
-Public `#/play-pool` shows Classic / Enhanced / 3D only for a signed-in admin. `#/play-pool/renderers` starts the same game in 3D and redirects non-admins to `#/play-pool`. If the 3D room fails to load, Play Pool stays in 3D and shows the error with Retry 3D.
+Public `#/play-pool` shows Enhanced / 3D only for a signed-in admin. `#/play-pool/renderers` starts the same game in 3D and redirects non-admins to `#/play-pool`. If the 3D room fails to load, Play Pool retries once, then stays in 3D and shows the error with Retry 3D.
 
 Physics, rules, `shipping-local`, session authority, multiplayer, XP and save/replay were not changed.
 

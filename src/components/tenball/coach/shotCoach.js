@@ -655,7 +655,8 @@ export function planCoachAdvice({
 /** Tip face for Side Cue: x right, y follow. */
 export function tipFromCoachEnglish(english, englishDirection) {
   const amount = clamp(Number(english) || 0, 0, 1);
-  const rad = ((Number(englishDirection) || 90) * Math.PI) / 180;
+  const parsed = Number(englishDirection);
+  const rad = ((Number.isFinite(parsed) ? parsed : 90) * Math.PI) / 180;
   return {
     tipX: Math.cos(rad) * amount,
     tipY: -Math.sin(rad) * amount

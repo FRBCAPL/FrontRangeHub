@@ -7,6 +7,10 @@
   background: #141820;
 }
 
+.hostHidden {
+  visibility: hidden;
+}
+
 .canvas {
   display: block;
   width: 100%;

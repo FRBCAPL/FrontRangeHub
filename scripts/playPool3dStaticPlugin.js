@@ -1,8 +1,8 @@
 /**
- * Serve the experimental Play Pool 3D pages and their read-only assets.
- * The pages import /three, /physics, /maps, /balls, /table.glb and /resin.png.
+ * Serve Play Pool 3D runtime assets and, in development only, historical
+ * experiment pages. Production builds copy an explicit runtime allowlist.
  */
-import { createReadStream, cpSync, existsSync, mkdirSync, statSync } from 'fs';
+import { createReadStream, copyFileSync, existsSync, mkdirSync, statSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -10,12 +10,41 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const front = path.resolve(here, '..');
 const experiment = path.join(front, 'experiments', 'play-pool-3d');
 const art = path.join(front, 'experiments', 'hero-table');
+const mapsRoot = path.join(art, 'studio-study', 'assets', 'browser');
+const ballsRoot = path.join(art, 'assets', 'textures');
+
+export const PRODUCTION_MAP_FILES = [
+  'concrete-wall-color.jpg',
+  'plaster-color.jpg',
+  'floor-color.jpg',
+  'walnut-color.jpg',
+  'training-diagram.png',
+  'cloth-blue.jpg',
+  'maple-color.jpg'
+];
+
+export const PRODUCTION_BALL_FILES = Array.from({ length: 15 }, (_, index) => `ball-${index + 1}.png`);
+
+export const PRODUCTION_RUNTIME_ASSETS = [
+  { urlPath: 'table.glb', source: path.join(art, 'comparison', 'D.glb') },
+  { urlPath: 'resin.png', source: path.join(art, 'corner-lab', 'resin.png') },
+  ...PRODUCTION_MAP_FILES.map((name) => ({
+    urlPath: `maps/${name}`,
+    source: path.join(mapsRoot, name)
+  })),
+  ...PRODUCTION_BALL_FILES.map((name) => ({
+    urlPath: `balls/${name}`,
+    source: path.join(ballsRoot, name)
+  }))
+];
+
+const runtimeByUrl = new Map(PRODUCTION_RUNTIME_ASSETS.map((asset) => [asset.urlPath, asset.source]));
 
 const roots = {
   'play-pool-3d': experiment,
   three: path.join(front, 'node_modules', 'three'),
-  maps: path.join(art, 'studio-study', 'assets', 'browser'),
-  balls: path.join(art, 'assets', 'textures'),
+  maps: mapsRoot,
+  balls: ballsRoot,
   physics: path.join(front, 'src', 'components', 'tenball')
 };
 
@@ -51,10 +80,23 @@ function allowedPhysics(part) {
   return physicsFiles.has(part) || part.startsWith('session/') || part.startsWith('rules/');
 }
 
-function resolveRequest(urlPath) {
+function sendFile(res, file) {
+  res.statusCode = 200;
+  res.setHeader('Content-Type', mime[path.extname(file)] || 'application/octet-stream');
+  createReadStream(file).pipe(res);
+}
+
+function resolveRuntime(urlPath) {
   const clean = decodeURIComponent((urlPath || '').split('?')[0]).replace(/^\/+/, '');
-  if (clean === 'table.glb') return path.join(art, 'comparison', 'D.glb');
-  if (clean === 'resin.png') return path.join(art, 'corner-lab', 'resin.png');
+  const source = runtimeByUrl.get(clean);
+  if (!source || !existsSync(source) || !statSync(source).isFile()) return null;
+  return source;
+}
+
+function resolveExperiment(urlPath) {
+  const clean = decodeURIComponent((urlPath || '').split('?')[0]).replace(/^\/+/, '');
+  const runtime = resolveRuntime(clean);
+  if (runtime) return runtime;
 
   const slash = clean.indexOf('/');
   const prefix = slash === -1 ? clean : clean.slice(0, slash);
@@ -62,6 +104,8 @@ function resolveRequest(urlPath) {
   const root = roots[prefix];
   if (!root) return null;
   if (prefix === 'physics' && !allowedPhysics(part)) return null;
+  if (prefix === 'maps' && !PRODUCTION_MAP_FILES.includes(part)) return null;
+  if (prefix === 'balls' && !PRODUCTION_BALL_FILES.includes(part) && part !== 'ball-cue.png') return null;
 
   const target = path.resolve(root, part || 'index.html');
   if (!target.startsWith(root)) return null;
@@ -70,51 +114,41 @@ function resolveRequest(urlPath) {
   return target;
 }
 
-function attach(server) {
+function attach(server, resolveRequest) {
   server.middlewares.use((req, res, next) => {
     const file = resolveRequest(req.url || '');
     if (!file) {
       next();
       return;
     }
-    res.statusCode = 200;
-    res.setHeader('Content-Type', mime[path.extname(file)] || 'application/octet-stream');
-    createReadStream(file).pipe(res);
+    sendFile(res, file);
   });
 }
 
-function copyDir(from, to) {
-  if (!existsSync(from)) return;
-  mkdirSync(path.dirname(to), { recursive: true });
-  cpSync(from, to, { recursive: true });
+function copyRuntimeAssets(dist) {
+  for (const asset of PRODUCTION_RUNTIME_ASSETS) {
+    if (!existsSync(asset.source)) continue;
+    const dest = path.join(dist, asset.urlPath);
+    mkdirSync(path.dirname(dest), { recursive: true });
+    copyFileSync(asset.source, dest);
+  }
 }
 
 export function playPool3dStaticPlugin() {
+  let outDir = path.join(front, 'dist');
   return {
     name: 'play-pool-3d-static',
-    configureServer: attach,
-    configurePreviewServer: attach,
+    configResolved(config) {
+      outDir = path.resolve(config.root || front, config.build.outDir || 'dist');
+    },
+    configureServer(server) {
+      attach(server, resolveExperiment);
+    },
+    configurePreviewServer(server) {
+      attach(server, resolveRuntime);
+    },
     closeBundle() {
-      const dist = path.join(front, 'dist');
-      copyDir(experiment, path.join(dist, 'play-pool-3d'));
-      copyDir(path.join(front, 'node_modules', 'three'), path.join(dist, 'three'));
-      copyDir(path.join(art, 'studio-study', 'assets', 'browser'), path.join(dist, 'maps'));
-      copyDir(path.join(art, 'assets', 'textures'), path.join(dist, 'balls'));
-      const physicsOut = path.join(dist, 'physics');
-      for (const file of physicsFiles) {
-        const src = path.join(roots.physics, file);
-        if (!existsSync(src)) continue;
-        const dest = path.join(physicsOut, file);
-        mkdirSync(path.dirname(dest), { recursive: true });
-        cpSync(src, dest);
-      }
-      copyDir(path.join(roots.physics, 'session'), path.join(physicsOut, 'session'));
-      copyDir(path.join(roots.physics, 'rules'), path.join(physicsOut, 'rules'));
-      copyDir(path.join(roots.physics, 'engine'), path.join(physicsOut, 'engine'));
-      copyDir(path.join(roots.physics, 'strokeLab'), path.join(physicsOut, 'strokeLab'));
-      mkdirSync(dist, { recursive: true });
-      cpSync(path.join(art, 'comparison', 'D.glb'), path.join(dist, 'table.glb'));
-      cpSync(path.join(art, 'corner-lab', 'resin.png'), path.join(dist, 'resin.png'));
+      copyRuntimeAssets(outDir);
     }
   };
 }

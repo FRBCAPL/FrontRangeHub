@@ -2,7 +2,9 @@
 
 Phase 2, GameSession integration, is implemented on http://127.0.0.1:8362/eightball.html. See [PHASE2_INTEGRATION.md](PHASE2_INTEGRATION.md).
 
-Phase 3 is implemented as an admin-only renderer lab. Classic, Enhanced and 3D share the existing Play Pool interface. See [PHASE3_INTERFACE.md](PHASE3_INTERFACE.md). Remaining work is play verification of shooting, calls, fouls, ball in hand and completion, plus any approved public release. Do not continue developing the experimental match panel as the game interface.
+Phase 3 is implemented as an admin-only renderer lab. Enhanced is the player default. Classic is a hidden fallback. 3D shares the existing Play Pool interface. See [PHASE3_INTERFACE.md](PHASE3_INTERFACE.md) and [FOUNDATION_ACCEPTANCE.md](FOUNDATION_ACCEPTANCE.md).
+
+The product owner approved the current integrated 3D direction as a foundation on 23 December 2026. Independent review on 24 December 2026 returned CONDITIONAL PASS. Correction results are in [CORRECTION_REPORT.md](CORRECTION_REPORT.md). The recommended next phase is approved play verification of calls, fouls, ball in hand, completion, other disciplines, CPU, save/resume and replay. Integrated 3D multiplayer remains a later milestone. Public release is not approved. Do not continue developing the experimental match panel as the game interface.
 
 The following section records the phase as it was proposed.
 

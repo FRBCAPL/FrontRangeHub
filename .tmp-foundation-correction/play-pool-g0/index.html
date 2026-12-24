@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Play Pool G0 — Three.js Visual Prototype</title>
+  <style>
+    :root {
+      --bg: #0e1116;
+      --panel: rgba(16, 20, 28, 0.92);
+      --text: #e8eef7;
+      --muted: #9aa8bc;
+      --accent: #d4a24c;
+      --ok: #5dcea6;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, sans-serif;
+      overflow: hidden;
+    }
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    .hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px 14px 16px;
+    }
+    .top, .bottom {
+      pointer-events: auto;
+      max-width: 920px;
+    }
+    .top {
+      background: var(--panel);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 12px 14px;
+      backdrop-filter: blur(8px);
+    }
+    h1 {
+      margin: 0 0 4px;
+      font-size: 1.05rem;
+      font-weight: 650;
+      letter-spacing: 0.02em;
+    }
+    p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.35;
+    }
+    .stats {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.8rem;
+    }
+    .stats strong { color: var(--ok); font-weight: 650; }
+    .bottom {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    button {
+      appearance: none;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: #1a2230;
+      color: var(--text);
+      border-radius: 999px;
+      padding: 9px 14px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); color: #fff; }
+    button.primary {
+      background: linear-gradient(180deg, #e0b56a, #b8863a);
+      color: #1a1208;
+      border-color: transparent;
+      font-weight: 650;
+    }
+    .note {
+      color: var(--muted);
+      font-size: 0.75rem;
+      margin-left: 4px;
+    }
+    @media (max-width: 640px) {
+      .hud { padding: 8px; }
+      h1 { font-size: 0.95rem; }
+      button { padding: 8px 11px; font-size: 0.78rem; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="hud">
+      <div class="top">
+        <h1>G0/G1 — Full ball set (cue + 1–15)</h1>
+        <p>
+          Predator table · phenolic balls · shipping physics.
+          Isolated from GameSession / Classic Canvas.
+        </p>
+        <div class="stats">
+          <span>FPS <strong id="fps">—</strong></span>
+          <span>Frame <strong id="ms">—</strong> ms</span>
+          <span>DPR <strong id="dpr">—</strong></span>
+          <span>Mode <strong id="mode">roll</strong></span>
+        </div>
+      </div>
+      <div class="bottom">
+        <button class="primary" id="btnBreak" type="button">Break</button>
+        <button id="btnRoll" type="button">Forward roll</button>
+        <button id="btnDraw" type="button">Draw / backspin</button>
+        <button id="btnSide" type="button">Side spin</button>
+        <button id="btnSpin" type="button">Spin showcase</button>
+        <button id="btnLineup" type="button">Lineup</button>
+        <button id="btnReset" type="button">Rack</button>
+        <span class="note">Drag to pan · wheel/pinch zoom · mobile OK</span>
+      </div>
+    </div>
+  </div>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

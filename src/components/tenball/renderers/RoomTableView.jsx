@@ -12,11 +12,33 @@ import { createRoomGuides } from './roomGuides.js';
 import { projectRoomPointer } from './roomProjection.js';
 import styles from './RoomTableView.module.css';
 
-const RoomTableView = forwardRef(function RoomTableView({ onReady, onError }, ref) {
+function releaseRenderer(renderer) {
+  if (!renderer) return;
+  try {
+    renderer.forceContextLoss?.();
+  } catch {
+    /* ignore */
+  }
+  renderer.dispose();
+}
+
+function releaseEnv(env) {
+  if (!env) return;
+  try {
+    env.dispose?.();
+  } catch {
+    releaseRenderer(env.renderer);
+  }
+}
+
+const RoomTableView = forwardRef(function RoomTableView({ onReady, onError, active = true }, ref) {
   const hostRef = useRef(null);
   const apiRef = useRef(null);
+  const startLoopRef = useRef(() => {});
+  const activeRef = useRef(active);
   const onReadyRef = useRef(onReady);
   const onErrorRef = useRef(onError);
+  activeRef.current = active;
   onReadyRef.current = onReady;
   onErrorRef.current = onError;
 
@@ -41,6 +63,9 @@ const RoomTableView = forwardRef(function RoomTableView({ onReady, onError }, re
     },
     zoomBy(deltaY) {
       apiRef.current?.zoomBy(deltaY);
+    },
+    diagnostics() {
+      return apiRef.current?.diagnostics?.() || null;
     }
   }), []);
 
@@ -53,6 +78,7 @@ const RoomTableView = forwardRef(function RoomTableView({ onReady, onError }, re
     let camera = null;
     let quality = null;
     let guides = null;
+    let activityUntil = 0;
     const model = createRoomModel();
     const canvas = document.createElement('canvas');
     canvas.className = styles.canvas;
@@ -62,25 +88,25 @@ const RoomTableView = forwardRef(function RoomTableView({ onReady, onError }, re
     let last = performance.now();
     let latest = null;
 
+    const markActivity = (now = performance.now()) => {
+      activityUntil = now + 240;
+    };
+
     const cleanup = () => {
       disposed = true;
       cancelAnimationFrame(raf);
+      raf = 0;
       guides?.dispose();
-      if (env?.renderer) {
-        try {
-          env.renderer.forceContextLoss?.();
-        } catch {
-          /* ignore */
-        }
-        env.renderer.dispose();
-      }
+      releaseEnv(env);
+      env = null;
       if (canvas.parentNode === host) host.removeChild(canvas);
       apiRef.current = null;
+      startLoopRef.current = () => {};
     };
 
     setup(canvas, model).then((created) => {
       if (disposed) {
-        created.renderer.dispose();
+        releaseEnv(created);
         return;
       }
       env = created;
@@ -91,23 +117,42 @@ const RoomTableView = forwardRef(function RoomTableView({ onReady, onError }, re
       quality.select('Balanced');
       camera.cameraMode('high', true);
       camera.update(0, performance.now(), tableToWorld(model.cue.x, model.cue.y), 0, true);
+      markActivity();
 
       const loop = (now) => {
         if (disposed || !env) return;
+        if (!activeRef.current) {
+          raf = 0;
+          return;
+        }
         const dt = Math.max(0, Math.min(200, now - last));
         last = now;
         frameTimes.push(dt);
         if (frameTimes.length > 90) frameTimes.shift();
         const moving = Boolean(latest?.moving);
-        quality.active(now, moving, frameTimes);
-        env.sync(now, 0);
-        guides.update(latest?.trajectories, Boolean(latest?.showGuides), latest?.markers || null);
         const cueWorld = tableToWorld(model.cue.x, model.cue.y);
-        camera.update(dt, now, cueWorld, model.game.angle);
-        env.renderer.render(env.scene, env.camera);
-        if (!moving) quality.refine(now);
+        const cameraBusy = camera.update(dt, now, cueWorld, model.game.angle);
+        const sceneActive = moving || cameraBusy || now < activityUntil;
+        if (sceneActive) {
+          quality.active(now, moving, frameTimes);
+          env.sync(now, 0);
+          guides.update(latest?.trajectories, Boolean(latest?.showGuides), latest?.markers || null);
+          env.renderer.render(env.scene, env.camera);
+        } else if (quality.refine(now)) {
+          env.sync(now, 0);
+          guides.update(latest?.trajectories, Boolean(latest?.showGuides), latest?.markers || null);
+          env.renderer.render(env.scene, env.camera);
+        }
         raf = requestAnimationFrame(loop);
       };
+
+      const startLoop = () => {
+        if (disposed || !env || raf || !activeRef.current) return;
+        last = performance.now();
+        markActivity();
+        raf = requestAnimationFrame(loop);
+      };
+      startLoopRef.current = startLoop;
 
       let qualityName = 'Balanced';
       apiRef.current = {
@@ -119,9 +164,11 @@ const RoomTableView = forwardRef(function RoomTableView({ onReady, onError }, re
           model.game.moving = Boolean(projection?.moving);
           model.game.placing = Boolean(projection?.placing);
           if (projection?.tip) model.game.tip = projection.tip;
+          markActivity(now);
         },
         resize() {
           quality?.select(qualityName);
+          markActivity();
         },
         projectPointer(clientX, clientY) {
           const hit = projectRoomPointer({
@@ -140,19 +187,32 @@ const RoomTableView = forwardRef(function RoomTableView({ onReady, onError }, re
         },
         setView(view) {
           camera.cameraMode(view);
+          markActivity();
         },
         setQuality(name) {
           qualityName = name;
           quality.select(name);
+          markActivity();
         },
         orbitBy(dx, dy) {
           camera.orbitBy(dx, dy);
+          markActivity();
         },
         zoomBy(deltaY) {
           camera.zoomBy(deltaY);
+          markActivity();
+        },
+        diagnostics() {
+          const gl = env?.renderer?.getContext?.();
+          return {
+            buffer: quality?.snapshot?.() || { width: canvas.width, height: canvas.height },
+            guides: guides?.stats?.() || null,
+            contextLost: Boolean(gl?.isContextLost?.()),
+            memory: env?.renderer?.info?.memory || null
+          };
         }
       };
-      raf = requestAnimationFrame(loop);
+      startLoop();
       onReadyRef.current?.();
     }).catch((error) => {
       if (!disposed) onErrorRef.current?.(error);
@@ -161,7 +221,20 @@ const RoomTableView = forwardRef(function RoomTableView({ onReady, onError }, re
     return cleanup;
   }, []);
 
-  return <div ref={hostRef} className={styles.host} aria-hidden="true" />;
+  useEffect(() => {
+    if (!active) return undefined;
+    apiRef.current?.resize?.();
+    startLoopRef.current?.();
+    return undefined;
+  }, [active]);
+
+  return (
+    <div
+      ref={hostRef}
+      className={`${styles.host}${active ? '' : ` ${styles.hostHidden}`}`}
+      aria-hidden="true"
+    />
+  );
 });
 
 export default RoomTableView;

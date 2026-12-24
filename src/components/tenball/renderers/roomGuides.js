@@ -1,6 +1,42 @@
 import * as T from 'three';
 import { radius, tableToWorld } from './roomModel.js';
 
+function pointKey(points) {
+  if (!points || points.length < 2) return '';
+  return points.map((point) => `${Number(point.x).toFixed(3)},${Number(point.y).toFixed(3)}`).join(';');
+}
+
+function markerKey(markers) {
+  if (!markers) return '';
+  const rings = (markers.rings || [])
+    .map((ring) => `${ring.x},${ring.y},${ring.r},${ring.color},${ring.dashed ? 1 : 0}`)
+    .join('|');
+  const kitchen = markers.kitchen
+    ? `${markers.kitchen.left},${markers.kitchen.right},${markers.kitchen.top},${markers.kitchen.bottom}`
+    : '';
+  return `${kitchen}#${rings}`;
+}
+
+function writeLine(line, points) {
+  const positions = new Float32Array(points.length * 3);
+  points.forEach((point, index) => {
+    const world = tableToWorld(point.x, point.y, radius + 0.004);
+    positions[index * 3] = world.x;
+    positions[index * 3 + 1] = world.y;
+    positions[index * 3 + 2] = world.z;
+  });
+  const geometry = line.geometry;
+  const current = geometry.getAttribute('position');
+  if (!current || current.count !== points.length) {
+    geometry.setAttribute('position', new T.BufferAttribute(positions, 3));
+  } else {
+    current.array.set(positions);
+    current.needsUpdate = true;
+  }
+  geometry.setDrawRange(0, points.length);
+  geometry.computeBoundingSphere();
+}
+
 export function createRoomGuides(scene) {
   const root = new T.Group();
   scene.add(root);
@@ -8,24 +44,28 @@ export function createRoomGuides(scene) {
   const objectMaterial = new T.LineBasicMaterial({ color: 0xffc433, transparent: true, opacity: 0.9 });
   const extras = new T.Group();
   root.add(extras);
-  let cueLine = null;
-  let objectLine = null;
+  const cueLine = new T.Line(new T.BufferGeometry(), material);
+  const objectLine = new T.Line(new T.BufferGeometry(), objectMaterial);
+  cueLine.visible = false;
+  objectLine.visible = false;
+  root.add(cueLine, objectLine);
 
-  function replace(current, points, lineMaterial) {
-    if (current) {
-      root.remove(current);
-      current.geometry.dispose();
+  let lastCue = '';
+  let lastObject = '';
+  let lastMarkers = '';
+  let rebuilds = 0;
+
+  function setLine(line, points, previousKey) {
+    const key = pointKey(points);
+    if (key === previousKey) return key;
+    rebuilds += 1;
+    if (!points || points.length < 2) {
+      line.visible = false;
+      return key;
     }
-    if (!points || points.length < 2) return null;
-    const geometry = new T.BufferGeometry().setFromPoints(
-      points.map((point) => {
-        const world = tableToWorld(point.x, point.y, radius + 0.004);
-        return new T.Vector3(world.x, world.y, world.z);
-      })
-    );
-    const line = new T.Line(geometry, lineMaterial);
-    root.add(line);
-    return line;
+    writeLine(line, points);
+    line.visible = true;
+    return key;
   }
 
   function clearExtras() {
@@ -80,29 +120,41 @@ export function createRoomGuides(scene) {
   }
 
   function update(trajectories, visible, markers) {
-    if (!visible || !trajectories) {
-      cueLine = replace(cueLine, null, material);
-      objectLine = replace(objectLine, null, objectMaterial);
-    } else {
-      cueLine = replace(cueLine, trajectories.cue?.points || trajectories['cue']?.points, material);
-      const objectId = trajectories.firstObjectId;
-      objectLine = replace(objectLine, objectId != null ? trajectories[objectId]?.points : null, objectMaterial);
+    const cuePoints = visible ? (trajectories?.cue?.points || trajectories?.['cue']?.points) : null;
+    const objectId = visible ? trajectories?.firstObjectId : null;
+    const objectPoints = objectId != null ? trajectories?.[objectId]?.points : null;
+    lastCue = setLine(cueLine, cuePoints, lastCue);
+    lastObject = setLine(objectLine, objectPoints, lastObject);
+    const nextMarkers = markerKey(markers);
+    if (nextMarkers !== lastMarkers) {
+      rebuilds += 1;
+      lastMarkers = nextMarkers;
+      clearExtras();
+      if (markers) {
+        addKitchen(markers.kitchen);
+        (markers.rings || []).forEach((ring) => {
+          if (!ring || !Number.isFinite(ring.x) || !Number.isFinite(ring.y) || !Number.isFinite(ring.r)) return;
+          addRing(ring.x, ring.y, ring.r, ring.color ?? 0x33ff66, Boolean(ring.dashed));
+        });
+      }
     }
-    clearExtras();
-    if (!markers) return;
-    addKitchen(markers.kitchen);
-    (markers.rings || []).forEach((ring) => {
-      if (!ring || !Number.isFinite(ring.x) || !Number.isFinite(ring.y) || !Number.isFinite(ring.r)) return;
-      addRing(ring.x, ring.y, ring.r, ring.color ?? 0x33ff66, Boolean(ring.dashed));
-    });
   }
 
   function dispose() {
+    lastCue = '';
+    lastObject = '';
+    lastMarkers = '';
     update(null, false, null);
     scene.remove(root);
+    cueLine.geometry.dispose();
+    objectLine.geometry.dispose();
     material.dispose();
     objectMaterial.dispose();
   }
 
-  return { update, dispose };
+  return {
+    update,
+    dispose,
+    stats: () => ({ rebuilds, cueVisible: cueLine.visible, objectVisible: objectLine.visible })
+  };
 }
