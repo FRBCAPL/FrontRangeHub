@@ -9,6 +9,7 @@ export const ADMIN_TOOLS = [
   { label: 'Play Pool admin', icon: '🕹️', to: '/play-pool/admin' },
   { label: 'Tournaments', icon: '🎯', to: '/tournament-bracket' },
   { label: 'Duezy', icon: '💵', to: '/duezy/admin' },
+  { label: 'Loan Tracker', icon: '📒', to: '/admin/loans' },
   { label: 'Estate Vault', icon: '🏛️', to: '/estateit/super' },
   { label: 'Singles League admin', icon: '⚙️', to: '/admin' },
 ];

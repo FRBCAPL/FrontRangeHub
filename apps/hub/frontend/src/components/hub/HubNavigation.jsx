@@ -19,7 +19,7 @@ function guideTitle(search) {
   return 'How Cash Climb: King of the Hill works';
 }
 
-const ADMIN_HOME_PATHS = ['/admin/inbox', '/admin/ladder-applications', '/admin/payments'];
+const ADMIN_HOME_PATHS = ['/admin/inbox', '/admin/ladder-applications', '/admin/payments', '/admin/loans'];
 
 function hubCenterTitle(pathname, currentAppName, userFirstName, search) {
   if (pathname === '/') return 'Front Range Pool.com';
@@ -38,6 +38,7 @@ function hubCenterTitle(pathname, currentAppName, userFirstName, search) {
   if (pathname === '/play-pool' || pathname === '/tenball-tutorial' || pathname === '/simple-pool') return 'Play Pool';
   if (pathname === '/play-pool/admin' || pathname.startsWith('/play-pool/admin')) return 'Play Pool Admin';
   if (pathname === '/admin') return 'Singles League Admin';
+  if (pathname === '/admin/loans') return 'Loan Tracker';
   if (ADMIN_HOME_PATHS.includes(pathname)) return 'Admin Home';
   if (pathname === '/platform-admin') return 'Platform Admin';
   if (pathname === '/dues-tracker') return 'Dues Tracker';
@@ -359,6 +360,9 @@ const HubNavigation = ({ currentAppName, isAdmin, isSuperAdmin, onLogout, userFi
                           <button onClick={() => navigate(ADMIN_INBOX_PATH)} className="dropdown-item">
                             🏠 Admin Home{attention.total ? ` (${attention.total})` : ''}
                           </button>
+                          <button onClick={() => navigate('/admin/loans')} className="dropdown-item">
+                            📒 Loan Tracker
+                          </button>
                           <button onClick={handlePlayerManagementClick} className="dropdown-item">
                             👥 Players
                           </button>
@@ -407,6 +411,9 @@ const HubNavigation = ({ currentAppName, isAdmin, isSuperAdmin, onLogout, userFi
                   <>
                     <button onClick={() => { navigate(ADMIN_INBOX_PATH); setIsMobileMenuOpen(false); }} className="mobile-menu-item">
                       🏠 Admin Home{attention.total ? ` (${attention.total})` : ''}
+                    </button>
+                    <button onClick={() => { navigate('/admin/loans'); setIsMobileMenuOpen(false); }} className="mobile-menu-item">
+                      📒 Loan Tracker
                     </button>
                     <button onClick={() => { handlePlayerManagementClick(); setIsMobileMenuOpen(false); }} className="mobile-menu-item">
                       👥 Players

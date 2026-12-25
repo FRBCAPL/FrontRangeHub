@@ -28,10 +28,14 @@ export async function tryDemoBar() {
 
 /** Wipes and reseeds the Demo Bar for this organization. Same org id. */
 export async function resetDemo(organizationId) {
-  const orgId = assertOk(
-    await itemsure.rpc('reset_demo', { p_organization: organizationId }),
-    'reset the Demo Bar',
-  );
+  const result = await itemsure.rpc('reset_demo', { p_organization: organizationId });
+  if (result?.error) {
+    const message = result.error.message || '';
+    if (/cannot be reset as a Demo Bar/i.test(message)) {
+      throw new Error('This business cannot be reset as a Demo Bar. Its inventory and history were left unchanged.');
+    }
+  }
+  const orgId = assertOk(result, 'reset the Demo Bar');
   if (!orgId) throw new Error('Could not reset the Demo Bar.');
   return orgId;
 }

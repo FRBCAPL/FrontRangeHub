@@ -127,6 +127,7 @@ import ConsignmentPrintTag from '@apps/consignment/frontend/src/components/consi
 import { isConsignmentPath, isConsignmentPrintPath } from '@apps/consignment/frontend/src/utils/consignmentPaths.js';
 import DuezyApp from '@apps/duezy/frontend/src/components/duezy/DuezyApp.jsx';
 const ItemsureApp = lazy(() => import('@apps/itemsure/frontend/src/components/itemsure/ItemsureApp.jsx'));
+const LoanTrackerApp = lazy(() => import('@apps/loan-tracker/frontend/src/components/loan-tracker/LoanTrackerApp.jsx'));
 import { isCashClimbSubmitPath } from '@apps/tournament-bracket/frontend/src/components/tournament/cash-climb/cashClimbSubmit.js';
 import { isElimSubmitPath } from '@apps/tournament-bracket/frontend/src/components/tournament/elimSubmit.js';
 import { isBreakAndRunDisplayPath, isBreakAndRunRulesTvPath } from '@apps/tournament-bracket/frontend/src/components/tournament/break-and-run/breakAndRunDisplay.js';
@@ -890,7 +891,7 @@ function AppContent() {
         {(() => {
           const isLadderRoute = location.pathname.startsWith('/ladder');
           const isEmbedPreview = location.pathname === '/embed-preview';
-          const isAdminHome = ['/admin/inbox', '/admin/ladder-applications', '/admin/payments'].includes(location.pathname);
+          const isAdminHome = ['/admin/inbox', '/admin/ladder-applications', '/admin/payments', '/admin/loans'].includes(location.pathname);
           // Play Pool: floating partner logos bleed through the live table (esp. portrait hug layout).
           return !isLadderRoute && !isEmbedPreview && !isAdminHome && !isEstateInventory && !isUsaplLeague && !isConsignment && !isLegends && !isPoolGame && location.pathname !== '/tournament-bracket/tv' && !isBreakAndRunDisplayPath(location.pathname) && <FloatingLogos />;
         })()}
@@ -1098,6 +1099,23 @@ function AppContent() {
                    <AppRouteWrapper appName="Admin Home">
                      <main className="main-app-content">
                        <AdminPaymentsPage />
+                     </main>
+                   </AppRouteWrapper>
+                 ) : (
+                   <Navigate to="/" />
+                 )
+               }
+             />
+
+             <Route
+               path="/admin/loans"
+               element={
+                 isAuthenticated && isAdmin() ? (
+                   <AppRouteWrapper appName="Loan Tracker">
+                     <main className="main-app-content">
+                       <Suspense fallback={null}>
+                         <LoanTrackerApp />
+                       </Suspense>
                      </main>
                    </AppRouteWrapper>
                  ) : (
