@@ -176,7 +176,10 @@ export default defineConfig({
     }
   },
   optimizeDeps: {
-    include: ['pdfjs-dist']
+    // Play Pool lazy-loads Three.js on match start. Prebundle it so the first
+    // table open does not 504 while Vite rebuilds deps (HMR is off, so the
+    // browser cannot recover from that outdated-optimize response).
+    include: ['pdfjs-dist', 'three', 'three/addons/loaders/GLTFLoader.js']
   },
   build: {
     outDir: 'dist',

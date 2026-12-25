@@ -28,7 +28,7 @@ export const SIDE_CUE_AIM_PREVIEW_POWER = 0.5;
 
 const STORAGE_KEY = 'playPoolAdminSideCue';
 
-/** Production Side Cue: pull sets the ceiling, forward speed sets the hit. Shipping policy still owns difficulty. */
+/** Production Side Cue: pull sets the ceiling. A firm stroke delivers that Loaded pace. Shipping policy still owns difficulty. */
 export function createAdminSideCueConfig() {
   return {
     ...createDefaultLabConfig(),
@@ -296,7 +296,7 @@ export default function SideCueShootPanel({
         {(suggestedLabel || (Number.isFinite(suggestedPower) && suggestedPower > 0)) && (
           <p
             className={styles.suggest}
-            title={suggestedTitle || 'Pace to pocket the ball you are aimed at. Compare it with Hit. It does not plan the cue ball for the next shot.'}
+            title={suggestedTitle || 'Pace to pocket the ball you are aimed at. Pull until Loaded matches this, then stroke through. It does not plan the cue ball for the next shot.'}
           >
             {suggestedLabel || `Try ${Math.round(suggestedPower * 100)}% to pocket`}
           </p>

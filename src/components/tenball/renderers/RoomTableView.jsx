@@ -136,11 +136,11 @@ const RoomTableView = forwardRef(function RoomTableView({ onReady, onError, acti
         if (sceneActive) {
           quality.active(now, moving, frameTimes);
           env.sync(now, 0);
-          guides.update(latest?.trajectories, Boolean(latest?.showGuides), latest?.markers || null);
+          guides.update(latest?.trajectories, Boolean(latest?.showGuides), latest?.markers || null, latest?.guidePaint || null);
           env.renderer.render(env.scene, env.camera);
         } else if (quality.refine(now)) {
           env.sync(now, 0);
-          guides.update(latest?.trajectories, Boolean(latest?.showGuides), latest?.markers || null);
+          guides.update(latest?.trajectories, Boolean(latest?.showGuides), latest?.markers || null, latest?.guidePaint || null);
           env.renderer.render(env.scene, env.camera);
         }
         raf = requestAnimationFrame(loop);

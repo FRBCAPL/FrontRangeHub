@@ -4229,6 +4229,14 @@ const SimplePoolGame = ({
           showGuides: true,
           trajectories: allTrajectories,
           markers: aimMarkers,
+          guidePaint: {
+            breaking: isBreak(gameState.gamePhase),
+            calledBall,
+            ownPocket: isOnePocket
+              ? pocketPositions.find((pocket) => pocket.id === targetPockets[gameState.currentPlayer]) || null
+              : null,
+            pockets: pocketPositions
+          },
           tip: roomTipFromEnglish(aimEngAmount, aimEngDir)
         });
       }

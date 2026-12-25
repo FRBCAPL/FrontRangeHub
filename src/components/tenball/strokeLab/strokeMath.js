@@ -43,10 +43,15 @@ export function powerFromNaturalStroke(speedPxPerMs, peakPullPx, config) {
 }
 
 /**
- * Forward speed (fraction of a full backswing per ms) that delivers the whole draw.
- * About a 110ms stroke from full pull to the ball.
+ * How fast this draw must be returned to deliver the whole Loaded amount.
+ * Measured against the backswing that was actually taken, so a short pull
+ * does not need the same mouse speed as a full-rail blast.
+ * About a 200ms stroke back through the ball.
  */
-export const SIDE_CUE_FULL_STROKE_SPEED = 0.009;
+export const SIDE_CUE_FULL_STROKE_SPEED = 0.005;
+
+/** Once the return stroke is this firm, Hit matches Loaded. */
+const SIDE_CUE_FIRM_STROKE = 0.72;
 
 /** How much power the current draw has loaded, before the forward stroke. */
 export function sideCueLoadedPower(peakPullNorm, config) {
@@ -56,15 +61,20 @@ export function sideCueLoadedPower(peakPullNorm, config) {
 
 /**
  * Side cue: draw depth is the ceiling, forward-stroke speed decides how much of it you hit.
- * A full pull stroked slowly stays soft. A short pull cannot reach full power even if the mouse is fast.
+ * A slow push stays soft. A firm stroke through the ball delivers the Loaded number,
+ * including the short pulls used for "Try __% to pocket".
+ * A short pull still cannot reach full-table power, even if the mouse is fast.
  */
 export function powerFromSideCueStroke(normSpeedPerMs, peakPullNorm, config) {
-  const loaded = sideCueLoadedPower(peakPullNorm, config);
+  const pull = clamp01(peakPullNorm);
+  const loaded = sideCueLoadedPower(pull, config);
   const full = Math.max(0.002, Number(config.sideCueFullSpeed) || SIDE_CUE_FULL_STROKE_SPEED);
-  const speed = clamp01((Number(normSpeedPerMs) || 0) / full);
+  const returnSpeed = (Number(normSpeedPerMs) || 0) / Math.max(pull, 0.12);
+  const speed = clamp01(returnSpeed / full);
   if (speed <= 0) return 0;
   const curve = Math.max(0.55, Math.min(1.15, Number(config.sideCueSpeedCurve) || 0.85));
-  return clamp01(loaded * Math.pow(speed, curve));
+  const pace = speed >= SIDE_CUE_FIRM_STROKE ? 1 : speed / SIDE_CUE_FIRM_STROKE;
+  return clamp01(loaded * Math.pow(pace, curve));
 }
 
 /** Ignore this much rail drift (−1…1) before a side-cue stroke counts as crooked. */

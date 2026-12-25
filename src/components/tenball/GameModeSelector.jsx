@@ -20,6 +20,7 @@ import {
   PLAY_POOL_BETA_LABEL
 } from './playPoolBeta';
 import PlayPoolContactAdminModal from './PlayPoolContactAdminModal.jsx';
+import PlayPoolLabMenu from './PlayPoolLabMenu.jsx';
 import PlayPoolAccountBar from './account/PlayPoolAccountBar.jsx';
 import PlayModePickerModal from './PlayModePickerModal.jsx';
 import { buildPickerGame } from './playModePickerOptions.js';
@@ -230,7 +231,7 @@ const GameModeSelector = ({
         <br /><h2>Play Pool - The Game!</h2>
         {rendererLab && (
           <p className={styles.welcomeNote}>
-            Admin 3D lab. Start any game below. The table opens in 3D, and you can switch Enhanced or 3D during the match.
+            Admin 3D lab. Start any game below. The table opens in 3D, and you can switch Standard or 3D during the match.
           </p>
         )}
         <p className={styles.welcomeNote}>
@@ -275,31 +276,12 @@ const GameModeSelector = ({
               Message admin
             </button>
           )}
-          {(canAdmin || import.meta.env.DEV) && (
-            <Link to="/play-pool/stroke-lab" className={styles.adminLink}>
-              Stroke Lab
-            </Link>
-          )}
           {canAdmin && (
             <Link to="/play-pool/admin" className={styles.adminLink}>
               Admin
             </Link>
           )}
-          {canAdmin && (
-            <Link to="/play-pool/renderers" className={styles.adminLink}>
-              Play 3D
-            </Link>
-          )}
-          {canAdmin && (
-            <Link to="/play-pool/3d" className={styles.adminLink}>
-              3D testing
-            </Link>
-          )}
-          {canAdmin && (
-            <Link to="/play-pool/3d/game" className={styles.adminLink}>
-              3D experiment
-            </Link>
-          )}<br /><br /><br />
+          <PlayPoolLabMenu canAdmin={canAdmin} /><br /><br /><br />
         </div>
       </div>
 

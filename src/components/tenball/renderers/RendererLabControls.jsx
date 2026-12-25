@@ -2,7 +2,7 @@ import React from 'react';
 import styles from './RendererLabControls.module.css';
 
 const MODES = [
-  { id: 'enhanced', label: 'Enhanced' },
+  { id: 'enhanced', label: 'Standard' },
   { id: 'room', label: '3D' }
 ];
 

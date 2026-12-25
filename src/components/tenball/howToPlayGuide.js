@@ -9,7 +9,7 @@ export const HOW_TO_PLAY_STEPS = [
     demo: 'cue',
     title: 'The cue beside the table',
     content:
-      'The cue on the right is how you shoot.\n\nDrag the tip to choose where it meets the cue ball and apply spin.\nClick and pull the rest of the cue back to load power. \nThen stroke forward through the ball.\nA longer backswing raises the power ceiling. \nA faster stroke uses more of it. Slower strokes use less.\n\n"Try __% to pocket" \nIs the recommended pace to make the ball you are aimed at. \nTurn on Coach to mark the next ball, see shot options, and get tip, stroke, and pace advice.',
+      'The cue on the right is how you shoot.\n\nDrag the tip to choose where it meets the cue ball and apply spin.\nClick and pull the rest of the cue back to load power. \nThen stroke forward through the ball.\nA longer backswing raises the power ceiling. \nA firm stroke through the ball delivers that Loaded pace. A slow push stays softer.\n\n"Try __% to pocket" \nIs the recommended pace to make the ball you are aimed at. Pull until Loaded matches that mark, then stroke through.\nTurn on Coach to mark the next ball, see shot options, and get tip, stroke, and pace advice.',
     proTip: 'Accurate strokes are key. \nFaster stoke is more powerful but harder to control. \nSmooth and consistent strokes are easier to control.'
   },
   {
@@ -38,7 +38,7 @@ export const HOW_TO_PLAY_STEPS = [
     title: 'Power and a straight stroke',
     content:
       'Loaded % follows the cue on warm-up strokes — it rises and falls as you pull back and come forward.\nThe last backswing locks that Loaded number.\nHit % is what the forward stroke actually delivered. \nIt stays up until the next stroke.\nStroke on through the ball to keep that speed. \nStopping on the ball makes Hit softer.\n\nA dashed line shows the straight path into the ball.\nCome forward on that same line. \nIf the line turns yellow or red, the cue has slid off and the shot will miss.',
-    proTip: 'A slow push from a full pull stays soft. A firm stroke can reach the Loaded number. Match Hit to the "Try __% to pocket" line.'
+    proTip: 'Pull until Loaded matches "Try __% to pocket", then stroke through the ball. Hit should land on that same number. A slow push stays soft.'
   },
   {
     demo: 'status',

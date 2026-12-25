@@ -1,5 +1,10 @@
 import * as T from 'three';
-import { radius, tableToWorld } from './roomModel.js';
+import { classifyObjectPath } from '../aimPathPaint.js';
+import { k, radius, tableToWorld } from './roomModel.js';
+
+const ROLE_ORDER = { quiet: 0, pocket: 1, 'primary-full': 2 };
+const PATH_DASH = 7 * k;
+const PATH_GAP = 5 * k;
 
 function pointKey(points) {
   if (!points || points.length < 2) return '';
@@ -15,6 +20,32 @@ function markerKey(markers) {
     ? `${markers.kitchen.left},${markers.kitchen.right},${markers.kitchen.top},${markers.kitchen.bottom}`
     : '';
   return `${kitchen}#${rings}`;
+}
+
+function paintKey(options) {
+  if (!options) return '';
+  const pocket = options.ownPocket;
+  return [
+    options.breaking ? 1 : 0,
+    options.calledBall ?? '',
+    pocket?.id || '',
+    (options.pockets || []).map((item) => item.id).join(',')
+  ].join('|');
+}
+
+function parseColor(value, fallback = 0xffffff) {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value !== 'string' || value[0] !== '#') return fallback;
+  const hex = value.slice(1);
+  const full = hex.length === 3 ? hex.split('').map((part) => part + part).join('') : hex;
+  const parsed = Number.parseInt(full, 16);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function roleOpacity(role) {
+  if (role === 'quiet') return 0.7;
+  if (role === 'pocket') return 0.8;
+  return 0.92;
 }
 
 function writeLine(line, points) {
@@ -37,23 +68,66 @@ function writeLine(line, points) {
   geometry.computeBoundingSphere();
 }
 
+function collectObjectLayers(trajectories, options) {
+  const layers = [];
+  if (!trajectories) return layers;
+  Object.entries(trajectories).forEach(([ballId, trajectory]) => {
+    if (ballId === 'cue' || !trajectory?.points || trajectory.points.length <= 3) return;
+    const role = classifyObjectPath(ballId, trajectory.points, {
+      ...options,
+      firstObjectId: trajectories.firstObjectId
+    });
+    if (role === 'hide') return;
+    layers.push({ ballId, trajectory, role });
+  });
+  layers.sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);
+  return layers;
+}
+
+function pathMarks(trajectories, layers, breaking) {
+  const rings = [];
+  const cuePoints = trajectories?.cue?.points || trajectories?.['cue']?.points || [];
+  const hit = cuePoints.find((point, index) => index > 0 && point.collision);
+  if (hit && !breaking) {
+    rings.push({ x: hit.x, y: hit.y, r: 4, color: 0xffffff });
+  }
+  layers.forEach(({ trajectory, role }) => {
+    if (role !== 'pocket' && role !== 'primary-full') return;
+    const pocketed = trajectory.points.find((point) => point.pocketed);
+    if (!pocketed) return;
+    rings.push({ x: pocketed.x, y: pocketed.y, r: 6, color: 0x00ff00 });
+  });
+  return rings;
+}
+
 export function createRoomGuides(scene) {
   const root = new T.Group();
   scene.add(root);
-  const material = new T.LineBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.92 });
-  const objectMaterial = new T.LineBasicMaterial({ color: 0xffc433, transparent: true, opacity: 0.9 });
+  const cueMaterial = new T.LineBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.92 });
   const extras = new T.Group();
   root.add(extras);
-  const cueLine = new T.Line(new T.BufferGeometry(), material);
-  const objectLine = new T.Line(new T.BufferGeometry(), objectMaterial);
+  const cueLine = new T.Line(new T.BufferGeometry(), cueMaterial);
   cueLine.visible = false;
-  objectLine.visible = false;
-  root.add(cueLine, objectLine);
+  root.add(cueLine);
+  const pathLines = [];
 
   let lastCue = '';
-  let lastObject = '';
+  let lastPaths = '';
   let lastMarkers = '';
   let rebuilds = 0;
+  let objectVisible = false;
+  let pathCount = 0;
+
+  function ensurePathLine(index) {
+    while (pathLines.length <= index) {
+      const material = new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+      const line = new T.Line(new T.BufferGeometry(), material);
+      line.visible = false;
+      root.add(line);
+      pathLines.push(line);
+    }
+    return pathLines[index];
+  }
 
   function setLine(line, points, previousKey) {
     const key = pointKey(points);
@@ -66,6 +140,27 @@ export function createRoomGuides(scene) {
     writeLine(line, points);
     line.visible = true;
     return key;
+  }
+
+  function stylePathLine(line, color, opacity, dashed) {
+    const wantsDash = Boolean(dashed);
+    const isDash = line.material?.isLineDashedMaterial === true;
+    if (wantsDash !== isDash) {
+      line.material?.dispose();
+      line.material = wantsDash
+        ? new T.LineDashedMaterial({
+          color,
+          dashSize: PATH_DASH,
+          gapSize: PATH_GAP,
+          transparent: true,
+          opacity
+        })
+        : new T.LineBasicMaterial({ color, transparent: true, opacity });
+    } else {
+      line.material.color.setHex(color);
+      line.material.opacity = opacity;
+      line.material.transparent = true;
+    }
   }
 
   function clearExtras() {
@@ -119,13 +214,49 @@ export function createRoomGuides(scene) {
     extras.add(line);
   }
 
-  function update(trajectories, visible, markers) {
+  function hidePaths() {
+    pathLines.forEach((line) => {
+      line.visible = false;
+    });
+    objectVisible = false;
+    pathCount = 0;
+  }
+
+  function update(trajectories, visible, markers, paint = null) {
     const cuePoints = visible ? (trajectories?.cue?.points || trajectories?.['cue']?.points) : null;
-    const objectId = visible ? trajectories?.firstObjectId : null;
-    const objectPoints = objectId != null ? trajectories?.[objectId]?.points : null;
     lastCue = setLine(cueLine, cuePoints, lastCue);
-    lastObject = setLine(objectLine, objectPoints, lastObject);
-    const nextMarkers = markerKey(markers);
+
+    const layers = visible ? collectObjectLayers(trajectories, paint || {}) : [];
+    const nextPaths = layers.map(({ ballId, trajectory, role }) => (
+      `${ballId}:${role}:${trajectory.dashed ? 1 : 0}:${trajectory.color || ''}:${pointKey(trajectory.points)}`
+    )).join('|');
+    if (nextPaths !== lastPaths) {
+      rebuilds += 1;
+      lastPaths = nextPaths;
+      layers.forEach(({ trajectory, role }, index) => {
+        const line = ensurePathLine(index);
+        stylePathLine(
+          line,
+          parseColor(trajectory.color, 0xffc433),
+          roleOpacity(role),
+          trajectory.dashed
+        );
+        writeLine(line, trajectory.points);
+        if (trajectory.dashed) line.computeLineDistances();
+        line.visible = true;
+      });
+      for (let index = layers.length; index < pathLines.length; index += 1) {
+        pathLines[index].visible = false;
+      }
+      pathCount = layers.length;
+      objectVisible = layers.length > 0;
+    } else if (!visible) {
+      hidePaths();
+      lastPaths = '';
+    }
+
+    const marks = visible ? pathMarks(trajectories, layers, Boolean(paint?.breaking)) : [];
+    const nextMarkers = `${markerKey(markers)}#${markerKey({ rings: marks })}#${paintKey(paint)}`;
     if (nextMarkers !== lastMarkers) {
       rebuilds += 1;
       lastMarkers = nextMarkers;
@@ -137,24 +268,32 @@ export function createRoomGuides(scene) {
           addRing(ring.x, ring.y, ring.r, ring.color ?? 0x33ff66, Boolean(ring.dashed));
         });
       }
+      marks.forEach((ring) => addRing(ring.x, ring.y, ring.r, ring.color));
     }
   }
 
   function dispose() {
     lastCue = '';
-    lastObject = '';
+    lastPaths = '';
     lastMarkers = '';
     update(null, false, null);
     scene.remove(root);
     cueLine.geometry.dispose();
-    objectLine.geometry.dispose();
-    material.dispose();
-    objectMaterial.dispose();
+    cueMaterial.dispose();
+    pathLines.forEach((line) => {
+      line.geometry.dispose();
+      line.material?.dispose();
+    });
   }
 
   return {
     update,
     dispose,
-    stats: () => ({ rebuilds, cueVisible: cueLine.visible, objectVisible: objectLine.visible })
+    stats: () => ({
+      rebuilds,
+      cueVisible: cueLine.visible,
+      objectVisible,
+      pathCount
+    })
   };
 }

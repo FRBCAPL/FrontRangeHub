@@ -296,7 +296,7 @@ describe('renderer quality and guide reuse', () => {
     const guides = createRoomGuides(scene);
     const trajectories = {
       cue: { points: [{ x: 80, y: 90 }, { x: 160, y: 90 }] },
-      1: { points: [{ x: 160, y: 90 }, { x: 220, y: 110 }] },
+      1: { points: [{ x: 160, y: 90 }, { x: 180, y: 96 }, { x: 200, y: 102 }, { x: 220, y: 110 }] },
       firstObjectId: 1
     };
     const markers = { kitchen: null, rings: [{ x: 160, y: 90, r: 12, color: 0x33ff66, dashed: true }] };
@@ -310,6 +310,12 @@ describe('renderer quality and guide reuse', () => {
       cue: { points: [{ x: 80, y: 90 }, { x: 170, y: 95 }] }
     }, true, markers);
     assert.ok(guides.stats().rebuilds > first);
+    guides.update({
+      ...trajectories,
+      2: { points: [{ x: 200, y: 110 }, { x: 240, y: 150 }, { x: 260, y: 170 }, { x: 280, y: 190 }], color: '#2244aa' }
+    }, true, markers);
+    assert.equal(guides.stats().pathCount, 2);
+    assert.equal(guides.stats().objectVisible, true);
     guides.dispose();
   });
 });
